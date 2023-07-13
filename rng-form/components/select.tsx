@@ -1,0 +1,147 @@
+import { Autocomplete, TextField } from "@mui/material";
+import Grid from "@mui/material/Unstable_Grid2"; // Grid version 2
+import { useEffect, useState } from "react";
+import { useController } from "react-hook-form";
+import { z } from "zod";
+import { useRenderItemLogic } from "../helpers/useRenderItemLogic";
+import { BaseItem } from "../types";
+
+export type SelectProps<
+  Schema extends z.ZodTypeAny,
+  Option
+> = BaseItem<Schema> & {
+  // Omit<UseAutocompleteProps<Options, false, false, false>, "renderInput">
+  disabled?: boolean;
+  autoFocus?: boolean;
+  type: "select";
+  options: Option[];
+} & createSelectPropsProps<Option>;
+
+export type createSelectPropsProps<Option> = {
+  getOptionLabel: (option: Option) => string;
+  optionModifier?: (option: Option) => unknown;
+  groupBy?: (option: Option) => string;
+  isOptionEqualToValue: (option: Option, value: Option) => boolean;
+};
+
+export function createSelectProps<Option>(
+  options: Option[],
+  props: createSelectPropsProps<Option>
+) {
+  return { options, ...props };
+}
+
+export function Select<
+  Schema extends z.ZodTypeAny,
+  Options extends Record<any, any>
+>({
+  name,
+  label,
+  description,
+  type,
+  renderLogic,
+  gridProps = { xs: 12 },
+  options,
+  getOptionLabel,
+  autoFocus,
+  optionModifier,
+  isOptionEqualToValue,
+  groupBy,
+  ...rest
+}: SelectProps<Schema, Options>) {
+  const {
+    field: { value, name: givenName, onChange, ref },
+    fieldState: { error },
+    formState: { isSubmitting, isSubmitSuccessful },
+  } = useController({
+    name,
+  });
+  const { render } = useRenderItemLogic<Schema>(
+    name,
+    renderLogic,
+    onChange,
+    autoFocus
+  );
+  const [inputValue, setInputValue] = useState("");
+  const [option, setOption] = useState(undefined);
+
+  useEffect(() => {
+    if (value === undefined) {
+      setInputValue("");
+    }
+  }, [value]);
+
+  useEffect(() => {
+    if (value) {
+      const selectedOption = options.filter(
+        (option) => value === (optionModifier ? optionModifier(option) : option)
+      );
+      if (selectedOption.length > 0) {
+        //@ts-expect-error
+        setOption(selectedOption[0]);
+        setInputValue(getOptionLabel(selectedOption[0]));
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (option) {
+      if (optionModifier !== undefined) {
+        //@ts-expect-error
+        onChange(optionModifier(option));
+      } else {
+        onChange(option);
+      }
+    } else {
+      //@ts-expect-error
+      onChange(option);
+    }
+  }, [option]);
+
+  if (render) {
+    return (
+      <Grid {...gridProps}>
+        <Autocomplete
+          id={givenName}
+          onChange={(e, n) => {
+            if (n !== null) {
+              //@ts-expect-error
+              setOption(n);
+            } else {
+              setOption(undefined);
+            }
+          }}
+          value={option || null}
+          options={options}
+          getOptionLabel={getOptionLabel}
+          groupBy={groupBy}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              error={Boolean(error?.message)}
+              label={label}
+              inputRef={ref}
+              value={inputValue}
+              onChange={(e) => {
+                setInputValue(e.target.value);
+              }}
+              helperText={
+                description
+                  ? description(value)
+                  : Boolean(error?.message)
+                  ? error?.message
+                  : undefined
+              }
+            />
+          )}
+          fullWidth
+          isOptionEqualToValue={isOptionEqualToValue}
+          disabled={isSubmitting || rest.disabled}
+          {...rest}
+        />
+      </Grid>
+    );
+  }
+
+  return null;
+}

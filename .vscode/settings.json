@@ -1,0 +1,38 @@
+{
+  "files.exclude": {
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/CVS": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+    "node_modules": true,
+    "public": true,
+    ".gitignore": true,
+    "next-env.d.ts": true,
+    "package-lock.json": true,
+    "app/fonts": true,
+    "app/favicon.ico": true,
+    ".next": true,
+    ".vscode": true
+  },
+  "hide-files.files": [
+    "node_modules",
+    "public",
+    ".gitignore",
+    "next-env.d.ts",
+    "package-lock.json",
+    "app/fonts",
+    "app/favicon.ico",
+    ".next",
+    ".vscode"
+  ],
+
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": true,
+    "source.organizeImports": true
+  }
+}

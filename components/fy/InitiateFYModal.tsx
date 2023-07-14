@@ -1,7 +1,7 @@
 "use client";
-import { useInitiateFY } from "@/core/api";
-import { Company, InitiateFYSchema, UseModalForm } from "@/core/schema";
+import { useInitiateFY } from "@/core";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
+import { Company, InitiateFYSchema, UseModalForm } from "@/schema";
 import { APIFormErrorHandler } from "@/schema-utils";
 
 export function useInitiateFYModal(company: Company): UseModalForm {

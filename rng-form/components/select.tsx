@@ -111,8 +111,9 @@ export function Select<
               setOption(undefined);
             }
           }}
-          value={option || null}
+          value={option || undefined}
           options={options}
+          noOptionsText={"No Options to Select"}
           getOptionLabel={getOptionLabel}
           groupBy={groupBy}
           renderInput={(params) => (

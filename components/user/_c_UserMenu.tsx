@@ -9,7 +9,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
 import * as React from "react";
 
-import { useCurrentUserStrict, useLogout } from "@/core/api";
+import { useCurrentUserStrict, useLogout } from "@/core";
 import { Divider, Stack, Theme, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";

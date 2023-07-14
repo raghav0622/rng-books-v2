@@ -27,6 +27,7 @@
     "react-hook-form": "^7.45.0",
     "react-hotkeys-hook": "^4.4.1",
     "reactfire": "^4.2.2",
+    "recoil": "^0.7.7",
     "zod": "^3.21.4"
   },
   "devDependencies": {

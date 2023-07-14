@@ -1,6 +1,8 @@
 import z from "zod";
 
 import { boolean, date, number, string } from "@/schema-utils";
+import { BookSchema } from "./_book";
+import { GroupSchema } from "./_group";
 
 export const FYSchema = z.object({
   id: string,
@@ -13,6 +15,9 @@ export const FYSchema = z.object({
 
   fyStart: date,
   fyEnd: date,
+
+  books: z.array(BookSchema),
+  groups: z.array(GroupSchema),
 });
 
 export type FY = z.infer<typeof FYSchema>;

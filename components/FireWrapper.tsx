@@ -7,11 +7,11 @@ import {
   useFirebaseApp,
 } from "reactfire";
 // https://firebase.google.com/docs/web/setup#available-libraries
-import { useGetCurrentUser } from "@/core/api";
+import { UserProvider, useGetCurrentUser } from "@/core";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { AuthProvider } from "reactfire";
-import { UserProvider } from "../core/api/auth/_context";
+
 const firebaseConfig = {
   apiKey: "AIzaSyBHpBTWPodwB-chty3RKVTy7R4Cbi2RtIU",
   authDomain: "rng-books.firebaseapp.com",

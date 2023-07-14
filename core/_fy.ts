@@ -2,14 +2,8 @@
 
 import { doc, setDoc, updateDoc } from "firebase/firestore";
 
-import { useFYResource } from "@/core/resource";
-import {
-  Company,
-  FY,
-  FYLink,
-  InitiateFY,
-  createFYLinkData,
-} from "@/core/schema";
+import { useFYResource } from "@/app-resources";
+import { Company, FY, FYLink, InitiateFY, createFYLinkData } from "@/schema";
 import { useFirestore, useFirestoreDocData } from "reactfire";
 import { useLinkFYToCompany, useUpdateLinkData } from "./_company-fy-link";
 
@@ -38,6 +32,8 @@ export const useInitiateFY = () => {
         .slice(-2)}`,
       fyStart: new Date(startYear, 3, 1),
       fyEnd: new Date(startYear + 1, 2, 31),
+      books: [],
+      groups: [],
     } as FY;
 
     await setDoc(ref, finalPayload);

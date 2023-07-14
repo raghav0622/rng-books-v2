@@ -1,8 +1,8 @@
 "use client";
 
-import { useCreateCompany } from "@/core/api";
-import { CreateOrUpdateCompanySchema, UseModalForm } from "@/core/schema";
+import { useCreateCompany } from "@/core";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
+import { CreateOrUpdateCompanySchema, UseModalForm } from "@/schema";
 import { APIFormErrorHandler } from "@/schema-utils";
 
 export function useCreateCompanyModal(): UseModalForm {

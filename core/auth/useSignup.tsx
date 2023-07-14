@@ -1,6 +1,6 @@
-import { useUserResource } from "@/core/resource";
-import { CreateUser, User } from "@/core/schema";
+import { useUserResource } from "@/app-resources";
 import { APIError } from "@/resource";
+import { CreateUser, User } from "@/schema";
 import { AuthErrorCodes, createUserWithEmailAndPassword } from "firebase/auth";
 import { setDoc } from "firebase/firestore";
 import { useAuth } from "reactfire";

@@ -1,5 +1,5 @@
-import { useCompanyResource, useFYResource } from "@/core/resource";
-import { Company, FY, FYLink, createFYLinkData } from "@/core/schema";
+import { useCompanyResource, useFYResource } from "@/app-resources";
+import { Company, FY, FYLink, createFYLinkData } from "@/schema";
 import {
   arrayRemove,
   arrayUnion,

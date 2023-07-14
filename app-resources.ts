@@ -1,7 +1,7 @@
 "use client";
 
-import { useCreateResource } from "@/resource";
-import { CompanySchema, FYSchema, UserSchema } from "./schema";
+import { CompanySchema, FYSchema, UserSchema } from "@/schema";
+import { useCreateResource } from "./resource";
 
 export const useUserResource = () =>
   useCreateResource({

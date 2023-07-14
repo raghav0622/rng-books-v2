@@ -1,11 +1,22 @@
 "use client";
 
-import { addDoc, deleteDoc, query, updateDoc, where } from "firebase/firestore";
-import { useFirestoreCollectionData } from "reactfire";
+import {
+  addDoc,
+  deleteDoc,
+  doc,
+  query,
+  updateDoc,
+  where,
+} from "firebase/firestore";
+import {
+  useFirestore,
+  useFirestoreCollectionData,
+  useFirestoreDocData,
+} from "reactfire";
 
-import { useCompanyResource } from "@/core/resource";
-import { Company, CreateOrUpdateCompany } from "@/core/schema";
+import { useCompanyResource } from "@/app-resources";
 import { APIError } from "@/resource";
+import { Company, CreateOrUpdateCompany } from "@/schema";
 import { updateDocId } from "./_common";
 import { useCurrentUserStrict } from "./auth";
 
@@ -114,4 +125,13 @@ export const useDeleteCompany = () => {
 
     await deleteDoc(companyRef);
   };
+};
+
+export const useCompanyDataOnce = (id: string): Company => {
+  const firestore = useFirestore();
+  const docref = doc(firestore, "company/" + id);
+
+  const data = useFirestoreDocData(docref, { suspense: true }).data as Company;
+
+  return data;
 };

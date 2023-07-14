@@ -1,4 +1,4 @@
-import { UserLogin } from "@/core/schema";
+import { UserLogin } from "@/schema";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useAuth } from "reactfire";
 

@@ -1,7 +1,7 @@
 "use client";
-import { useCurrentUserStrict } from "@/core/api";
-import { UseModalForm } from "@/core/schema";
+import { useCurrentUserStrict } from "@/core";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
+import { UseModalForm } from "@/schema";
 import { APIFormErrorHandler, string } from "@/schema-utils";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { useAuth } from "reactfire";

@@ -1,10 +1,10 @@
 "use client";
 "use client";
 
-import { Company } from "@/core/schema";
+import { Company } from "@/schema";
 import { Button, Card, CardContent, Stack, Typography } from "@mui/material";
 
-import { CanDeleteCompany, CanInitiateFY, useDeleteCompany } from "@/core/api";
+import { CanDeleteCompany, CanInitiateFY, useDeleteCompany } from "@/core";
 import Grid from "@mui/material/Unstable_Grid2"; // Grid version 2
 import { ComapnyFYLinkCard } from "../company-fy-link/ComapnyFYLinkCard";
 import { useInitiateFYModal } from "../fy/InitiateFYModal";

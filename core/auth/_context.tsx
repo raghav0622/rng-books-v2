@@ -1,6 +1,6 @@
 "use client";
 
-import { User } from "@/core/schema";
+import { User } from "@/schema";
 import React, { useContext } from "react";
 
 export const UserContext = React.createContext<User | undefined>(undefined);

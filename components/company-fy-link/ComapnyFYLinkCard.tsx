@@ -1,7 +1,7 @@
 "use client";
 
-import { useDeleteFYLink, useToggleLock } from "@/core/api";
-import { FYLink } from "@/core/schema";
+import { useDeleteFYLink, useToggleLock } from "@/core";
+import { FYLink } from "@/schema";
 import {
   Button,
   Card,

@@ -1,5 +1,5 @@
-import { useUserResource } from "@/core/resource";
-import { User } from "@/core/schema";
+import { useUserResource } from "@/app-resources";
+import { User } from "@/schema";
 import { useFirestoreDocData, useSigninCheck } from "reactfire";
 
 export const useGetCurrentUser = () => {

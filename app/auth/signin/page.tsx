@@ -1,8 +1,8 @@
 "use client";
 
 import { useLogin } from "@/core/api";
-import { UserLoginSchema } from "@/core/schema";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
+import { UserLoginSchema } from "@/schema";
 import { APIFormErrorHandler } from "@/schema-utils";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import {

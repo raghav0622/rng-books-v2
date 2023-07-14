@@ -84,11 +84,13 @@ export function cleanEmpty<T extends Record<any, any>>(o: T) {
 }
 
 export const string = z.string().min(1);
+
 export const optionalString = z
   .string()
   .min(1)
   .optional()
   .or(z.literal("").transform((t) => undefined));
+
 export const date = z.date();
 export const boolean = z.boolean();
 export const number = z.preprocess(

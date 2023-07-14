@@ -1,3 +1,5 @@
+"use client";
+
 import { addDoc, deleteDoc, query, updateDoc, where } from "firebase/firestore";
 import { useFirestoreCollectionData } from "reactfire";
 import z from "zod";
@@ -118,7 +120,7 @@ export const useCreateCompany = () => {
 };
 
 export const useUpdateCompany = () => {
-  const { getRefByID } = useCompanyResource();
+  const { getRef: getRefByID } = useCompanyResource();
   const validate = useValidateCreateOrUpdateCompany();
 
   return async (payload: CreateOrUpdateCompany, id: string): Promise<void> => {
@@ -133,7 +135,7 @@ export const useUpdateCompany = () => {
 };
 
 export const useDeleteCompany = () => {
-  const { getRefByID } = useCompanyResource();
+  const { getRef: getRefByID } = useCompanyResource();
 
   return async (id: string): Promise<void> => {
     const companyRef = getRefByID(id);

@@ -1,3 +1,4 @@
+"use client";
 import React from "react";
 import { useConfirmPasswordModal } from "./_c_ConfirmPasswordModal";
 

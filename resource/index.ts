@@ -39,7 +39,7 @@ export function useCreateResource<Schema extends z.ZodType<any, any>>({
   const baseref = collection(firestore, name);
   const ref = collection(firestore, name).withConverter(converter);
 
-  const getRefByID = (id: string) => doc(baseref, id);
+  const getRef = (id: string) => doc(baseref, id);
 
   return {
     name,
@@ -47,7 +47,7 @@ export function useCreateResource<Schema extends z.ZodType<any, any>>({
     converter,
     baseref,
     ref,
-    getRefByID,
+    getRef,
     firestore,
   };
 }

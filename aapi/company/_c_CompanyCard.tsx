@@ -1,10 +1,11 @@
 "use client";
+"use client";
 
 import { Button, Card, CardContent, Stack, Typography } from "@mui/material";
 
 import Grid from "@mui/material/Unstable_Grid2"; // Grid version 2
 
-import { FYCardLink } from "../company-fy-link";
+import { FYCardLink } from "../company-fy-link/_c_CardFYLink";
 import { useInitiateFYModal } from "../fy/_modal_InitiateFY";
 import { useUpdateCompanyModal } from "./_modal_UpdateCompany";
 import {

@@ -11,7 +11,7 @@ import { useLayoutCtx } from "./LayoutContext";
 
 export function DashboardLayout({
   children,
-  viewSidebar,
+  viewSidebar = true,
 }: {
   children: ReactNode;
   viewSidebar?: boolean;

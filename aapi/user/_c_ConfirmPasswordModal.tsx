@@ -1,3 +1,4 @@
+"use client";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler, string } from "@/schema-utils";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";

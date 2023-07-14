@@ -8,7 +8,7 @@ import { useAuth } from "reactfire";
 
 const useSignUp = () => {
   const auth = useAuth();
-  const { refWithConverter, getRefByID } = useUserResource();
+  const { getRef: getRefByID } = useUserResource();
 
   const mutate = async (payload: CreateUser): Promise<User> => {
     try {

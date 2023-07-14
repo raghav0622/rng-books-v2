@@ -8,7 +8,7 @@ export const useGetCurrentUser = () => {
     data: { user },
   } = useSigninCheck();
 
-  const { getRefByID } = useUserResource();
+  const { getRef: getRefByID } = useUserResource();
 
   const userDoc = useFirestoreDocData(getRefByID(user?.uid || " "));
 

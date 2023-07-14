@@ -1,3 +1,4 @@
+"use client";
 import {
   arrayRemove,
   arrayUnion,
@@ -44,7 +45,7 @@ export const createFYLinkData = ({
   } as FYLink);
 
 export const useLinkFYToCompany = () => {
-  const { getRefByID } = useCompanyResource();
+  const { getRef: getRefByID } = useCompanyResource();
 
   return async (payload: FY, company: Company) => {
     const companyRef = getRefByID(company.id);
@@ -56,7 +57,7 @@ export const useLinkFYToCompany = () => {
 };
 
 export const useUpdateLinkData = () => {
-  const { getRefByID } = useCompanyResource();
+  const { getRef: getRefByID } = useCompanyResource();
   const { getByIdStrict } = useComapanyData();
 
   return async (payload: FYLink) => {
@@ -77,8 +78,8 @@ export const useUpdateLinkData = () => {
 };
 
 export const useDeleteFY = (fy: FYLink | FY) => {
-  const { getRefByID } = useCompanyResource();
-  const { getRefByID: getFYRef } = useFYResource();
+  const { getRef: getRefByID } = useCompanyResource();
+  const { getRef: getFYRef } = useFYResource();
 
   return async () => {
     await updateDoc(getRefByID(fy.companyId), {

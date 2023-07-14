@@ -1,3 +1,5 @@
+"use client";
+
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler } from "@/schema-utils";
 import { UseModalForm } from "../_common";

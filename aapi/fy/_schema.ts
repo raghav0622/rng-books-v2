@@ -1,10 +1,12 @@
+"use client";
+
 import z from "zod";
 
 import { useCreateResource } from "@/resource";
 import { boolean, date, number, string } from "@/schema-utils";
-import { addDoc, updateDoc } from "firebase/firestore";
-import { updateDocId } from "../_common";
+import { setDoc, updateDoc } from "firebase/firestore";
 import { Company } from "../company";
+
 import {
   FYLink,
   createFYLinkData,
@@ -42,14 +44,21 @@ export const InitiateFYSchema = z.object({
 export type InitiateFY = z.infer<typeof InitiateFYSchema>;
 
 export const useInitiateFY = () => {
-  const { ref } = useFYResource();
+  const { ref, getRef: getRefByID } = useFYResource();
   const link = useLinkFYToCompany();
 
   return async (payload: InitiateFY, company: Company): Promise<FY> => {
     const { startYear } = payload;
+    const id = `${company.name.replace(/ /g, "_")}_${startYear.toString()}_${(
+      startYear + 1
+    )
+      .toString()
+      .slice(-2)}`;
 
-    const updatedPayload = {
-      id: "",
+    const ref = getRefByID(id);
+
+    const finalPayload = {
+      id,
       order: company.fy.length + 1,
       companyId: company.id,
       userId: company.userId,
@@ -61,11 +70,7 @@ export const useInitiateFY = () => {
       fyEnd: new Date(startYear + 1, 2, 31),
     } as FY;
 
-    const fyRef = await addDoc(ref, updatedPayload);
-
-    await updateDocId(fyRef);
-
-    const finalPayload = { ...updatedPayload, id: fyRef.id } as FY;
+    await setDoc(ref, finalPayload);
 
     await link(finalPayload, company);
 
@@ -74,7 +79,7 @@ export const useInitiateFY = () => {
 };
 
 export const useToggleLock = (fy: FY | FYLink) => {
-  const { getRefByID } = useFYResource();
+  const { getRef: getRefByID } = useFYResource();
 
   const updateLinkData = useUpdateLinkData();
 
@@ -85,4 +90,8 @@ export const useToggleLock = (fy: FY | FYLink) => {
       createFYLinkData({ ...fy, finalizedAndLocked: toggle })
     );
   };
+};
+
+export const useFYDataOnce = (id: string) => {
+  return id;
 };

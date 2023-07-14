@@ -1,7 +1,6 @@
 "use client";
 
-import { useAuthorization } from "@/aapi/auth/useAuthorization";
-import { useCurrentUser } from "@/aapi/user/_context";
+import { useAuthorization, useCurrentUser } from "@/core/api";
 import DasboardContent from "@/layout/DashboardContent";
 import DashboardLayout from "@/layout/DashboardLayout";
 import { useParams } from "next/navigation";

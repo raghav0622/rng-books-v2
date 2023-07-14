@@ -1,6 +1,7 @@
 "use client";
 
-import { useFYDataOnce } from "@/aapi/fy";
+import { useFYDataOnce } from "@/core/api";
+import { useEffect } from "react";
 
 export default function LayoutProvider({
   children,
@@ -11,7 +12,9 @@ export default function LayoutProvider({
 }) {
   const data = useFYDataOnce(id);
 
-  console.log(data);
+  useEffect(() => {
+    console.log(data);
+  }, [data]);
 
   return <>{children}</>;
 }

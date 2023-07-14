@@ -1,7 +1,6 @@
 "use client";
 
-import { useAuthorization } from "@/aapi/auth/useAuthorization";
-import { useCurrentUser } from "@/aapi/user/_context";
+import { useAuthorization, useCurrentUser } from "@/core/api";
 import DashboardLayout from "@/layout/DashboardLayout";
 
 export default function AuthLayout({

@@ -1,10 +1,8 @@
 "use client";
 
-import {
-  CompanyCard,
-  useCompanyList,
-  useCreateCompanyModal,
-} from "@/aapi/company";
+import { CompanyCard } from "@/components/company/CompanyCard";
+import { useCreateCompanyModal } from "@/components/company/CreateCompanyModal";
+import { useCompanyList } from "@/core/api";
 import DasboardContent from "@/layout/DashboardContent";
 import { Button, Container, Stack, Toolbar } from "@mui/material";
 

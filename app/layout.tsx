@@ -1,7 +1,7 @@
 import ThemeRegistry from "@/Theme/ThemeRegistry";
 import { LayoutProvider } from "@/layout/LayoutContext";
 import dynamic from "next/dynamic";
-const FirebaseWrapper = dynamic(() => import("@/aapi/FireWrapper"), {
+const FirebaseWrapper = dynamic(() => import("@/components/FireWrapper"), {
   ssr: false,
 });
 

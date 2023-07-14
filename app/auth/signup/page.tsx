@@ -1,7 +1,7 @@
 "use client";
 
-import useSignUp from "@/aapi/auth/useSignup";
-import { CreateUserSchema } from "@/aapi/user";
+import { useSignUp } from "@/core/api";
+import { CreateUserSchema } from "@/core/schema";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler } from "@/schema-utils";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";

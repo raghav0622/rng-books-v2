@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuthorization } from "@/aapi/auth/useAuthorization";
+import { useAuthorization } from "@/core/api";
 
 export default function RootPage() {
   useAuthorization({

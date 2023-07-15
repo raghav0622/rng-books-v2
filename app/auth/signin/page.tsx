@@ -1,6 +1,6 @@
 "use client";
 
-import { useLogin } from "@/core/api";
+import { useLogin } from "@/core";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { UserLoginSchema } from "@/schema";
 import { APIFormErrorHandler } from "@/schema-utils";

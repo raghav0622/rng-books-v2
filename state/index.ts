@@ -1,16 +1,85 @@
+import {
+  bookAtomFamily,
+  bookIdAtom,
+  useBookIdAPI,
+  useCompanyDataOnce,
+  useFYDataOnce,
+  useSetBookState,
+} from "@/core";
 import { Company, FY } from "@/schema";
-import { atom, useRecoilState } from "recoil";
+import { useEffect } from "react";
+import { atom, selector, useRecoilState, useRecoilValue } from "recoil";
 
-export const FYDataState = atom<FY>({
+export const FYAtom = atom<FY>({
   key: "fy-state",
   default: undefined,
 });
 
-export const useFYState = () => useRecoilState(FYDataState);
+export const useFYState = () => useRecoilState(FYAtom);
 
-export const CompanyDataState = atom<Company>({
+export const CompanyAtom = atom<Company>({
   key: "company-state",
   default: undefined,
 });
 
-export const useCompanyState = () => useRecoilState(CompanyDataState);
+export const useCompanyState = () => useRecoilState(CompanyAtom);
+
+export const SyncedAtom = atom<boolean>({
+  key: "sync-pending",
+  default: false,
+});
+
+export const useSyncedState = () => useRecoilState(SyncedAtom);
+
+export const useExecuteOperation = () => {
+  const [state, setState] = useSyncedState();
+
+  return () => {
+    setState(false);
+  };
+};
+
+export const fySelector = selector({
+  key: "fy-selector",
+  get({ get }) {
+    const bookIds = get(bookIdAtom);
+    const books = bookIds.map((id) => get(bookAtomFamily(id)));
+
+    return {
+      bookIds,
+      books,
+    };
+  },
+});
+
+export const useFYSelectorValues = () => useRecoilValue(fySelector);
+
+export const usePopulateState = (id: string) => {
+  const fy = useFYDataOnce(id);
+  const company = useCompanyDataOnce(fy.companyId);
+
+  const [fyState, setFY] = useFYState();
+  const [companyState, setCompany] = useCompanyState();
+  const [, setSynced] = useSyncedState();
+  const setBookData = useSetBookState();
+  const { addBook } = useBookIdAPI();
+
+  useEffect(() => {
+    setFY(fy);
+    fy.books.map((book) => {
+      addBook(book.id);
+      setBookData(book);
+    });
+    setSynced(true);
+  }, [fy]);
+
+  useEffect(() => {
+    setCompany(company);
+  }, [company]);
+
+  if (fyState !== undefined && companyState !== undefined) {
+    return true;
+  }
+
+  return false;
+};

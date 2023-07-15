@@ -1,8 +1,45 @@
-import { NewBook, useValidateNewBook } from "@/schema";
-import { useFYState } from "@/state";
+import { Book, NewBook, useValidateNewBook } from "@/schema";
+import { useExecuteOperation, useFYState } from "@/state";
+import { atom, atomFamily, useRecoilCallback, useSetRecoilState } from "recoil";
+
+export const bookIdAtom = atom<string[]>({
+  key: "books",
+  default: [],
+});
+
+export const useBookIdAPI = () => {
+  const setBookID = useSetRecoilState(bookIdAtom);
+  const addBook = (id: string) => {
+    setBookID((books) => {
+      return [...books, id];
+    });
+  };
+
+  return { addBook };
+};
+
+export const bookAtomFamily = atomFamily<Book, string>({
+  key: "book",
+  default: undefined,
+});
+
+export const useBookAPI = () => {
+  const set = useSetBookState();
+  const get = useBookState();
+};
+export const useSetBookState = () =>
+  useRecoilCallback(({ set }) => (data: Book) => {
+    set(bookAtomFamily(data.id), data);
+  });
+
+export const useBookState = () =>
+  useRecoilCallback(({ snapshot }) => (id: string) => {
+    return snapshot.getLoadable(bookAtomFamily(id)).contents as Book;
+  });
 
 export const useCreateBook = () => {
   const validate = useValidateNewBook();
+  const execute = useExecuteOperation();
   const [, setFy] = useFYState();
 
   // const link = useLinkGroup();
@@ -19,6 +56,8 @@ export const useCreateBook = () => {
         books: [...fy.books, newBook],
       };
     });
+
+    execute();
 
     // step 4 - first entry if any
     // if (payload.openBalance && payload.openParticular) {

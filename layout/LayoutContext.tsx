@@ -28,7 +28,6 @@ export const useLayoutCtx = () => {
 
 export const LayoutProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const [side, setSide] = useState<boolean>(false);
-
   return (
     <LayoutContext.Provider
       value={{

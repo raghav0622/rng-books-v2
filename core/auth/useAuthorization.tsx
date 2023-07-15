@@ -28,5 +28,5 @@ export const useAuthorization = ({
         router.push(redirectUnAuthenticatedTo);
       }
     }
-  }, [signedIn]);
+  }, [signedIn, redirectAuthenticatedTo, redirectUnAuthenticatedTo]);
 };

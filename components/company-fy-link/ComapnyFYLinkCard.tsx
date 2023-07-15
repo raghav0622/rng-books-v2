@@ -18,7 +18,6 @@ export const ComapnyFYLinkCard: React.FC<{
 }> = ({ fyLink }) => {
   const toggle = useToggleLock(fyLink);
   const deleteFy = useDeleteFYLink(fyLink);
-
   return (
     <Card>
       <Link href={"/company/" + fyLink.id} legacyBehavior>

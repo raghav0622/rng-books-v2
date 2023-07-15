@@ -120,7 +120,7 @@ export const BookOrGroupWatchCard: React.FC<{
           variant: "h6",
         }}
         subheader={currency(watch.balance, true)}
-        action={<MoreMenu watch={watch} />}
+        // action={<MoreMenu watch={watch} />}
       />
     </Card>
   );

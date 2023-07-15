@@ -1,5 +1,5 @@
 import { useCompanyResource, useFYResource } from "@/app-resources";
-import { Company, FY, FYLink, createFYLinkData } from "@/schema";
+import { FY, FYLink, createFYLinkData } from "@/schema";
 import {
   arrayRemove,
   arrayUnion,
@@ -11,8 +11,8 @@ import { useComapanyData } from "./_company";
 export const useLinkFYToCompany = () => {
   const { getRef: getRefByID } = useCompanyResource();
 
-  return async (payload: FY, company: Company) => {
-    const companyRef = getRefByID(company.id);
+  return async (payload: FY) => {
+    const companyRef = getRefByID(payload.companyId);
 
     await updateDoc(companyRef, {
       fy: arrayUnion(createFYLinkData(payload)),

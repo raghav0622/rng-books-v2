@@ -4,7 +4,8 @@ import { doc, setDoc, updateDoc } from "firebase/firestore";
 
 import { useFYResource } from "@/app-resources";
 import { Company, FY, FYLink, InitiateFY, createFYLinkData } from "@/schema";
-import { useFirestore, useFirestoreDocData } from "reactfire";
+import { cloneDeep } from "lodash";
+import { useFirestore, useFirestoreDocDataOnce } from "reactfire";
 import { useLinkFYToCompany, useUpdateLinkData } from "./_company-fy-link";
 
 export const useInitiateFY = () => {
@@ -38,7 +39,7 @@ export const useInitiateFY = () => {
 
     await setDoc(ref, finalPayload);
 
-    await link(finalPayload, company);
+    await link(finalPayload);
 
     return finalPayload;
   };
@@ -62,7 +63,14 @@ export const useFYDataOnce = (id: string): FY => {
   const firestore = useFirestore();
   const docref = doc(firestore, "fy/" + id);
 
-  const data = useFirestoreDocData(docref, { suspense: true }).data as FY;
+  const data = useFirestoreDocDataOnce(docref, { suspense: true }).data as FY;
 
   return data;
+};
+
+export const useUpdateFYData = () => {
+  const { getRef } = useFYResource();
+  return async (payload: FY) => {
+    await updateDoc(getRef(payload.id), { ...cloneDeep(payload) });
+  };
 };

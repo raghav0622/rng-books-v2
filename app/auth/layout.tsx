@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuthorization } from "@/core/api";
+import { useAuthorization } from "@/core";
 
 export default function AuthLayout({
   children,

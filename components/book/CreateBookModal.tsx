@@ -10,7 +10,6 @@ import { BookTypeOptions, NewBookSchema } from "@/schema";
 import { APIFormErrorHandler, fireDate } from "@/schema-utils";
 import { useFYState } from "@/state";
 import dayjs from "dayjs";
-import { useHotkeys } from "react-hotkeys-hook";
 
 export const useCreateBookModal = (): {
   open: () => void;
@@ -44,7 +43,6 @@ export const useCreateBookModal = (): {
     },
     uiSchema: [
       { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "nickName", type: "text", label: "Nick Name (if any)" },
 
       {
         name: "type",
@@ -56,6 +54,8 @@ export const useCreateBookModal = (): {
           optionModifier: (option) => option,
         }),
       },
+
+      { name: "nickName", type: "text", label: "Nick Name (if any)" },
 
       {
         name: "capital",
@@ -96,10 +96,6 @@ export const useCreateBookModal = (): {
     ui: { submitButtonProps: { fullWidth: true } },
   });
   const { content, open } = useRNGForm(formProps);
-
-  useHotkeys("shift+b", () => {
-    open();
-  });
 
   return {
     content,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCreateBook } from "@/core";
+import { useBookAPI } from "@/core";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import {
   createSelectProps,
@@ -15,7 +15,7 @@ export const useCreateBookModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
-  const createBook = useCreateBook();
+  const { create: createBook } = useBookAPI();
   const [fy] = useFYState();
 
   const formProps = useCreateRNGForm(NewBookSchema, {

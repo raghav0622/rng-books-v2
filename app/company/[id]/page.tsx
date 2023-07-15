@@ -2,13 +2,12 @@
 
 import { BookOrGroupWatchCard } from "@/components/watch/BookOrGroupWatchCard";
 import { createWatch } from "@/schema/_baseBook&Group";
-import { useFYState } from "@/state";
+import { useFYValue } from "@/state";
 import { Container, Typography } from "@mui/material";
 import Grid2 from "@mui/material/Unstable_Grid2/Grid2";
 
 export default function ComapnyDashboard() {
-  const [fy] = useFYState();
-
+  const fy = useFYValue();
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       {fy.books.length > 0 ? (

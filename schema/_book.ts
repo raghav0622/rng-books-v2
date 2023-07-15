@@ -10,7 +10,7 @@ import {
   optionalNumber,
   optionalString,
 } from "@/schema-utils";
-import { useFYState } from "@/state";
+import { useFYValue } from "@/state";
 import z from "zod";
 import { BaseBookAndGroupSchema } from "./_baseBook&Group";
 
@@ -54,7 +54,7 @@ export const NewBookSchema = BookSchema.pick({
 export type NewBook = z.infer<typeof NewBookSchema>;
 
 export const useValidateNewBook = () => {
-  const [fy] = useFYState();
+  const fy = useFYValue();
   const { books } = fy;
   const user = useCurrentUserStrict();
 

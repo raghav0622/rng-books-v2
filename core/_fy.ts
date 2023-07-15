@@ -4,6 +4,7 @@ import { doc, setDoc, updateDoc } from "firebase/firestore";
 
 import { useFYResource } from "@/app-resources";
 import { Company, FY, FYLink, InitiateFY, createFYLinkData } from "@/schema";
+import { useFYValue, useSyncedState } from "@/state";
 import { cloneDeep } from "lodash";
 import { useFirestore, useFirestoreDocDataOnce } from "reactfire";
 import { useLinkFYToCompany, useUpdateLinkData } from "./_company-fy-link";
@@ -72,5 +73,19 @@ export const useUpdateFYData = () => {
   const { getRef } = useFYResource();
   return async (payload: FY) => {
     await updateDoc(getRef(payload.id), { ...cloneDeep(payload) });
+  };
+};
+
+export const useSyncAPI = () => {
+  const { getRef } = useFYResource();
+  const fy = useFYValue();
+  const [synced, setSynced] = useSyncedState();
+
+  return async () => {
+    if (!synced) {
+      const payload = { ...cloneDeep(fy) } as FY;
+      await updateDoc(getRef(payload.id), payload);
+      setSynced(true);
+    }
   };
 };

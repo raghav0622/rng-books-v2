@@ -1,10 +1,9 @@
 import {
   bookAtomFamily,
   bookIdAtom,
-  useBookIdAPI,
+  useBookAPI,
   useCompanyDataOnce,
   useFYDataOnce,
-  useSetBookState,
 } from "@/core";
 import { Company, FY } from "@/schema";
 import { useEffect } from "react";
@@ -39,20 +38,26 @@ export const useExecuteOperation = () => {
   };
 };
 
-export const fySelector = selector({
+export const fySelector = selector<
+  FY & {
+    bookIds: string[];
+  }
+>({
   key: "fy-selector",
   get({ get }) {
+    const base = get(FYAtom);
     const bookIds = get(bookIdAtom);
     const books = bookIds.map((id) => get(bookAtomFamily(id)));
 
     return {
+      ...base,
       bookIds,
       books,
     };
   },
 });
 
-export const useFYSelectorValues = () => useRecoilValue(fySelector);
+export const useFYValue = () => useRecoilValue(fySelector);
 
 export const usePopulateState = (id: string) => {
   const fy = useFYDataOnce(id);
@@ -61,14 +66,11 @@ export const usePopulateState = (id: string) => {
   const [fyState, setFY] = useFYState();
   const [companyState, setCompany] = useCompanyState();
   const [, setSynced] = useSyncedState();
-  const setBookData = useSetBookState();
-  const { addBook } = useBookIdAPI();
-
+  const { populateBookState } = useBookAPI();
   useEffect(() => {
     setFY(fy);
-    fy.books.map((book) => {
-      addBook(book.id);
-      setBookData(book);
+    fy.books.forEach((book) => {
+      populateBookState(book);
     });
     setSynced(true);
   }, [fy]);

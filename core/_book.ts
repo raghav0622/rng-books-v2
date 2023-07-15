@@ -1,6 +1,12 @@
 import { Book, NewBook, useValidateNewBook } from "@/schema";
-import { useExecuteOperation, useFYState } from "@/state";
-import { atom, atomFamily, useRecoilCallback, useSetRecoilState } from "recoil";
+import { useExecuteOperation, useFYValue } from "@/state";
+import {
+  atom,
+  atomFamily,
+  useRecoilCallback,
+  useRecoilValue,
+  useSetRecoilState,
+} from "recoil";
 
 export const bookIdAtom = atom<string[]>({
   key: "books",
@@ -9,13 +15,14 @@ export const bookIdAtom = atom<string[]>({
 
 export const useBookIdAPI = () => {
   const setBookID = useSetRecoilState(bookIdAtom);
+  const value = useRecoilValue(bookIdAtom);
   const addBook = (id: string) => {
     setBookID((books) => {
       return [...books, id];
     });
   };
 
-  return { addBook };
+  return { addBook, value };
 };
 
 export const bookAtomFamily = atomFamily<Book, string>({
@@ -23,39 +30,43 @@ export const bookAtomFamily = atomFamily<Book, string>({
   default: undefined,
 });
 
-export const useBookAPI = () => {
-  const set = useSetBookState();
-  const get = useBookState();
-};
 export const useSetBookState = () =>
   useRecoilCallback(({ set }) => (data: Book) => {
     set(bookAtomFamily(data.id), data);
   });
 
-export const useBookState = () =>
+export const useBookValue = () =>
   useRecoilCallback(({ snapshot }) => (id: string) => {
     return snapshot.getLoadable(bookAtomFamily(id)).contents as Book;
   });
 
-export const useCreateBook = () => {
-  const validate = useValidateNewBook();
-  const execute = useExecuteOperation();
-  const [, setFy] = useFYState();
-
+export const useBookAPI = () => {
+  const set = useSetBookState();
+  const get = useBookValue();
+  const fy = useFYValue();
+  const { addBook } = useBookIdAPI();
   // const link = useLinkGroup();
   // const addTransRecord = useAddTransactionRecord();
   // const linkCapital = useLinkCapital();
 
-  return async (payload: NewBook) => {
-    // step 1 - validate book payload to create
-    const newBook = await validate(payload);
+  const validateNewBook = useValidateNewBook();
 
-    setFy((fy) => {
-      return {
-        ...fy,
-        books: [...fy.books, newBook],
-      };
-    });
+  const execute = useExecuteOperation();
+
+  const isExisting = (book: Book) =>
+    Boolean(fy.bookIds.filter((id) => id === book.id).length > 0);
+
+  const populateBookState = (book: Book) => {
+    if (!isExisting(book)) {
+      addBook(book.id);
+      set(book);
+    }
+  };
+
+  const create = async (payload: NewBook) => {
+    const book = await validateNewBook(payload);
+    addBook(book.id);
+    set(book);
 
     execute();
 
@@ -108,4 +119,6 @@ export const useCreateBook = () => {
     //   });
     // }
   };
+
+  return { create, populateBookState };
 };

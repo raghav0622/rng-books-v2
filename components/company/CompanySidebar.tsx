@@ -1,6 +1,6 @@
 "use client";
 import { useCreateBookModal } from "@/components/book/CreateBookModal";
-import { useUpdateFYData } from "@/core";
+import { useSyncAPI } from "@/core";
 import SidebarButton from "@/layout/SidebarButton";
 import SidebarLink from "@/layout/SidebarLink";
 import { useCompanyState, useFYState, useSyncedState } from "@/state";
@@ -51,20 +51,12 @@ const CreateBook = () => {
 };
 
 const Sync = () => {
-  const [synced, setSynced] = useSyncedState();
-  const [fy] = useFYState();
-  const update = useUpdateFYData();
-
-  const operation = async () => {
-    await update(fy);
-    setSynced(true);
-  };
+  const [synced] = useSyncedState();
+  const sync = useSyncAPI();
 
   useHotkeys("shift+s", () => {
     (async function () {
-      if (!synced) {
-        await operation();
-      }
+      await sync();
     })();
   });
 
@@ -72,7 +64,7 @@ const Sync = () => {
     <>
       <SidebarButton
         disableTypography
-        onClick={async () => await operation()}
+        onClick={async () => await sync()}
         primary={
           <Stack direction={"row"} alignItems="center">
             <Typography>Sync Data</Typography>

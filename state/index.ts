@@ -12,7 +12,6 @@ import {
 } from "@/core/_transaction";
 import { Book, Company, FY, Transaction } from "@/schema";
 import { doc, getDoc } from "firebase/firestore";
-import { useEffect } from "react";
 import { useFirestore } from "reactfire";
 import {
   atom,
@@ -105,10 +104,6 @@ export const usePopulateAndDepopulateState = () => {
     useTransactionIdState();
   const firestore = useFirestore();
   const fy = useFYState();
-
-  useEffect(() => {
-    console.log(fy);
-  }, [fy]);
 
   const populate = async (id: string) => {
     const docref = doc(firestore, "fy/" + id);

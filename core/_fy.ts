@@ -6,7 +6,7 @@ import { useFYResource } from "@/app-resources";
 import { Company, FY, FYLink, InitiateFY, createFYLinkData } from "@/schema";
 import { useFYState, useSyncedState } from "@/state";
 import { cloneDeep } from "lodash";
-import { useLinkFYToCompany, useUpdateLinkData } from "./core/_company-fy-link";
+import { useLinkFYToCompany, useUpdateLinkData } from "./_company-fy-link";
 
 export const useInitiateFY = () => {
   const { ref, getRef: getRefByID } = useFYResource();

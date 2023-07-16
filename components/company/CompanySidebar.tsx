@@ -4,7 +4,7 @@ import { useSyncAPI } from "@/core";
 import SidebarButton from "@/layout/SidebarButton";
 import SidebarLink from "@/layout/SidebarLink";
 import { useCompanyState, useFYState, useSyncedState } from "@/state";
-import { Divider, ListItem, ListItemText, styled } from "@mui/material";
+import { Divider, List, ListItem, ListItemText, styled } from "@mui/material";
 
 const Shortcut = styled("div")(({ theme }) => {
   return {
@@ -48,7 +48,7 @@ export const CompanySidebar = () => {
   const fy = useFYState();
   const { company } = useCompanyState();
   return (
-    <>
+    <List disablePadding>
       <ListItem>
         <ListItemText
           primary={company.name}
@@ -143,7 +143,8 @@ export const CompanySidebar = () => {
           })
         : null} */}
 
-      <SidebarLink href={"/admin"} title={"Exit Company"} />
-    </>
+      <div style={{ flexGrow: 1 }}></div>
+      <SidebarLink href={"/admin"} title={"Exit Company"} shortcut={"ctrl+q"} />
+    </List>
   );
 };

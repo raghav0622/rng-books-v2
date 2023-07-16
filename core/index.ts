@@ -6,7 +6,7 @@ export * from "./_company-fy-link";
 
 export * from "./_company";
 
-export * from "../_fy";
+export * from "./_fy";
 
 export * from "./_book";
 

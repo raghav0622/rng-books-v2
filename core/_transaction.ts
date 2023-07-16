@@ -1,11 +1,12 @@
 import { Transaction } from "@/schema";
 import { cleanEmpty } from "@/schema-utils";
-import { useExecuteOperation, useFYValue } from "@/state";
+import { useExecuteOperation, useFYState } from "@/state";
 import {
   atom,
   atomFamily,
   useRecoilCallback,
   useRecoilValue,
+  useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
 
@@ -17,6 +18,7 @@ export const transactionIdsAtom = atom<number[]>({
 export const useTransactionIdState = () => {
   const set = useSetRecoilState(transactionIdsAtom);
   const value = useRecoilValue(transactionIdsAtom);
+  const reset = useResetRecoilState(transactionIdsAtom);
 
   const add = (id: number) => {
     set((transactions) => {
@@ -37,7 +39,7 @@ export const useTransactionIdState = () => {
 
   const populate = (data: number[]) => set(data);
 
-  return { add, remove, value, populate };
+  return { add, remove, value, populate, reset };
 };
 
 export const transactionAtomFamily = atomFamily<
@@ -73,7 +75,7 @@ export const useTransactionState = () => {
 };
 
 export const useTransactionAPI = () => {
-  const fy = useFYValue();
+  const fy = useFYState();
   const { set, get, reset } = useTransactionState();
   const { add, remove } = useTransactionIdState();
   const execute = useExecuteOperation();

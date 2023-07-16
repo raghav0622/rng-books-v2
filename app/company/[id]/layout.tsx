@@ -1,7 +1,7 @@
 "use client";
 
 import { CompanySidebar } from "@/components/company/CompanySidebar";
-import { usePopulateState } from "@/state";
+import { usePopulateAndDepopulateState } from "@/state";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import React, { useEffect } from "react";
@@ -19,13 +19,14 @@ export default function AuthLayout({
 }) {
   const id = usePathname().split("/")[2];
 
-  const render = usePopulateState(id);
+  const { render, populate, dePopulate } = usePopulateAndDepopulateState();
 
   useEffect(() => {
-    console.log("rendered layout");
-
+    (async function () {
+      await populate(id);
+    })();
     return () => {
-      console.log("unmounted layout");
+      dePopulate();
     };
   }, []);
 

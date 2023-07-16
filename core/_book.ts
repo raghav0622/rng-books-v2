@@ -11,6 +11,7 @@ import {
   atomFamily,
   useRecoilCallback,
   useRecoilValue,
+  useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
 import { useTransactionAPI } from "./_transaction";
@@ -23,6 +24,7 @@ export const bookIdAtom = atom<number[]>({
 export const useBookIdState = () => {
   const set = useSetRecoilState(bookIdAtom);
   const value = useRecoilValue(bookIdAtom);
+  const reset = useResetRecoilState(bookIdAtom);
 
   const populate = (data: number[]) => set(data);
 
@@ -43,7 +45,7 @@ export const useBookIdState = () => {
     });
   };
 
-  return { add, remove, value, populate };
+  return { add, remove, value, populate, reset };
 };
 
 export const bookAtomFamily = atomFamily<Book | undefined, number>({

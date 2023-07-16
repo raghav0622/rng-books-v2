@@ -51,7 +51,7 @@ const CreateBook = () => {
 };
 
 const Sync = () => {
-  const [synced] = useSyncedState();
+  const { synced } = useSyncedState();
   const sync = useSyncAPI();
 
   useHotkeys("shift+s", () => {
@@ -77,13 +77,13 @@ const Sync = () => {
 };
 
 export const CompanySidebar = () => {
-  const [fy] = useFYState();
-  const [c] = useCompanyState();
+  const fy = useFYState();
+  const { company } = useCompanyState();
   return (
     <>
       <ListItem>
         <ListItemText
-          primary={c.name}
+          primary={company.name}
           primaryTypographyProps={{
             variant: "h6",
           }}

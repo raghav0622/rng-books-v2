@@ -16,7 +16,7 @@ export const useCreateBookModal = (): {
   content: React.ReactNode;
 } => {
   const { create: createBook } = useBookAPI();
-  const [fy] = useFYState();
+  const fy = useFYState();
 
   const formProps = useCreateRNGForm(NewBookSchema, {
     name: "create-book-modal",

@@ -1,13 +1,12 @@
 "use client";
 
-import { doc, setDoc, updateDoc } from "firebase/firestore";
+import { setDoc, updateDoc } from "firebase/firestore";
 
 import { useFYResource } from "@/app-resources";
 import { Company, FY, FYLink, InitiateFY, createFYLinkData } from "@/schema";
-import { useFYValue, useSyncedState } from "@/state";
+import { useFYState, useSyncedState } from "@/state";
 import { cloneDeep } from "lodash";
-import { useFirestore, useFirestoreDocDataOnce } from "reactfire";
-import { useLinkFYToCompany, useUpdateLinkData } from "./_company-fy-link";
+import { useLinkFYToCompany, useUpdateLinkData } from "./core/_company-fy-link";
 
 export const useInitiateFY = () => {
   const { ref, getRef: getRefByID } = useFYResource();
@@ -63,15 +62,6 @@ export const useToggleLock = (fy: FY | FYLink) => {
   };
 };
 
-export const useFYDataOnce = (id: string): FY => {
-  const firestore = useFirestore();
-  const docref = doc(firestore, "fy/" + id);
-
-  const data = useFirestoreDocDataOnce(docref, { suspense: true }).data as FY;
-
-  return data;
-};
-
 export const useUpdateFYData = () => {
   const { getRef } = useFYResource();
   return async (payload: FY) => {
@@ -81,8 +71,8 @@ export const useUpdateFYData = () => {
 
 export const useSyncAPI = () => {
   const { getRef } = useFYResource();
-  const fy = useFYValue();
-  const [synced, setSynced] = useSyncedState();
+  const fy = useFYState();
+  const { synced, setSynced } = useSyncedState();
 
   return async () => {
     if (!synced) {

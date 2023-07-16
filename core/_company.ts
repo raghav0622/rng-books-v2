@@ -1,18 +1,7 @@
 "use client";
 
-import {
-  addDoc,
-  deleteDoc,
-  doc,
-  query,
-  updateDoc,
-  where,
-} from "firebase/firestore";
-import {
-  useFirestore,
-  useFirestoreCollectionData,
-  useFirestoreDocData,
-} from "reactfire";
+import { addDoc, deleteDoc, query, updateDoc, where } from "firebase/firestore";
+import { useFirestoreCollectionData } from "reactfire";
 
 import { useCompanyResource } from "@/app-resources";
 import { APIError } from "@/resource";
@@ -125,13 +114,4 @@ export const useDeleteCompany = () => {
 
     await deleteDoc(companyRef);
   };
-};
-
-export const useCompanyDataOnce = (id: string): Company => {
-  const firestore = useFirestore();
-  const docref = doc(firestore, "company/" + id);
-
-  const data = useFirestoreDocData(docref, { suspense: true }).data as Company;
-
-  return data;
 };

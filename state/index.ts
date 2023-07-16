@@ -3,8 +3,6 @@ import {
   bookIdAtom,
   useBookIdState,
   useBookState,
-  useCompanyDataOnce,
-  useFYDataOnce,
 } from "@/core";
 import {
   transactionAtomFamily,
@@ -13,35 +11,57 @@ import {
   useTransactionState,
 } from "@/core/_transaction";
 import { Book, Company, FY, Transaction } from "@/schema";
-import { useEffect } from "react";
-import { atom, selector, useRecoilState, useRecoilValue } from "recoil";
+import { doc, getDoc } from "firebase/firestore";
+import { useFirestore } from "reactfire";
+import {
+  atom,
+  selector,
+  useRecoilState,
+  useRecoilValue,
+  useResetRecoilState,
+} from "recoil";
 
 export const FYAtom = atom<FY>({
   key: "fy-state",
   default: undefined,
 });
 
-export const useFYState = () => useRecoilState(FYAtom);
+export const useInitialFYState = () => {
+  const [initialFy, setInitialFy] = useRecoilState(FYAtom);
+  const resetInitialFy = useResetRecoilState(FYAtom);
+
+  return { initialFy, setInitialFy, resetInitialFy };
+};
 
 export const CompanyAtom = atom<Company>({
   key: "company-state",
   default: undefined,
 });
 
-export const useCompanyState = () => useRecoilState(CompanyAtom);
+export const useCompanyState = () => {
+  const [company, setCompany] = useRecoilState(CompanyAtom);
+  const resetCompany = useResetRecoilState(CompanyAtom);
+
+  return { company, setCompany, resetCompany };
+};
 
 export const SyncedAtom = atom<boolean>({
   key: "sync-pending",
   default: false,
 });
 
-export const useSyncedState = () => useRecoilState(SyncedAtom);
+export const useSyncedState = () => {
+  const [synced, setSynced] = useRecoilState(SyncedAtom);
+  const resetSynced = useResetRecoilState(SyncedAtom);
+
+  return { synced, setSynced, resetSynced };
+};
 
 export const useExecuteOperation = () => {
-  const [state, setState] = useSyncedState();
+  const { synced, setSynced } = useSyncedState();
 
   return () => {
-    setState(false);
+    setSynced(false);
   };
 };
 
@@ -70,49 +90,66 @@ export const fySelector = selector<FY>({
   },
 });
 
-export const useFYValue = () => useRecoilValue(fySelector);
+export const useFYState = () => useRecoilValue(fySelector);
 
-export const usePopulateState = (id: string) => {
-  const fy = useFYDataOnce(id);
-  const company = useCompanyDataOnce(fy.companyId);
+export const usePopulateAndDepopulateState = () => {
+  const { initialFy, resetInitialFy, setInitialFy } = useInitialFYState();
+  const { company, setCompany, resetCompany } = useCompanyState();
+  const { synced, setSynced, resetSynced } = useSyncedState();
+  const { populate: populateBookState, reset: resetBook } = useBookState();
+  const { populate: populateTransactionsState, reset: resetTransaction } =
+    useTransactionState();
+  const { populate: populateBookID, reset: resetBookID } = useBookIdState();
+  const { populate: populateTransactionID, reset: resetTransID } =
+    useTransactionIdState();
+  const firestore = useFirestore();
+  const fy = useFYState();
 
-  const [fyState, setFY] = useFYState();
-  const [companyState, setCompany] = useCompanyState();
-  const [synced, setSynced] = useSyncedState();
-  const { populate: populateBookState } = useBookState();
-  const { populate: populateTransactionsState } = useTransactionState();
-  const { populate: populateBookID } = useBookIdState();
-  const { populate: populateTransactionID } = useTransactionIdState();
-  const fyValue = useFYValue();
+  const populate = async (id: string) => {
+    const docref = doc(firestore, "fy/" + id);
+    const fyDB = await getDoc(docref);
 
-  // useEffect(() => {
-  //   console.log(fyValue);
-  // }, [fyValue]);
+    if (fyDB.exists()) {
+      const fy = fyDB.data() as FY;
+      const companyref = doc(firestore, "company/" + fy.companyId);
+      const comapnyDB = (await getDoc(companyref)).data() as Company;
 
-  useEffect(() => {
-    setFY(fy);
+      setInitialFy(fy);
+      setCompany(comapnyDB);
 
-    populateBookID(fy.bookIds);
+      populateBookID(fy.bookIds);
 
-    fy.books.length > 0 && fy.books.forEach((book) => populateBookState(book));
+      fy.books.length > 0 &&
+        fy.books.forEach((book) => populateBookState(book));
 
-    populateTransactionID(fy.transactionIds);
+      populateTransactionID(fy.transactionIds);
 
-    fy.transactions.length > 0 &&
-      fy.transactions.forEach((transaction) =>
-        populateTransactionsState(transaction)
-      );
+      fy.transactions.length > 0 &&
+        fy.transactions.forEach((transaction) =>
+          populateTransactionsState(transaction)
+        );
 
-    setSynced(true);
-  }, [fy]);
+      setSynced(true);
+    }
+  };
 
-  useEffect(() => {
-    setCompany(company);
-  }, [company]);
+  const dePopulate = () => {
+    if (fy) {
+      if (fy.books.length > 0) {
+        fy.books.forEach((b) => resetBook(b.id));
+      }
+      if (fy.transactions.length > 0) {
+        fy.transactions.forEach((b) => resetTransaction(b.id));
+      }
+      resetBookID();
+      resetTransID();
+      resetInitialFy();
+      resetCompany();
+      resetSynced();
+    }
+  };
 
-  if (fyState !== undefined && companyState !== undefined) {
-    return true;
-  }
+  const render = initialFy !== undefined && company !== undefined;
 
-  return false;
+  return { populate, render, dePopulate };
 };

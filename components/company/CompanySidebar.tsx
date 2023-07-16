@@ -4,15 +4,7 @@ import { useSyncAPI } from "@/core";
 import SidebarButton from "@/layout/SidebarButton";
 import SidebarLink from "@/layout/SidebarLink";
 import { useCompanyState, useFYState, useSyncedState } from "@/state";
-import {
-  Divider,
-  ListItem,
-  ListItemText,
-  Stack,
-  Typography,
-  styled,
-} from "@mui/material";
-import { useHotkeys } from "react-hotkeys-hook";
+import { Divider, ListItem, ListItemText, styled } from "@mui/material";
 
 const Shortcut = styled("div")(({ theme }) => {
   return {
@@ -29,22 +21,9 @@ const Shortcut = styled("div")(({ theme }) => {
 const CreateBook = () => {
   const { open, content } = useCreateBookModal();
 
-  useHotkeys("shift+b", () => {
-    open();
-  });
-
   return (
     <>
-      <SidebarButton
-        disableTypography
-        onClick={open}
-        primary={
-          <Stack direction={"row"} alignItems="center">
-            <Typography>Create Book</Typography>
-            <div style={{ flex: 1 }} /> <Shortcut>shift + b</Shortcut>
-          </Stack>
-        }
-      />
+      <SidebarButton title="Create Book" shortcut="shift+b" onClick={open} />
       {content}
     </>
   );
@@ -54,23 +33,12 @@ const Sync = () => {
   const { synced } = useSyncedState();
   const sync = useSyncAPI();
 
-  useHotkeys("shift+s", () => {
-    (async function () {
-      await sync();
-    })();
-  });
-
   return synced ? null : (
     <>
       <SidebarButton
-        disableTypography
+        title="Sync Data"
+        shortcut="shift+s"
         onClick={async () => await sync()}
-        primary={
-          <Stack direction={"row"} alignItems="center">
-            <Typography>Sync Data</Typography>
-            <div style={{ flex: 1 }} /> <Shortcut>shift + s</Shortcut>
-          </Stack>
-        }
       />
     </>
   );
@@ -92,7 +60,11 @@ export const CompanySidebar = () => {
         />
       </ListItem>
       <Divider flexItem />
-      <SidebarLink href={"/company/" + fy.id} title={"Dashboard"} />
+      <SidebarLink
+        href={"/company/" + fy.id}
+        title={"Dashboard"}
+        shortcut="shift+1"
+      />
       <Sync />
 
       <Divider flexItem />

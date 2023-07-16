@@ -1,4 +1,4 @@
 "use client";
-export default function RootLoader() {
+export default function CompanyLoader() {
   return <>Loading...</>;
 }

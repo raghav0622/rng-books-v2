@@ -1,28 +1,32 @@
 "use client";
-import { ListItem, ListItemButton, ListItemText } from "@mui/material";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { Keys, useHotkeys } from "react-hotkeys-hook";
+import SidebarButton from "./SidebarButton";
 
 type SidebarLinkProps = {
   title: string;
-  description?: string;
   href: string;
+  shortcut?: Keys;
 };
 
-const SidebarLink: React.FC<SidebarLinkProps> = ({
-  title,
-  href,
-  description,
-}) => {
+const SidebarLink: React.FC<SidebarLinkProps> = ({ title, href, shortcut }) => {
   const pathname = usePathname();
+  const router = useRouter();
+
+  if (shortcut)
+    useHotkeys(shortcut, () => {
+      router.push(href);
+    });
+
   return (
-    <ListItem disablePadding>
-      <Link href={href} legacyBehavior>
-        <ListItemButton selected={pathname === href}>
-          <ListItemText primary={title} secondary={description} />
-        </ListItemButton>
-      </Link>
-    </ListItem>
+    <SidebarButton
+      LinkComponent={Link}
+      selected={pathname === href}
+      title={title}
+      shortcut={shortcut}
+      href={href}
+    />
   );
 };
 

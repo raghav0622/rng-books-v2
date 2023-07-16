@@ -5,6 +5,7 @@ import { usePopulateAndDepopulateState } from "@/state";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import React, { useEffect } from "react";
+import CompanyLoader from "../loading";
 const DasboardContent = dynamic(() => import("@/layout/DashboardContent"), {
   ssr: false,
 });
@@ -34,5 +35,7 @@ export default function AuthLayout({
     <DashboardLayout>
       <DasboardContent sidebar={<CompanySidebar />}>{children}</DasboardContent>
     </DashboardLayout>
-  ) : null;
+  ) : (
+    <CompanyLoader />
+  );
 }

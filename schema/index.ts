@@ -10,4 +10,5 @@ export * from "./_company";
 export * from "./_fy";
 
 export * from "./_book";
+export * from "./_transaction";
 export * from "./_user";

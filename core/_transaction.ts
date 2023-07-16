@@ -1,0 +1,103 @@
+import { Transaction } from "@/schema";
+import { cleanEmpty } from "@/schema-utils";
+import { useExecuteOperation, useFYValue } from "@/state";
+import {
+  atom,
+  atomFamily,
+  useRecoilCallback,
+  useRecoilValue,
+  useSetRecoilState,
+} from "recoil";
+
+export const transactionIdsAtom = atom<number[]>({
+  key: "transactions",
+  default: [],
+});
+
+export const useTransactionIdState = () => {
+  const set = useSetRecoilState(transactionIdsAtom);
+  const value = useRecoilValue(transactionIdsAtom);
+
+  const add = (id: number) => {
+    set((transactions) => {
+      return [...transactions, id];
+    });
+  };
+
+  const remove = (id: number) => {
+    set((payload) => {
+      const transactions = [...payload];
+      const index = transactions.indexOf(id, 0);
+
+      transactions.splice(index, 1);
+
+      return transactions;
+    });
+  };
+
+  const populate = (data: number[]) => set(data);
+
+  return { add, remove, value, populate };
+};
+
+export const transactionAtomFamily = atomFamily<
+  Transaction | undefined,
+  number
+>({
+  key: "transaction",
+  default: undefined,
+});
+
+export const useTransactionState = () => {
+  const set = useRecoilCallback(
+    ({ set }) =>
+      (id: number, data: Transaction) => {
+        set(transactionAtomFamily(id), data);
+      }
+  );
+
+  const get = useRecoilCallback(({ snapshot }) => (id: number) => {
+    return snapshot.getLoadable(transactionAtomFamily(id))
+      .contents as Transaction;
+  });
+
+  const reset = useRecoilCallback(({ reset }) => (id: number) => {
+    reset(transactionAtomFamily(id));
+  });
+
+  const populate = (data: Transaction) => {
+    set(data.id, data);
+  };
+
+  return { set, get, reset, populate };
+};
+
+export const useTransactionAPI = () => {
+  const fy = useFYValue();
+  const { set, get, reset } = useTransactionState();
+  const { add, remove } = useTransactionIdState();
+  const execute = useExecuteOperation();
+
+  const addTransactionRecord = (payload: Omit<Transaction, "id">) => {
+    const newId =
+      fy.transactions.length === 0
+        ? 1
+        : fy.transactions[fy.transactions.length - 1].id + 1;
+
+    const newTransaction = cleanEmpty({ id: newId, ...payload }) as Transaction;
+
+    set(newId, newTransaction);
+    add(newId);
+
+    execute();
+
+    return newTransaction;
+  };
+
+  const removeTransactionRecord = (payload: number) => {
+    reset(payload);
+    remove(payload);
+  };
+
+  return { addTransactionRecord, removeTransactionRecord };
+};

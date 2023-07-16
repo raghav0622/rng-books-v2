@@ -1,5 +1,11 @@
-import { Book, NewBook, useValidateNewBook } from "@/schema";
-import { useExecuteOperation, useFYValue } from "@/state";
+import {
+  Book,
+  BookTransaction,
+  NewBook,
+  Transaction,
+  useValidateNewBook,
+} from "@/schema";
+import { useExecuteOperation } from "@/state";
 import {
   atom,
   atomFamily,
@@ -7,97 +13,98 @@ import {
   useRecoilValue,
   useSetRecoilState,
 } from "recoil";
+import { useTransactionAPI } from "./_transaction";
 
-export const bookIdAtom = atom<string[]>({
+export const bookIdAtom = atom<number[]>({
   key: "books",
   default: [],
 });
 
-export const useBookIdAPI = () => {
-  const setBookID = useSetRecoilState(bookIdAtom);
+export const useBookIdState = () => {
+  const set = useSetRecoilState(bookIdAtom);
   const value = useRecoilValue(bookIdAtom);
-  const addBook = (id: string) => {
-    setBookID((books) => {
+
+  const populate = (data: number[]) => set(data);
+
+  const add = (id: number) => {
+    set((books) => {
       return [...books, id];
     });
   };
 
-  return { addBook, value };
+  const remove = (id: number) => {
+    set((payload) => {
+      const books = [...payload];
+      const index = books.indexOf(id, 0);
+
+      books.splice(index, 1);
+
+      return books;
+    });
+  };
+
+  return { add, remove, value, populate };
 };
 
-export const bookAtomFamily = atomFamily<Book, string>({
+export const bookAtomFamily = atomFamily<Book | undefined, number>({
   key: "book",
   default: undefined,
 });
 
-export const useSetBookState = () =>
-  useRecoilCallback(({ set }) => (data: Book) => {
-    set(bookAtomFamily(data.id), data);
+export const useBookState = () => {
+  const set = useRecoilCallback(({ set }) => (id: number, data: Book) => {
+    set(bookAtomFamily(id), data);
   });
 
-export const useBookValue = () =>
-  useRecoilCallback(({ snapshot }) => (id: string) => {
+  const get = useRecoilCallback(({ snapshot }) => (id: number) => {
     return snapshot.getLoadable(bookAtomFamily(id)).contents as Book;
   });
+  const reset = useRecoilCallback(({ reset }) => (id: number) => {
+    reset(bookAtomFamily(id));
+  });
+  const populate = (book: Book) => set(book.id, book);
+
+  return { set, get, reset, populate };
+};
 
 export const useBookAPI = () => {
-  const set = useSetBookState();
-  const get = useBookValue();
-  const fy = useFYValue();
-  const { addBook } = useBookIdAPI();
-  // const link = useLinkGroup();
-  // const addTransRecord = useAddTransactionRecord();
-  // const linkCapital = useLinkCapital();
-
+  const { set, get, reset } = useBookState();
+  const { add: addBookId, remove: removeBookId } = useBookIdState();
+  const { addFirstEntry } = useBookEntriesAPI();
   const validateNewBook = useValidateNewBook();
+  const { removeTransactionRecord } = useTransactionAPI();
+
+  // const link = useLinkGroup();
+  // const linkCapital = useLinkCapital();
 
   const execute = useExecuteOperation();
 
-  const isExisting = (book: Book) =>
-    Boolean(fy.bookIds.filter((id) => id === book.id).length > 0);
-
-  const populateBookState = (book: Book) => {
-    if (!isExisting(book)) {
-      addBook(book.id);
-      set(book);
-    }
-  };
-
   const create = async (payload: NewBook) => {
     const book = await validateNewBook(payload);
-    addBook(book.id);
-    set(book);
-
-    execute();
+    addBookId(book.id);
+    set(book.id, book);
 
     // step 4 - first entry if any
-    // if (payload.openBalance && payload.openParticular) {
-    // const newTransaction = await addTransRecord({
-    //   amount:
-    //     payload.openBalance > 0 ? payload.openBalance : -payload.openBalance,
-    //   date: payload.openDate,
-    //   type: payload.openBalance > 0 ? "CR" : "DR",
-    //   primaryParticular: payload.openParticular,
-    //   remark: "",
-    //   secondaryBook: "",
-    //   secondaryParticular: "",
-    //   companyFYId: createdBook.companyFYId,
-    //   companyId: createdBook.companyId,
-    //   primaryBook: createdBook.id,
-    //   userId: createdBook.userId,
-    // });
+    if (payload.openBalance && payload.openParticular) {
+      addFirstEntry(book.id, {
+        amount:
+          payload.openBalance > 0 ? payload.openBalance : -payload.openBalance,
+        date: payload.openDate,
+        type: payload.openBalance > 0 ? "CR" : "DR",
+        particular: payload.openParticular,
+        primaryBookType: book.type,
+        companyFYId: book.companyFYId,
+        companyId: book.companyId,
+        primaryBook: book.id,
+        userId: book.userId,
+      });
+    }
     // const firstEntry = {
     //   ...newTransaction,
     //   nextBalance: payload.openBalance,
     //   prevBalance: 0,
     //   order: 1,
     // } as BookEntry;
-    // updateDoc(bookRef, {
-    //   transactions: arrayUnion(firstEntry),
-    //   transactionCount: 1,
-    //   balance: payload.openBalance,
-    // });
-    // }
 
     // if (createdBook.group && createdBook.group !== "") {
     // await link(createdBook.group, {
@@ -118,7 +125,71 @@ export const useBookAPI = () => {
     //     nickName: createdBook.nickName || "",
     //   });
     // }
+
+    execute();
   };
 
-  return { create, populateBookState };
+  const remove = async (payload: number) => {
+    const data = get(payload);
+    if (data.transactionCount !== 0) {
+      data.transactions.forEach((t) => {
+        removeTransactionRecord(t.id);
+      });
+    }
+
+    removeBookId(payload);
+    reset(payload);
+    execute();
+  };
+
+  return { create, remove };
+};
+
+type FirstTransactionPayload = Omit<
+  Transaction,
+  | "id"
+  | "secondaryBook"
+  | "secondaryBookType"
+  | "secondaryTransactioNRef"
+  | "primaryTransactionRef"
+>;
+export const useBookEntriesAPI = () => {
+  const { get, set } = useBookState();
+  const { addTransactionRecord } = useTransactionAPI();
+
+  const addFirstEntry = (bookId: number, payload: FirstTransactionPayload) => {
+    const book = get(bookId);
+
+    if (book.transactionCount === 0) {
+      const newTransaction = addTransactionRecord({
+        ...payload,
+        secondaryBook: undefined,
+        secondaryBookType: undefined,
+        secondaryTransactioNRef: undefined,
+        primaryTransactionRef: undefined,
+      });
+
+      const newEntry = {
+        ...newTransaction,
+        nextBalance:
+          newTransaction.type === "CR"
+            ? newTransaction.amount
+            : -newTransaction.amount,
+        prevBalance: 0,
+        order: 1,
+      } as BookTransaction;
+
+      set(bookId, {
+        ...book,
+        transactionCount: 1,
+        balance:
+          newTransaction.type === "CR"
+            ? newTransaction.amount
+            : -newTransaction.amount,
+        transactions: [newEntry],
+      });
+    }
+  };
+
+  return { addFirstEntry };
 };

@@ -13,6 +13,15 @@ import {
 import { useFYValue } from "@/state";
 import z from "zod";
 import { BaseBookAndGroupSchema } from "./_baseBook&Group";
+import { TransactionSchema } from "./_transaction";
+
+export const BookTransactionSchema = TransactionSchema.extend({
+  order: number,
+  prevBalance: number,
+  nextBalance: number,
+});
+
+export type BookTransaction = z.infer<typeof BookTransactionSchema>;
 
 export const BookTypeSchema = z.enum(["Account", "Ledger"]);
 
@@ -24,11 +33,12 @@ export const BookSchema = BaseBookAndGroupSchema.extend({
   type: BookTypeSchema,
   open: boolean,
   openDate: date,
-  closeDate: date.optional().or(z.literal("")),
+  closeDate: date.optional(),
 
   volatile: boolean,
   locked: boolean,
   transactionCount: number,
+  transactions: z.array(BookTransactionSchema),
   recordType: z.literal("book"),
 });
 
@@ -81,11 +91,11 @@ export const useValidateNewBook = () => {
     }
 
     const newBook = cleanEmpty({
-      id: (books.length + 1).toString(),
+      id: (Number(books[books.length - 1]?.id) || 0) + 1,
 
       openDate: payload.openDate,
       name: payload.name,
-      nickName: payload.nickName || "",
+      nickName: payload.nickName,
       type: payload.type,
 
       companyFYId: fy.id,
@@ -96,14 +106,14 @@ export const useValidateNewBook = () => {
       transactionCount: 0,
       transactions: [],
 
-      group: payload.group || "",
+      group: payload.group,
       recordType: "book",
       locked: false,
 
       capital: payload.capital || false,
       open: true,
       volatile: payload.volatile,
-      closeDate: "",
+      closeDate: undefined,
     }) as Book;
 
     return newBook;

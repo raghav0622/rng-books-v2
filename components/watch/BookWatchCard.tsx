@@ -1,12 +1,22 @@
 "use client";
 
+import { useBookAPI, useBookState } from "@/core";
 import { currency } from "@/schema-utils";
 import { WatchBookOrGroup } from "@/schema/_baseBook&Group";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Card, CardHeader, IconButton, Menu, MenuItem } from "@mui/material";
+import {
+  Button,
+  Card,
+  CardActions,
+  CardHeader,
+  IconButton,
+  Menu,
+  MenuItem,
+} from "@mui/material";
+import Link from "next/link";
 import * as React from "react";
 
-const UpdateBookItem: React.FC<{ id: string }> = ({ id }) => {
+const UpdateBookItem: React.FC<{ id: number }> = ({ id }) => {
   // const book = useBookDataStrict()(id);
   // const { open, content } = useUpdateBookModal({ book });
   return (
@@ -21,7 +31,7 @@ const UpdateBookItem: React.FC<{ id: string }> = ({ id }) => {
   );
 };
 
-const UpdateGroupItem: React.FC<{ id: string }> = ({ id }) => {
+const UpdateGroupItem: React.FC<{ id: number }> = ({ id }) => {
   // const group = useGroupDataStrict()(id);
   // const { open, content } = useUpdateGroupModal({ group });
   return (
@@ -48,6 +58,9 @@ const MoreMenu: React.FC<{ watch: WatchBookOrGroup }> = ({ watch }) => {
   const handleClose = () => {
     setAnchorEl(null);
   };
+  const { remove } = useBookAPI();
+
+  if (watch.recordType === "group") return null;
 
   return (
     <>
@@ -72,40 +85,28 @@ const MoreMenu: React.FC<{ watch: WatchBookOrGroup }> = ({ watch }) => {
           horizontal: "right",
         }}
       >
-        {watch.recordType === "book" ? (
-          <>
-            <UpdateBookItem id={watch.id} />
-            {/* <Link href={fyPath + "/book/" + watch.id} legacyBehavior> */}
-            <MenuItem
-              onClick={async () => {
-                handleClose();
-              }}
-            >
-              View
-            </MenuItem>
-            {/* </Link> */}
-          </>
-        ) : (
-          <UpdateGroupItem id={watch.id} />
-        )}
-        {/* {data.capital ? (
-          <MenuItem
-            onClick={async () => {
-              await delinkCapital(watch, true);
-              handleClose();
-            }}
-          >
-            Delink From Capital
-          </MenuItem>
-        ) : null} */}
+        <UpdateBookItem id={watch.id} />
+        {/* <Link href={fyPath + "/book/" + watch.id} legacyBehavior> */}
+        {/* </Link> */}
+        <MenuItem
+          onClick={async () => {
+            remove(watch.id);
+            handleClose();
+          }}
+        >
+          Delete Book
+        </MenuItem>
       </Menu>
     </>
   );
 };
 
-export const BookOrGroupWatchCard: React.FC<{
+export const BookWatchCard: React.FC<{
   watch: WatchBookOrGroup;
 }> = ({ watch }) => {
+  const { get } = useBookState();
+  if (watch.recordType === "group") return null;
+  const book = get(watch.id);
   return (
     <Card
       sx={{
@@ -120,8 +121,15 @@ export const BookOrGroupWatchCard: React.FC<{
           variant: "h6",
         }}
         subheader={currency(watch.balance, true)}
-        // action={<MoreMenu watch={watch} />}
+        action={<MoreMenu watch={watch} />}
       />
+      <CardActions>
+        <Link href={"/company/" + book.companyFYId + "/book/" + watch.id}>
+          <Button size="small" variant="contained">
+            View
+          </Button>
+        </Link>
+      </CardActions>
     </Card>
   );
 };

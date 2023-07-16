@@ -1,12 +1,15 @@
 "use client";
 import ThemeRegistry from "@/Theme/ThemeRegistry";
-import FirebaseWrapper from "@/components/FireWrapper";
 import { LayoutProvider } from "@/layout/LayoutContext";
+import dynamic from "next/dynamic";
 import React from "react";
+const FirebaseWrapper = dynamic(() => import("@/components/FireWrapper"), {
+  ssr: false,
+});
 
 export const metadata = {
-  title: "RNG Fire-MUI",
-  description: "RNG Fire-MUI",
+  title: "RNG Books",
+  description: "Accounting Books Keeping Software",
 };
 
 export default function RootLayout({

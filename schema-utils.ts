@@ -72,11 +72,12 @@ export async function APIErrorNotification(fn: () => Promise<void>) {
   }
 }
 
-export function cleanEmpty<T extends Record<any, any>>(o: T) {
+export function cleanEmpty<T extends Record<string, any>>(o: T) {
   const obj = { ...o };
   Object.keys(obj).forEach((key) => {
     if (obj[key] === undefined) {
-      delete obj[key];
+      //@ts-expect-error
+      obj[key] = null;
     }
   });
 
@@ -85,11 +86,9 @@ export function cleanEmpty<T extends Record<any, any>>(o: T) {
 
 export const string = z.string().min(1);
 
-export const optionalString = z
-  .string()
-  .min(1)
-  .optional()
-  .or(z.literal("").transform((t) => undefined));
+export const optionalString = string
+  .nullable()
+  .or(z.literal(undefined).transform((t) => undefined));
 
 export const date = z.date();
 export const boolean = z.boolean();
@@ -180,11 +179,15 @@ export const currency = (num: number, withPostfix?: boolean) => {
 };
 
 export const fireDateString = (date: Date) => {
+  //@ts-expect-error
+  const is = typeof date.toDate === "function";
   //@ts-expect-error timestamp to date
-  return dayjs(date.toDate()).format("MM/DD/YYYY");
+  return dayjs(is ? date.toDate() : date).format("MM/DD/YYYY");
 };
 
 export const fireDate = (date: Date): Date => {
   //@ts-expect-error
-  return date.toDate();
+  const is = typeof date.toDate === "function";
+  //@ts-expect-error timestamp to date
+  return is ? date.toDate() : date;
 };

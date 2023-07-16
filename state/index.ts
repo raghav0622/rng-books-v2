@@ -1,11 +1,18 @@
 import {
   bookAtomFamily,
   bookIdAtom,
-  useBookAPI,
+  useBookIdState,
+  useBookState,
   useCompanyDataOnce,
   useFYDataOnce,
 } from "@/core";
-import { Company, FY } from "@/schema";
+import {
+  transactionAtomFamily,
+  transactionIdsAtom,
+  useTransactionIdState,
+  useTransactionState,
+} from "@/core/_transaction";
+import { Book, Company, FY, Transaction } from "@/schema";
 import { useEffect } from "react";
 import { atom, selector, useRecoilState, useRecoilValue } from "recoil";
 
@@ -38,21 +45,27 @@ export const useExecuteOperation = () => {
   };
 };
 
-export const fySelector = selector<
-  FY & {
-    bookIds: string[];
-  }
->({
+export const fySelector = selector<FY>({
   key: "fy-selector",
   get({ get }) {
     const base = get(FYAtom);
+
     const bookIds = get(bookIdAtom);
-    const books = bookIds.map((id) => get(bookAtomFamily(id)));
+    const books = bookIds
+      .map((id) => get(bookAtomFamily(id)))
+      .filter((el) => el !== undefined) as Book[];
+
+    const transactionIds = get(transactionIdsAtom);
+    const transactions = transactionIds
+      .map((id) => get(transactionAtomFamily(id)))
+      .filter((el) => el !== undefined) as Transaction[];
 
     return {
       ...base,
       bookIds,
       books,
+      transactionIds,
+      transactions,
     };
   },
 });
@@ -65,13 +78,31 @@ export const usePopulateState = (id: string) => {
 
   const [fyState, setFY] = useFYState();
   const [companyState, setCompany] = useCompanyState();
-  const [, setSynced] = useSyncedState();
-  const { populateBookState } = useBookAPI();
+  const [synced, setSynced] = useSyncedState();
+  const { populate: populateBookState } = useBookState();
+  const { populate: populateTransactionsState } = useTransactionState();
+  const { populate: populateBookID } = useBookIdState();
+  const { populate: populateTransactionID } = useTransactionIdState();
+  const fyValue = useFYValue();
+
+  // useEffect(() => {
+  //   console.log(fyValue);
+  // }, [fyValue]);
+
   useEffect(() => {
     setFY(fy);
-    fy.books.forEach((book) => {
-      populateBookState(book);
-    });
+
+    populateBookID(fy.bookIds);
+
+    fy.books.length > 0 && fy.books.forEach((book) => populateBookState(book));
+
+    populateTransactionID(fy.transactionIds);
+
+    fy.transactions.length > 0 &&
+      fy.transactions.forEach((transaction) =>
+        populateTransactionsState(transaction)
+      );
+
     setSynced(true);
   }, [fy]);
 

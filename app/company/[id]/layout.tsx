@@ -1,11 +1,16 @@
 "use client";
 
 import { CompanySidebar } from "@/components/company/CompanySidebar";
-import DasboardContent from "@/layout/DashboardContent";
-import DashboardLayout from "@/layout/DashboardLayout";
 import { usePopulateState } from "@/state";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import React from "react";
+import React, { useEffect } from "react";
+const DasboardContent = dynamic(() => import("@/layout/DashboardContent"), {
+  ssr: false,
+});
+const DashboardLayout = dynamic(() => import("@/layout/DashboardLayout"), {
+  ssr: false,
+});
 
 export default function AuthLayout({
   children,
@@ -15,6 +20,14 @@ export default function AuthLayout({
   const id = usePathname().split("/")[2];
 
   const render = usePopulateState(id);
+
+  useEffect(() => {
+    console.log("rendered layout");
+
+    return () => {
+      console.log("unmounted layout");
+    };
+  }, []);
 
   return render ? (
     <DashboardLayout>

@@ -36,6 +36,9 @@ export const useInitiateFY = () => {
       fyEnd: new Date(startYear + 1, 2, 31),
       books: [],
       groups: [],
+      bookIds: [],
+      transactionIds: [],
+      transactions: [],
     } as FY;
 
     await setDoc(ref, finalPayload);

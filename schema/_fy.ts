@@ -3,6 +3,7 @@ import z from "zod";
 import { boolean, date, number, string } from "@/schema-utils";
 import { BookSchema } from "./_book";
 import { GroupSchema } from "./_group";
+import { TransactionSchema } from "./_transaction";
 
 export const FYSchema = z.object({
   id: string,
@@ -16,7 +17,12 @@ export const FYSchema = z.object({
   fyStart: date,
   fyEnd: date,
 
+  bookIds: z.array(number),
   books: z.array(BookSchema),
+
+  transactionIds: z.array(number),
+  transactions: z.array(TransactionSchema),
+
   groups: z.array(GroupSchema),
 });
 

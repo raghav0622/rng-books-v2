@@ -6,28 +6,28 @@ import { Book } from "./_book";
 import { Group } from "./_group";
 
 export const BaseBookAndGroupSchema = z.object({
-  id: string,
+  id: number,
   companyId: string,
   companyFYId: string,
   userId: string,
 
   name: string,
-  nickName: optionalString.or(z.literal("")),
+  nickName: optionalString,
 
   balance: number,
 
   capital: boolean,
-  group: optionalString.or(z.literal("")),
+  group: optionalString,
   recordType: z.enum(["book", "group"]),
 });
 
 export const WatchBookOrGroupSchema = z.object({
-  id: string,
+  id: number,
   name: string,
-  nickName: optionalString.or(z.literal("")),
+  nickName: optionalString,
   balance: number,
   capital: boolean,
-  group: optionalString.or(z.literal("")),
+  group: optionalString,
   recordType: z.enum(["book", "group"]),
 });
 

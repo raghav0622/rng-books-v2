@@ -1,6 +1,14 @@
-import { BookTransaction, Transaction } from "@/schema";
-import { cleanEmpty } from "@/schema-utils";
+import { APIError } from "@/resource";
+import {
+  AddTransaction,
+  BookTransaction,
+  OpeningTransactionPayload,
+  Transaction,
+  TransactionWithoutId,
+} from "@/schema";
+import { cleanEmpty, fireDate } from "@/schema-utils";
 import { useExecuteOperation, useFYState } from "@/state";
+import dayjs from "dayjs";
 import {
   atom,
   atomFamily,
@@ -80,6 +88,7 @@ export const useTransactionRecordAPI = () => {
   const { set, get, reset } = useTransactionState();
   const { add, remove } = useTransactionIdState();
   const execute = useExecuteOperation();
+  const { getBook, updateTransactionData } = useBookState();
 
   const addTransactionRecord = (payload: Omit<Transaction, "id">) => {
     const newId =
@@ -102,34 +111,146 @@ export const useTransactionRecordAPI = () => {
     remove(payload);
   };
 
-  return { addTransactionRecord, removeTransactionRecord };
+  const genTransactionDataForSecondaryBook = (
+    entry: Transaction
+  ): Transaction => {
+    if (entry.secondaryBook === undefined) {
+      throw new Error("Secondary book should be defined");
+    }
+
+    const primaryBook = getBook(entry.primaryBook);
+    const secondaryBook = getBook(entry.secondaryBook);
+
+    const primaryType = primaryBook.type;
+    const secondaryType = secondaryBook && secondaryBook.type;
+
+    if (primaryType === "Account" && secondaryType === "Ledger") {
+      return entry;
+    } else if (
+      (primaryType === "Account" && secondaryType === "Account") ||
+      (primaryType === "Ledger" && secondaryType === "Ledger")
+    ) {
+      return {
+        ...entry,
+        primaryBook: secondaryBook.id,
+        secondaryBook: primaryBook.id,
+        type: entry.type === "CR" ? "DR" : "CR",
+      } as Transaction;
+    }
+    return entry;
+  };
+
+  const updateAndRecalculateBookTransactions = (
+    book: number,
+    transactions: BookTransaction[]
+  ) => {
+    const newTransactions = [] as BookTransaction[];
+
+    transactions.forEach((val, i) => {
+      const prevBalance = i === 0 ? 0 : newTransactions[i - 1].nextBalance;
+      const nextBalance =
+        val.type === "CR" ? prevBalance + val.amount : prevBalance - val.amount;
+
+      newTransactions.push({
+        ...val,
+        order: i + 1,
+        prevBalance,
+        nextBalance,
+      } as BookTransaction);
+    });
+
+    updateTransactionData(book, {
+      balance: newTransactions.length
+        ? newTransactions[newTransactions.length - 1].nextBalance
+        : 0,
+      transactionCount: newTransactions.length,
+      transactions: newTransactions,
+    });
+  };
+
+  const addEntryInBook = (id: number, transaction: Transaction) => {
+    const book = getBook(id);
+    const { transactionCount, balance, transactions } = book;
+
+    const lastTransaction = transactions[transactions.length - 1];
+    const lastTransDate =
+      lastTransaction !== undefined
+        ? fireDate(lastTransaction.date)
+        : undefined;
+    const currentTransDate = transaction.date;
+
+    if (
+      (lastTransDate && dayjs(lastTransDate).isBefore(currentTransDate)) ||
+      transactionCount === 0 ||
+      dayjs(lastTransDate).isSame(currentTransDate)
+    ) {
+      const nextBalance =
+        transaction.type === "CR"
+          ? balance + transaction.amount
+          : balance - transaction.amount;
+
+      const newTransaction = cleanEmpty({
+        ...transaction,
+        nextBalance,
+        order: transactionCount + 1,
+        prevBalance: balance,
+      }) as BookTransaction;
+
+      updateAndRecalculateBookTransactions(book.id, [
+        ...transactions,
+        newTransaction,
+      ]);
+    } else if (dayjs(lastTransDate).isAfter(currentTransDate)) {
+      const prevTransactionCount = transactions.filter(
+        (t) =>
+          dayjs(fireDate(t.date)).isBefore(currentTransDate) ||
+          dayjs(fireDate(t.date)).isSame(currentTransDate)
+      ).length;
+
+      const newTransaction = cleanEmpty({
+        ...transaction,
+        nextBalance: 0,
+        order: prevTransactionCount + 1,
+        prevBalance: 0,
+      }) as BookTransaction;
+
+      const newTransactions = [...transactions];
+
+      newTransactions.splice(prevTransactionCount, 0, newTransaction);
+
+      updateAndRecalculateBookTransactions(book.id, newTransactions);
+    }
+  };
+
+  return {
+    addTransactionRecord,
+    removeTransactionRecord,
+    addEntryInBook,
+    updateAndRecalculateBookTransactions,
+    genTransactionDataForSecondaryBook,
+  };
 };
-
-type FirstTransactionPayload = Omit<
-  Transaction,
-  | "id"
-  | "secondaryBook"
-  | "secondaryBookType"
-  | "secondaryTransactioNRef"
-  | "primaryTransactionRef"
->;
-
 export const useTransactionAPI = () => {
-  const { get, set } = useBookState();
-  const { addTransactionRecord } = useTransactionRecordAPI();
+  const { getBook, updateTransactionData } = useBookState();
+  const {
+    addTransactionRecord,
+    addEntryInBook,
+    genTransactionDataForSecondaryBook,
+  } = useTransactionRecordAPI();
+  const execute = useExecuteOperation();
 
   const addOpeningTransaction = (
     bookId: number,
-    payload: FirstTransactionPayload
+    payload: OpeningTransactionPayload
   ) => {
-    const book = get(bookId);
+    const book = getBook(bookId);
 
     if (book.transactionCount === 0) {
       const newTransaction = addTransactionRecord({
         ...payload,
         secondaryBook: undefined,
         secondaryBookType: undefined,
-        secondaryTransactioNRef: undefined,
+        secondaryTransactionRef: undefined,
         primaryTransactionRef: undefined,
       });
 
@@ -143,8 +264,7 @@ export const useTransactionAPI = () => {
         order: 1,
       } as BookTransaction;
 
-      set(bookId, {
-        ...book,
+      updateTransactionData(bookId, {
         transactionCount: 1,
         balance:
           newTransaction.type === "CR"
@@ -155,5 +275,69 @@ export const useTransactionAPI = () => {
     }
   };
 
-  return { addFirstEntry: addOpeningTransaction };
+  const transact = (entry: AddTransaction) => {
+    const primaryBook = getBook(entry.primaryBook);
+
+    if (!entry.secondaryBook) {
+      throw new APIError("Please Link a book to transact", "secondaryBook");
+    }
+
+    const secondaryBook = getBook(entry.secondaryBook);
+
+    const primaryType = primaryBook.type;
+    const secondaryType = secondaryBook.type;
+
+    const payload = cleanEmpty({
+      companyFYId: primaryBook.companyFYId,
+      amount: entry.amount,
+      companyId: primaryBook.companyId,
+      date: entry.date,
+      primaryBook: primaryBook.id,
+      primaryBookType: primaryType,
+      type: entry.type,
+      userId: primaryBook.userId,
+      particular: entry.particular,
+      primaryTransactionRef: entry.primaryTransactionRef,
+      secondaryBook: secondaryBook.id,
+      secondaryBookType: secondaryType,
+      secondaryTransactionRef: entry.secondaryTransactionRef,
+    }) as TransactionWithoutId;
+
+    if (primaryType === "Account" && secondaryType === "Ledger") {
+      const transaction = addTransactionRecord(payload);
+      addEntryInBook(primaryBook.id, transaction);
+      addEntryInBook(
+        secondaryBook.id,
+        genTransactionDataForSecondaryBook(transaction)
+      );
+    } else if (primaryType === "Ledger" && secondaryType === "Account") {
+      const transaction = addTransactionRecord(
+        cleanEmpty({
+          ...payload,
+          primaryBook: secondaryBook.id,
+          secondaryBook: primaryBook.id,
+        })
+      );
+      addEntryInBook(primaryBook.id, transaction);
+      addEntryInBook(
+        secondaryBook.id,
+        genTransactionDataForSecondaryBook(transaction)
+      );
+    } else if (
+      (primaryType === "Ledger" && secondaryType === "Ledger") ||
+      (primaryType === "Account" && secondaryType === "Account")
+    ) {
+      const transaction = addTransactionRecord(payload);
+
+      addEntryInBook(primaryBook.id, transaction);
+      addEntryInBook(
+        secondaryBook.id,
+        genTransactionDataForSecondaryBook(transaction)
+      );
+    }
+
+    execute();
+  };
+
+  return { addOpeningTransaction, transact };
 };

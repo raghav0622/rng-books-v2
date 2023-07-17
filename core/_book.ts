@@ -17,18 +17,18 @@ export const bookIdAtom = atom<number[]>({
 
 export const useBookIdState = () => {
   const set = useSetRecoilState(bookIdAtom);
-  const value = useRecoilValue(bookIdAtom);
-  const reset = useResetRecoilState(bookIdAtom);
+  const bookIDValue = useRecoilValue(bookIdAtom);
+  const resetBookId = useResetRecoilState(bookIdAtom);
 
-  const populate = (data: number[]) => set(data);
+  const populateBookId = (data: number[]) => set(data);
 
-  const add = (id: number) => {
+  const addBookID = (id: number) => {
     set((books) => {
       return [...books, id];
     });
   };
 
-  const remove = (id: number) => {
+  const removeBookID = (id: number) => {
     set((payload) => {
       const books = [...payload];
       const index = books.indexOf(id, 0);
@@ -39,7 +39,13 @@ export const useBookIdState = () => {
     });
   };
 
-  return { add, remove, value, populate, reset };
+  return {
+    addBookID,
+    removeBookID,
+    bookIDValue,
+    populateBookId,
+    resetBookId,
+  };
 };
 
 export const bookAtomFamily = atomFamily<Book | undefined, number>({
@@ -48,25 +54,36 @@ export const bookAtomFamily = atomFamily<Book | undefined, number>({
 });
 
 export const useBookState = () => {
-  const set = useRecoilCallback(({ set }) => (id: number, data: Book) => {
+  const setBook = useRecoilCallback(({ set }) => (id: number, data: Book) => {
     set(bookAtomFamily(id), data);
   });
 
-  const get = useRecoilCallback(({ snapshot }) => (id: number) => {
+  const getBook = useRecoilCallback(({ snapshot }) => (id: number) => {
     return snapshot.getLoadable(bookAtomFamily(id)).contents as Book;
   });
-  const reset = useRecoilCallback(({ reset }) => (id: number) => {
+  const resetBook = useRecoilCallback(({ reset }) => (id: number) => {
     reset(bookAtomFamily(id));
   });
-  const populate = (book: Book) => set(book.id, book);
+  const populateBook = (book: Book) => setBook(book.id, book);
 
-  return { set, get, reset, populate };
+  const updateTransactionData = (
+    id: number,
+    payload: Pick<Book, "transactionCount" | "balance" | "transactions">
+  ) => {
+    const book = getBook(id);
+    setBook(id, {
+      ...book,
+      ...payload,
+    });
+  };
+
+  return { setBook, getBook, resetBook, populateBook, updateTransactionData };
 };
 
 export const useBookAPI = () => {
-  const { set, get, reset } = useBookState();
-  const { add: addBookId, remove: removeBookId } = useBookIdState();
-  const { addFirstEntry } = useTransactionAPI();
+  const { setBook, getBook, resetBook } = useBookState();
+  const { addBookID: addBookId, removeBookID: removeBookId } = useBookIdState();
+  const { addOpeningTransaction } = useTransactionAPI();
   const validateNewBook = useValidateNewBook();
   const { removeTransactionRecord } = useTransactionRecordAPI();
 
@@ -78,11 +95,11 @@ export const useBookAPI = () => {
   const create = async (payload: NewBook) => {
     const book = await validateNewBook(payload);
     addBookId(book.id);
-    set(book.id, book);
+    setBook(book.id, book);
 
     // step 4 - first entry if any
     if (payload.openBalance && payload.openParticular) {
-      addFirstEntry(book.id, {
+      addOpeningTransaction(book.id, {
         amount:
           payload.openBalance > 0 ? payload.openBalance : -payload.openBalance,
         date: payload.openDate,
@@ -126,7 +143,7 @@ export const useBookAPI = () => {
   };
 
   const remove = async (payload: number) => {
-    const data = get(payload);
+    const data = getBook(payload);
     if (data.transactionCount !== 0) {
       data.transactions.forEach((t) => {
         removeTransactionRecord(t.id);
@@ -134,7 +151,7 @@ export const useBookAPI = () => {
     }
 
     removeBookId(payload);
-    reset(payload);
+    resetBook(payload);
     execute();
   };
 

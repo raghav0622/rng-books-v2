@@ -109,7 +109,7 @@ const TransactionDetail: React.FC<{
   viewer: Book;
   transaction: BookTransaction;
 }> = ({ viewer, transaction }) => {
-  const { get: getBookData } = useBookState();
+  const { getBook: getBookData } = useBookState();
 
   if (!transaction.secondaryBook) return null;
 

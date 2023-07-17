@@ -104,7 +104,7 @@ const MoreMenu: React.FC<{ watch: WatchBookOrGroup }> = ({ watch }) => {
 export const BookWatchCard: React.FC<{
   watch: WatchBookOrGroup;
 }> = ({ watch }) => {
-  const { get } = useBookState();
+  const { getBook: get } = useBookState();
   if (watch.recordType === "group") return null;
   const book = get(watch.id);
   return (

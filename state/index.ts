@@ -96,10 +96,12 @@ export const usePopulateAndDepopulateState = () => {
   const { initialFy, resetInitialFy, setInitialFy } = useInitialFYState();
   const { company, setCompany, resetCompany } = useCompanyState();
   const { synced, setSynced, resetSynced } = useSyncedState();
-  const { populate: populateBookState, reset: resetBook } = useBookState();
+  const { populateBook: populateBookState, resetBook: resetBook } =
+    useBookState();
   const { populate: populateTransactionsState, reset: resetTransaction } =
     useTransactionState();
-  const { populate: populateBookID, reset: resetBookID } = useBookIdState();
+  const { populateBookId: populateBookID, resetBookId: resetBookID } =
+    useBookIdState();
   const { populate: populateTransactionID, reset: resetTransID } =
     useTransactionIdState();
   const firestore = useFirestore();

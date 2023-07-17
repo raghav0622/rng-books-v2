@@ -32,7 +32,27 @@ export const TransactionSchema = z.object({
 
   secondaryBook: optionalNumber,
   secondaryBookType: z.enum(["Account", "Ledger"]).optional(),
-  secondaryTransactioNRef: optionalString,
+  secondaryTransactionRef: optionalString,
 });
 
 export type Transaction = z.infer<typeof TransactionSchema>;
+export type TransactionWithoutId = Omit<Transaction, "id">;
+export type OpeningTransactionPayload = Omit<
+  Transaction,
+  | "id"
+  | "secondaryBook"
+  | "secondaryBookType"
+  | "secondaryTransactionRef"
+  | "primaryTransactionRef"
+>;
+
+export const AddTransactionSchema = TransactionSchema.omit({
+  id: true,
+  companyFYId: true,
+  companyId: true,
+  primaryBookType: true,
+  secondaryBookType: true,
+  userId: true,
+});
+
+export type AddTransaction = z.infer<typeof AddTransactionSchema>;

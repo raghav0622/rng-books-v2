@@ -3,7 +3,7 @@ import ThemeRegistry from "@/Theme/ThemeRegistry";
 import { LayoutProvider } from "@/layout/LayoutContext";
 import dynamic from "next/dynamic";
 import React from "react";
-const FirebaseWrapper = dynamic(() => import("@/components/FireWrapper"), {
+const FirebaseWrapper = dynamic(() => import("@/core/FireWrapper"), {
   ssr: false,
 });
 

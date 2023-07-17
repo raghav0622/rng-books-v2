@@ -1,7 +1,7 @@
 "use client";
 
-import { CompanySidebar } from "@/components/company/CompanySidebar";
-import { usePopulateAndDepopulateState } from "@/state";
+import { CompanySidebar } from "@/core";
+import { usePopulateAndDepopulateState } from "@/core/state";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import React, { useEffect } from "react";

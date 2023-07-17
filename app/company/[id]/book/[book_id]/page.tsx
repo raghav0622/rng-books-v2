@@ -1,8 +1,6 @@
 "use client";
 
-import { BookTransactionTable } from "@/components/book/BookTransactionTable";
-import { useTransactionForm } from "@/components/transaction/TransactionForm";
-import { useBookState } from "@/core";
+import { BookTransactionTable, useBookState, useTransactionForm } from "@/core";
 import { currency } from "@/schema-utils";
 import { AppBar, Chip, Container, Divider, Paper, Stack } from "@mui/material";
 import { useParams } from "next/navigation";

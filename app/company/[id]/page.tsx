@@ -1,8 +1,6 @@
 "use client";
 
-import { BookWatchCard } from "@/components/watch/BookWatchCard";
-import { createWatch } from "@/schema/_baseBook&Group";
-import { useFYState } from "@/state";
+import { BookWatchCard, createWatch, useFYState } from "@/core";
 import { Container, Typography } from "@mui/material";
 import Grid2 from "@mui/material/Unstable_Grid2/Grid2";
 

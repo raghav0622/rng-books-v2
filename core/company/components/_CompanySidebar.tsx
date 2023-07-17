@@ -1,0 +1,138 @@
+"use client";
+import { useCreateBookModal } from "@/core/book";
+import { useSyncAPI } from "@/core/fy";
+import { useCompanyState, useFYState, useSyncedState } from "@/core/state";
+import SidebarButton from "@/layout/SidebarButton";
+import SidebarLink from "@/layout/SidebarLink";
+import { Divider, List, ListItem, ListItemText } from "@mui/material";
+
+const CreateBook = () => {
+  const { open, content } = useCreateBookModal();
+
+  return (
+    <>
+      <SidebarButton title="Create Book" shortcut="shift+b" onClick={open} />
+      {content}
+    </>
+  );
+};
+
+const Sync = () => {
+  const { synced } = useSyncedState();
+  const sync = useSyncAPI();
+
+  return synced ? null : (
+    <>
+      <SidebarButton
+        title="Sync Data"
+        shortcut="shift+s"
+        onClick={async () => await sync()}
+      />
+    </>
+  );
+};
+
+export const CompanySidebar = () => {
+  const fy = useFYState();
+  const { company } = useCompanyState();
+  return (
+    <List disablePadding>
+      <ListItem>
+        <ListItemText
+          primary={company.name}
+          primaryTypographyProps={{
+            variant: "h6",
+          }}
+          secondary={fy.name}
+          secondaryTypographyProps={{ variant: "caption" }}
+        />
+      </ListItem>
+      <Divider flexItem />
+      <SidebarLink
+        href={"/company/" + fy.id}
+        title={"Dashboard"}
+        shortcut="shift+1"
+      />
+      <Sync />
+
+      <Divider flexItem />
+      <CreateBook />
+      {/* <SidebarLink
+        href={fyPath + "/report"}
+        title={"Report - " + company.name}
+      />
+      <Divider flexItem sx={{ my: 1 }} color="primary.main" />
+      <NestedList title={"Quick Actions"}>
+        {bookModal}
+        <ListItem disablePadding onClick={openBookModal}>
+          <ListItemButton>
+            <ListItemText primary={"Create Book"} />
+          </ListItemButton>
+        </ListItem>
+        {groupModal}
+        <ListItem disablePadding onClick={openGroupModal}>
+          <ListItemButton>
+            <ListItemText primary={"Create Group"} />
+          </ListItemButton>
+        </ListItem>
+      </NestedList>
+      <Divider flexItem sx={{ my: 1 }} color="primary.main" />
+      {booksWithoutGroup.length > 0 ? (
+        <>
+          <NestedList title={"Solo Riders"}>
+            {booksWithoutGroup.map((book) =>
+              book.recordType === "book" ? (
+                <SidebarLink
+                  key={book.id + "soloriders"}
+                  href={fyPath + "/book/" + book.id}
+                  title={book.name}
+                />
+              ) : null
+            )}
+          </NestedList>
+          <Divider flexItem sx={{ my: 1 }} color="primary.main" />
+        </>
+      ) : null}
+      {capital.watch.length > 0 ? (
+        <>
+          <NestedList title={"Capital Account"}>
+            {capital.watch.map((watchh) =>
+              watchh.recordType === "book" ? (
+                <SidebarLink
+                  key={watchh.id + "capital"}
+                  href={fyPath + "/book/" + watchh.id}
+                  title={watchh.name}
+                />
+              ) : null
+            )}
+          </NestedList>
+          <Divider flexItem sx={{ my: 1 }} color="primary.main" />
+        </>
+      ) : null}
+
+      {groupsWithoutGroup.length > 0
+        ? groupsWithoutGroup.map(({ id, name, watch }) => {
+            return (
+              <>
+                <NestedList title={name} key={id}>
+                  {watch.map((book) =>
+                    book.recordType === "book" ? (
+                      <SidebarLink
+                        key={book.id + "groupswithoutgroups"}
+                        href={fyPath + "/book/" + book.id}
+                        title={book.name}
+                      />
+                    ) : null
+                  )}
+                </NestedList>
+                <Divider flexItem sx={{ my: 1 }} color="primary.main" />
+              </>
+            );
+          })
+        : null} */}
+
+      <div style={{ flexGrow: 1 }}></div>
+      <SidebarLink href={"/admin"} title={"Exit Company"} shortcut={"ctrl+q"} />
+    </List>
+  );
+};

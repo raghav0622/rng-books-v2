@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 
 import { ZodError, z } from "zod";
-import { APIError } from "./resource";
+import { APIError } from "./rng-resource";
 
 export type OnSubmitResult = {
   errors:

@@ -1,10 +1,4 @@
-import {
-  Book,
-  BookTransaction,
-  NewBook,
-  Transaction,
-  useValidateNewBook,
-} from "@/schema";
+import { Book, NewBook, useValidateNewBook } from "@/schema";
 import { useExecuteOperation } from "@/state";
 import {
   atom,
@@ -14,7 +8,7 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
-import { useTransactionAPI } from "./_transaction";
+import { useTransactionAPI, useTransactionRecordAPI } from "./_transaction";
 
 export const bookIdAtom = atom<number[]>({
   key: "books",
@@ -72,9 +66,9 @@ export const useBookState = () => {
 export const useBookAPI = () => {
   const { set, get, reset } = useBookState();
   const { add: addBookId, remove: removeBookId } = useBookIdState();
-  const { addFirstEntry } = useBookEntriesAPI();
+  const { addFirstEntry } = useTransactionAPI();
   const validateNewBook = useValidateNewBook();
-  const { removeTransactionRecord } = useTransactionAPI();
+  const { removeTransactionRecord } = useTransactionRecordAPI();
 
   // const link = useLinkGroup();
   // const linkCapital = useLinkCapital();
@@ -145,53 +139,4 @@ export const useBookAPI = () => {
   };
 
   return { create, remove };
-};
-
-type FirstTransactionPayload = Omit<
-  Transaction,
-  | "id"
-  | "secondaryBook"
-  | "secondaryBookType"
-  | "secondaryTransactioNRef"
-  | "primaryTransactionRef"
->;
-export const useBookEntriesAPI = () => {
-  const { get, set } = useBookState();
-  const { addTransactionRecord } = useTransactionAPI();
-
-  const addFirstEntry = (bookId: number, payload: FirstTransactionPayload) => {
-    const book = get(bookId);
-
-    if (book.transactionCount === 0) {
-      const newTransaction = addTransactionRecord({
-        ...payload,
-        secondaryBook: undefined,
-        secondaryBookType: undefined,
-        secondaryTransactioNRef: undefined,
-        primaryTransactionRef: undefined,
-      });
-
-      const newEntry = {
-        ...newTransaction,
-        nextBalance:
-          newTransaction.type === "CR"
-            ? newTransaction.amount
-            : -newTransaction.amount,
-        prevBalance: 0,
-        order: 1,
-      } as BookTransaction;
-
-      set(bookId, {
-        ...book,
-        transactionCount: 1,
-        balance:
-          newTransaction.type === "CR"
-            ? newTransaction.amount
-            : -newTransaction.amount,
-        transactions: [newEntry],
-      });
-    }
-  };
-
-  return { addFirstEntry };
 };

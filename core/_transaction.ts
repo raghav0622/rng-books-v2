@@ -1,4 +1,4 @@
-import { Transaction } from "@/schema";
+import { BookTransaction, Transaction } from "@/schema";
 import { cleanEmpty } from "@/schema-utils";
 import { useExecuteOperation, useFYState } from "@/state";
 import {
@@ -9,6 +9,7 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
+import { useBookState } from "./_book";
 
 export const transactionIdsAtom = atom<number[]>({
   key: "transactions",
@@ -74,7 +75,7 @@ export const useTransactionState = () => {
   return { set, get, reset, populate };
 };
 
-export const useTransactionAPI = () => {
+export const useTransactionRecordAPI = () => {
   const fy = useFYState();
   const { set, get, reset } = useTransactionState();
   const { add, remove } = useTransactionIdState();
@@ -102,4 +103,57 @@ export const useTransactionAPI = () => {
   };
 
   return { addTransactionRecord, removeTransactionRecord };
+};
+
+type FirstTransactionPayload = Omit<
+  Transaction,
+  | "id"
+  | "secondaryBook"
+  | "secondaryBookType"
+  | "secondaryTransactioNRef"
+  | "primaryTransactionRef"
+>;
+
+export const useTransactionAPI = () => {
+  const { get, set } = useBookState();
+  const { addTransactionRecord } = useTransactionRecordAPI();
+
+  const addOpeningTransaction = (
+    bookId: number,
+    payload: FirstTransactionPayload
+  ) => {
+    const book = get(bookId);
+
+    if (book.transactionCount === 0) {
+      const newTransaction = addTransactionRecord({
+        ...payload,
+        secondaryBook: undefined,
+        secondaryBookType: undefined,
+        secondaryTransactioNRef: undefined,
+        primaryTransactionRef: undefined,
+      });
+
+      const newEntry = {
+        ...newTransaction,
+        nextBalance:
+          newTransaction.type === "CR"
+            ? newTransaction.amount
+            : -newTransaction.amount,
+        prevBalance: 0,
+        order: 1,
+      } as BookTransaction;
+
+      set(bookId, {
+        ...book,
+        transactionCount: 1,
+        balance:
+          newTransaction.type === "CR"
+            ? newTransaction.amount
+            : -newTransaction.amount,
+        transactions: [newEntry],
+      });
+    }
+  };
+
+  return { addFirstEntry: addOpeningTransaction };
 };

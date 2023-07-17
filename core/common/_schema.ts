@@ -1,6 +1,12 @@
 "use client";
 
-import { boolean, number, optionalString, string } from "@/schema-utils";
+import {
+  boolean,
+  number,
+  optionalNumber,
+  optionalString,
+  string,
+} from "@/schema-utils";
 import z from "zod";
 import { Book } from "../book";
 import { Group } from "../group/_schema";
@@ -16,8 +22,8 @@ export const BaseBookAndGroupSchema = z.object({
 
   balance: number,
 
-  capital: boolean,
-  group: optionalString,
+  capital: boolean.optional(),
+  group: optionalNumber,
   recordType: z.enum(["book", "group"]),
 });
 

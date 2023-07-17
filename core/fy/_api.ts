@@ -36,10 +36,16 @@ export const useInitiateFY = () => {
       fyStart: new Date(startYear, 3, 1),
       fyEnd: new Date(startYear + 1, 2, 31),
       books: [],
+      groupIds: [],
       groups: [],
       bookIds: [],
       transactionIds: [],
       transactions: [],
+      capital: {
+        backForward: payload.capitalBackForward,
+        carryForward: 0,
+        watch: [],
+      },
     } as FY;
 
     await setDoc(ref, finalPayload);

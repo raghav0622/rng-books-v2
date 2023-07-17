@@ -2,6 +2,7 @@ import z from "zod";
 
 import { boolean, date, number, string } from "@/schema-utils";
 import { BookSchema } from "../book/_schema";
+import { CapitalSchema } from "../capital/_schema";
 import { GroupSchema } from "../group/_schema";
 import { TransactionSchema } from "../transaction/_schema";
 
@@ -17,12 +18,15 @@ export const FYSchema = z.object({
   fyStart: date,
   fyEnd: date,
 
+  capital: CapitalSchema,
+
   bookIds: z.array(number),
   books: z.array(BookSchema),
 
   transactionIds: z.array(number),
   transactions: z.array(TransactionSchema),
 
+  groupIds: z.array(number),
   groups: z.array(GroupSchema),
 });
 
@@ -32,6 +36,7 @@ export const InitiateFYSchema = z.object({
   startYear: number.refine((v) => v > 1999 && v < 2100, {
     message: "Invalid year!",
   }),
+  capitalBackForward: number,
 });
 
 export type InitiateFY = z.infer<typeof InitiateFYSchema>;

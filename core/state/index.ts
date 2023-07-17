@@ -1,4 +1,4 @@
-import { Transaction, doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { useFirestore } from "reactfire";
 import {
   atom,
@@ -14,23 +14,33 @@ import {
   useBookIdState,
   useBookState,
 } from "../book";
+import { Capital } from "../capital";
+import { WatchBookOrGroup, createWatch } from "../common";
 import { Company } from "../company";
 import { FY } from "../fy";
 import {
+  GroupBalanceSelectorFamily,
+  groupIdAtom,
+  groupMetaDataAtomFamily,
+  useGroupIdState,
+  useGroupMetaDataState,
+} from "../group";
+import {
+  Transaction,
   transactionAtomFamily,
   transactionIdsAtom,
   useTransactionIdState,
   useTransactionState,
 } from "../transaction";
 
-export const FYAtom = atom<FY>({
-  key: "fy-state",
+export const InitalFYAtom = atom<FY>({
+  key: "initial-fy-state",
   default: undefined,
 });
 
 export const useInitialFYState = () => {
-  const [initialFy, setInitialFy] = useRecoilState(FYAtom);
-  const resetInitialFy = useResetRecoilState(FYAtom);
+  const [initialFy, setInitialFy] = useRecoilState(InitalFYAtom);
+  const resetInitialFy = useResetRecoilState(InitalFYAtom);
 
   return { initialFy, setInitialFy, resetInitialFy };
 };
@@ -47,14 +57,14 @@ export const useCompanyState = () => {
   return { company, setCompany, resetCompany };
 };
 
-export const SyncedAtom = atom<boolean>({
-  key: "sync-pending",
+export const SyncedStateAtom = atom<boolean>({
+  key: "synced-state",
   default: false,
 });
 
 export const useSyncedState = () => {
-  const [synced, setSynced] = useRecoilState(SyncedAtom);
-  const resetSynced = useResetRecoilState(SyncedAtom);
+  const [synced, setSynced] = useRecoilState(SyncedStateAtom);
+  const resetSynced = useResetRecoilState(SyncedStateAtom);
 
   return { synced, setSynced, resetSynced };
 };
@@ -70,27 +80,59 @@ export const useExecuteOperation = () => {
 export const fySelector = selector<FY>({
   key: "fy-selector",
 
-  //@ts-expect-error
   get({ get }) {
-    const base = get(FYAtom);
+    const initalFY = get(InitalFYAtom);
 
-    const bookIds = get(bookIdAtom);
-    const books = bookIds
-      .map((id) => get(bookAtomFamily(id)))
-      .filter((el) => el !== undefined) as Book[];
+    if (initalFY) {
+      const bookIds = get(bookIdAtom);
+      const books = bookIds
+        .map((id) => get(bookAtomFamily(id)))
+        .filter((el) => el !== undefined) as Book[];
 
-    const transactionIds = get(transactionIdsAtom);
-    const transactions = transactionIds
-      .map((id) => get(transactionAtomFamily(id)))
-      .filter((el) => el !== undefined) as Transaction[];
+      const groupIds = get(groupIdAtom);
+      const groups = groupIds.map((id) => {
+        return {
+          ...get(groupMetaDataAtomFamily(id)),
+          ...get(GroupBalanceSelectorFamily(id)),
+        };
+      });
+      const transactionIds = get(transactionIdsAtom);
+      const transactions = transactionIds
+        .map((id) => get(transactionAtomFamily(id)))
+        .filter((el) => el !== undefined) as Transaction[];
 
-    return {
-      ...base,
-      bookIds,
-      books,
-      transactionIds,
-      transactions,
-    };
+      const capitalBookWatch = books
+        .filter((book) => book.capital)
+        .map(
+          (book) => createWatch(book) as WatchBookOrGroup
+        ) as WatchBookOrGroup[];
+
+      const carryForwardCapital = capitalBookWatch.reduce(
+        (partialSum, elem) => {
+          return partialSum + elem.balance;
+        },
+        initalFY.capital.backForward
+      );
+
+      const capital = {
+        backForward: initalFY.capital.backForward,
+        carryForward: carryForwardCapital,
+        watch: [...capitalBookWatch],
+      } as Capital;
+
+      return {
+        ...initalFY,
+        bookIds,
+        groupIds,
+        groups,
+        books,
+        transactionIds,
+        transactions,
+        capital,
+      };
+    } else {
+      return initalFY;
+    }
   },
 });
 
@@ -110,6 +152,11 @@ export const usePopulateAndDepopulateState = () => {
     useTransactionIdState();
   const firestore = useFirestore();
   const fy = useFYState();
+  const { populateGroupId, resetGroupId } = useGroupIdState();
+  const {
+    populateGroupMetaData: populateGroup,
+    resetGroupMetaData: resetGroup,
+  } = useGroupMetaDataState();
 
   const populate = async (id: string) => {
     const docref = doc(firestore, "fy/" + id);
@@ -130,6 +177,11 @@ export const usePopulateAndDepopulateState = () => {
 
       populateTransactionID(fy.transactionIds);
 
+      populateGroupId(fy.groupIds);
+
+      fy.groups.length > 0 &&
+        fy.groups.forEach((group) => populateGroup(group));
+
       fy.transactions.length > 0 &&
         fy.transactions.forEach((transaction) =>
           populateTransactionsState(transaction)
@@ -144,9 +196,13 @@ export const usePopulateAndDepopulateState = () => {
       if (fy.books.length > 0) {
         fy.books.forEach((b) => resetBook(b.id));
       }
+      if (fy.groups.length > 0) {
+        fy.groups.forEach((b) => resetGroup(b.id));
+      }
       if (fy.transactions.length > 0) {
         fy.transactions.forEach((b) => resetTransaction(b.id));
       }
+      resetGroupId();
       resetBookID();
       resetTransID();
       resetInitialFy();

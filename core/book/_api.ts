@@ -87,9 +87,6 @@ export const useBookAPI = () => {
   const validateNewBook = useValidateNewBook();
   const { removeTransactionRecord } = useTransactionRecordAPI();
 
-  // const link = useLinkGroup();
-  // const linkCapital = useLinkCapital();
-
   const execute = useExecuteOperation();
 
   const create = async (payload: NewBook) => {
@@ -112,26 +109,6 @@ export const useBookAPI = () => {
         userId: book.userId,
       });
     }
-
-    // if (createdBook.group && createdBook.group !== "") {
-    // await link(createdBook.group, {
-    //   id: createdBook.id,
-    //   name: createdBook.name,
-    //   balance: payload.openBalance || 0,
-    //   recordType: "book",
-    //   nickName: createdBook.nickName || "",
-    // });
-    // }
-
-    // if (createdBook.capital) {
-    //   await linkCapital({
-    //     id: createdBook.id,
-    //     name: createdBook.name,
-    //     balance: payload.openBalance || 0,
-    //     recordType: "book",
-    //     nickName: createdBook.nickName || "",
-    //   });
-    // }
 
     execute();
   };

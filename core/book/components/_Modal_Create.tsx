@@ -45,6 +45,7 @@ export const useCreateBookModal = (): {
     },
     uiSchema: [
       { name: "name", type: "text", label: "Name", autoFocus: true },
+      { name: "volatile", type: "hidden" },
 
       {
         name: "type",
@@ -64,8 +65,7 @@ export const useCreateBookModal = (): {
         type: "switch",
         label: "Book Group Falls Under Capital Account",
         labelOnFalse: "Book Group doesnot Falls Under Capital Account",
-        renderLogic: async (formData) =>
-          !formData.group || formData.group === "",
+        renderLogic: async (formData) => !formData.group,
       },
 
       {

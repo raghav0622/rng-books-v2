@@ -1,6 +1,7 @@
 "use client";
 import { useCreateBookModal } from "@/core/book";
 import { useSyncAPI } from "@/core/fy";
+import { useCreateGroupModal } from "@/core/group";
 import { useCompanyState, useFYState, useSyncedState } from "@/core/state";
 import SidebarButton from "@/layout/SidebarButton";
 import SidebarLink from "@/layout/SidebarLink";
@@ -12,6 +13,17 @@ const CreateBook = () => {
   return (
     <>
       <SidebarButton title="Create Book" shortcut="shift+b" onClick={open} />
+      {content}
+    </>
+  );
+};
+
+const CreateGroup = () => {
+  const { open, content } = useCreateGroupModal();
+
+  return (
+    <>
+      <SidebarButton title="Create Group" shortcut="shift+g" onClick={open} />
       {content}
     </>
   );
@@ -53,10 +65,16 @@ export const CompanySidebar = () => {
         title={"Dashboard"}
         shortcut="shift+1"
       />
+      <SidebarLink
+        href={"/company/" + fy.id + "/capital"}
+        title={"Capital Account"}
+        shortcut="shift+2"
+      />
       <Sync />
 
       <Divider flexItem />
       <CreateBook />
+      <CreateGroup />
       {/* <SidebarLink
         href={fyPath + "/report"}
         title={"Report - " + company.name}

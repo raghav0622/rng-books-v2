@@ -1,3 +1,5 @@
 export * from "./_schema";
 
 export * from "./_api";
+
+export * from "./components";

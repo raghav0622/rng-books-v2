@@ -5,8 +5,7 @@ import { Container, Typography } from "@mui/material";
 import Grid2 from "@mui/material/Unstable_Grid2/Grid2";
 
 export default function ComapnyDashboard() {
-  const { books } = useFYState();
-
+  const { books, capital } = useFYState();
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       {books.length > 0 ? (

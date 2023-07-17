@@ -30,6 +30,11 @@ export function useInitiateFYModal(company: Company): UseModalForm {
         label: "Starting Financial Year",
         autoFocus: true,
       },
+      {
+        name: "capitalBackForward",
+        type: "number",
+        label: "Capital Back Forward",
+      },
     ],
     ui: { submitText: "Add FY" },
   });

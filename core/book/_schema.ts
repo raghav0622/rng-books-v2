@@ -119,3 +119,12 @@ export const useValidateNewBook = () => {
     return newBook;
   };
 };
+
+export const UpdateBookSchema = BookSchema.pick({
+  name: true,
+  nickName: true,
+  capital: true,
+  group: true,
+});
+
+export type UpdateBook = z.infer<typeof UpdateBookSchema>;

@@ -2,6 +2,7 @@ export * from "../resources";
 export * from "./FireWrapper";
 export * from "./auth";
 export * from "./book";
+export * from "./capital";
 export * from "./common";
 export * from "./company";
 export * from "./company-fy-link";

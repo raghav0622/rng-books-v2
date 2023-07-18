@@ -132,5 +132,10 @@ export const useBookAPI = () => {
     setBook(id, { ...currentBook, group: undefined });
   };
 
-  return { createBook, removeBook, removeBookGroup };
+  const updateBook = (id: number, payload: Partial<Book>) => {
+    const prev = getBook(id);
+    setBook(id, { ...prev, ...payload });
+  };
+
+  return { createBook, removeBook, removeBookGroup, updateBook };
 };

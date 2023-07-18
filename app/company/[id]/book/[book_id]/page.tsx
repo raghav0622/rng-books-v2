@@ -1,18 +1,14 @@
 "use client";
 
-import {
-  BookTransactionTable,
-  useGroupState,
-  useTransactionForm,
-} from "@/core";
+import { BookTransactionTable, useBookState, useTransactionForm } from "@/core";
 import { currency } from "@/schema-utils";
 import { AppBar, Chip, Container, Divider, Paper, Stack } from "@mui/material";
 import { useParams } from "next/navigation";
 
 export default function BookPage() {
   const { book_id } = useParams();
-  const { getBook: get } = useGroupState();
-  const book = get(Number(book_id));
+  const { getBook } = useBookState();
+  const book = getBook(Number(book_id));
 
   // const toggleLock = useToggleBookLock();
   // const book = useBookDataStrict()(book_id);

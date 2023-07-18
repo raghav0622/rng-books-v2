@@ -1,22 +1,17 @@
 import {
   atom,
   atomFamily,
+  selector,
   selectorFamily,
   useRecoilCallback,
   useRecoilValue,
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
-import { Book, bookAtomFamily, bookIdAtom } from "../book";
+import { Book, bookAtomFamily, bookIdAtom, useBookAPI } from "../book";
 import { WatchBookOrGroup, createWatch } from "../common";
 import { useExecuteOperation } from "../state";
-import {
-  Group,
-  GroupBalanceData,
-  GroupMetaData,
-  NewGroup,
-  useValidateNewGroup,
-} from "./_schema";
+import { Group, GroupMetaData, NewGroup, useValidateNewGroup } from "./_schema";
 
 export const groupIdAtom = atom<number[]>({
   key: "groups",
@@ -87,64 +82,105 @@ export const useGroupMetaDataState = () => {
   };
 };
 
-export const GroupBalanceSelectorFamily = selectorFamily<
-  GroupBalanceData,
-  number
->({
-  key: "group-balance-data",
-  get:
-    (id) =>
-    ({ get }) => {
-      const bookIds = get(bookIdAtom);
+const getGroupData = () =>
+  useRecoilCallback(({ snapshot }) => (id: number) => {
+    return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
+  });
+
+export const GroupBooksWatchSelectorFamily = selector<Group[]>({
+  key: "group-books-balance-data",
+  get: ({ get }) => {
+    const groupIds = get(groupIdAtom);
+    const bookIds = get(bookIdAtom);
+
+    const groups: Group[] = groupIds.map((id) => {
+      const meta = get(groupMetaDataAtomFamily(id));
+
       const books = bookIds
         .map((id) => get(bookAtomFamily(id)))
         .filter((el) => el.group === id) as Book[];
 
-      const watch = books.map(
+      const bookWatch = books.map(
         (book) => createWatch(book) as WatchBookOrGroup
       ) as WatchBookOrGroup[];
-      const balance = watch.reduce((partialSum, elem) => {
+
+      const bookBalance = bookWatch.reduce((partialSum, elem) => {
         return partialSum + elem.balance;
       }, 0);
 
       const data = {
-        watch,
-        balance,
-      } as Pick<Group, "balance" | "watch">;
+        ...meta,
+        watch: bookWatch,
+        balance: bookBalance,
+      } as Group;
 
-      return { ...data } as Group;
+      return data;
+    });
+    return groups;
+  },
+});
+
+export const GroupSelectorFamily = selectorFamily<Group, number>({
+  key: "group-data",
+  get:
+    (id) =>
+    ({ get }) => {
+      const groups = get(GroupBooksWatchSelectorFamily);
+
+      const group = groups.filter((g) => g.id === id)[0];
+
+      const groupWatch = groups
+        .filter((g) => g.group === id)
+        .map(
+          (group) => createWatch(group) as WatchBookOrGroup
+        ) as WatchBookOrGroup[];
+
+      const groupBalance = groupWatch.reduce((partialSum, elem) => {
+        return partialSum + elem.balance;
+      }, 0);
+
+      const data = {
+        ...group,
+        watch: [...group.watch, ...groupWatch],
+        balance: group.balance + groupBalance,
+      } as Group;
+
+      return data;
     },
 });
 
 export const useGroupAPI = () => {
-  const {
-    setGroupMetaData: setGroup,
-    getGroupMetaData: getGroup,
-    resetGroupMetaData: resetGroup,
-  } = useGroupMetaDataState();
+  const { setGroupMetaData, resetGroupMetaData } = useGroupMetaDataState();
   const { addGroupId, removeGroupId } = useGroupIdState();
+  const { removeBookGroup } = useBookAPI();
   const execute = useExecuteOperation();
   const validate = useValidateNewGroup();
+
+  const getGroupData = useRecoilCallback(({ snapshot }) => (id: number) => {
+    return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
+  });
 
   const create = async (payload: NewGroup) => {
     const group = validate(payload);
     addGroupId(group.id);
-    setGroup(group.id, group);
+    setGroupMetaData(group.id, group);
 
     execute();
   };
 
   const remove = async (payload: number) => {
-    // const data = getBook(payload);
-    // if (data.transactionCount !== 0) {
-    //   data.transactions.forEach((t) => {
-    //     removeTransactionRecord(t.id);
-    //   });
-    // }
-    // removeBookId(payload);
-    // resetBook(payload);
-    // execute();
+    const data = getGroupData(payload);
+    if (data.watch.length > 0) {
+      data.watch.forEach((w) => {
+        if (w.recordType === "book") {
+          removeBookGroup(w.id);
+        }
+      });
+    }
+    removeGroupId(payload);
+    resetGroupMetaData(payload);
+    execute();
   };
 
-  return { create, remove };
+  return { create, remove, getGroupData };
 };

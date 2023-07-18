@@ -19,7 +19,7 @@ import { WatchBookOrGroup, createWatch } from "../common";
 import { Company } from "../company";
 import { FY } from "../fy";
 import {
-  GroupBalanceSelectorFamily,
+  GroupSelectorFamily,
   groupIdAtom,
   groupMetaDataAtomFamily,
   useGroupIdState,
@@ -93,7 +93,7 @@ export const fySelector = selector<FY>({
       const groups = groupIds.map((id) => {
         return {
           ...get(groupMetaDataAtomFamily(id)),
-          ...get(GroupBalanceSelectorFamily(id)),
+          ...get(GroupSelectorFamily(id)),
         };
       });
       const transactionIds = get(transactionIdsAtom);

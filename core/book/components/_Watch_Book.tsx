@@ -58,7 +58,7 @@ const MoreMenu: React.FC<{ watch: WatchBookOrGroup }> = ({ watch }) => {
   const handleClose = () => {
     setAnchorEl(null);
   };
-  const { remove } = useBookAPI();
+  const { removeBook } = useBookAPI();
 
   if (watch.recordType === "group") return null;
 
@@ -90,7 +90,7 @@ const MoreMenu: React.FC<{ watch: WatchBookOrGroup }> = ({ watch }) => {
         {/* </Link> */}
         <MenuItem
           onClick={async () => {
-            remove(watch.id);
+            removeBook(watch.id);
             handleClose();
           }}
         >
@@ -110,7 +110,7 @@ export const BookWatchCard: React.FC<{
   return (
     <Card
       sx={{
-        borderColor: "info.main",
+        borderColor: "primary.light",
         borderWidth: "0.5px",
         borderStyle: "solid",
       }}
@@ -119,6 +119,7 @@ export const BookWatchCard: React.FC<{
         title={watch.name}
         titleTypographyProps={{
           variant: "h6",
+          noWrap: true,
         }}
         subheader={currency(watch.balance, true)}
         action={<MoreMenu watch={watch} />}

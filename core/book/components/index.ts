@@ -1,3 +1,4 @@
 export * from "./_Modal_Create";
+export * from "./_Solo_Books";
 export * from "./_View_TransactionTable";
 export * from "./_Watch_Book";

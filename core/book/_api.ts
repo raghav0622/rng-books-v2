@@ -1,3 +1,4 @@
+import { cleanEmpty } from "@/schema-utils";
 import {
   atom,
   atomFamily,
@@ -55,7 +56,7 @@ export const bookAtomFamily = atomFamily<Book, number>({
 
 export const useBookState = () => {
   const setBook = useRecoilCallback(({ set }) => (id: number, data: Book) => {
-    set(bookAtomFamily(id), data);
+    set(bookAtomFamily(id), cleanEmpty(data));
   });
 
   const getBook = useRecoilCallback(({ snapshot }) => (id: number) => {
@@ -82,16 +83,16 @@ export const useBookState = () => {
 
 export const useBookAPI = () => {
   const { setBook, getBook, resetBook } = useBookState();
-  const { addBookID: addBookId, removeBookID: removeBookId } = useBookIdState();
+  const { addBookID, removeBookID } = useBookIdState();
   const { addOpeningTransaction } = useTransactionAPI();
   const validateNewBook = useValidateNewBook();
   const { removeTransactionRecord } = useTransactionRecordAPI();
 
   const execute = useExecuteOperation();
 
-  const create = async (payload: NewBook) => {
-    const book = await validateNewBook(payload);
-    addBookId(book.id);
+  const createBook = (payload: NewBook) => {
+    const book = validateNewBook(payload);
+    addBookID(book.id);
     setBook(book.id, book);
 
     // step 4 - first entry if any
@@ -113,7 +114,7 @@ export const useBookAPI = () => {
     execute();
   };
 
-  const remove = async (payload: number) => {
+  const removeBook = (payload: number) => {
     const data = getBook(payload);
     if (data.transactionCount !== 0) {
       data.transactions.forEach((t) => {
@@ -121,10 +122,15 @@ export const useBookAPI = () => {
       });
     }
 
-    removeBookId(payload);
+    removeBookID(payload);
     resetBook(payload);
     execute();
   };
 
-  return { create, remove };
+  const removeBookGroup = (id: number) => {
+    const currentBook = getBook(id);
+    setBook(id, { ...currentBook, group: undefined });
+  };
+
+  return { createBook, removeBook, removeBookGroup };
 };

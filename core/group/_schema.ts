@@ -49,7 +49,7 @@ export const useValidateNewGroup = () => {
       userId: fy.userId,
       watch: [],
       group: payload.group,
-      nickName: payload.group,
+      nickName: payload.nickName,
     }) as Group;
 
     return newGroup;

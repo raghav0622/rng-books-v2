@@ -68,7 +68,7 @@ export const useValidateNewBook = () => {
   const { books } = fy;
   const user = useCurrentUserStrict();
 
-  return async (payload: NewBook) => {
+  return (payload: NewBook) => {
     if (books.filter((val) => val.name === payload.name).length > 0) {
       throw new APIError("Book Name already in use!", "name");
     }

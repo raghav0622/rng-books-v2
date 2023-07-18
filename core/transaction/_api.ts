@@ -226,6 +226,7 @@ export const useTransactionRecordAPI = () => {
     genTransactionDataForSecondaryBook,
   };
 };
+
 export const useTransactionAPI = () => {
   const { getBook, updateTransactionData } = useBookState();
   const {

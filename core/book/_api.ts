@@ -55,6 +55,8 @@ export const bookAtomFamily = atomFamily<Book, number>({
 });
 
 export const useBookState = () => {
+  const execute = useExecuteOperation();
+
   const setBook = useRecoilCallback(({ set }) => (id: number, data: Book) => {
     set(bookAtomFamily(id), cleanEmpty(data));
   });
@@ -76,6 +78,7 @@ export const useBookState = () => {
       ...book,
       ...payload,
     });
+    execute();
   };
 
   return { setBook, getBook, resetBook, populateBook, updateTransactionData };
@@ -130,12 +133,27 @@ export const useBookAPI = () => {
   const removeBookGroup = (id: number) => {
     const currentBook = getBook(id);
     setBook(id, { ...currentBook, group: undefined });
+    execute();
   };
 
   const updateBook = (id: number, payload: Partial<Book>) => {
     const prev = getBook(id);
     setBook(id, { ...prev, ...payload });
+    execute();
   };
 
-  return { createBook, removeBook, removeBookGroup, updateBook };
+  const toggleBookLock = (id: number) => {
+    const prev = getBook(id);
+    setBook(id, { ...prev, locked: !prev.locked });
+    execute();
+  };
+
+  return {
+    createBook,
+    removeBook,
+    removeBookGroup,
+    updateBook,
+    toggleBookLock,
+    getBook,
+  };
 };

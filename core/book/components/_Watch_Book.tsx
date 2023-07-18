@@ -3,7 +3,7 @@
 import { ConfirmPasswordModal } from "@/core/auth";
 import { WatchBookOrGroup } from "@/core/common";
 import { currency } from "@/schema-utils";
-import { Edit } from "@mui/icons-material";
+import { Edit, Lock, LockOpen } from "@mui/icons-material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import * as React from "react";
-import { useBookAPI, useBookState } from "../_api";
+import { useBookAPI } from "../_api";
 import { Book } from "../_schema";
 import { useUpdateBookModal } from "./_Modal_Update";
 
@@ -87,11 +87,10 @@ const MobileMenu: React.FC<{ book: Book }> = ({ book }) => {
 export const BookWatchCard: React.FC<{
   watch: WatchBookOrGroup;
 }> = ({ watch }) => {
-  const { getBook: get } = useBookState();
-  const { removeBook } = useBookAPI();
+  const { removeBook, getBook, toggleBookLock } = useBookAPI();
   if (watch.recordType === "group") return null;
 
-  const book = get(watch.id);
+  const book = getBook(watch.id);
   const { open, content } = useUpdateBookModal(book);
 
   return (
@@ -123,6 +122,18 @@ export const BookWatchCard: React.FC<{
             View
           </Button>
           <div style={{ flexGrow: 1 }} />
+
+          <IconButton
+            color="info"
+            size="small"
+            onClick={() => toggleBookLock(book.id)}
+          >
+            {book.locked ? (
+              <Lock fontSize="inherit" />
+            ) : (
+              <LockOpen fontSize="inherit" />
+            )}
+          </IconButton>
 
           <IconButton color="info" size="small" onClick={open}>
             <Edit fontSize="inherit" />

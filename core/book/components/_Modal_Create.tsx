@@ -24,9 +24,7 @@ export const useCreateBookModal = (): {
     name: "create-book-modal",
     modal: true,
     meta: { formTitle: "Create New Book" },
-    onChange: async (v) => {
-      console.log(v);
-    },
+
     initialValues: {
       name: undefined,
       type: undefined,

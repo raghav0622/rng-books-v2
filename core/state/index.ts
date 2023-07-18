@@ -1,4 +1,5 @@
 import { doc, getDoc } from "firebase/firestore";
+import { useEffect } from "react";
 import { useFirestore } from "reactfire";
 import {
   atom,
@@ -155,6 +156,10 @@ export const usePopulateAndDepopulateState = () => {
     populateGroupMetaData: populateGroup,
     resetGroupMetaData: resetGroup,
   } = useGroupMetaDataState();
+
+  useEffect(() => {
+    console.log(fy);
+  }, [fy]);
 
   const populate = async (id: string) => {
     const docref = doc(firestore, "fy/" + id);

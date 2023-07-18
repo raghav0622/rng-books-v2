@@ -1,3 +1,4 @@
+import { cleanEmpty } from "@/schema-utils";
 import {
   atom,
   atomFamily,
@@ -59,8 +60,8 @@ export const groupMetaDataAtomFamily = atomFamily<GroupMetaData, number>({
 export const useGroupMetaDataState = () => {
   const setGroupMetaData = useRecoilCallback(
     ({ set }) =>
-      (id: number, { balance, watch, ...rest }: Group) => {
-        set(groupMetaDataAtomFamily(id), rest);
+      (id: number, payload: GroupMetaData) => {
+        set(groupMetaDataAtomFamily(id), cleanEmpty(payload));
       }
   );
 
@@ -81,11 +82,6 @@ export const useGroupMetaDataState = () => {
     populateGroupMetaData,
   };
 };
-
-const getGroupData = () =>
-  useRecoilCallback(({ snapshot }) => (id: number) => {
-    return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
-  });
 
 export const GroupBooksWatchSelectorFamily = selector<Group[]>({
   key: "group-books-balance-data",
@@ -150,7 +146,8 @@ export const GroupSelectorFamily = selectorFamily<Group, number>({
 });
 
 export const useGroupAPI = () => {
-  const { setGroupMetaData, resetGroupMetaData } = useGroupMetaDataState();
+  const { setGroupMetaData, resetGroupMetaData, getGroupMetaData } =
+    useGroupMetaDataState();
   const { addGroupId, removeGroupId } = useGroupIdState();
   const { removeBookGroup } = useBookAPI();
   const execute = useExecuteOperation();
@@ -174,6 +171,8 @@ export const useGroupAPI = () => {
       data.watch.forEach((w) => {
         if (w.recordType === "book") {
           removeBookGroup(w.id);
+        } else {
+          removeGroupGroup(w.id);
         }
       });
     }
@@ -182,5 +181,16 @@ export const useGroupAPI = () => {
     execute();
   };
 
-  return { create, remove, getGroupData };
+  const removeGroupGroup = (id: number) => {
+    const currentGroup = getGroupMetaData(id);
+    setGroupMetaData(id, { ...currentGroup, group: undefined });
+    execute();
+  };
+
+  const updateGroup = (id: number, payload: Partial<GroupMetaData>) => {
+    const prev = getGroupMetaData(id);
+    setGroupMetaData(id, { ...prev, ...payload });
+    execute();
+  };
+  return { create, remove, getGroupData, updateGroup, removeGroupGroup };
 };

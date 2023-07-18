@@ -2,11 +2,13 @@ import { BookWatchCard } from "@/core/book";
 import { currency } from "@/schema-utils";
 import { Card, CardContent, CardHeader, Grid, IconButton } from "@mui/material";
 
+import { ConfirmPasswordModal } from "@/core/auth";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Menu, MenuItem } from "@mui/material";
 import * as React from "react";
 import { useGroupAPI } from "../_api";
 import { Group } from "../_schema";
+import { useUpdateGroupModal } from "./_Modal_Update";
 
 const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
@@ -17,10 +19,9 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
   const handleClose = () => {
     setAnchorEl(null);
   };
-  const { remove } = useGroupAPI();
-  // const { content: updateModal, open: openUdpateModal } = useUpdateGroupModal({
-  //   group,
-  // });
+  const { remove, updateGroup } = useGroupAPI();
+  const { content: updateModal, open: openUdpateModal } =
+    useUpdateGroupModal(group);
 
   return (
     <>
@@ -40,16 +41,16 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
           horizontal: "right",
         }}
       >
-        {/* <MenuItem onClick={openUdpateModal}>Edit Group</MenuItem>
-        {updateModal} */}
-        <MenuItem
-          onClick={async () => {
+        <MenuItem onClick={openUdpateModal}>Edit Group</MenuItem>
+        {updateModal}
+        <ConfirmPasswordModal
+          onSuccess={() => {
             remove(group.id);
             handleClose();
           }}
         >
-          Delete Group
-        </MenuItem>
+          {(open) => <MenuItem onClick={open}>Delete Group</MenuItem>}
+        </ConfirmPasswordModal>
       </Menu>
     </>
   );

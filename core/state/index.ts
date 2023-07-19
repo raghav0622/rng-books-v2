@@ -140,7 +140,7 @@ export const useFYState = () => useRecoilValue(fySelector);
 export const usePopulateAndDepopulateState = () => {
   const { initialFy, resetInitialFy, setInitialFy } = useInitialFYState();
   const { company, setCompany, resetCompany } = useCompanyState();
-  const { synced, setSynced, resetSynced } = useSyncedState();
+  const { setSynced, resetSynced } = useSyncedState();
   const { populateBook: populateBookState, resetBook: resetBook } =
     useBookState();
   const { populate: populateTransactionsState, reset: resetTransaction } =
@@ -158,7 +158,7 @@ export const usePopulateAndDepopulateState = () => {
   } = useGroupMetaDataState();
 
   useEffect(() => {
-    console.log(fy);
+    // console.log(fy);
   }, [fy]);
 
   const populate = async (id: string) => {

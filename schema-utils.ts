@@ -88,7 +88,9 @@ export const string = z.string().min(1);
 
 export const optionalString = string
   .nullable()
-  .or(z.literal(undefined).transform((t) => undefined));
+  .optional()
+  .or(z.literal("").transform((t) => undefined))
+  .or(z.literal(undefined));
 
 export const date = z.date();
 export const boolean = z.boolean();
@@ -105,8 +107,10 @@ export const optionaltransactionType = z
   .enum(["CR", "DR"])
   .optional()
   .or(z.literal("").transform((t) => undefined));
-export const optionalNumber = z.coerce.number().optional();
-
+export const optionalNumber = z.coerce
+  .number()
+  .optional()
+  .or(z.literal("").transform((t) => undefined));
 export const email = z
   .string()
   .email()

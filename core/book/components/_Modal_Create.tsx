@@ -24,7 +24,9 @@ export const useCreateBookModal = (): {
     name: "create-book-modal",
     modal: true,
     meta: { formTitle: "Create New Book" },
-
+    async onChange(values) {
+      console.log(values);
+    },
     initialValues: {
       name: undefined,
       type: undefined,
@@ -38,7 +40,7 @@ export const useCreateBookModal = (): {
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
-        await createBook(values);
+        createBook(values);
         return {
           errors: false,
         };

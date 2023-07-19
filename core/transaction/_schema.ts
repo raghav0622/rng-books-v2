@@ -37,6 +37,7 @@ export const TransactionSchema = z.object({
 
 export type Transaction = z.infer<typeof TransactionSchema>;
 export type TransactionWithoutId = Omit<Transaction, "id">;
+
 export type OpeningTransactionPayload = Omit<
   Transaction,
   | "id"
@@ -56,3 +57,12 @@ export const AddTransactionSchema = TransactionSchema.omit({
 });
 
 export type AddTransaction = z.infer<typeof AddTransactionSchema>;
+
+export const UpdateTranasctionSchema = TransactionSchema.pick({
+  amount: true,
+  date: true,
+  particular: true,
+  secondaryBook: true,
+});
+
+export type UpdateTranasction = z.infer<typeof UpdateTranasctionSchema>;

@@ -63,38 +63,64 @@ export function Select<
     autoFocus
   );
   const [inputValue, setInputValue] = useState("");
-  const [option, setOption] = useState(undefined);
+  const [option, setOption] = useState<Options | null>(null);
 
   useEffect(() => {
-    if (value === undefined) {
-      setInputValue("");
-    }
-  }, [value]);
-
-  useEffect(() => {
-    if (value) {
+    if (!!value && isSubmitSuccessful) {
       const selectedOption = options.filter(
         (option) => value === (optionModifier ? optionModifier(option) : option)
       );
+
       if (selectedOption.length > 0) {
-        //@ts-expect-error
         setOption(selectedOption[0]);
         setInputValue(getOptionLabel(selectedOption[0]));
+      } else {
+        setOption(null);
+        setInputValue("");
       }
+    } else {
+      setOption(null);
+      setInputValue("");
     }
+
+    return () => {
+      setOption(null);
+      setInputValue("");
+    };
+  }, [isSubmitSuccessful]);
+
+  useEffect(() => {
+    if (!!value) {
+      const selectedOption = options.filter(
+        (option) => value === (optionModifier ? optionModifier(option) : option)
+      );
+
+      if (selectedOption.length > 0) {
+        setOption(selectedOption[0]);
+        setInputValue(getOptionLabel(selectedOption[0]));
+      } else {
+        setOption(null);
+        setInputValue("");
+      }
+    } else {
+      setOption(null);
+      setInputValue("");
+    }
+
+    return () => {
+      setOption(null);
+      setInputValue("");
+    };
   }, []);
 
   useEffect(() => {
-    if (option) {
-      if (optionModifier !== undefined) {
-        //@ts-expect-error
-        onChange(optionModifier(option));
-      } else {
-        onChange(option);
-      }
+    if (!!option) {
+      //@ts-expect-error
+      onChange(optionModifier ? optionModifier(option) : option);
+      setInputValue(getOptionLabel(option));
     } else {
       //@ts-expect-error
-      onChange(option);
+      onChange(undefined);
     }
   }, [option]);
 
@@ -104,14 +130,9 @@ export function Select<
         <Autocomplete
           id={givenName}
           onChange={(e, n) => {
-            if (n !== null) {
-              //@ts-expect-error
-              setOption(n);
-            } else {
-              setOption(undefined);
-            }
+            setOption(n);
           }}
-          value={option || undefined}
+          value={option}
           options={options}
           noOptionsText={"No Options to Select"}
           getOptionLabel={getOptionLabel}
@@ -136,7 +157,9 @@ export function Select<
             />
           )}
           fullWidth
-          isOptionEqualToValue={isOptionEqualToValue}
+          isOptionEqualToValue={
+            option === null ? undefined : isOptionEqualToValue
+          }
           disabled={isSubmitting || rest.disabled}
           {...rest}
         />

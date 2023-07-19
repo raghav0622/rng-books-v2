@@ -106,7 +106,7 @@ export const useValidateNewBook = () => {
       transactionCount: 0,
       transactions: [],
 
-      group: payload.group,
+      group: payload.group === 0 ? undefined : payload.group,
       recordType: "book",
       locked: false,
 

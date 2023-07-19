@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import * as React from "react";
-import { useBookAPI } from "../_api";
+import { useBookAPI, useBookState } from "../_api";
 import { Book } from "../_schema";
 import { useUpdateBookModal } from "./_Modal_Update";
 
@@ -87,7 +87,8 @@ const MobileMenu: React.FC<{ book: Book }> = ({ book }) => {
 export const BookWatchCard: React.FC<{
   watch: WatchBookOrGroup;
 }> = ({ watch }) => {
-  const { removeBook, getBook, toggleBookLock } = useBookAPI();
+  const { removeBook, toggleBookLock } = useBookAPI();
+  const { getBook } = useBookState();
   if (watch.recordType === "group") return null;
 
   const book = getBook(watch.id);

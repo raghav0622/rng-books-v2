@@ -1,12 +1,11 @@
 "use client";
 
-import { CapitalSummary } from "@/core";
-import { Container } from "@mui/material";
+import React from "react";
+
+const CapitalData = React.lazy(
+  () => import("@/core/capital/pages/CapitalData")
+);
 
 export default function CapitalPage() {
-  return (
-    <Container maxWidth="xl" sx={{ my: 2 }}>
-      <CapitalSummary />
-    </Container>
-  );
+  return <CapitalData />;
 }

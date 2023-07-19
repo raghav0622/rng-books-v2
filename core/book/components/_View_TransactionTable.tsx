@@ -1,7 +1,13 @@
 "use client";
 
-import { currency, fireDateString } from "@/schema-utils";
 import {
+  useTransactionAPI,
+  useUpdateTransactionModal,
+} from "@/core/transaction";
+import { currency, fireDateString } from "@/schema-utils";
+import { Delete, Edit } from "@mui/icons-material";
+import {
+  IconButton,
   Paper,
   Table,
   TableBody,
@@ -15,7 +21,7 @@ import React from "react";
 import { useBookState } from "../_api";
 import { Book, BookTransaction } from "../_schema";
 
-type BasicTableProps = { book: Book };
+type BasicTableProps = { book: number };
 
 // const MoveUpTransaction: React.FC<{ book: Book; transaction: BookEntry }> = ({
 //   book,
@@ -71,29 +77,50 @@ type BasicTableProps = { book: Book };
 //   );
 // };
 
-// const DeleteTransactionBtn: React.FC<{
-//   book: Book;
-//   transaction: BookEntry;
-// }> = ({ book, transaction }) => {
-//   const deletTrans = useDeleteTransaction();
-//   const openTrans = transaction.secondaryBook === "" && transaction.order === 1;
-//   const primaryLock = useBookData()(transaction.primaryBook)?.locked || false;
-//   const secondaryLock =
-//     useBookData()(transaction.secondaryBook || "")?.locked || false;
+const DeleteTransactionBtn: React.FC<{
+  transaction: BookTransaction;
+}> = ({ transaction }) => {
+  const { getBook } = useBookState();
+  const primaryLock = getBook(transaction.primaryBook).locked || false;
+  const secondaryLock =
+    getBook(transaction.secondaryBook || 0)?.locked || false;
+  const { deleteTransaction } = useTransactionAPI();
 
-//   if (primaryLock || secondaryLock || openTrans) {
-//     return null;
-//   }
-//   return (
-//     <Button
-//       onClick={async () => {
-//         await deletTrans(transaction);
-//       }}
-//     >
-//       Delete
-//     </Button>
-//   );
-// };
+  if (primaryLock || secondaryLock) {
+    return null;
+  }
+  return (
+    <IconButton
+      onClick={async () => {
+        deleteTransaction(transaction);
+      }}
+    >
+      <Delete fontSize="inherit" />
+    </IconButton>
+  );
+};
+
+const UpdateTransaction: React.FC<{
+  transaction: BookTransaction;
+}> = ({ transaction }) => {
+  const { getBook } = useBookState();
+
+  const primaryLock = getBook(transaction.primaryBook).locked || false;
+  const secondaryLock =
+    getBook(transaction.secondaryBook || 0)?.locked || false;
+  const { open, content } = useUpdateTransactionModal(transaction);
+  if (primaryLock || secondaryLock) {
+    return null;
+  }
+  return (
+    <>
+      <IconButton onClick={open}>
+        <Edit fontSize="inherit" />
+      </IconButton>
+      {content}
+    </>
+  );
+};
 
 const StyledTableRow = styled(TableRow)(({ theme }) => ({
   "&:nth-of-type(even)": {
@@ -142,18 +169,15 @@ const TransactionDetail: React.FC<{
       : "Credit From " + secondaryBook.name;
   }
 };
-// const UpdateTransactionButton: React.FC<{ entry: BookEntry }> = ({ entry }) => {
-//   const { content, open } = useUpdateTransactionForm({ entry });
 
-//   return (
-//     <>
-//       {content}
-//       <Button onClick={open}>Edit</Button>
-//     </>
-//   );
-// };
-export const BookTransactionTable: React.FC<BasicTableProps> = ({ book }) => {
-  const { transactions } = book;
+export const BookTransactionTable: React.FC<BasicTableProps> = ({
+  book: id,
+}) => {
+  const { getBook } = useBookState();
+  const book = getBook(id);
+
+  if (!book) return null;
+
   return (
     <TableContainer component={Paper}>
       <Table>
@@ -169,7 +193,7 @@ export const BookTransactionTable: React.FC<BasicTableProps> = ({ book }) => {
           </TableRow>
         </TableHead>
         <TableBody>
-          {transactions.map((row) => (
+          {book.transactions.map((row) => (
             <StyledTableRow key={row.id}>
               <TableCell component="td" scope="row">
                 {row.order}
@@ -198,8 +222,11 @@ export const BookTransactionTable: React.FC<BasicTableProps> = ({ book }) => {
               <TableCell component="td" scope="row">
                 {/* <UpdateTransactionButton entry={row} />
                 <MoveUpTransaction book={book} transaction={row} />
-                <MoveDownTransaction book={book} transaction={row} />
-                <DeleteTransactionBtn book={book} transaction={row} /> */}
+                <MoveDownTransaction book={book} transaction={row} />*/}
+                <UpdateTransaction transaction={row} />
+                {row.order !== 1 ? (
+                  <DeleteTransactionBtn transaction={row} />
+                ) : null}
               </TableCell>
             </StyledTableRow>
           ))}

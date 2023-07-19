@@ -110,10 +110,6 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
   const watchingValues = ctx.watch();
 
   useEffect(() => {
-    if (ctx.formState.isSubmitSuccessful) reset(initialValues);
-  }, [ctx.formState.isSubmitSuccessful, initialValues]);
-
-  useEffect(() => {
     void (async function () {
       if (onChange && watchingValues) {
         await onChange(watchingValues);
@@ -129,7 +125,7 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
         handleClose();
       }
     }
-  }, [resetOnSuccess, ctx.formState.isSubmitSuccessful]);
+  }, [resetOnSuccess, initialValues, ctx.formState.isSubmitSuccessful]);
 
   return {
     open: () => {

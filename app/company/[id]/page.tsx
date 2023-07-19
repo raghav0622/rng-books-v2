@@ -1,15 +1,11 @@
 "use client";
 
-import { GroupSection, SoloBookSection } from "@/core";
-import { Container, Stack } from "@mui/material";
+import React from "react";
 
-export default function ComapnyDashboard() {
-  return (
-    <Container maxWidth="xl" sx={{ my: 2 }}>
-      <Stack gap={2}>
-        <SoloBookSection />
-        <GroupSection />
-      </Stack>
-    </Container>
-  );
+const FYDashboardPageC = React.lazy(
+  () => import("@/core/fy/pages/FYDashboardPage")
+);
+
+export default function FYDashboardPage() {
+  return <FYDashboardPageC />;
 }

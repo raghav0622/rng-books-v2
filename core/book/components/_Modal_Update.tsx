@@ -20,9 +20,12 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
       group: group,
       capital: capital,
     },
+    onChange: async (val) => {
+      console.log(val);
+    },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
-        await updateBook(book.id, values);
+        updateBook(book.id, values);
         return {
           errors: false,
         };

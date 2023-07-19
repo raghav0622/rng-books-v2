@@ -14,7 +14,7 @@ export const useCreateAccountModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
-  const { createAccount } = useBookAPI();
+  const { createAccount, createAdditionalLedgers } = useBookAPI();
   const fy = useFYState();
 
   const formProps = useCreateRNGForm(NewAccountSchema, {
@@ -35,7 +35,11 @@ export const useCreateAccountModal = (): {
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
-        createAccount(values);
+        const book = await createAccount(values);
+
+        await new Promise((r) => setTimeout(r, 500));
+        await createAdditionalLedgers(book);
+
         return {
           errors: false,
         };

@@ -14,7 +14,7 @@ import { WatchBookOrGroup, createWatch } from "../common";
 import { useExecuteOperation } from "../state";
 import { Group, GroupMetaData, NewGroup, useValidateNewGroup } from "./_schema";
 
-export const groupIdAtom = atom<number[]>({
+export const groupIdAtom = atom<string[]>({
   key: "groups",
   default: [],
 });
@@ -24,15 +24,15 @@ export const useGroupIdState = () => {
   const groupIdValue = useRecoilValue(groupIdAtom);
   const resetGroupId = useResetRecoilState(groupIdAtom);
 
-  const populateGroupId = (data: number[]) => set(data);
+  const populateGroupId = (data: string[]) => set(data);
 
-  const addGroupId = (id: number) => {
+  const addGroupId = (id: string) => {
     set((t) => {
       return [...t, id];
     });
   };
 
-  const removeGroupId = (id: number) => {
+  const removeGroupId = (id: string) => {
     set((payload) => {
       const groups = [...payload];
       const index = groups.indexOf(id, 0);
@@ -52,7 +52,7 @@ export const useGroupIdState = () => {
   };
 };
 
-export const groupMetaDataAtomFamily = atomFamily<GroupMetaData, number>({
+export const groupMetaDataAtomFamily = atomFamily<GroupMetaData, string>({
   key: "group-metadata",
   default: undefined,
 });
@@ -60,16 +60,16 @@ export const groupMetaDataAtomFamily = atomFamily<GroupMetaData, number>({
 export const useGroupMetaDataState = () => {
   const setGroupMetaData = useRecoilCallback(
     ({ set }) =>
-      (id: number, payload: GroupMetaData) => {
+      (id: string, payload: GroupMetaData) => {
         set(groupMetaDataAtomFamily(id), cleanEmpty(payload));
       }
   );
 
-  const getGroupMetaData = useRecoilCallback(({ snapshot }) => (id: number) => {
+  const getGroupMetaData = useRecoilCallback(({ snapshot }) => (id: string) => {
     return snapshot.getLoadable(groupMetaDataAtomFamily(id))
       .contents as GroupMetaData;
   });
-  const resetGroupMetaData = useRecoilCallback(({ reset }) => (id: number) => {
+  const resetGroupMetaData = useRecoilCallback(({ reset }) => (id: string) => {
     reset(groupMetaDataAtomFamily(id));
   });
   const populateGroupMetaData = (group: Group) =>
@@ -116,7 +116,7 @@ export const GroupBooksWatchSelectorFamily = selector<Group[]>({
   },
 });
 
-export const GroupSelectorFamily = selectorFamily<Group, number>({
+export const GroupSelectorFamily = selectorFamily<Group, string>({
   key: "group-data",
   get:
     (id) =>
@@ -153,7 +153,7 @@ export const useGroupAPI = () => {
   const execute = useExecuteOperation();
   const validate = useValidateNewGroup();
 
-  const getGroupData = useRecoilCallback(({ snapshot }) => (id: number) => {
+  const getGroupData = useRecoilCallback(({ snapshot }) => (id: string) => {
     return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
   });
 
@@ -165,7 +165,7 @@ export const useGroupAPI = () => {
     execute();
   };
 
-  const remove = async (payload: number) => {
+  const remove = async (payload: string) => {
     const data = getGroupData(payload);
     if (data.watch.length > 0) {
       data.watch.forEach((w) => {
@@ -181,13 +181,13 @@ export const useGroupAPI = () => {
     execute();
   };
 
-  const removeGroupGroup = (id: number) => {
+  const removeGroupGroup = (id: string) => {
     const currentGroup = getGroupMetaData(id);
     setGroupMetaData(id, { ...currentGroup, group: undefined });
     execute();
   };
 
-  const updateGroup = (id: number, payload: Partial<GroupMetaData>) => {
+  const updateGroup = (id: string, payload: Partial<GroupMetaData>) => {
     const prev = getGroupMetaData(id);
     setGroupMetaData(id, { ...prev, ...payload });
     execute();

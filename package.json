@@ -28,6 +28,7 @@
     "react-hotkeys-hook": "^4.4.1",
     "reactfire": "^4.2.2",
     "recoil": "^0.7.7",
+    "uuid": "^9.0.0",
     "zod": "^3.21.4"
   },
   "devDependencies": {

@@ -2,6 +2,7 @@
 
 import { APIError } from "@/rng-resource";
 import { cleanEmpty } from "@/schema-utils";
+import { uniqueId } from "lodash";
 import z from "zod";
 import { BaseBookAndGroupSchema, WatchBookOrGroupSchema } from "../common";
 import { useFYState } from "../state";
@@ -39,7 +40,7 @@ export const useValidateNewGroup = () => {
     }
 
     const newGroup = cleanEmpty({
-      id: (Number(groups[groups.length - 1]?.id) || 0) + 1,
+      id: uniqueId(),
       balance: 0,
       capital: payload.capital,
       companyFYId: fy.id,

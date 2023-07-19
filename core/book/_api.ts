@@ -17,7 +17,7 @@ import {
   useValidateNewLedger,
 } from "./_schema";
 
-export const bookIdAtom = atom<number[]>({
+export const bookIdAtom = atom<string[]>({
   key: "books",
   default: [],
 });
@@ -27,15 +27,15 @@ export const useBookIdState = () => {
   const bookIDValue = useRecoilValue(bookIdAtom);
   const resetBookId = useResetRecoilState(bookIdAtom);
 
-  const populateBookId = (data: number[]) => set(data);
+  const populateBookId = (data: string[]) => set(data);
 
-  const addBookID = (id: number) => {
+  const addBookID = (id: string) => {
     set((books) => {
       return [...books, id];
     });
   };
 
-  const removeBookID = (id: number) => {
+  const removeBookID = (id: string) => {
     set((payload) => {
       const books = [...payload];
       const index = books.indexOf(id, 0);
@@ -55,20 +55,20 @@ export const useBookIdState = () => {
   };
 };
 
-export const bookAtomFamily = atomFamily<Book, number>({
+export const bookAtomFamily = atomFamily<Book, string>({
   key: "book",
   default: undefined,
 });
 
 export const useBookState = () => {
-  const setBook = useRecoilCallback(({ set }) => (id: number, data: Book) => {
+  const setBook = useRecoilCallback(({ set }) => (id: string, data: Book) => {
     set(bookAtomFamily(id), cleanEmpty(data));
   });
 
-  const getBook = useRecoilCallback(({ snapshot }) => (id: number) => {
+  const getBook = useRecoilCallback(({ snapshot }) => (id: string) => {
     return snapshot.getLoadable(bookAtomFamily(id)).contents as Book;
   });
-  const resetBook = useRecoilCallback(({ reset }) => (id: number) => {
+  const resetBook = useRecoilCallback(({ reset }) => (id: string) => {
     reset(bookAtomFamily(id));
   });
   const populateBook = (book: Book) => setBook(book.id, book);
@@ -110,7 +110,7 @@ export const useBookAPI = () => {
     execute();
   };
 
-  const createAccount = (payload: NewAccount) => {
+  const createAccount = async (payload: NewAccount) => {
     const book = validateNewAccount(payload);
     addBookID(book.id);
     setBook(book.id, book);
@@ -132,9 +132,48 @@ export const useBookAPI = () => {
     }
 
     execute();
+
+    return book;
   };
 
-  const removeBook = (payload: number) => {
+  const createAdditionalLedgers = async (payload: Book) => {
+    if (
+      payload.type === "Account" &&
+      (payload.subCategory === "Overdraft Account" ||
+        payload.subCategory === "Savings Account" ||
+        payload.subCategory === "Fixed Deposit")
+    ) {
+      //interest ledger
+      createLedger({
+        name: `Interest - ${payload.name}`,
+        openDate: payload.openDate,
+        subCategory: "Volatile Ledger",
+        type: "Ledger",
+        capital: true,
+        group: undefined,
+        nickName: !!payload.nickName
+          ? `Interest - ${payload.nickName}`
+          : undefined,
+        openBalance: undefined,
+        openParticular: undefined,
+      });
+
+      //TDS ledger
+      // createLedger({
+      //   openBalance: undefined,
+      //   openParticular: undefined,
+      //   name: "TDS - " + payload.name,
+      //   openDate: payload.openDate,
+      //   subCategory: "Ledger",
+      //   type: "Ledger",
+      //   capital: false,
+      //   group: undefined,
+      //   nickName: !!payload.nickName ? "TDS - " + payload.nickName : undefined,
+      // });
+    }
+  };
+
+  const removeBook = (payload: string) => {
     const data = getBook(payload);
     if (data.transactionCount !== 0) {
       data.transactions.forEach((t) => {
@@ -147,13 +186,13 @@ export const useBookAPI = () => {
     execute();
   };
 
-  const removeBookGroup = (id: number) => {
+  const removeBookGroup = (id: string) => {
     const currentBook = getBook(id);
     setBook(id, { ...currentBook, group: undefined });
     execute();
   };
 
-  const updateBook = (id: number, payload: Partial<Book>) => {
+  const updateBook = (id: string, payload: Partial<Book>) => {
     const prev = getBook(id);
     setBook(id, {
       ...prev,
@@ -163,7 +202,7 @@ export const useBookAPI = () => {
     execute();
   };
 
-  const toggleBookLock = (id: number) => {
+  const toggleBookLock = (id: string) => {
     const prev = getBook(id);
     setBook(id, { ...prev, locked: !prev.locked });
     execute();
@@ -176,5 +215,6 @@ export const useBookAPI = () => {
     removeBookGroup,
     updateBook,
     toggleBookLock,
+    createAdditionalLedgers,
   };
 };

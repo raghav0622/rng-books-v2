@@ -12,6 +12,7 @@ import {
   optionalNumber,
   optionalString,
 } from "@/schema-utils";
+import { uniqueId } from "lodash";
 import z from "zod";
 import { BaseBookAndGroupSchema } from "../common";
 
@@ -124,7 +125,7 @@ export const useValidateNewLedger = () => {
     }
 
     const newBook = cleanEmpty({
-      id: (Number(books[books.length - 1]?.id) || 0) + 1,
+      id: uniqueId(),
       subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,
@@ -139,7 +140,7 @@ export const useValidateNewLedger = () => {
       transactionCount: 0,
       transactions: [],
 
-      group: payload.group === 0 ? undefined : payload.group,
+      group: !!payload.group ? undefined : payload.group,
       recordType: "book",
       locked: false,
 
@@ -188,7 +189,7 @@ export const useValidateNewAccount = () => {
     }
 
     const newBook = cleanEmpty({
-      id: (Number(books[books.length - 1]?.id) || 0) + 1,
+      id: uniqueId(),
       subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,

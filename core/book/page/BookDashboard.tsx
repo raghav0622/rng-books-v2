@@ -23,12 +23,12 @@ import { useBookAPI } from "../_api";
 
 export default function BookDashboardPage({ book_id }: { book_id: string }) {
   const { getBook } = useBookState();
-  const book = getBook(Number(book_id));
+  const book = getBook(book_id);
   const { removeBook, toggleBookLock } = useBookAPI();
 
   const { open, content: updateModalContent } = useUpdateBookModal(book);
   if (!!book) {
-    const { content } = useTransactionForm(Number(book_id));
+    const { content } = useTransactionForm(book_id);
 
     return (
       <>

@@ -1,18 +1,12 @@
 "use client";
 
-import {
-  boolean,
-  number,
-  optionalNumber,
-  optionalString,
-  string,
-} from "@/schema-utils";
+import { boolean, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
 import { Book } from "../book";
 import { Group } from "../group/_schema";
 
 export const BaseBookAndGroupSchema = z.object({
-  id: number,
+  id: string,
   companyId: string,
   companyFYId: string,
   userId: string,
@@ -23,12 +17,12 @@ export const BaseBookAndGroupSchema = z.object({
   balance: number,
 
   capital: boolean.optional(),
-  group: optionalNumber,
+  group: optionalString,
   recordType: z.enum(["book", "group"]),
 });
 
 export const WatchBookOrGroupSchema = z.object({
-  id: number,
+  id: string,
   name: string,
   nickName: optionalString,
   balance: number,

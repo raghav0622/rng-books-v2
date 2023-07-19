@@ -21,7 +21,7 @@ import React from "react";
 import { useBookState } from "../_api";
 import { Book, BookTransaction } from "../_schema";
 
-type BasicTableProps = { book: number };
+type BasicTableProps = { book: string };
 
 // const MoveUpTransaction: React.FC<{ book: Book; transaction: BookEntry }> = ({
 //   book,
@@ -82,8 +82,9 @@ const DeleteTransactionBtn: React.FC<{
 }> = ({ transaction }) => {
   const { getBook } = useBookState();
   const primaryLock = getBook(transaction.primaryBook).locked || false;
-  const secondaryLock =
-    getBook(transaction.secondaryBook || 0)?.locked || false;
+  const secondaryLock = transaction.secondaryBook
+    ? getBook(transaction.secondaryBook)?.locked
+    : false;
   const { deleteTransaction } = useTransactionAPI();
 
   if (primaryLock || secondaryLock) {
@@ -106,8 +107,9 @@ const UpdateTransaction: React.FC<{
   const { getBook } = useBookState();
 
   const primaryLock = getBook(transaction.primaryBook).locked || false;
-  const secondaryLock =
-    getBook(transaction.secondaryBook || 0)?.locked || false;
+  const secondaryLock = transaction.secondaryBook
+    ? getBook(transaction.secondaryBook)?.locked
+    : false;
   const { open, content } = useUpdateTransactionModal(transaction);
   if (primaryLock || secondaryLock) {
     return null;

@@ -11,7 +11,7 @@ import dayjs from "dayjs";
 import { useState } from "react";
 import { AddTransactionSchema, Transaction } from "../_schema";
 
-export function useTransactionForm(id: number): UseModalForm {
+export function useTransactionForm(id: string): UseModalForm {
   const { getBook: get } = useBookState();
   const book = get(id);
 
@@ -39,7 +39,6 @@ export function useTransactionForm(id: number): UseModalForm {
 
         secondaryTransactionRef: undefined,
       },
-      resetOnSuccess: true,
       onSubmit: async (values) => {
         const data = await APIFormErrorHandler(async () => {
           const newTransaction = {

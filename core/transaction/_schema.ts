@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  date,
-  number,
-  optionalNumber,
-  optionalString,
-  string,
-} from "@/schema-utils";
+import { date, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
 
 export const TransactionTypeSchema = z.enum(["CR", "DR"]);
@@ -26,11 +20,11 @@ export const TransactionSchema = z.object({
   particular: optionalString,
   type: TransactionTypeSchema,
 
-  primaryBook: number,
+  primaryBook: string,
   primaryBookType: z.enum(["Account", "Ledger"]),
   primaryTransactionRef: optionalString,
 
-  secondaryBook: optionalNumber,
+  secondaryBook: optionalString,
   secondaryBookType: z.enum(["Account", "Ledger"]).optional(),
   secondaryTransactionRef: optionalString,
 });

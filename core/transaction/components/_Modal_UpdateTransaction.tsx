@@ -31,7 +31,6 @@ export function useUpdateTransactionModal(
         particular: particular,
         secondaryBook: secondaryBook,
       },
-      resetOnSuccess: true,
       onSubmit: async (values) =>
         await APIFormErrorHandler(async () => {
           updateEntryInBook(entry, values);

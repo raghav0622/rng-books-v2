@@ -56,7 +56,7 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
   );
 };
 
-export const ViewCard_Group: React.FC<{ id: number }> = ({ id }) => {
+export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
   const { getGroupData } = useGroupAPI();
   const g = getGroupData(id);
 

@@ -88,7 +88,7 @@ export const useTransactionRecordAPI = () => {
   const { setBook, getBook } = useBookState();
 
   const updateTransactionData = (
-    id: number,
+    id: string,
     payload: Pick<Book, "transactionCount" | "balance" | "transactions">
   ) => {
     const book = getBook(id);
@@ -133,7 +133,7 @@ export const useTransactionRecordAPI = () => {
   const genTransactionDataForSecondaryBook = (
     entry: Transaction
   ): Transaction => {
-    if (entry.secondaryBook === undefined) {
+    if (!!!entry.secondaryBook) {
       throw new Error("Secondary book should be defined");
     }
 
@@ -160,7 +160,7 @@ export const useTransactionRecordAPI = () => {
   };
 
   const updateAndRecalculateBookTransactions = (
-    book: number,
+    book: string,
     transactions: BookTransaction[]
   ) => {
     const newTransactions = [] as BookTransaction[];
@@ -187,7 +187,7 @@ export const useTransactionRecordAPI = () => {
     });
   };
 
-  const addEntryInBook = (id: number, transaction: Transaction) => {
+  const addEntryInBook = (id: string, transaction: Transaction) => {
     const book = getBook(id);
     const { transactionCount, balance, transactions } = book;
 
@@ -241,7 +241,7 @@ export const useTransactionRecordAPI = () => {
     }
   };
 
-  const removeEntryInBook = (bookId: number, transactionId: number) => {
+  const removeEntryInBook = (bookId: string, transactionId: number) => {
     const book = getBook(bookId);
     const transIndex = book.transactions.findIndex(
       (t) => t.id === transactionId
@@ -323,7 +323,7 @@ export const useTransactionAPI = () => {
   const { getBook } = useBookState();
 
   const addOpeningTransaction = (
-    bookId: number,
+    bookId: string,
     payload: OpeningTransactionPayload
   ) => {
     const book = getBook(bookId);

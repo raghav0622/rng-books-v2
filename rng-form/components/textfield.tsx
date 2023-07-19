@@ -27,7 +27,7 @@ export function TextField<Schema extends z.ZodTypeAny>({
   const {
     field: { value, name: givenName, onChange, ref },
     fieldState: { error },
-    formState: { isSubmitting },
+    formState: { isSubmitting, isSubmitSuccessful },
   } = useController({
     name,
   });
@@ -37,12 +37,6 @@ export function TextField<Schema extends z.ZodTypeAny>({
     onChange,
     autoFocus
   );
-
-  // useEffect(() => {
-  //   if (isError) {
-  //     setFocus(name);
-  //   }
-  // }, [isError, submitCount]);
 
   if (render) {
     return (
@@ -55,7 +49,7 @@ export function TextField<Schema extends z.ZodTypeAny>({
           onChange={onChange}
           fullWidth
           disabled={isSubmitting || rest.disabled}
-          value={value || ""}
+          value={render ? value : undefined}
           error={Boolean(error?.message)}
           label={label}
           helperText={
@@ -69,7 +63,17 @@ export function TextField<Schema extends z.ZodTypeAny>({
         />
       </Grid>
     );
+  } else {
+    return (
+      <input
+        ref={ref}
+        type="hidden"
+        id={givenName}
+        name={givenName}
+        onChange={onChange}
+        disabled={isSubmitting}
+        value={value}
+      />
+    );
   }
-
-  return null;
 }

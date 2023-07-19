@@ -39,9 +39,10 @@ export interface RNGFormProps<Schema extends z.ZodTypeAny>
     formDescription?: string;
     buttonSize?: "sm" | "md" | "lg";
   };
-  onSubmit?: (values: z.infer<Schema>) => Promise<OnSubmitResult>;
-  onChange?: (values: z.infer<Schema>) => Promise<unknown | void>;
-  resetOnSuccess?: boolean;
+  onSubmit?: (
+    values: z.infer<Schema>
+  ) => Promise<OnSubmitResult> | OnSubmitResult;
+  onChange?: (values: z.infer<Schema>) => Promise<void> | void;
   ui?: {
     submitText?: string;
     submitButtonProps?: ButtonProps;

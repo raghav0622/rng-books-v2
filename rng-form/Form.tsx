@@ -82,7 +82,6 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
   onChange,
   onSubmit,
   sx,
-  resetOnSuccess = true,
 }: RNGFormProps<Schema>): RNGUseModalForm {
   const [modalOpen, setModalOpen] = useState(false);
   const handleClickOpen = () => {
@@ -90,7 +89,7 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
   };
 
   const handleClose = () => {
-    reset();
+    reset(initialValues);
     setModalOpen(false);
   };
 
@@ -103,7 +102,7 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
   const {
     clearErrors,
     setError,
-    formState: { errors },
+    formState: { errors, submitCount, isSubmitSuccessful },
     reset,
   } = ctx;
 
@@ -118,14 +117,11 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
   }, [watchingValues, onChange]);
 
   useEffect(() => {
-    if (ctx.formState.isSubmitSuccessful && resetOnSuccess) {
+    if (isSubmitSuccessful) {
       clearErrors();
       reset(initialValues);
-      if (modal) {
-        handleClose();
-      }
     }
-  }, [resetOnSuccess, initialValues, ctx.formState.isSubmitSuccessful]);
+  }, [submitCount, isSubmitSuccessful]);
 
   return {
     open: () => {
@@ -167,6 +163,8 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                             message: item.message,
                           });
                         });
+                      } else {
+                        handleClose();
                       }
                     }
                   })}

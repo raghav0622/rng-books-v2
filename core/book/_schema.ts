@@ -23,23 +23,40 @@ export const BookTransactionSchema = TransactionSchema.extend({
 
 export type BookTransaction = z.infer<typeof BookTransactionSchema>;
 
-export const BookTypeSchema = z.enum(["Account", "Ledger"]);
+export const AccountSubCategoryOptions = [
+  "Savings Account",
+  "Overdraft Account",
+  "Fixed Deposit",
+  "Fixed Asset",
+  "Cash",
+];
 
-export type BookType = z.infer<typeof BookTypeSchema>;
+export const AccountSubCategorySchema = z.enum([
+  "Savings Account",
+  "Overdraft Account",
+  "Fixed Deposit",
+  "Fixed Asset",
+  "Cash",
+]);
 
-export const BookTypeOptions: BookType[] = ["Account", "Ledger"];
+export const LedgerSubCategorySchema = z.enum(["Volatile Ledger", "Ledger"]);
+
+export const LedgerSubCategoryOptions = ["Volatile Ledger", "Ledger"];
 
 export const BookSchema = BaseBookAndGroupSchema.extend({
-  type: BookTypeSchema,
+  type: z.enum(["Account", "Ledger"]),
+  subCategory: LedgerSubCategorySchema.or(AccountSubCategorySchema),
   open: boolean,
   openDate: date,
   closeDate: date.optional(),
 
-  volatile: boolean,
   locked: boolean,
   transactionCount: number,
   transactions: z.array(BookTransactionSchema),
   recordType: z.literal("book"),
+
+  accountNumber: optionalString,
+  ifscCode: optionalString,
 });
 
 export type Book = z.infer<typeof BookSchema>;
@@ -50,7 +67,6 @@ export const NewBookSchema = BookSchema.pick({
   nickName: true,
 
   type: true,
-  volatile: true,
   openDate: true,
 
   group: true,
@@ -60,17 +76,34 @@ export const NewBookSchema = BookSchema.pick({
   openBalance: optionalNumber,
 });
 
-// New Book Type
-export type NewBook = z.infer<typeof NewBookSchema>;
+export const NewLedgerSchema = NewBookSchema.extend({
+  type: z.literal("Ledger"),
+  subCategory: LedgerSubCategorySchema,
+});
 
-export const useValidateNewBook = () => {
+export const NewAccountSchema = NewBookSchema.omit({
+  group: true,
+  capital: true,
+}).extend({
+  type: z.literal("Account"),
+  subCategory: AccountSubCategorySchema,
+
+  accountNumber: optionalString,
+  ifscCode: optionalString,
+});
+
+// New Book Type
+export type NewLedger = z.infer<typeof NewLedgerSchema>;
+export type NewAccount = z.infer<typeof NewAccountSchema>;
+
+export const useValidateNewLedger = () => {
   const fy = useFYState();
   const { books } = fy;
   const user = useCurrentUserStrict();
 
-  return (payload: NewBook) => {
+  return (payload: NewLedger) => {
     if (books.filter((val) => val.name === payload.name).length > 0) {
-      throw new APIError("Book Name already in use!", "name");
+      throw new APIError("Book Name already in use!");
     }
     if (payload.group !== undefined && payload.capital === true) {
       throw new APIError("Both BookGroup & Capital can not be selected.");
@@ -92,7 +125,7 @@ export const useValidateNewBook = () => {
 
     const newBook = cleanEmpty({
       id: (Number(books[books.length - 1]?.id) || 0) + 1,
-
+      subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,
       nickName: payload.nickName,
@@ -112,8 +145,74 @@ export const useValidateNewBook = () => {
 
       capital: payload.capital || false,
       open: true,
-      volatile: payload.volatile,
       closeDate: undefined,
+
+      accountNumber: undefined,
+      customerId: undefined,
+    }) as Book;
+
+    return newBook;
+  };
+};
+
+export const useValidateNewAccount = () => {
+  const fy = useFYState();
+  const { books } = fy;
+  const user = useCurrentUserStrict();
+
+  return (payload: NewAccount) => {
+    if (books.filter((val) => val.name === payload.name).length > 0) {
+      throw new APIError("Account Name already in use!");
+    }
+
+    if (
+      !(payload.openParticular === "" || !payload.openParticular) &&
+      !payload.openBalance
+    ) {
+      throw new APIError("Add opening balance", "openBalance");
+    }
+
+    if (
+      payload.openBalance &&
+      (payload.openParticular === "" || !payload.openParticular)
+    ) {
+      throw new APIError("Add opening particular", "openParticular");
+    }
+
+    if (
+      payload.subCategory !== "Cash" &&
+      payload.subCategory !== "Fixed Asset" &&
+      (!!!payload.accountNumber || !!!payload.ifscCode)
+    ) {
+      throw new APIError("Please add Account Number & IFSC Code");
+    }
+
+    const newBook = cleanEmpty({
+      id: (Number(books[books.length - 1]?.id) || 0) + 1,
+      subCategory: payload.subCategory,
+      openDate: payload.openDate,
+      name: payload.name,
+      nickName: payload.nickName,
+      type: payload.type,
+
+      companyFYId: fy.id,
+      companyId: fy.companyId,
+      userId: user.id,
+
+      balance: 0,
+      transactionCount: 0,
+      transactions: [],
+
+      group: undefined,
+      recordType: "book",
+      locked: false,
+
+      capital: false,
+      open: true,
+      closeDate: undefined,
+
+      accountNumber: payload.accountNumber,
+      ifscCode: payload.ifscCode,
     }) as Book;
 
     return newBook;
@@ -125,6 +224,8 @@ export const UpdateBookSchema = BookSchema.pick({
   nickName: true,
   capital: true,
   group: true,
+  accountNumber: true,
+  ifscCode: true,
 });
 
 export type UpdateBook = z.infer<typeof UpdateBookSchema>;

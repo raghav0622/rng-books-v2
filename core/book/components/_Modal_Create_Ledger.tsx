@@ -1,65 +1,62 @@
 "use client";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
-import {
-  createSelectProps,
-  createToggleButtonsProps,
-} from "@/rng-form/components";
+import { createSelectProps } from "@/rng-form/components";
 
 import { APIFormErrorHandler, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 
 import { useFYState } from "@/core/state";
 import { useBookAPI } from "../_api";
-import { BookTypeOptions, NewBookSchema } from "../_schema";
+import { LedgerSubCategoryOptions, NewLedgerSchema } from "../_schema";
 
-export const useCreateBookModal = (): {
+export const useCreateLedgerModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
-  const { createBook } = useBookAPI();
+  const { createLedger } = useBookAPI();
   const fy = useFYState();
 
-  const formProps = useCreateRNGForm(NewBookSchema, {
-    name: "create-book-modal",
+  const formProps = useCreateRNGForm(NewLedgerSchema, {
+    name: "create-ledger-modal",
     modal: true,
-    meta: { formTitle: "Create New Book" },
-    async onChange(values) {
-      console.log(values);
-    },
+    meta: { formTitle: "Create New ledger" },
+
     initialValues: {
       name: undefined,
-      type: undefined,
+      type: "Ledger",
+      subCategory: "Ledger",
       openBalance: undefined,
-      openDate: fireDate(fy.fyEnd),
-      openParticular: "Closing Balance",
+      openDate: fireDate(fy.fyStart),
+      openParticular: undefined,
       capital: false,
       group: undefined,
       nickName: undefined,
-      volatile: false,
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
-        createBook(values);
+        createLedger(values);
         return {
           errors: false,
         };
       });
     },
     uiSchema: [
-      { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "volatile", type: "hidden" },
+      { name: "name", type: "hidden" },
 
       {
-        name: "type",
-        type: "toggle-button",
-        label: "Book Type",
-        toggleButtonProps: { size: "small" },
-        ...createToggleButtonsProps(BookTypeOptions, {
+        name: "subCategory",
+        type: "select",
+        label: "Ledger Type",
+        autoFocus: true,
+        gridProps: { xs: 4 },
+        ...createSelectProps(LedgerSubCategoryOptions, {
           getOptionLabel: (option) => option,
           optionModifier: (option) => option,
+          isOptionEqualToValue: (o, v) => o == v,
         }),
       },
+      { name: "name", type: "text", label: "Name", gridProps: { xs: 8 } },
 
       { name: "nickName", type: "text", label: "Nick Name (if any)" },
 
@@ -90,13 +87,19 @@ export const useCreateBookModal = (): {
         label: "Book Opening Date",
         minDate: dayjs(fireDate(fy.fyStart)),
         maxDate: dayjs(fireDate(fy.fyEnd)),
+        gridProps: { xs: 6 },
+      },
+      {
+        name: "openBalance",
+        type: "number",
+        label: "Opening Balance",
+        gridProps: { xs: 6 },
       },
       {
         name: "openParticular",
         type: "text",
         label: "Opening Balance Particular",
       },
-      { name: "openBalance", type: "number", label: "Opening Balance" },
     ],
     ui: { submitButtonProps: { fullWidth: true } },
   });

@@ -1,5 +1,6 @@
 "use client";
-import { useCreateBookModal } from "@/core/book";
+import { useCreateLedgerModal } from "@/core/book";
+import { useCreateAccountModal } from "@/core/book/components/_Modal_Create_Account";
 import { useSyncAPI } from "@/core/fy";
 import { useCreateGroupModal } from "@/core/group";
 import { useCompanyState, useFYState, useSyncedState } from "@/core/state";
@@ -7,12 +8,22 @@ import SidebarButton from "@/layout/SidebarButton";
 import SidebarLink from "@/layout/SidebarLink";
 import { Divider, List, ListItem, ListItemText } from "@mui/material";
 
-const CreateBook = () => {
-  const { open, content } = useCreateBookModal();
+const CreateAccount = () => {
+  const { open, content } = useCreateAccountModal();
 
   return (
     <>
-      <SidebarButton title="Create Book" shortcut="shift+b" onClick={open} />
+      <SidebarButton title="Create Account" shortcut="shift+3" onClick={open} />
+      {content}
+    </>
+  );
+};
+const CreateLedger = () => {
+  const { open, content } = useCreateLedgerModal();
+
+  return (
+    <>
+      <SidebarButton title="Create Ledger" shortcut="shift+4" onClick={open} />
       {content}
     </>
   );
@@ -73,7 +84,8 @@ export const CompanySidebar = () => {
       <Sync />
 
       <Divider flexItem />
-      <CreateBook />
+      <CreateAccount />
+      <CreateLedger />
       <CreateGroup />
       {/* <SidebarLink
         href={fyPath + "/report"}

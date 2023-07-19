@@ -9,7 +9,13 @@ import {
 } from "recoil";
 import { useExecuteOperation } from "../state";
 import { useTransactionAPI, useTransactionRecordAPI } from "../transaction";
-import { Book, NewBook, useValidateNewBook } from "./_schema";
+import {
+  Book,
+  NewAccount,
+  NewLedger,
+  useValidateNewAccount,
+  useValidateNewLedger,
+} from "./_schema";
 
 export const bookIdAtom = atom<number[]>({
   key: "books",
@@ -74,13 +80,38 @@ export const useBookAPI = () => {
   const { setBook, getBook, resetBook } = useBookState();
   const { addBookID, removeBookID } = useBookIdState();
   const { addOpeningTransaction } = useTransactionAPI();
-  const validateNewBook = useValidateNewBook();
+  const validateNewLedger = useValidateNewLedger();
+  const validateNewAccount = useValidateNewAccount();
   const { removeTransactionRecord } = useTransactionRecordAPI();
 
   const execute = useExecuteOperation();
 
-  const createBook = (payload: NewBook) => {
-    const book = validateNewBook(payload);
+  const createLedger = (payload: NewLedger) => {
+    const book = validateNewLedger(payload);
+    addBookID(book.id);
+    setBook(book.id, book);
+
+    // step 4 - first entry if any
+    if (payload.openBalance && payload.openParticular) {
+      addOpeningTransaction(book.id, {
+        amount:
+          payload.openBalance > 0 ? payload.openBalance : -payload.openBalance,
+        date: payload.openDate,
+        type: payload.openBalance > 0 ? "CR" : "DR",
+        particular: payload.openParticular,
+        primaryBookType: book.type,
+        companyFYId: book.companyFYId,
+        companyId: book.companyId,
+        primaryBook: book.id,
+        userId: book.userId,
+      });
+    }
+
+    execute();
+  };
+
+  const createAccount = (payload: NewAccount) => {
+    const book = validateNewAccount(payload);
     addBookID(book.id);
     setBook(book.id, book);
 
@@ -139,7 +170,8 @@ export const useBookAPI = () => {
   };
 
   return {
-    createBook,
+    createLedger,
+    createAccount,
     removeBook,
     removeBookGroup,
     updateBook,

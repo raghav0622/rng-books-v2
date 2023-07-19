@@ -7,7 +7,8 @@ import { useBookAPI } from "../_api";
 import { Book, UpdateBookSchema } from "../_schema";
 
 export const useUpdateBookModal = (book: Book): UseModalForm => {
-  const { name, nickName, group, capital } = book;
+  const { name, nickName, group, capital, type, accountNumber, ifscCode } =
+    book;
   const fy = useFYState();
   const { updateBook } = useBookAPI();
   const formProps = useCreateRNGForm(UpdateBookSchema, {
@@ -19,9 +20,8 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
       nickName: nickName,
       group: group,
       capital: capital,
-    },
-    onChange: async (val) => {
-      console.log(val);
+      accountNumber: accountNumber,
+      ifscCode: ifscCode,
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
@@ -46,16 +46,25 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
         label: "Nick Name",
       },
       {
+        name: "accountNumber",
+        type: type !== "Account" ? "hidden" : "text",
+        label: "Account Number",
+      },
+      {
+        name: "ifscCode",
+        type: type !== "Account" ? "hidden" : "text",
+        label: "IFSC Code",
+      },
+      {
         name: "capital",
-        type: "switch",
+        type: type === "Account" ? "hidden" : "switch",
         label: "Book Group Falls Under Capital Account",
         labelOnFalse: "Book Group doesnot Falls Under Capital Account",
         renderLogic: async (formData) => !formData.group,
       },
-
       {
         name: "group",
-        type: "select",
+        type: type === "Account" ? "hidden" : "select",
         label: "Book Group",
         ...createSelectProps(fy.groups, {
           getOptionLabel: (option) => option.name,

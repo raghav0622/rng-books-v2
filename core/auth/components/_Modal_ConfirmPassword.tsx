@@ -2,6 +2,7 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler, string } from "@/schema-utils";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
+import { useRouter } from "next/navigation";
 import { useAuth } from "reactfire";
 import { z } from "zod";
 import { useCurrentUserStrict } from "../_context";
@@ -9,10 +10,11 @@ import { useCurrentUserStrict } from "../_context";
 export const ConfirmPasswordModal: React.FC<{
   onSuccess: () => Promise<void> | void;
   children: (open: () => void) => React.ReactNode;
-}> = ({ onSuccess, children }) => {
+  push?: string;
+}> = ({ onSuccess, children, push }) => {
   const user = useCurrentUserStrict();
   const { currentUser } = useAuth();
-
+  const router = useRouter();
   const formProps = useCreateRNGForm(z.object({ password: string }), {
     name: "confirm-password-modal",
     modal: true,
@@ -21,6 +23,10 @@ export const ConfirmPasswordModal: React.FC<{
       password: undefined,
     },
     onSubmit: async ({ password }) => {
+      if (!!push) {
+        router.push(push);
+      }
+
       return await APIFormErrorHandler(async () => {
         const credential = EmailAuthProvider.credential(user.email, password);
 

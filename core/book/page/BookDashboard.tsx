@@ -2,34 +2,91 @@
 
 import { useTransactionForm } from "@/core/transaction";
 import { currency } from "@/schema-utils";
-import { AppBar, Chip, Container, Divider, Paper, Stack } from "@mui/material";
+import {
+  AppBar,
+  Chip,
+  Container,
+  Divider,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useBookState } from "../_api";
-import { BookTransactionTable } from "../components";
+import { BookTransactionTable, useUpdateBookModal } from "../components";
+
+import { ConfirmPasswordModal } from "@/core/auth";
+import { Edit, Lock, LockOpen } from "@mui/icons-material";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { IconButton } from "@mui/material";
+
+import { useBookAPI } from "../_api";
 
 export default function BookDashboardPage({ book_id }: { book_id: string }) {
   const { getBook } = useBookState();
   const book = getBook(Number(book_id));
+  const { removeBook, toggleBookLock } = useBookAPI();
 
-  if (book) {
+  const { open, content: updateModalContent } = useUpdateBookModal(book);
+  if (!!book) {
     const { content } = useTransactionForm(Number(book_id));
 
     return (
       <>
-        <AppBar position="relative" color="default" sx={{ p: 2, boxShadow: 0 }}>
-          <Stack direction="row" spacing={1}>
-            <Chip color="primary" label={book.name} />
+        <AppBar
+          position="relative"
+          color="transparent"
+          sx={{
+            p: 1,
+            boxShadow: 0,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="h6" fontWeight={200} noWrap>
+              {book.type}:
+            </Typography>
+            <Typography variant="h6" fontWeight={600} noWrap>
+              {book.name}
+            </Typography>
+
+            <div style={{ flexGrow: 1 }} />
             <Chip
-              color="secondary"
+              color="primary"
+              variant="outlined"
               label={"Balance - " + currency(book.balance, true)}
             />
-            <Chip
+            <IconButton
               color="info"
-              label={book.transactionCount.toString() + " transactions"}
-            />
-            <Chip color="primary" label={"Locked - " + book.locked} />
-
-            {/* <Button onClick={() => openUpdateModal()}>Update</Button>
-            {updateModal} */}
+              size="medium"
+              onClick={() => toggleBookLock(book.id)}
+            >
+              {book.locked ? (
+                <Lock fontSize="inherit" />
+              ) : (
+                <LockOpen fontSize="inherit" />
+              )}
+            </IconButton>
+            {!book.locked ? (
+              <>
+                <IconButton color="info" size="medium" onClick={open}>
+                  <Edit fontSize="inherit" />
+                </IconButton>
+                {updateModalContent}
+                <ConfirmPasswordModal
+                  onSuccess={() => {
+                    removeBook(book.id);
+                  }}
+                  push={"/company/" + book.companyFYId}
+                >
+                  {(open) => (
+                    <IconButton color="error" size="medium" onClick={open}>
+                      <DeleteIcon fontSize="inherit" />
+                    </IconButton>
+                  )}
+                </ConfirmPasswordModal>
+              </>
+            ) : null}
           </Stack>
         </AppBar>
         <Container maxWidth="xl" sx={{ my: 2 }}>

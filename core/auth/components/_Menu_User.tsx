@@ -38,6 +38,7 @@ export function UserMenu() {
           aria-controls={open ? "account-menu" : undefined}
           aria-haspopup="true"
           aria-expanded={open ? "true" : undefined}
+          tabIndex={-1}
         >
           <Avatar
             sx={(theme: Theme) => ({

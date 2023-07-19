@@ -50,6 +50,7 @@ const SidebarButton: React.FC<SidebarButtonProps> = ({
       sx={{ display: "flex" }}
       LinkComponent={LinkComponent}
       href={href}
+      tabIndex={-1}
     >
       <Stack direction={"row"} alignItems="center" flexGrow={1}>
         <Typography>{title}</Typography>
@@ -61,6 +62,7 @@ const SidebarButton: React.FC<SidebarButtonProps> = ({
     <ListItemButton
       onClick={onClick}
       selected={selected}
+      tabIndex={-1}
       sx={{ display: "flex" }}
     >
       <Stack direction={"row"} alignItems="center" flexGrow={1}>

@@ -18,7 +18,12 @@ const MenuTrigger: React.FC<{
     setOpen(!open);
   });
   return (
-    <IconButton edge="start" onClick={() => setOpen(!open)} color="inherit">
+    <IconButton
+      tabIndex={-1}
+      edge="start"
+      onClick={() => setOpen(!open)}
+      color="inherit"
+    >
       <Menu />
     </IconButton>
   );
@@ -88,6 +93,7 @@ export function DashboardLayout({
                 anchor: "left",
                 field: isMobile ? "open" : "collapsed",
               }}
+              tabIndex={-1}
             >
               {/* @ts-expect-error */}
               {(open, setOpen) => <MenuTrigger open={open} setOpen={setOpen} />}

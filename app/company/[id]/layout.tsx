@@ -1,17 +1,12 @@
 "use client";
 
-import { CompanySidebar } from "@/core";
-import { usePopulateAndDepopulateState } from "@/core/state";
-import dynamic from "next/dynamic";
+import { useAuthorization, useCurrentUser } from "@/core";
+import React from "react";
+
 import { usePathname } from "next/navigation";
-import React, { useEffect } from "react";
-import FYLoader from "./loading";
-const DasboardContent = dynamic(() => import("@/layout/DashboardContent"), {
-  ssr: false,
-});
-const DashboardLayout = dynamic(() => import("@/layout/DashboardLayout"), {
-  ssr: false,
-});
+import { RecoilRoot } from "recoil";
+
+const CompanyLayout = React.lazy(() => import("@/core/company/layouts"));
 
 export default function AuthLayout({
   children,
@@ -20,22 +15,15 @@ export default function AuthLayout({
 }) {
   const id = usePathname().split("/")[2];
 
-  const { render, populate, dePopulate } = usePopulateAndDepopulateState();
+  const user = useCurrentUser();
+  useAuthorization({
+    redirectUnAuthenticatedTo: "/auth/signin",
+  });
+  if (!user) return null;
 
-  useEffect(() => {
-    (async function () {
-      await populate(id);
-    })();
-    return () => {
-      dePopulate();
-    };
-  }, []);
-
-  return render ? (
-    <DashboardLayout>
-      <DasboardContent sidebar={<CompanySidebar />}>{children}</DasboardContent>
-    </DashboardLayout>
-  ) : (
-    <FYLoader />
+  return (
+    <RecoilRoot>
+      <CompanyLayout id={id}>{children}</CompanyLayout>
+    </RecoilRoot>
   );
 }

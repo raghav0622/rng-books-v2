@@ -25,13 +25,14 @@ export const useCreateLedgerModal = (): {
     initialValues: {
       name: undefined,
       type: "Ledger",
-      subCategory: "Ledger",
+      subCategory: "Volatile Ledger",
       openBalance: undefined,
-      openDate: fireDate(fy.fyStart),
-      openParticular: undefined,
-      capital: false,
+      openDate: fireDate(fy.fyEnd),
+      openParticular: "Closing Balance",
+      capital: true,
       group: undefined,
       nickName: undefined,
+      linkedAccount: undefined,
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
@@ -42,13 +43,13 @@ export const useCreateLedgerModal = (): {
       });
     },
     uiSchema: [
-      { name: "name", type: "hidden" },
+      { name: "type", type: "hidden" },
+      { name: "linkedAccount", type: "hidden" },
 
       {
         name: "subCategory",
         type: "select",
         label: "Ledger Type",
-        autoFocus: true,
         gridProps: { xs: 4 },
         ...createSelectProps(LedgerSubCategoryOptions, {
           getOptionLabel: (option) => option,
@@ -56,17 +57,15 @@ export const useCreateLedgerModal = (): {
           isOptionEqualToValue: (o, v) => o == v,
         }),
       },
-      { name: "name", type: "text", label: "Name", gridProps: { xs: 8 } },
-
-      { name: "nickName", type: "text", label: "Nick Name (if any)" },
-
       {
-        name: "capital",
-        type: "switch",
-        label: "Book Group Falls Under Capital Account",
-        labelOnFalse: "Book Group doesnot Falls Under Capital Account",
-        renderLogic: async (formData) => !formData.group,
+        name: "name",
+        type: "text",
+        label: "Name",
+        gridProps: { xs: 8 },
+        autoFocus: true,
       },
+
+      { name: "nickName", type: "hidden" },
 
       {
         name: "group",
@@ -99,6 +98,14 @@ export const useCreateLedgerModal = (): {
         name: "openParticular",
         type: "text",
         label: "Opening Balance Particular",
+      },
+
+      {
+        name: "capital",
+        type: "switch",
+        label: "Book Group Falls Under Capital Account",
+        labelOnFalse: "Book Group doesnot Falls Under Capital Account",
+        renderLogic: async (formData) => !formData.group,
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

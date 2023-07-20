@@ -2,9 +2,7 @@
 
 import React from "react";
 
-const CapitalData = React.lazy(
-  () => import("@/core/capital/pages/CapitalData")
-);
+const CapitalData = React.lazy(() => import("@/core/pages/CapitalData"));
 
 export default function CapitalPage() {
   return <CapitalData />;

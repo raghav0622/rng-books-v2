@@ -20,13 +20,13 @@ export const FYSchema = z.object({
 
   capital: CapitalSchema,
 
-  bookIds: z.array(number),
+  bookIds: z.array(string),
   books: z.array(BookSchema),
 
-  transactionIds: z.array(number),
+  transactionIds: z.array(string),
   transactions: z.array(TransactionSchema),
 
-  groupIds: z.array(number),
+  groupIds: z.array(string),
   groups: z.array(GroupSchema),
 });
 

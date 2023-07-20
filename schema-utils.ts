@@ -20,6 +20,13 @@ export type OnSubmitResult = {
 //     color: "teal",
 //   });
 
+export const logicalRender = (
+  logic: boolean,
+  content: React.ReactNode
+): React.ReactNode => {
+  return logic ? content : null;
+};
+
 export async function APIFormErrorHandler(fn: () => Promise<OnSubmitResult>) {
   try {
     const result = await fn();

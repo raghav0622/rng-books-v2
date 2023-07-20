@@ -9,6 +9,7 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
+import { v4 as uuidv4 } from "uuid";
 import { Book, BookTransaction, useBookState } from "../book";
 import { useExecuteOperation, useFYState } from "../state";
 import {
@@ -19,7 +20,7 @@ import {
   UpdateTranasction,
 } from "./_schema";
 
-export const transactionIdsAtom = atom<number[]>({
+export const transactionIdsAtom = atom<string[]>({
   key: "transactions",
   default: [],
 });
@@ -29,13 +30,13 @@ export const useTransactionIdState = () => {
   const value = useRecoilValue(transactionIdsAtom);
   const reset = useResetRecoilState(transactionIdsAtom);
 
-  const add = (id: number) => {
+  const add = (id: string) => {
     set((transactions) => {
       return [...transactions, id];
     });
   };
 
-  const remove = (id: number) => {
+  const remove = (id: string) => {
     set((payload) => {
       const transactions = [...payload];
       const index = transactions.indexOf(id, 0);
@@ -46,12 +47,12 @@ export const useTransactionIdState = () => {
     });
   };
 
-  const populate = (data: number[]) => set(data);
+  const populate = (data: string[]) => set(data);
 
   return { add, remove, value, populate, reset };
 };
 
-export const transactionAtomFamily = atomFamily<Transaction, number>({
+export const transactionAtomFamily = atomFamily<Transaction, string>({
   key: "transaction",
   default: undefined,
 });
@@ -59,17 +60,17 @@ export const transactionAtomFamily = atomFamily<Transaction, number>({
 export const useTransactionState = () => {
   const set = useRecoilCallback(
     ({ set }) =>
-      (id: number, data: Transaction) => {
+      (id: string, data: Transaction) => {
         set(transactionAtomFamily(id), data);
       }
   );
 
-  const get = useRecoilCallback(({ snapshot }) => (id: number) => {
+  const get = useRecoilCallback(({ snapshot }) => (id: string) => {
     return snapshot.getLoadable(transactionAtomFamily(id))
       .contents as Transaction;
   });
 
-  const reset = useRecoilCallback(({ reset }) => (id: number) => {
+  const reset = useRecoilCallback(({ reset }) => (id: string) => {
     reset(transactionAtomFamily(id));
   });
 
@@ -101,10 +102,7 @@ export const useTransactionRecordAPI = () => {
   };
 
   const addTransactionRecord = (payload: Omit<Transaction, "id">) => {
-    const newId =
-      fy.transactions.length === 0
-        ? 1
-        : fy.transactions[fy.transactions.length - 1].id + 1;
+    const newId = uuidv4();
 
     const newTransaction = cleanEmpty({ id: newId, ...payload }) as Transaction;
 
@@ -116,13 +114,13 @@ export const useTransactionRecordAPI = () => {
     return newTransaction;
   };
 
-  const removeTransactionRecord = (payload: number) => {
+  const removeTransactionRecord = (payload: string) => {
     reset(payload);
     remove(payload);
   };
 
   const updateTransactionRecord = (
-    id: number,
+    id: string,
     payload: Partial<Transaction>
   ) => {
     const prev = get(id);
@@ -241,7 +239,7 @@ export const useTransactionRecordAPI = () => {
     }
   };
 
-  const removeEntryInBook = (bookId: string, transactionId: number) => {
+  const removeEntryInBook = (bookId: string, transactionId: string) => {
     const book = getBook(bookId);
     const transIndex = book.transactions.findIndex(
       (t) => t.id === transactionId

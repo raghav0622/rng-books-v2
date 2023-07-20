@@ -1,4 +1,5 @@
 "use client";
+import { v4 as uuidv4 } from "uuid";
 
 import { useCurrentUserStrict } from "@/core/auth";
 import { useFYState } from "@/core/state";
@@ -12,7 +13,6 @@ import {
   optionalNumber,
   optionalString,
 } from "@/schema-utils";
-import { uniqueId } from "lodash";
 import z from "zod";
 import { BaseBookAndGroupSchema } from "../common";
 
@@ -24,12 +24,12 @@ export const BookTransactionSchema = TransactionSchema.extend({
 
 export type BookTransaction = z.infer<typeof BookTransactionSchema>;
 
-export const AccountSubCategoryOptions = [
+export const AccountSubCategoryOptions: Array<AccountSubCategory> = [
+  "Cash",
   "Savings Account",
   "Overdraft Account",
   "Fixed Deposit",
   "Fixed Asset",
-  "Cash",
 ];
 
 export const AccountSubCategorySchema = z.enum([
@@ -40,9 +40,13 @@ export const AccountSubCategorySchema = z.enum([
   "Cash",
 ]);
 
+export type AccountSubCategory = z.infer<typeof AccountSubCategorySchema>;
+
 export const LedgerSubCategorySchema = z.enum(["Volatile Ledger", "Ledger"]);
 
 export const LedgerSubCategoryOptions = ["Volatile Ledger", "Ledger"];
+
+export type LedgerSubCategory = z.infer<typeof LedgerSubCategorySchema>;
 
 export const BookSchema = BaseBookAndGroupSchema.extend({
   type: z.enum(["Account", "Ledger"]),
@@ -58,6 +62,10 @@ export const BookSchema = BaseBookAndGroupSchema.extend({
 
   accountNumber: optionalString,
   ifscCode: optionalString,
+  linkedAccount: optionalString,
+  linkedIntLedger: optionalString,
+  linkedTdsLedger: optionalString,
+  linkedDepriciationLedger: optionalString,
 });
 
 export type Book = z.infer<typeof BookSchema>;
@@ -72,19 +80,27 @@ export const NewBookSchema = BookSchema.pick({
 
   group: true,
   capital: true,
+  linkedAccount: true,
+  linkedDepriciationLedger: true,
+  linkedIntLedger: true,
+  linkedTdsLedger: true,
 }).extend({
   openParticular: optionalString,
   openBalance: optionalNumber,
 });
 
-export const NewLedgerSchema = NewBookSchema.extend({
+export const NewLedgerSchema = NewBookSchema.omit({
+  linkedDepriciationLedger: true,
+  linkedIntLedger: true,
+  linkedTdsLedger: true,
+}).extend({
   type: z.literal("Ledger"),
   subCategory: LedgerSubCategorySchema,
 });
 
 export const NewAccountSchema = NewBookSchema.omit({
-  group: true,
   capital: true,
+  linkedAccount: true,
 }).extend({
   type: z.literal("Account"),
   subCategory: AccountSubCategorySchema,
@@ -125,7 +141,7 @@ export const useValidateNewLedger = () => {
     }
 
     const newBook = cleanEmpty({
-      id: uniqueId(),
+      id: uuidv4(),
       subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,
@@ -140,7 +156,7 @@ export const useValidateNewLedger = () => {
       transactionCount: 0,
       transactions: [],
 
-      group: !!payload.group ? undefined : payload.group,
+      group: payload.group,
       recordType: "book",
       locked: false,
 
@@ -150,6 +166,11 @@ export const useValidateNewLedger = () => {
 
       accountNumber: undefined,
       customerId: undefined,
+      linkedDepriciationLedger: undefined,
+      linkedIntLedger: undefined,
+      linkedTdsLedger: undefined,
+      ifscCode: undefined,
+      linkedAccount: payload.linkedAccount,
     }) as Book;
 
     return newBook;
@@ -160,6 +181,8 @@ export const useValidateNewAccount = () => {
   const fy = useFYState();
   const { books } = fy;
   const user = useCurrentUserStrict();
+  const isCashAccountExist = !!books.filter((b) => b.subCategory === "Cash")
+    .length;
 
   return (payload: NewAccount) => {
     if (books.filter((val) => val.name === payload.name).length > 0) {
@@ -188,8 +211,23 @@ export const useValidateNewAccount = () => {
       throw new APIError("Please add Account Number & IFSC Code");
     }
 
+    if (payload.subCategory === "Cash" && isCashAccountExist) {
+      throw new APIError("Only one cash account can be created.");
+    }
+
+    const newGroup =
+      payload.subCategory === "Savings Account"
+        ? "saving-accounts"
+        : payload.subCategory === "Overdraft Account"
+        ? "od-accounts"
+        : payload.subCategory === "Fixed Asset"
+        ? "fa-accounts"
+        : payload.subCategory === "Fixed Deposit"
+        ? "fd-accounts"
+        : "";
+
     const newBook = cleanEmpty({
-      id: uniqueId(),
+      id: uuidv4(),
       subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,
@@ -204,18 +242,22 @@ export const useValidateNewAccount = () => {
       transactionCount: 0,
       transactions: [],
 
-      group: undefined,
+      group: newGroup,
       recordType: "book",
       locked: false,
 
-      capital: false,
+      capital: undefined,
       open: true,
       closeDate: undefined,
 
       accountNumber: payload.accountNumber,
       ifscCode: payload.ifscCode,
-    }) as Book;
 
+      linkedDepriciationLedger: undefined,
+      linkedIntLedger: undefined,
+      linkedTdsLedger: undefined,
+      linkedAccount: undefined,
+    }) as Book;
     return newBook;
   };
 };

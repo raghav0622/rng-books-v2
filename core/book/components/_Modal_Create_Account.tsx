@@ -16,6 +16,8 @@ export const useCreateAccountModal = (): {
 } => {
   const { createAccount, createAdditionalLedgers } = useBookAPI();
   const fy = useFYState();
+  const isCashAccountExist = !!fy.books.filter((b) => b.subCategory === "Cash")
+    .length;
 
   const formProps = useCreateRNGForm(NewAccountSchema, {
     name: "create-account-modal",
@@ -27,18 +29,18 @@ export const useCreateAccountModal = (): {
       type: "Account",
       subCategory: "Savings Account",
       openBalance: undefined,
-      openDate: fireDate(fy.fyStart),
-      openParticular: undefined,
+      openDate: fireDate(fy.fyEnd),
+      openParticular: "Closing Balance",
       nickName: undefined,
-      accountNumber: undefined,
-      ifscCode: undefined,
+      accountNumber: "1",
+      ifscCode: "2",
+      group: "",
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
-        const book = await createAccount(values);
+        const book = createAccount(values);
 
-        await new Promise((r) => setTimeout(r, 500));
-        await createAdditionalLedgers(book);
+        // createAdditionalLedgers(book);
 
         return {
           errors: false,
@@ -53,14 +55,24 @@ export const useCreateAccountModal = (): {
         label: "Account Type",
         autoFocus: true,
         gridProps: { xs: 4 },
-        ...createSelectProps(AccountSubCategoryOptions, {
-          getOptionLabel: (option) => option,
-          optionModifier: (option) => option,
-          isOptionEqualToValue: (o, v) => o == v,
-        }),
+        ...createSelectProps(
+          AccountSubCategoryOptions.filter((opt) => {
+            if (opt === "Cash" && isCashAccountExist) return false;
+
+            return true;
+          }),
+          {
+            getOptionLabel: (option) => option,
+            optionModifier: (option) => option,
+            isOptionEqualToValue: (o, v) => o == v,
+          }
+        ),
       },
       { name: "name", type: "text", label: "Name", gridProps: { xs: 8 } },
-      { name: "nickName", type: "text", label: "Nick Name (if any)" },
+      {
+        name: "nickName",
+        type: "hidden",
+      },
       {
         name: "accountNumber",
         type: "text",

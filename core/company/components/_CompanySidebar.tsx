@@ -13,7 +13,7 @@ const CreateAccount = () => {
 
   return (
     <>
-      <SidebarButton title="Create Account" shortcut="shift+3" onClick={open} />
+      <SidebarButton title="Create Account" shortcut="shift+4" onClick={open} />
       {content}
     </>
   );
@@ -23,7 +23,7 @@ const CreateLedger = () => {
 
   return (
     <>
-      <SidebarButton title="Create Ledger" shortcut="shift+4" onClick={open} />
+      <SidebarButton title="Create Ledger" shortcut="shift+5" onClick={open} />
       {content}
     </>
   );
@@ -34,7 +34,7 @@ const CreateGroup = () => {
 
   return (
     <>
-      <SidebarButton title="Create Group" shortcut="shift+g" onClick={open} />
+      <SidebarButton title="Create Group" shortcut="shift+6" onClick={open} />
       {content}
     </>
   );
@@ -77,9 +77,14 @@ export const CompanySidebar = () => {
         shortcut="shift+1"
       />
       <SidebarLink
+        href={"/company/" + fy.id + "/wall"}
+        title={"Wall of Books"}
+        shortcut="shift+2"
+      />
+      <SidebarLink
         href={"/company/" + fy.id + "/capital"}
         title={"Capital Account"}
-        shortcut="shift+2"
+        shortcut="shift+3"
       />
       <Sync />
 

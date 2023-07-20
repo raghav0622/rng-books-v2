@@ -1,7 +1,7 @@
 "use client";
 
 import { APIError } from "@/rng-resource";
-import { cleanEmpty } from "@/schema-utils";
+import { boolean, cleanEmpty } from "@/schema-utils";
 import { uniqueId } from "lodash";
 import z from "zod";
 import { BaseBookAndGroupSchema, WatchBookOrGroupSchema } from "../common";
@@ -10,6 +10,7 @@ import { useFYState } from "../state";
 export const GroupSchema = BaseBookAndGroupSchema.extend({
   watch: z.array(WatchBookOrGroupSchema),
   recordType: z.literal("group"),
+  editable: boolean,
 });
 
 export type Group = z.infer<typeof GroupSchema>;
@@ -51,6 +52,7 @@ export const useValidateNewGroup = () => {
       watch: [],
       group: payload.group,
       nickName: payload.nickName,
+      editable: true,
     }) as Group;
 
     return newGroup;

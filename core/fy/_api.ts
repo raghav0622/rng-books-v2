@@ -4,10 +4,12 @@ import { setDoc, updateDoc } from "firebase/firestore";
 
 import { useFYState, useSyncedState } from "@/core/state";
 import { useFYResource } from "@/resources";
+import { cleanEmpty } from "@/schema-utils";
 import { cloneDeep } from "lodash";
 import { Company } from "../company";
 import { useLinkFYToCompany, useUpdateLinkData } from "../company-fy-link/_api";
 import { FYLink, createFYLinkData } from "../company-fy-link/_schema";
+import { Group } from "../group";
 import { FY, InitiateFY } from "./_schema";
 
 export const useInitiateFY = () => {
@@ -24,6 +26,99 @@ export const useInitiateFY = () => {
 
     const ref = getRefByID(id);
 
+    const commonGroupData = {
+      recordType: "group",
+      userId: company.userId,
+      nickName: undefined,
+      editable: false,
+      balance: 0,
+      companyFYId: id,
+      companyId: company.id,
+      watch: [],
+      group: undefined,
+      capital: false,
+    } as Partial<Group>;
+    const defaultGroups = [
+      cleanEmpty({
+        ...commonGroupData,
+        id: "saving-accounts",
+        name: "Saving Accounts",
+        capital: false,
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
+        id: "od-accounts",
+        name: "Overdraft Accounts",
+        capital: false,
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
+        id: "fd-accounts",
+        name: "Fixed Deposits",
+        capital: false,
+      } as Group),
+
+      cleanEmpty({
+        ...commonGroupData,
+        id: "fa-accounts",
+        name: "Fixed Assets",
+        capital: false,
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
+        id: "saving-accounts-interest",
+        name: "Interest - Saving Accounts",
+        capital: true,
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
+        id: "saving-accounts-tds",
+        name: "TDS - Saving Accounts",
+        capital: false,
+      } as Group),
+
+      cleanEmpty({
+        ...commonGroupData,
+        id: "od-accounts-interest",
+        name: "Interest - Overdraft Accounts",
+        capital: true,
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
+        id: "od-accounts-tds",
+        name: "TDS - Overdraft Accounts",
+        capital: false,
+      } as Group),
+
+      cleanEmpty({
+        ...commonGroupData,
+        id: "fd-accounts-interest",
+        name: "Interest - Fixed Deposits",
+        capital: true,
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
+        id: "fd-accounts-tds",
+        name: "TDS - Fixed Deposits",
+        capital: false,
+      } as Group),
+
+      cleanEmpty({
+        ...commonGroupData,
+        id: "profit&loss",
+        name: "Profit & Loss",
+        capital: true,
+      } as Group),
+
+      cleanEmpty({
+        ...commonGroupData,
+        id: "fa-accounts-depriciation",
+        name: "Depriciation",
+        group: "profit&loss",
+        capital: false,
+      } as Group),
+    ] as Group[];
+
     const finalPayload = {
       id,
       order: company.fy.length + 1,
@@ -36,8 +131,8 @@ export const useInitiateFY = () => {
       fyStart: new Date(startYear, 3, 1),
       fyEnd: new Date(startYear + 1, 2, 31),
       books: [],
-      groupIds: [],
-      groups: [],
+      groupIds: defaultGroups.map((g) => g.id),
+      groups: defaultGroups,
       bookIds: [],
       transactionIds: [],
       transactions: [],
@@ -73,7 +168,7 @@ export const useToggleLock = (fy: FY | FYLink) => {
 export const useUpdateFYData = () => {
   const { getRef } = useFYResource();
   return async (payload: FY) => {
-    await updateDoc(getRef(payload.id), { ...cloneDeep(payload) });
+    await updateDoc(getRef(payload.id), cleanEmpty(payload));
   };
 };
 

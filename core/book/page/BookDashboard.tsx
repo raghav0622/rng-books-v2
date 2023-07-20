@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransactionForm } from "@/core/transaction";
-import { currency } from "@/schema-utils";
+import { currency, logicalRender } from "@/schema-utils";
 import {
   AppBar,
   Chip,
@@ -43,13 +43,12 @@ export default function BookDashboardPage({ book_id }: { book_id: string }) {
           }}
         >
           <Stack direction="row" spacing={1} alignItems="center">
-            <Typography variant="h6" fontWeight={200} noWrap>
-              {book.type}:
-            </Typography>
-            <Typography variant="h6" fontWeight={600} noWrap>
+            <Typography variant="h6" fontWeight={700} noWrap>
               {book.name}
             </Typography>
-
+            <Typography variant="h6" fontWeight={300} noWrap>
+              ({book.type === "Account" ? book.subCategory : "Ledger"})
+            </Typography>
             <div style={{ flexGrow: 1 }} />
             <Chip
               color="primary"
@@ -69,22 +68,30 @@ export default function BookDashboardPage({ book_id }: { book_id: string }) {
             </IconButton>
             {!book.locked ? (
               <>
-                <IconButton color="info" size="medium" onClick={open}>
-                  <Edit fontSize="inherit" />
-                </IconButton>
-                {updateModalContent}
-                <ConfirmPasswordModal
-                  onSuccess={() => {
-                    removeBook(book.id);
-                  }}
-                  push={"/company/" + book.companyFYId}
-                >
-                  {(open) => (
-                    <IconButton color="error" size="medium" onClick={open}>
-                      <DeleteIcon fontSize="inherit" />
+                {logicalRender(
+                  !!!book.linkedAccount || book.name.startsWith("Depriciation"),
+                  <>
+                    <IconButton color="info" size="medium" onClick={open}>
+                      <Edit fontSize="inherit" />
                     </IconButton>
-                  )}
-                </ConfirmPasswordModal>
+                    {updateModalContent}
+                  </>
+                )}
+                {logicalRender(
+                  !!!book.linkedAccount,
+                  <ConfirmPasswordModal
+                    onSuccess={() => {
+                      removeBook(book.id);
+                    }}
+                    push={"/company/" + book.companyFYId}
+                  >
+                    {(open) => (
+                      <IconButton color="error" size="medium" onClick={open}>
+                        <DeleteIcon fontSize="inherit" />
+                      </IconButton>
+                    )}
+                  </ConfirmPasswordModal>
+                )}
               </>
             ) : null}
           </Stack>

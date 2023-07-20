@@ -1,5 +1,7 @@
+"use client";
+
 import { useFYState } from "@/core/state";
-import { Grid } from "@mui/material";
+import { Stack } from "@mui/material";
 import { ViewCard_Group } from "./_GroupCard";
 
 export const GroupSection = () => {
@@ -9,13 +11,11 @@ export const GroupSection = () => {
 
   if (groups.length > 0)
     return (
-      <Grid container spacing={2}>
+      <Stack gap={2} direction={"row"} flexWrap={"wrap"} width="100%">
         {groups.map((g) => (
-          <Grid item xs={12} key={g.id + "group-section"}>
-            <ViewCard_Group id={g.id} />
-          </Grid>
+          <ViewCard_Group id={g.id} key={g.id + "group-section"} />
         ))}
-      </Grid>
+      </Stack>
     );
 
   return null;

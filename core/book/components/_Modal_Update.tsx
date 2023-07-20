@@ -7,8 +7,16 @@ import { useBookAPI } from "../_api";
 import { Book, UpdateBookSchema } from "../_schema";
 
 export const useUpdateBookModal = (book: Book): UseModalForm => {
-  const { name, nickName, group, capital, type, accountNumber, ifscCode } =
-    book;
+  const {
+    name,
+    nickName,
+    group,
+    capital,
+    type,
+    accountNumber,
+    ifscCode,
+    subCategory,
+  } = book;
   const fy = useFYState();
   const { updateBook } = useBookAPI();
   const formProps = useCreateRNGForm(UpdateBookSchema, {
@@ -36,28 +44,46 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
     uiSchema: [
       {
         name: "name",
-        type: "text",
+        type: name.startsWith("Depriciation") ? "hidden" : "text",
         label: "Name",
         autoFocus: true,
       },
       {
         name: "nickName",
-        type: "text",
+        type: name.startsWith("Depriciation")
+          ? "hidden"
+          : subCategory === "Cash" || subCategory === "Fixed Asset"
+          ? "hidden"
+          : "text",
         label: "Nick Name",
       },
       {
         name: "accountNumber",
-        type: type !== "Account" ? "hidden" : "text",
+        type:
+          subCategory === "Cash"
+            ? "hidden"
+            : type !== "Account"
+            ? "hidden"
+            : "text",
         label: "Account Number",
       },
       {
         name: "ifscCode",
-        type: type !== "Account" ? "hidden" : "text",
+        type:
+          subCategory === "Cash" || subCategory === "Fixed Asset"
+            ? "hidden"
+            : type !== "Account"
+            ? "hidden"
+            : "text",
         label: "IFSC Code",
       },
       {
         name: "capital",
-        type: type === "Account" ? "hidden" : "switch",
+        type: name.startsWith("Depriciation")
+          ? "hidden"
+          : type === "Account"
+          ? "hidden"
+          : "switch",
         label: "Book Group Falls Under Capital Account",
         labelOnFalse: "Book Group doesnot Falls Under Capital Account",
         renderLogic: async (formData) => !formData.group,

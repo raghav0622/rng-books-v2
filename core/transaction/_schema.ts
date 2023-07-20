@@ -10,7 +10,7 @@ export type TransactionType = z.infer<typeof TransactionTypeSchema>;
 export const TransactionTypeOptions: TransactionType[] = ["CR", "DR"];
 
 export const TransactionSchema = z.object({
-  id: number,
+  id: string,
   companyId: string,
   companyFYId: string,
   userId: string,

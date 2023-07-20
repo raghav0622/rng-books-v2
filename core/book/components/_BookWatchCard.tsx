@@ -1,6 +1,5 @@
 "use client";
 
-import { WatchBookOrGroup } from "@/core/common";
 import { useFYState } from "@/core/state";
 import { currency } from "@/schema-utils";
 import {
@@ -12,33 +11,36 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import * as React from "react";
+import { Book } from "../_schema";
 
 export const BookWatchCard: React.FC<{
-  watch: WatchBookOrGroup;
-}> = ({ watch }) => {
+  book: Book;
+}> = ({ book }) => {
+  if (!!!book) return null;
   const fy = useFYState();
-  if (watch.recordType === "group") return null;
 
   return (
     <Card
       sx={{
-        borderColor: "primary.light",
+        borderColor: "#bbb",
         borderWidth: "0.5px",
         borderStyle: "solid",
+        flex: "1 1 auto",
       }}
     >
       <CardActionArea
+        sx={{ height: "100%", display: "flex", alignItems: "center" }}
         LinkComponent={Link}
-        href={"/company/" + fy.id + "/book/" + watch.id}
+        href={"/company/" + fy.id + "/book/" + book.id}
       >
         <CardContent>
           <Stack gap={2}>
             <Stack>
-              <Typography variant="h6" noWrap>
-                {watch.name}
+              <Typography variant="h6" noWrap textAlign={"center"}>
+                {book.name}
               </Typography>
-              <Typography variant="body1" noWrap>
-                {currency(watch.balance, true)}
+              <Typography variant="body1" noWrap textAlign={"center"}>
+                {currency(book.balance, true)}
               </Typography>
             </Stack>
           </Stack>

@@ -1,6 +1,12 @@
-import { BookWatchCard } from "@/core/book";
-import { currency } from "@/schema-utils";
-import { Card, CardContent, CardHeader, Grid, IconButton } from "@mui/material";
+import { BookWatchCard, useBookState } from "@/core/book";
+import { currency, logicalRender } from "@/schema-utils";
+import {
+  Card,
+  CardContent,
+  IconButton,
+  Stack,
+  Typography,
+} from "@mui/material";
 
 import { ConfirmPasswordModal } from "@/core/auth";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
@@ -59,43 +65,54 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
 export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
   const { getGroupData } = useGroupAPI();
   const g = getGroupData(id);
+  const { getBook } = useBookState();
 
-  if (g)
+  if (g.watch.length > 0)
     return (
-      <Card sx={{ border: 1, borderColor: "primary.main" }}>
-        <CardHeader
-          title={g.name}
-          titleTypographyProps={{ noWrap: true }}
-          subheader={currency(g.balance, true)}
-          action={<MoreMenu group={g} />}
-        />
-        {g.watch.length > 0 ? (
-          <CardContent>
-            <Grid container spacing={2}>
-              {g.watch.map((watch) => {
-                return watch.recordType === "book" ? (
-                  <Grid
-                    item
-                    xs={12}
-                    lg={3}
-                    md={3}
-                    key={"group-section-watch-book" + watch.id}
-                  >
-                    <BookWatchCard watch={watch} />
-                  </Grid>
-                ) : (
-                  <Grid
-                    item
-                    xs={12}
-                    key={"group-section-watch-groups" + watch.id}
-                  >
-                    <ViewCard_Group id={watch.id} />
-                  </Grid>
-                );
-              })}
-            </Grid>
-          </CardContent>
-        ) : null}
+      <Card
+        sx={{
+          borderColor: "primary.light",
+          borderWidth: "0.5px",
+          flex: "1 1 auto",
+          borderStyle: "solid",
+          maxWidth: "100%",
+        }}
+      >
+        <CardContent>
+          <Stack gap={2}>
+            <Stack direction={"row"}>
+              <Stack>
+                <Typography variant="h6" noWrap>
+                  {g.name}
+                </Typography>
+                <Typography variant="body1" noWrap>
+                  {currency(g.balance, true)}
+                </Typography>
+              </Stack>
+              <div style={{ flexGrow: 1 }} />
+              {logicalRender(g.editable, <MoreMenu group={g} />)}
+            </Stack>
+
+            {logicalRender(
+              !!g.watch.length,
+              <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
+                {g.watch.map((watch) => {
+                  return watch.recordType === "book" ? (
+                    <BookWatchCard
+                      book={getBook(watch.id)}
+                      key={"group-section-watch-book" + watch.id}
+                    />
+                  ) : (
+                    <ViewCard_Group
+                      id={watch.id}
+                      key={"group-section-watch-groups" + watch.id}
+                    />
+                  );
+                })}
+              </Stack>
+            )}
+          </Stack>
+        </CardContent>
       </Card>
     );
 

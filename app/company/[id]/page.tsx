@@ -3,7 +3,7 @@
 import React from "react";
 
 const FYDashboardPageC = React.lazy(
-  () => import("@/core/fy/pages/FYDashboardPage")
+  () => import("@/core/pages/FYDashboardPage")
 );
 
 export default function FYDashboardPage() {

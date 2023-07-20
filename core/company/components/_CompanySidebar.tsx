@@ -77,6 +77,11 @@ export const CompanySidebar = () => {
         shortcut="shift+1"
       />
       <SidebarLink
+        href={"/company/" + fy.id + "/report"}
+        title={"Report"}
+        shortcut="shift+p"
+      />
+      <SidebarLink
         href={"/company/" + fy.id + "/wall"}
         title={"Wall of Books"}
         shortcut="shift+2"

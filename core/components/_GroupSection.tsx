@@ -1,7 +1,7 @@
 "use client";
 
-import { useFYState } from "@/core/api/state";
 import { Stack } from "@mui/material";
+import { useFYState } from "../api";
 import { ViewCard_Group } from "./_GroupCard";
 
 export const GroupSection = () => {

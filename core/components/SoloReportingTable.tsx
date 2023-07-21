@@ -1,6 +1,6 @@
-import { WatchBookOrGroup } from "@/core/api/common";
 import { currency } from "@/schema-utils";
 import { Box, Typography } from "@mui/material";
+import { WatchBookOrGroup } from "../api";
 
 export type ViewTransaction = {
   name: string;

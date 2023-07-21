@@ -1,9 +1,8 @@
 "use client";
 
-import { useGroupAPI } from "@/core/api/group";
-import { useFYState } from "@/core/api/state";
-import { ReportingTransactionTable } from "@/core/report";
 import { logicalRender } from "@/schema-utils";
+import { useFYState, useGroupAPI } from "../api";
+import { ReportingTransactionTable } from "./ReportingTransactionTable";
 
 const GroupReport: React.FC<{ id: string }> = ({ id }) => {
   const { getGroupData } = useGroupAPI();

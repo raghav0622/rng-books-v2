@@ -1,9 +1,8 @@
 "use client";
 
-import { WatchBookOrGroup } from "@/core/api/common";
-import { useGroupAPI } from "@/core/api/group";
 import { Grid, Typography } from "@mui/material";
 import React, { useMemo } from "react";
+import { WatchBookOrGroup, useGroupAPI } from "../api";
 import { SoloReportingTable, ViewTransaction } from "./SoloReportingTable";
 
 export const ReportingTransactionTable: React.FC<{

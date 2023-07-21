@@ -1,17 +1,16 @@
 "use client";
-"use client";
 
 import { Button, Card, CardContent, Stack, Typography } from "@mui/material";
 
-import { FYLinkCard } from "@/core/api/company-fy-link";
-import { useInitiateFYModal } from "@/core/api/fy";
 import Grid from "@mui/material/Unstable_Grid2"; // Grid version 2
 import {
   CanDeleteCompany,
   CanInitiateFY,
+  Company,
   useDeleteCompany,
-} from "../api/company/_api";
-import { Company } from "../api/company/_schema";
+} from "../api";
+import { FYLinkCard } from "./Card_FYLink";
+import { useInitiateFYModal } from "./_Modal_InitiateFy";
 import { useUpdateCompanyModal } from "./_UpdateCompanyModal";
 
 const InitiateFYModal: React.FC<{ company: Company }> = ({ company }) => {

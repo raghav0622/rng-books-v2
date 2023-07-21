@@ -1,6 +1,6 @@
-import { useGroupAPI } from "@/core/api/group";
 import { currency, logicalRender } from "@/schema-utils";
 import { Box, Typography } from "@mui/material";
+import { useGroupAPI } from "../api";
 
 export const GroupDetailTable: React.FC<{
   groupId: string;

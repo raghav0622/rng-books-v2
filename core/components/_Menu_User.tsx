@@ -1,19 +1,20 @@
 "use client";
 
 import Logout from "@mui/icons-material/Logout";
-import Avatar from "@mui/material/Avatar";
-import IconButton from "@mui/material/IconButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import Tooltip from "@mui/material/Tooltip";
+import {
+  Avatar,
+  IconButton,
+  ListItemIcon,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from "@mui/material";
 import * as React from "react";
 
 import { Divider, Stack, Theme, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { useCurrentUserStrict } from "../../auth/_context";
-import { useLogout } from "../../auth/_hook_useLogout";
+import { useCurrentUserStrict, useLogout } from "../api";
 
 export function UserMenu() {
   const user = useCurrentUserStrict();

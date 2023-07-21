@@ -8,10 +8,9 @@ import {
   CardHeader,
 } from "@mui/material";
 
-import { ConfirmPasswordModal } from "@/core/api/auth";
 import Link from "next/link";
-import { useDeleteFYLink } from "../api/company-fy-link/_api";
-import { FYLink } from "../api/company-fy-link/_schema";
+import { FYLink, useDeleteFYLink } from "../api";
+import { ConfirmPasswordModal } from "./_Modal_ConfirmPassword";
 
 export const FYLinkCard: React.FC<{
   fyLink: FYLink;

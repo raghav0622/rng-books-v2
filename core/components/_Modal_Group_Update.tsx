@@ -1,12 +1,15 @@
 "use client";
 
-import { UseModalForm } from "@/core/api/common";
-import { useFYState } from "@/core/api/state";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
 import { APIFormErrorHandler } from "@/schema-utils";
-import { useGroupAPI } from "../_api";
-import { Group, GroupSchema } from "../_schema";
+import {
+  Group,
+  GroupSchema,
+  UseModalForm,
+  useFYState,
+  useGroupAPI,
+} from "../api";
 
 export const useUpdateGroupModal = (group: Group): UseModalForm => {
   const { name, capital } = group;

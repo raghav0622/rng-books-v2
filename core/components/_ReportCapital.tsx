@@ -1,8 +1,8 @@
 "use client";
 
-import { useFYState } from "@/core/api/state";
-import { ReportingTransactionTable } from "@/core/report";
 import { Stack } from "@mui/material";
+import { useFYState } from "../api";
+import { ReportingTransactionTable } from "./ReportingTransactionTable";
 
 export function CapitalReport() {
   const { capital, name } = useFYState();

@@ -1,10 +1,10 @@
 "use client";
 
-import { CompanySidebar } from "@/core/api";
-import { usePopulateAndDepopulateState } from "@/core/api/state";
 import DasboardContent from "@/layout/DashboardContent";
 import DashboardLayout from "@/layout/DashboardLayout";
 import React, { useEffect } from "react";
+import { usePopulateAndDepopulateState } from "../api";
+import { CompanySidebar } from "./_CompanySidebar";
 
 export default function CompanyLayout({
   children,

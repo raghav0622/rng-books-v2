@@ -1,21 +1,19 @@
-import { BookWatchCard, useBookState } from "@/core/api/book";
 import { currency, logicalRender } from "@/schema-utils";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
   Card,
   CardContent,
   IconButton,
+  Menu,
+  MenuItem,
   Stack,
   Typography,
 } from "@mui/material";
-
-import { ConfirmPasswordModal } from "@/core/api/auth";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Menu, MenuItem } from "@mui/material";
 import * as React from "react";
-import { useGroupAPI } from "../api/group/_api";
-import { Group } from "../api/group/_schema";
-import { GroupWatchCard } from "./_GroupWatchCard";
+import { Group, useBookState, useGroupAPI } from "../api";
+import { ConfirmPasswordModal } from "./_Modal_ConfirmPassword";
 import { useUpdateGroupModal } from "./_Modal_Group_Update";
+import { WatchCard } from "./_WatchCard";
 
 const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
@@ -97,19 +95,16 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
             {logicalRender(
               !!g.watch.length,
               <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
-                {g.watch.map((watch) => {
-                  return watch.recordType === "book" ? (
-                    <BookWatchCard
-                      book={getBook(watch.id)}
-                      key={"group-section-watch-book" + watch.id}
-                    />
-                  ) : (
-                    <GroupWatchCard
-                      group={getGroupData(watch.id)}
-                      key={"group-section-watch-group" + watch.id}
-                    />
-                  );
-                })}
+                {g.watch.map((watch) => (
+                  <WatchCard
+                    watch={
+                      watch.recordType === "book"
+                        ? getBook(watch.id)
+                        : getGroupData(watch.id)
+                    }
+                    key={"group-section-watch-book" + watch.id}
+                  />
+                ))}
               </Stack>
             )}
           </Stack>

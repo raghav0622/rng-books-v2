@@ -1,9 +1,9 @@
 "use client";
 
 import { useFYState } from "@/core/api/state";
-import { ReportingTransactionTable } from "@/core/report";
 import React from "react";
-import { createWatch } from "../../common";
+import { createWatch } from "../api";
+import { ReportingTransactionTable } from "./ReportingTransactionTable";
 
 export const ReportBalanceSheet: React.FC = () => {
   const { capital, groups, books, name } = useFYState();

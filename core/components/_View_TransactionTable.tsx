@@ -1,9 +1,5 @@
 "use client";
 
-import {
-  useTransactionAPI,
-  useUpdateTransactionModal,
-} from "@/core/api/transaction";
 import { currency, fireDateString } from "@/schema-utils";
 import { Delete, Edit } from "@mui/icons-material";
 import {
@@ -18,8 +14,8 @@ import {
   styled,
 } from "@mui/material";
 import React from "react";
-import { useBookState } from "../_api";
-import { Book, BookTransaction } from "../_schema";
+import { Book, BookTransaction, useBookState, useTransactionAPI } from "../api";
+import { useUpdateTransactionModal } from "./_Modal_UpdateTransaction";
 
 type BasicTableProps = { book: string };
 

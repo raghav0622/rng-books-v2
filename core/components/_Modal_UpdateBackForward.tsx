@@ -1,9 +1,6 @@
-import { UseModalForm } from "@/core/api/common";
-import { useFYState } from "@/core/api/state";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler } from "@/schema-utils";
-import { useCapitalAPI } from "../api/capital/_api";
-import { CapitalSchema } from "../api/capital/_schema";
+import { CapitalSchema, UseModalForm, useCapitalAPI, useFYState } from "../api";
 
 export const useUpdateCapitalModal = (): UseModalForm => {
   const { capital } = useFYState();

@@ -5,7 +5,7 @@ import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useAuth } from "reactfire";
 import { z } from "zod";
-import { useCurrentUserStrict } from "../../auth/_context";
+import { useCurrentUserStrict } from "../api";
 
 export const ConfirmPasswordModal: React.FC<{
   onSuccess: () => Promise<void> | void;

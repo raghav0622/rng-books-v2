@@ -5,7 +5,7 @@ import {
   CapitalGroupsReport,
   CapitalReport,
   ReportBalanceSheet,
-} from "../report";
+} from "../components";
 
 export default function ReportPage() {
   return (

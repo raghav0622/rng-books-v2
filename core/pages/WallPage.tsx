@@ -1,9 +1,8 @@
 "use client";
 
-import { GroupedBooks, useBookDataAPI } from "@/core/api/book";
 import { Container, Stack } from "@mui/material";
-import { ViewCard_Group } from "../api/group";
-import { useFYState } from "../api/state";
+import { useBookDataAPI, useFYState } from "../api";
+import { GroupedBooks, ViewCard_Group } from "../components";
 
 export default function WallPage() {
   const { groups } = useFYState();

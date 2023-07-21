@@ -1,10 +1,8 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
-import { GroupedBooks } from "../api/book";
-import { CapitalSummary } from "../api/capital";
-import { ViewCard_Group } from "../api/group";
-import { useFYState } from "../api/state";
+import { useFYState } from "../api";
+import { CapitalSummary, GroupedBooks, ViewCard_Group } from "../components";
 
 export default function CapitalData() {
   const { groups, books } = useFYState();

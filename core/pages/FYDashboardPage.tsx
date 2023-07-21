@@ -1,8 +1,8 @@
 "use client";
 
-import { GroupedBooks, useBookDataAPI } from "@/core/api/book";
 import { Container, Stack } from "@mui/material";
-import { useFYState } from "../api/state";
+import { useBookDataAPI, useFYState } from "../api";
+import { GroupedBooks } from "../components";
 
 export default function FYDashboardPage() {
   const { groups } = useFYState();

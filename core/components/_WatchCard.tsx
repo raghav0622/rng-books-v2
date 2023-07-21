@@ -18,7 +18,9 @@ export const WatchCard: React.FC<{
   const fy = useFYState();
 
   const isBook = watch.recordType === "book";
-
+  const href = isBook
+    ? "/company/" + fy.id + "/book/" + watch.id
+    : "/company/" + fy.id + "/group/" + watch.id;
   return (
     <Card
       sx={{
@@ -31,7 +33,7 @@ export const WatchCard: React.FC<{
       <CardActionArea
         sx={{ height: "100%", display: "flex", alignItems: "center" }}
         LinkComponent={Link}
-        href={"/company/" + fy.id + isBook ? "/book/" : "/group/" + watch.id}
+        href={href}
       >
         <CardContent>
           <Stack gap={2}>

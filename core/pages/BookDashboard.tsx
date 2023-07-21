@@ -1,28 +1,25 @@
 "use client";
 
-import { useTransactionForm } from "@/core/api/transaction";
 import { currency, logicalRender } from "@/schema-utils";
+import { Edit, Lock, LockOpen } from "@mui/icons-material";
+import DeleteIcon from "@mui/icons-material/Delete";
 import {
   AppBar,
   Chip,
   Container,
   Divider,
+  IconButton,
   Paper,
   Stack,
   Typography,
 } from "@mui/material";
-import { useBookState } from "../api/book/_api";
+import { useBookAPI, useBookState } from "../api";
 import {
   BookTransactionTable,
+  ConfirmPasswordModal,
+  useTransactionForm,
   useUpdateBookModal,
-} from "../api/book/components";
-
-import { ConfirmPasswordModal } from "@/core/api/auth";
-import { Edit, Lock, LockOpen } from "@mui/icons-material";
-import DeleteIcon from "@mui/icons-material/Delete";
-import { IconButton } from "@mui/material";
-
-import { useBookAPI } from "../api/book/_api";
+} from "../components";
 
 export default function BookDashboardPage({ book_id }: { book_id: string }) {
   const { getBook } = useBookState();

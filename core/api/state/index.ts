@@ -1,3 +1,5 @@
+"use client";
+
 import { doc, getDoc } from "firebase/firestore";
 import { useEffect } from "react";
 import { useFirestore } from "reactfire";

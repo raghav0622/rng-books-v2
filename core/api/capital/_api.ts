@@ -1,3 +1,5 @@
+"use client";
+
 import { useExecuteOperation, useInitialFYState } from "../state";
 
 export const useCapitalAPI = () => {

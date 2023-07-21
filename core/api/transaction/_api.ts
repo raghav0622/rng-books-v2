@@ -1,3 +1,5 @@
+"use client";
+
 import { APIError } from "@/rng-resource";
 import { cleanEmpty, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";

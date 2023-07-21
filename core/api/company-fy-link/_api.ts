@@ -1,3 +1,5 @@
+"use client";
+
 import { useCompanyResource, useFYResource } from "@/core/api/resources";
 import {
   arrayRemove,

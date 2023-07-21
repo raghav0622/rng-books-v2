@@ -1,3 +1,5 @@
+"use client";
+
 import z from "zod";
 
 import { boolean, date, number, string } from "@/schema-utils";

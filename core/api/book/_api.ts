@@ -1,3 +1,5 @@
+"use client";
+
 import { cleanEmpty } from "@/schema-utils";
 import { sortBy } from "lodash";
 import {

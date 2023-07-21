@@ -1,3 +1,5 @@
+"use client";
+
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useAuth } from "reactfire";
 import { UserLogin } from "./_schema";

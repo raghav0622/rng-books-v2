@@ -1,3 +1,5 @@
+"use client";
+
 import { DocumentReference, updateDoc } from "firebase/firestore";
 
 export async function updateDocId(ref: DocumentReference<any>) {

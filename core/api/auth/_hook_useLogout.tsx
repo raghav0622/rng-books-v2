@@ -1,3 +1,5 @@
+"use client";
+
 import { useAuth } from "reactfire";
 
 export const useLogout = () => {

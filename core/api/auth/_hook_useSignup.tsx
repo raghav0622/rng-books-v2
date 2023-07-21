@@ -1,3 +1,5 @@
+"use client";
+
 import { useUserResource } from "@/core/api/resources";
 import { APIError } from "@/rng-resource";
 import { AuthErrorCodes, createUserWithEmailAndPassword } from "firebase/auth";

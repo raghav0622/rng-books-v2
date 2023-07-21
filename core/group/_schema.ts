@@ -25,6 +25,7 @@ export const NewGroupSchema = GroupSchema.pick({
   capital: true,
   group: true,
   primary: true,
+  type: true,
 });
 
 export type NewGroup = z.infer<typeof NewGroupSchema>;
@@ -55,6 +56,7 @@ export const useValidateNewGroup = () => {
       nickName: payload.nickName,
       editable: true,
       primary: payload.primary,
+      type: payload.type,
     }) as Group;
 
     return newGroup;

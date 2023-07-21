@@ -3,10 +3,11 @@
 import { boolean, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
 import { Book } from "../book";
-import { Group } from "../group/_schema";
+import { Group } from "../group";
 
 export const BaseBookAndGroupSchema = z.object({
   id: string,
+  type: z.enum(["Account", "Ledger"]),
   companyId: string,
   companyFYId: string,
   userId: string,

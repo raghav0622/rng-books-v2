@@ -30,6 +30,8 @@ export const AccountSubCategoryOptions: Array<AccountSubCategory> = [
   "Overdraft Account",
   "Fixed Deposit",
   "Fixed Asset",
+  "PPF Account",
+  "Other Accounts",
 ];
 
 export const AccountSubCategorySchema = z.enum([
@@ -38,6 +40,8 @@ export const AccountSubCategorySchema = z.enum([
   "Fixed Deposit",
   "Fixed Asset",
   "Cash",
+  "PPF Account",
+  "Other Accounts",
 ]);
 
 export type AccountSubCategory = z.infer<typeof AccountSubCategorySchema>;
@@ -49,7 +53,6 @@ export const LedgerSubCategoryOptions = ["Volatile Ledger", "Ledger"];
 export type LedgerSubCategory = z.infer<typeof LedgerSubCategorySchema>;
 
 export const BookSchema = BaseBookAndGroupSchema.extend({
-  type: z.enum(["Account", "Ledger"]),
   subCategory: LedgerSubCategorySchema.or(AccountSubCategorySchema),
   open: boolean,
   openDate: date,
@@ -102,6 +105,9 @@ export const NewLedgerSchema = NewBookSchema.omit({
 export const NewAccountSchema = NewBookSchema.omit({
   capital: true,
   linkedAccount: true,
+  linkedDepriciationLedger: true,
+  linkedIntLedger: true,
+  linkedTdsLedger: true,
 }).extend({
   type: z.literal("Account"),
   subCategory: AccountSubCategorySchema,
@@ -226,7 +232,9 @@ export const useValidateNewAccount = () => {
         ? "fa-accounts"
         : payload.subCategory === "Fixed Deposit"
         ? "fd-accounts"
-        : "";
+        : payload.subCategory === "Other Accounts"
+        ? "other-accounts"
+        : undefined;
 
     const newBook = cleanEmpty({
       id: uuidv4(),

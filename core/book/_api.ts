@@ -10,6 +10,7 @@ import {
 import { useExecuteOperation, useFYState } from "../state";
 import { useTransactionAPI, useTransactionRecordAPI } from "../transaction";
 import {
+  AccountSubCategoryOptions,
   Book,
   NewAccount,
   NewLedger,
@@ -62,17 +63,6 @@ export const bookAtomFamily = atomFamily<Book, string>({
 
 export const useBookState = () => {
   const setBook = useRecoilCallback(({ set }) => (id: string, data: Book) => {
-    // const newGroup =
-    //   data.subCategory === "Savings Account"
-    //     ? "saving-accounts"
-    //     : data.subCategory === "Overdraft Account"
-    //     ? "od-accounts"
-    //     : data.subCategory === "Fixed Asset"
-    //     ? "fa-accounts"
-    //     : data.subCategory === "Fixed Deposit"
-    //     ? "fd-accounts"
-    //     : data.group;
-    // set(bookAtomFamily(id), cleanEmpty({ ...data, group: newGroup }));
     set(bookAtomFamily(id), cleanEmpty(data));
   });
 
@@ -148,34 +138,13 @@ export const useBookAPI = () => {
 
     return book;
   };
-
-  const createAdditionalLedgers = (payload: Book) => {
-    if (payload.subCategory === "Fixed Asset") {
-      const depriciationLeger = createLedger({
-        name: `Depriciation - ${payload.name}`,
-        openDate: payload.openDate,
-        subCategory: "Volatile Ledger",
-        type: "Ledger",
-        capital: undefined,
-        group: "fa-accounts-depriciation",
-        nickName: !!payload.nickName
-          ? `Depriciation - ${payload.nickName}`
-          : undefined,
-        openBalance: undefined,
-        openParticular: undefined,
-        linkedAccount: payload.id,
-        primary: false,
-      });
-
-      updateBook(payload.id, {
-        linkedDepriciationLedger: depriciationLeger.id,
-      });
-    }
+  const createInterestLedger = (payload: Book) => {
     if (
-      payload.type === "Account" &&
-      (payload.subCategory === "Overdraft Account" ||
-        payload.subCategory === "Savings Account" ||
-        payload.subCategory === "Fixed Deposit")
+      payload.subCategory === "Other Accounts" ||
+      payload.subCategory === "Overdraft Account" ||
+      payload.subCategory === "Savings Account" ||
+      payload.subCategory === "Fixed Deposit" ||
+      payload.subCategory === "PPF Account"
     ) {
       const { subCategory } = payload;
       const intGroup =
@@ -183,7 +152,11 @@ export const useBookAPI = () => {
           ? "saving-accounts-interest"
           : subCategory === "Overdraft Account"
           ? "od-accounts-interest"
-          : "fd-accounts-interest";
+          : subCategory === "Other Accounts"
+          ? "other-accounts-interest"
+          : subCategory === "Fixed Deposit"
+          ? "fd-accounts-interest"
+          : undefined;
       //interest ledger
       const intLedger = createLedger({
         name: `Interest - ${payload.name}`,
@@ -200,6 +173,20 @@ export const useBookAPI = () => {
         linkedAccount: payload.id,
         primary: false,
       });
+
+      updateBook(payload.id, {
+        linkedIntLedger: intLedger.id,
+      });
+    }
+  };
+
+  const createTdsLedger = (payload: Book) => {
+    if (
+      payload.subCategory === "Overdraft Account" ||
+      payload.subCategory === "Savings Account" ||
+      payload.subCategory === "Fixed Deposit"
+    ) {
+      const { subCategory } = payload;
 
       const tdsGroup =
         subCategory === "Savings Account"
@@ -223,8 +210,31 @@ export const useBookAPI = () => {
       });
 
       updateBook(payload.id, {
-        linkedIntLedger: intLedger.id,
         linkedTdsLedger: tdsLedger.id,
+      });
+    }
+  };
+
+  const createDepriciationLedger = (payload: Book) => {
+    if (payload.subCategory === "Fixed Asset") {
+      const depriciationLeger = createLedger({
+        name: `Depriciation - ${payload.name}`,
+        openDate: payload.openDate,
+        subCategory: "Volatile Ledger",
+        type: "Ledger",
+        capital: undefined,
+        group: "fa-accounts-depriciation",
+        nickName: !!payload.nickName
+          ? `Depriciation - ${payload.nickName}`
+          : undefined,
+        openBalance: undefined,
+        openParticular: undefined,
+        linkedAccount: payload.id,
+        primary: false,
+      });
+
+      updateBook(payload.id, {
+        linkedDepriciationLedger: depriciationLeger.id,
       });
     }
   };
@@ -294,33 +304,33 @@ export const useBookAPI = () => {
     removeBookGroup,
     updateBook,
     toggleBookLock,
-    createAdditionalLedgers,
+    createDepriciationLedger,
+    createInterestLedger,
+    createTdsLedger,
   };
 };
-
-type BookDataTitle =
-  | "interest"
-  | "tds"
-  | "saving"
-  | "overdraft"
-  | "cash"
-  | "fd"
-  | "depriciation"
-  | "fixedAsset";
 
 export const useBookDataAPI = () => {
   const fy = useFYState();
 
-  const data: Record<BookDataTitle, Book[]> = {
-    cash: fy.books.filter((b) => b.subCategory === "Cash"),
-    fd: fy.books.filter((b) => b.subCategory === "Fixed Deposit"),
-    fixedAsset: fy.books.filter((b) => b.subCategory === "Fixed Asset"),
-    overdraft: fy.books.filter((b) => b.subCategory === "Overdraft Account"),
-    saving: fy.books.filter((b) => b.subCategory === "Savings Account"),
-    interest: fy.books.filter((b) => b.name.startsWith("Int")),
-    tds: fy.books.filter((b) => b.name.startsWith("TDS")),
-    depriciation: fy.books.filter((b) => b.name.startsWith("Depriciation")),
-  };
+  const cashAccountLength = fy.books.filter(
+    (b) => b.subCategory === "Cash"
+  ).length;
+  const ppfAccountLength = fy.books.filter(
+    (b) => b.subCategory === "PPF Account"
+  ).length;
 
-  return data;
+  const cashBook =
+    cashAccountLength > 0
+      ? fy.books.filter((b) => b.subCategory === "Cash")[0]
+      : undefined;
+
+  const newAccountOptions = AccountSubCategoryOptions.filter((opt) => {
+    if (opt === "Cash" && cashAccountLength > 0) return false;
+    if (opt === "PPF Account" && ppfAccountLength > 0) return false;
+
+    return true;
+  });
+
+  return { newAccountOptions, cashBook };
 };

@@ -19,6 +19,7 @@ export const BaseBookAndGroupSchema = z.object({
   capital: boolean.optional(),
   group: optionalString,
   recordType: z.enum(["book", "group"]),
+  primary: boolean,
 });
 
 export const WatchBookOrGroupSchema = z.object({
@@ -28,6 +29,7 @@ export const WatchBookOrGroupSchema = z.object({
   balance: number,
   capital: boolean,
   group: optionalString,
+  pirmary: boolean,
   recordType: z.enum(["book", "group"]),
 });
 
@@ -42,6 +44,7 @@ export const createWatch = (watch: Book | Group) => {
     nickName: watch.nickName || "",
     capital: watch.capital,
     group: watch.group || "",
+    pirmary: watch.primary,
   } as WatchBookOrGroup;
 };
 

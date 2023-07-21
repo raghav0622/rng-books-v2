@@ -10,6 +10,7 @@ export function CapitalReport() {
   return (
     <Stack gap={2}>
       <ReportingTransactionTable
+        id="report-capital"
         title={`Capital Account for ${name}`}
         watch={capital.watch}
         crForwardLabel="To Balance C/F"

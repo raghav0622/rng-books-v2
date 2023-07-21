@@ -12,6 +12,7 @@ const GroupReport: React.FC<{ id: string }> = ({ id }) => {
 
   return (
     <ReportingTransactionTable
+      id={"report-capital-group" + group.id}
       title={`${group.name} for ${name}`}
       watch={group.watch}
       crForwardLabel="Net Cr"

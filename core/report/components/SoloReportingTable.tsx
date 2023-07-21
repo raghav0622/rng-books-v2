@@ -4,7 +4,7 @@ import { Box, Typography } from "@mui/material";
 
 export type ViewTransaction = {
   name: string;
-  balance?: number;
+  balance: number;
   bold?: boolean;
 };
 
@@ -20,11 +20,33 @@ export const CreateViewTransactions = (
 };
 
 export const SoloReportingTable: React.FC<{
-  transactions: Array<ViewTransaction>;
-}> = ({ transactions }) => {
+  id: string;
+  watch: WatchBookOrGroup[];
+  minTransactionCount: number;
+  additionalTransactions?: ViewTransaction[];
+  lastTransaction: ViewTransaction | undefined;
+}> = ({
+  id,
+  additionalTransactions,
+  watch,
+  minTransactionCount,
+  lastTransaction,
+}) => {
+  const openbalance = lastTransaction?.balance || 0;
+  const addTransactions = additionalTransactions || [];
+
+  const transactions: Array<ViewTransaction | WatchBookOrGroup> = [
+    ...addTransactions,
+    ...watch,
+  ];
+
+  const transCount = transactions.length;
+  const transCountExtra =
+    transCount < minTransactionCount ? minTransactionCount - transCount : 0;
+
   const total = transactions.reduce(
-    (prev, elem) => (elem.balance || 0) + prev,
-    0
+    (prev, elem) => elem.balance + prev,
+    openbalance
   );
   return (
     <>
@@ -62,33 +84,67 @@ export const SoloReportingTable: React.FC<{
           </tr>
         </thead>
         <tbody>
-          {transactions.map((row) => (
-            <tr key={row.name}>
-              {row.balance !== undefined ? (
-                <>
-                  <td>
-                    <Typography fontWeight={row.bold ? 800 : 400}>
-                      {row.name}
-                    </Typography>
-                  </td>
-                  <td align="right">
-                    <Typography fontWeight={row.bold ? 800 : 400}>
-                      {currency(row.balance, true)}
-                    </Typography>
-                  </td>
-                </>
-              ) : (
-                <>
-                  <td>
-                    <Typography>&nbsp;</Typography>
-                  </td>
-                  <td>
-                    <Typography>&nbsp;</Typography>
-                  </td>
-                </>
-              )}
+          {addTransactions.map((row) => (
+            <tr key={id + row.name}>
+              <>
+                <td>
+                  <Typography fontWeight={row.bold ? 800 : 500}>
+                    {row.name}
+                  </Typography>
+                </td>
+                <td align="right">
+                  <Typography fontWeight={row.bold ? 800 : 500}>
+                    {currency(row.balance, true)}
+                  </Typography>
+                </td>
+              </>
             </tr>
           ))}
+          {watch.map((watch) => (
+            <tr key={id + watch.name}>
+              <td>
+                <Typography fontWeight={500}>{watch.name}</Typography>
+              </td>
+              <td align="right">
+                <Typography fontWeight={500}>
+                  {currency(watch.balance, true)}
+                </Typography>
+              </td>
+            </tr>
+          ))}
+          {Array.apply(0, Array(transCountExtra)).map((v, i) => (
+            <tr key={id + "transcount-extra" + i}>
+              <td>
+                <Typography>&nbsp;</Typography>
+              </td>
+              <td>
+                <Typography>&nbsp;</Typography>
+              </td>
+            </tr>
+          ))}
+          {lastTransaction?.name ? (
+            <tr key={id + "last-transaction"}>
+              <td>
+                <Typography fontWeight={lastTransaction.bold ? 800 : 500}>
+                  {lastTransaction.name}
+                </Typography>
+              </td>
+              <td align="right">
+                <Typography fontWeight={lastTransaction.bold ? 800 : 500}>
+                  {currency(lastTransaction.balance, true)}
+                </Typography>
+              </td>
+            </tr>
+          ) : (
+            <tr key={id + "last-transaction-empty"}>
+              <td>
+                <Typography>&nbsp;</Typography>
+              </td>
+              <td>
+                <Typography>&nbsp;</Typography>
+              </td>
+            </tr>
+          )}
 
           <tr>
             <td>

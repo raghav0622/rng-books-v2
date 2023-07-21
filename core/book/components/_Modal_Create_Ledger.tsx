@@ -33,6 +33,7 @@ export const useCreateLedgerModal = (): {
       group: undefined,
       nickName: undefined,
       linkedAccount: undefined,
+      primary: false,
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
@@ -65,6 +66,12 @@ export const useCreateLedgerModal = (): {
         autoFocus: true,
       },
 
+      {
+        name: "primary",
+        type: "switch",
+        label: "Primary Account",
+        labelOnFalse: "Secondary Account",
+      },
       { name: "nickName", type: "hidden" },
 
       {

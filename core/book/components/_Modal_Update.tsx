@@ -16,6 +16,7 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
     accountNumber,
     ifscCode,
     subCategory,
+    primary,
   } = book;
   const fy = useFYState();
   const { updateBook } = useBookAPI();
@@ -30,6 +31,7 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
       capital: capital,
       accountNumber: accountNumber,
       ifscCode: ifscCode,
+      primary: primary,
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
@@ -47,6 +49,13 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
         type: name.startsWith("Depriciation") ? "hidden" : "text",
         label: "Name",
         autoFocus: true,
+      },
+
+      {
+        name: "primary",
+        type: "switch",
+        label: "Primary Account",
+        labelOnFalse: "Secondary Account",
       },
       {
         name: "nickName",

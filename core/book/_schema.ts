@@ -84,6 +84,7 @@ export const NewBookSchema = BookSchema.pick({
   linkedDepriciationLedger: true,
   linkedIntLedger: true,
   linkedTdsLedger: true,
+  primary: true,
 }).extend({
   openParticular: optionalString,
   openBalance: optionalNumber,
@@ -171,6 +172,7 @@ export const useValidateNewLedger = () => {
       linkedTdsLedger: undefined,
       ifscCode: undefined,
       linkedAccount: payload.linkedAccount,
+      primary: payload.primary,
     }) as Book;
 
     return newBook;
@@ -257,6 +259,7 @@ export const useValidateNewAccount = () => {
       linkedIntLedger: undefined,
       linkedTdsLedger: undefined,
       linkedAccount: undefined,
+      primary: payload.primary,
     }) as Book;
     return newBook;
   };
@@ -269,6 +272,7 @@ export const UpdateBookSchema = BookSchema.pick({
   group: true,
   accountNumber: true,
   ifscCode: true,
+  primary: true,
 });
 
 export type UpdateBook = z.infer<typeof UpdateBookSchema>;

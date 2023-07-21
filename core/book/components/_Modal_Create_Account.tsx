@@ -35,6 +35,7 @@ export const useCreateAccountModal = (): {
       accountNumber: "1",
       ifscCode: "2",
       group: "",
+      primary: false,
     },
     onSubmit: async (values) => {
       return await APIFormErrorHandler(async () => {
@@ -69,6 +70,12 @@ export const useCreateAccountModal = (): {
         ),
       },
       { name: "name", type: "text", label: "Name", gridProps: { xs: 8 } },
+      {
+        name: "primary",
+        type: "switch",
+        label: "Primary Account",
+        labelOnFalse: "Secondary Account",
+      },
       {
         name: "nickName",
         type: "hidden",

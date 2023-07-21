@@ -164,6 +164,7 @@ export const useBookAPI = () => {
         openBalance: undefined,
         openParticular: undefined,
         linkedAccount: payload.id,
+        primary: false,
       });
 
       updateBook(payload.id, {
@@ -197,6 +198,7 @@ export const useBookAPI = () => {
         openBalance: undefined,
         openParticular: undefined,
         linkedAccount: payload.id,
+        primary: false,
       });
 
       const tdsGroup =
@@ -217,6 +219,7 @@ export const useBookAPI = () => {
         group: tdsGroup,
         nickName: !!payload.nickName ? "TDS - " + payload.nickName : undefined,
         linkedAccount: payload.id,
+        primary: false,
       });
 
       updateBook(payload.id, {

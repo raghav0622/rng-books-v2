@@ -3,7 +3,7 @@
 import { ReportingTransactionTable } from "@/core/report";
 import { useFYState } from "@/core/state";
 import React from "react";
-import { createWatch } from "../common";
+import { createWatch } from "../../common";
 
 export const ReportBalanceSheet: React.FC = () => {
   const { capital, groups, books, name } = useFYState();
@@ -24,6 +24,7 @@ export const ReportBalanceSheet: React.FC = () => {
 
   return (
     <ReportingTransactionTable
+      id="report-balance-sheet"
       title={`Balance Sheet for ${name}`}
       watch={watch}
       crForwardLabel="Surplus"

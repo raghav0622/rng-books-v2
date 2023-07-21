@@ -3,7 +3,7 @@ import { useParams } from "next/navigation";
 import React from "react";
 
 const BookDashboardPage = React.lazy(
-  () => import("@/core/book/page/BookDashboard")
+  () => import("@/core/pages/BookDashboard")
 );
 
 export default function BookPage() {

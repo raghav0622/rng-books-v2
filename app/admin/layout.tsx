@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuthorization, useCurrentUser } from "@/core";
+import { useAuthorization, useCurrentUser } from "@/core/api";
 import DashboardLayout from "@/layout/DashboardLayout";
 
 export default function AuthLayout({

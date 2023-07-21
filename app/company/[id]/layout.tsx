@@ -1,12 +1,12 @@
 "use client";
 
-import { useAuthorization, useCurrentUser } from "@/core";
+import { useAuthorization, useCurrentUser } from "@/core/api";
 import React from "react";
 
 import { usePathname } from "next/navigation";
 import { RecoilRoot } from "recoil";
 
-const CompanyLayout = React.lazy(() => import("@/core/company/layouts"));
+const CompanyLayout = React.lazy(() => import("@/core/layouts"));
 
 export default function AuthLayout({
   children,

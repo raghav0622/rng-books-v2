@@ -1,17 +1,22 @@
 "use client";
 
-import { BookWatchCard } from "@/core/book";
+import { GroupedBooks, useBookDataAPI } from "@/core/api/book";
 import { Container, Stack } from "@mui/material";
-import { useFYState } from "../state";
+import { ViewCard_Group } from "../api/group";
+import { useFYState } from "../api/state";
 
 export default function WallPage() {
-  const { books } = useFYState();
+  const { groups } = useFYState();
+  const { soloBooks } = useBookDataAPI();
+
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
-      <Stack direction={"row"} gap={2} flexWrap={"wrap"}>
-        {books.map((b) => {
-          return <BookWatchCard book={b} key={"book-wall" + b.id} />;
-        })}
+      <Stack flexDirection={"row"} flexWrap={"wrap"} gap={2}>
+        <GroupedBooks books={soloBooks} title="Solo Riders" />
+
+        {groups.map((g) => (
+          <ViewCard_Group key={"grouped" + g.id} id={g.id} />
+        ))}
       </Stack>
     </Container>
   );

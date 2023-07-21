@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import { ReactNode, useEffect } from "react";
 
-import { UserMenu } from "@/core";
+import { UserMenu } from "@/core/api";
 import Menu from "@mui/icons-material/Menu";
 import { Theme, Typography, useMediaQuery } from "@mui/material";
 import { useHotkeys } from "react-hotkeys-hook";

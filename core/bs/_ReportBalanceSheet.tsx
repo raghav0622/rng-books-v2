@@ -1,0 +1,40 @@
+"use client";
+
+import { ReportingTransactionTable } from "@/core/report";
+import { useFYState } from "@/core/state";
+import React from "react";
+import { createWatch } from "../common";
+
+export const ReportBalanceSheet: React.FC = () => {
+  const { capital, groups, books, name } = useFYState();
+  const bsGroups = groups
+    .filter((g) => !g.capital && !g.group)
+    .map((g) => createWatch(g));
+  const bsbooks = books
+    .filter((g) => !g.capital && !g.group)
+    .map((g) => {
+      if (g.type === "Ledger") {
+        return createWatch({ ...g, balance: -g.balance });
+      } else {
+        return createWatch(g);
+      }
+    });
+
+  const watch = [...bsGroups, ...bsbooks];
+
+  return (
+    <ReportingTransactionTable
+      title={`Balance Sheet for ${name}`}
+      watch={watch}
+      crForwardLabel="Surplus"
+      drForwardLabel="Short"
+      additionalTransactions={[
+        {
+          name: "Capital Account",
+          balance: -capital.carryForward,
+          bold: true,
+        },
+      ]}
+    />
+  );
+};

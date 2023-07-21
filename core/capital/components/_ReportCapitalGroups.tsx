@@ -1,0 +1,35 @@
+"use client";
+
+import { useGroupAPI } from "@/core/group";
+import { ReportingTransactionTable } from "@/core/report";
+import { useFYState } from "@/core/state";
+import { logicalRender } from "@/schema-utils";
+
+const GroupReport: React.FC<{ id: string }> = ({ id }) => {
+  const { getGroupData } = useGroupAPI();
+  const group = getGroupData(id);
+  const { name } = useFYState();
+
+  return (
+    <ReportingTransactionTable
+      title={`${group.name} for ${name}`}
+      watch={group.watch}
+      crForwardLabel="Net Cr"
+      drForwardLabel="Net Dr"
+    />
+  );
+};
+
+export const CapitalGroupsReport = () => {
+  const { groups } = useFYState();
+  const capitalGroups = groups.filter((g) => g.capital && g.primary);
+
+  return logicalRender(
+    !!capitalGroups.length,
+    <>
+      {capitalGroups.map((g) => (
+        <GroupReport id={g.id} key={"capital-group" + g.id} />
+      ))}
+    </>
+  );
+};

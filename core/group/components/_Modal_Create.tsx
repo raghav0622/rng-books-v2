@@ -19,6 +19,8 @@ export const useCreateGroupModal = (): UseModalForm => {
       name: undefined,
       nickName: undefined,
       capital: false,
+      group: undefined,
+      primary: false,
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
@@ -37,12 +39,8 @@ export const useCreateGroupModal = (): UseModalForm => {
         label: "Name",
         autoFocus: true,
       },
-      {
-        name: "nickName",
-        type: "text",
-        label: "Nick Name",
-      },
-
+      { name: "primary", type: "hidden" },
+      { name: "nickName", type: "text", label: "Nick Name" },
       {
         name: "capital",
         type: "switch",

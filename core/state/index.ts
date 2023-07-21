@@ -102,7 +102,7 @@ export const fySelector = selector<FY>({
         .map((id) => get(transactionAtomFamily(id)))
         .filter((el) => el !== undefined) as Transaction[];
 
-      const capitalBookWatch = [...books, ...groups]
+      const capitalBookWatch = [...groups, ...books]
         .filter((t) => t.capital)
         .map((t) => createWatch(t) as WatchBookOrGroup) as WatchBookOrGroup[];
 

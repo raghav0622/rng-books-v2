@@ -44,18 +44,21 @@ export const useInitiateFY = () => {
         id: "saving-accounts",
         name: "Saving Accounts",
         capital: false,
+        primary: false,
       } as Group),
       cleanEmpty({
         ...commonGroupData,
         id: "od-accounts",
         name: "Overdraft Accounts",
         capital: false,
+        primary: false,
       } as Group),
       cleanEmpty({
         ...commonGroupData,
         id: "fd-accounts",
         name: "Fixed Deposits",
         capital: false,
+        primary: false,
       } as Group),
 
       cleanEmpty({
@@ -63,18 +66,21 @@ export const useInitiateFY = () => {
         id: "fa-accounts",
         name: "Fixed Assets",
         capital: false,
+        primary: false,
       } as Group),
       cleanEmpty({
         ...commonGroupData,
         id: "saving-accounts-interest",
         name: "Interest - Saving Accounts",
         capital: true,
+        primary: false,
       } as Group),
       cleanEmpty({
         ...commonGroupData,
         id: "saving-accounts-tds",
         name: "TDS - Saving Accounts",
         capital: false,
+        primary: false,
       } as Group),
 
       cleanEmpty({
@@ -82,12 +88,14 @@ export const useInitiateFY = () => {
         id: "od-accounts-interest",
         name: "Interest - Overdraft Accounts",
         capital: true,
+        primary: false,
       } as Group),
       cleanEmpty({
         ...commonGroupData,
         id: "od-accounts-tds",
         name: "TDS - Overdraft Accounts",
         capital: false,
+        primary: false,
       } as Group),
 
       cleanEmpty({
@@ -95,12 +103,14 @@ export const useInitiateFY = () => {
         id: "fd-accounts-interest",
         name: "Interest - Fixed Deposits",
         capital: true,
+        primary: false,
       } as Group),
       cleanEmpty({
         ...commonGroupData,
         id: "fd-accounts-tds",
         name: "TDS - Fixed Deposits",
         capital: false,
+        primary: false,
       } as Group),
 
       cleanEmpty({
@@ -108,6 +118,7 @@ export const useInitiateFY = () => {
         id: "profit&loss",
         name: "Profit & Loss",
         capital: true,
+        primary: true,
       } as Group),
 
       cleanEmpty({
@@ -116,6 +127,7 @@ export const useInitiateFY = () => {
         name: "Depriciation",
         group: "profit&loss",
         capital: false,
+        primary: false,
       } as Group),
     ] as Group[];
 

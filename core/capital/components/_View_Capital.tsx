@@ -4,7 +4,6 @@ import { Edit } from "@mui/icons-material";
 import { Card, IconButton, Stack, Typography } from "@mui/material";
 import * as React from "react";
 import { useUpdateCapitalModal } from "./_Modal_UpdateBackForward";
-import { ViewCapitalAccountTable } from "./_ViewTable_Capital";
 
 const EditButton: React.FC = () => {
   const { open: openModal, content } = useUpdateCapitalModal();
@@ -40,8 +39,6 @@ export const CapitalSummary = () => {
           <div style={{ flexGrow: 1 }} />
           <EditButton />
         </Stack>
-
-        <ViewCapitalAccountTable />
       </Stack>
     </Card>
   );

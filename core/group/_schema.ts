@@ -11,6 +11,7 @@ export const GroupSchema = BaseBookAndGroupSchema.extend({
   watch: z.array(WatchBookOrGroupSchema),
   recordType: z.literal("group"),
   editable: boolean,
+  primary: boolean,
 });
 
 export type Group = z.infer<typeof GroupSchema>;
@@ -24,6 +25,7 @@ export const NewGroupSchema = GroupSchema.pick({
   nickName: true,
   capital: true,
   group: true,
+  primary: true,
 });
 
 export type NewGroup = z.infer<typeof NewGroupSchema>;
@@ -53,6 +55,7 @@ export const useValidateNewGroup = () => {
       group: payload.group,
       nickName: payload.nickName,
       editable: true,
+      primary: payload.primary,
     }) as Group;
 
     return newGroup;

@@ -1,66 +1,103 @@
 import { WatchBookOrGroup } from "@/core/common";
 import { currency } from "@/schema-utils";
-import { Typography } from "@mui/material";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell, { tableCellClasses } from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import { styled } from "@mui/material/styles";
+import { Box, Typography } from "@mui/material";
 
-const StyledTableCell = styled(TableCell)(({ theme }) => ({
-  verticalAlign: "top",
-  [`&.${tableCellClasses.head}`]: {
-    backgroundColor: "rgba(156, 194, 255,0.3)",
-    fontWeight: 600,
-    fontStyle: "italic",
-    fontSize: "80%",
-  },
-  [`&.${tableCellClasses.body}`]: {},
-}));
-
-const StyledTableRow = styled(TableRow)(({ theme }) => ({
-  "&:nth-of-type(even)": {
-    backgroundColor: "rgba(156, 194, 255,0.1)",
-  },
-  // hide last border
-  "&:last-child td, &:last-child th": {
-    border: 0,
-  },
-}));
-
-type ViewTransaction = {
+export type ViewTransaction = {
   name: string;
-  balance: number;
-  highlight?: boolean;
-  recordType: "solo-transaction-string";
+  balance?: number;
+  bold?: boolean;
+};
+
+export const CreateViewTransactions = (
+  watch: WatchBookOrGroup[]
+): ViewTransaction[] => {
+  return watch.map((w) => {
+    return {
+      name: w.name,
+      balance: w.balance,
+    };
+  });
 };
 
 export const SoloReportingTable: React.FC<{
-  transactions: Array<ViewTransaction | WatchBookOrGroup>;
+  transactions: Array<ViewTransaction>;
 }> = ({ transactions }) => {
+  const total = transactions.reduce(
+    (prev, elem) => (elem.balance || 0) + prev,
+    0
+  );
   return (
     <>
-      <Table size="small" sx={{ maxWidth: "100%", tableLayout: "fixed" }}>
-        <TableHead>
-          <TableRow>
-            <StyledTableCell>Particular</StyledTableCell>
-            <StyledTableCell align="right">Amount</StyledTableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
+      <Box
+        component="table"
+        sx={{
+          flexGrow: 1,
+          width: "100%",
+          borderSpacing: 0,
+          border: 1,
+          borderCollapse: "collapse",
+          borderColor: "divider",
+
+          "& > tbody > tr": {
+            "&:nth-child(odd)": { background: "rgba(0,0,0,0.05)" },
+            "&:last-child": { fontWeight: 600 },
+          },
+          "& th": {
+            fontSize: "80%",
+            fontStyle: "italic",
+          },
+          "& th, & td": {
+            border: 1,
+            py: 0.5,
+            px: 1,
+            borderCollapse: "collapse",
+            borderColor: "divider",
+          },
+        }}
+      >
+        <thead>
+          <tr>
+            <th>Particular</th>
+            <th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
           {transactions.map((row) => (
-            <StyledTableRow key={row.name}>
-              <StyledTableCell>
-                <Typography>{row.name}</Typography>
-              </StyledTableCell>
-              <StyledTableCell align="right">
-                {currency(row.balance)}
-              </StyledTableCell>
-            </StyledTableRow>
+            <tr key={row.name}>
+              {row.balance !== undefined ? (
+                <>
+                  <td>
+                    <Typography fontWeight={row.bold ? 800 : 400}>
+                      {row.name}
+                    </Typography>
+                  </td>
+                  <td align="right">
+                    <Typography fontWeight={row.bold ? 800 : 400}>
+                      {currency(row.balance, true)}
+                    </Typography>
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td>
+                    <Typography>&nbsp;</Typography>
+                  </td>
+                  <td>
+                    <Typography>&nbsp;</Typography>
+                  </td>
+                </>
+              )}
+            </tr>
           ))}
-        </TableBody>
-      </Table>
+
+          <tr>
+            <td>
+              <>Total</>
+            </td>
+            <td align="right">{currency(total, true)}</td>
+          </tr>
+        </tbody>
+      </Box>
     </>
   );
 };

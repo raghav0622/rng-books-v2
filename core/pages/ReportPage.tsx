@@ -9,7 +9,7 @@ import {
 
 export default function ReportPage() {
   return (
-    <Container maxWidth="md" sx={{ my: 2 }}>
+    <Container maxWidth="lg" sx={{ my: 2 }}>
       <Stack gap={8}>
         <CapitalGroupsReport />
         <CapitalReport />

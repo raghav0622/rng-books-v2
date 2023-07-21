@@ -1,8 +1,9 @@
 "use client";
 
 import { WatchBookOrGroup } from "@/core/common";
+import { useGroupAPI } from "@/core/group";
 import { Grid, Typography } from "@mui/material";
-import React from "react";
+import React, { useMemo } from "react";
 import { SoloReportingTable, ViewTransaction } from "./SoloReportingTable";
 
 export const ReportingTransactionTable: React.FC<{
@@ -14,12 +15,29 @@ export const ReportingTransactionTable: React.FC<{
   title: string;
 }> = ({
   id,
-  watch,
+  watch: payload,
   additionalTransactions,
   crForwardLabel,
   drForwardLabel,
   title,
 }) => {
+  const { getGroupData } = useGroupAPI();
+
+  const watch = useMemo(() => {
+    const watchPayload: WatchBookOrGroup[] = [];
+    payload.forEach((w) => {
+      if (w.recordType === "group" && !w.pirmary) {
+        const groupWatch = getGroupData(w.id).watch;
+        groupWatch.forEach((b) => {
+          watchPayload.push(b);
+        });
+      } else {
+        watchPayload.push(w);
+      }
+    });
+    return watchPayload;
+  }, [payload]);
+
   const additionalCRTransactions = additionalTransactions
     ? additionalTransactions.filter((w) => w.balance && w.balance > 0)
     : [];
@@ -27,25 +45,25 @@ export const ReportingTransactionTable: React.FC<{
     ? additionalTransactions.filter((w) => w.balance && w.balance < 0)
     : [];
 
-  const creditBooks = watch.filter((w) => w.balance > 0);
+  const creditWatch = watch.filter((w) => w.balance > 0);
 
-  const debitBooks = watch.filter((w) => w.balance < 0);
+  const debitWatch = watch.filter((w) => w.balance < 0);
 
-  const drtTransCount = debitBooks.length + additionalDRTransactions.length;
-  const crTransCount = creditBooks.length + additionalCRTransactions.length;
+  const drtTransCount = debitWatch.length + additionalDRTransactions.length;
+  const crTransCount = creditWatch.length + additionalCRTransactions.length;
 
   const minTransactionCount =
     drtTransCount > crTransCount ? drtTransCount : crTransCount;
 
   const crTotal =
-    creditBooks.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
+    creditWatch.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
     additionalCRTransactions.reduce(
       (prev, elem) => (elem.balance || 0) + prev,
       0
     );
 
   const drTotal =
-    debitBooks.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
+    debitWatch.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
     additionalDRTransactions.reduce(
       (prev, elem) => (elem.balance || 0) + prev,
       0
@@ -81,7 +99,7 @@ export const ReportingTransactionTable: React.FC<{
         <SoloReportingTable
           id={id + "dr-table"}
           minTransactionCount={minTransactionCount}
-          watch={debitBooks}
+          watch={debitWatch}
           additionalTransactions={additionalDRTransactions}
           lastTransaction={drLastTransaction}
         />
@@ -90,7 +108,7 @@ export const ReportingTransactionTable: React.FC<{
         <SoloReportingTable
           id={id + "cr-table"}
           minTransactionCount={minTransactionCount}
-          watch={creditBooks}
+          watch={creditWatch}
           additionalTransactions={additionalCRTransactions}
           lastTransaction={crLastTransaction}
         />

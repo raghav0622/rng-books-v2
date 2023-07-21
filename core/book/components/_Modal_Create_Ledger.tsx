@@ -68,9 +68,7 @@ export const useCreateLedgerModal = (): {
 
       {
         name: "primary",
-        type: "switch",
-        label: "Primary Account",
-        labelOnFalse: "Secondary Account",
+        type: "hidden",
       },
       { name: "nickName", type: "hidden" },
 

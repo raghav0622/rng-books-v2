@@ -18,39 +18,27 @@ export const GroupDetailTable: React.FC<{
           // flexGrow: 1,
           width: "100%",
           borderSpacing: 0,
-          border: 1,
-          borderCollapse: "collapse",
-          borderColor: "divider",
-
           "& > tbody > tr": {
             // "&:nth-child(odd)": { background: "rgba(0,0,0,0.05)" },
             // "&:last-child": { fontWeight: 600 },
           },
-          "& th": {
-            // fontSize: "80%",
-            // fontStyle: "italic",
-          },
+          "& th": {},
           "& th, & td": {
-            border: 1,
-            // py: 0.5,
-            // px: 1,
-            borderCollapse: "collapse",
-            borderColor: "divider",
+            p: 0,
+            fontSize: "0.25rem",
           },
         }}
       >
-        <tbody>
-          {watch.map((entry) => (
-            <tr key={"group-detail" + entry.id}>
-              <td>
-                <Typography>{entry.name}</Typography>
-              </td>
-              <td align="right">
-                <Typography>{currency(entry.balance, true)}</Typography>
-              </td>
-            </tr>
-          ))}
-        </tbody>
+        {watch.map((entry) => (
+          <tr key={"group-detail" + entry.id}>
+            <td>
+              <Typography>{entry.name}</Typography>
+            </td>
+            <td align="right">
+              <Typography>{currency(entry.balance, true)}</Typography>
+            </td>
+          </tr>
+        ))}
       </Box>
     </>
   );

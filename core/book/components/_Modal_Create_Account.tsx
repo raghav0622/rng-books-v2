@@ -29,12 +29,12 @@ export const useCreateAccountModal = (): {
       type: "Account",
       subCategory: "Savings Account",
       openBalance: undefined,
-      openDate: fireDate(fy.fyEnd),
-      openParticular: "Closing Balance",
+      openDate: fireDate(fy.fyStart),
+      openParticular: undefined,
       nickName: undefined,
-      accountNumber: "1",
-      ifscCode: "2",
-      group: "",
+      accountNumber: undefined,
+      ifscCode: undefined,
+      group: undefined,
       primary: false,
     },
     onSubmit: async (values) => {
@@ -70,12 +70,6 @@ export const useCreateAccountModal = (): {
         ),
       },
       { name: "name", type: "text", label: "Name", gridProps: { xs: 8 } },
-      {
-        name: "primary",
-        type: "switch",
-        label: "Primary Account",
-        labelOnFalse: "Secondary Account",
-      },
       {
         name: "nickName",
         type: "hidden",
@@ -120,6 +114,16 @@ export const useCreateAccountModal = (): {
         type: "text",
         label: "Opening Balance Particular",
       },
+
+      {
+        name: "primary",
+        type: "hidden",
+      },
+      // {
+      //   type: "switch",
+      //   label: "Primary Account",
+      //   labelOnFalse: "Secondary Account",
+      // },
     ],
     ui: { submitButtonProps: { fullWidth: true } },
   });

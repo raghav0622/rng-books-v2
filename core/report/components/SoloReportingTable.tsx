@@ -69,6 +69,7 @@ export const SoloReportingTable: React.FC<{
             fontStyle: "italic",
           },
           "& th, & td": {
+            verticalAlign: "top",
             border: 1,
             py: 0.5,
             px: 1,
@@ -101,7 +102,7 @@ export const SoloReportingTable: React.FC<{
             </tr>
           ))}
           {watch.map((watch) => (
-            <tr key={id + watch.name}>
+            <tr key={id + watch.id}>
               <td>
                 <Typography fontWeight={500}>{watch.name}</Typography>
               </td>

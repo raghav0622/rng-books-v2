@@ -10,20 +10,18 @@ import {
   useAccountAPI,
   useAccountData,
   useFYState,
+  useLedgerAPI,
 } from "../api";
 
 export const useCreateAccountModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
-  const {
-    createAccount,
-    createDepriciationLedger,
-    createInterestLedger,
-    createTdsLedger,
-  } = useAccountAPI();
+  const { createAccount } = useAccountAPI();
+  const { createDepriciationLedger, createInterestLedger, createTdsLedger } =
+    useLedgerAPI();
   const fy = useFYState();
-  const { newAccountOptions } = useAccountData();
+  const { newAccountSubcategoryOptions } = useAccountData();
 
   const formProps = useCreateRNGForm(
     NewAccountSchema.extend({
@@ -37,15 +35,12 @@ export const useCreateAccountModal = (): {
 
       initialValues: {
         name: undefined,
-        type: "Account",
         subCategory: "Savings Account",
         openBalance: undefined,
         openDate: fireDate(fy.fyStart),
         openParticular: undefined,
         accountNumber: undefined,
         ifscCode: undefined,
-        group: undefined,
-        primary: false,
         intLedger: true,
         tdsLedger: true,
       },
@@ -69,14 +64,13 @@ export const useCreateAccountModal = (): {
         });
       },
       uiSchema: [
-        { name: "type", type: "hidden" },
         {
           name: "subCategory",
           type: "select",
           label: "Account Type",
           autoFocus: true,
           gridProps: { xs: 4 },
-          ...createSelectProps(newAccountOptions, {
+          ...createSelectProps(newAccountSubcategoryOptions, {
             getOptionLabel: (option) => option,
             optionModifier: (option) => option,
             isOptionEqualToValue: (o, v) => o == v,
@@ -126,12 +120,6 @@ export const useCreateAccountModal = (): {
           type: "text",
           label: "Opening Balance Particular",
         },
-
-        {
-          name: "primary",
-          type: "hidden",
-        },
-
         {
           name: "intLedger",
           type: "switch",

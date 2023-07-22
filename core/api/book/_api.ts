@@ -9,8 +9,13 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
-import { useTransactionRecordAPI } from "../transaction";
-import { Book } from "./_schema";
+import { useExecuteOperation } from "../state";
+import { useTransactionState } from "../transaction";
+import { AccountBook, AccountSchema } from "./account";
+import { LedgerBook, LedgerSchema } from "./ledger";
+
+export const BookSchema = AccountSchema.or(LedgerSchema);
+export type Book = AccountBook | LedgerBook;
 
 export const bookIdAtom = atom<string[]>({
   key: "books",
@@ -56,9 +61,8 @@ export const bookAtomFamily = atomFamily<Book, string>({
 });
 
 export const useBookState = () => {
-  const { removeTransactionRecord } = useTransactionRecordAPI();
-
   const { addBookID, removeBookID } = useBookIdState();
+  const { removeTransactionRecord } = useTransactionState();
   const setBook = useRecoilCallback(({ set }) => (id: string, data: Book) => {
     set(bookAtomFamily(id), cleanEmpty(data));
   });
@@ -91,5 +95,57 @@ export const useBookState = () => {
 
   const populateBook = (book: Book) => setBook(book.id, book);
 
-  return { setBook, getBook, resetBook, populateBook, addBook, removeBook };
+  const updateBookTransactionData = (
+    id: string,
+    payload: Pick<Book, "transactionCount" | "balance" | "transactions">
+  ) => {
+    const book = getBook(id);
+
+    setBook(id, {
+      ...book,
+      ...payload,
+    });
+  };
+
+  return {
+    setBook,
+    getBook,
+    resetBook,
+    populateBook,
+    addBook,
+    removeBook,
+    updateBookTransactionData,
+  };
+};
+
+export const useBookAPI = () => {
+  const { setBook, getBook } = useBookState();
+  const execute = useExecuteOperation();
+
+  const toggleBookLock = (id: string) => {
+    const prev = getBook(id);
+    setBook(id, { ...prev, locked: !prev.locked });
+    execute();
+  };
+
+  const removeBookGroup = (id: string) => {
+    const currentBook = getBook(id);
+    setBook(id, { ...currentBook, group: undefined });
+    execute();
+  };
+
+  const updateBook = (id: string, payload: Partial<Book>) => {
+    const prev = getBook(id);
+    setBook(id, {
+      ...prev,
+      ...payload,
+    } as Book);
+    execute();
+  };
+
+  return {
+    toggleBookLock,
+    removeBookGroup,
+    updateBook,
+  };
 };

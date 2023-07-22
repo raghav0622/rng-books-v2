@@ -14,7 +14,8 @@ import {
   styled,
 } from "@mui/material";
 import React from "react";
-import { Book, BookTransaction, useBookState, useTransactionAPI } from "../api";
+import { Book, BookTransaction, useBookState } from "../api";
+import { useBookTransactionAPI } from "../api/book/transaction";
 import { useUpdateTransactionModal } from "./_Modal_UpdateTransaction";
 
 type BasicTableProps = { book: string };
@@ -81,7 +82,7 @@ const DeleteTransactionBtn: React.FC<{
   const secondaryLock = transaction.secondaryBook
     ? getBook(transaction.secondaryBook)?.locked
     : false;
-  const { deleteTransaction } = useTransactionAPI();
+  const { deleteTransaction } = useBookTransactionAPI();
 
   if (primaryLock || secondaryLock) {
     return null;

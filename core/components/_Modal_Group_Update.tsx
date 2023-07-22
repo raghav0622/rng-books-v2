@@ -7,13 +7,13 @@ import {
   Group,
   GroupSchema,
   UseModalForm,
-  useFYState,
   useGroupAPI,
+  useGroupDataAPI,
 } from "../api";
 
 export const useUpdateGroupModal = (group: Group): UseModalForm => {
   const { name, capital } = group;
-  const { groups } = useFYState();
+  const { newGroupGroup } = useGroupDataAPI();
   const { updateGroup } = useGroupAPI();
   const formProps = useCreateRNGForm(
     GroupSchema.pick({
@@ -49,7 +49,7 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
           type: "select",
           label: "Book Group",
           ...createSelectProps(
-            groups.filter((g) => g.id !== group.id),
+            newGroupGroup.filter((g) => g.id !== group.id),
             {
               getOptionLabel: (option) => option.name,
               optionModifier: (option) => option.id,

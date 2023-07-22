@@ -7,8 +7,8 @@ import {
   BookTransaction,
   BookTransactionSchema,
   UseModalForm,
+  useBookTransactionAPI,
   useFYState,
-  useTransactionAPI,
 } from "../api";
 
 export function useUpdateTransactionModal(
@@ -16,7 +16,7 @@ export function useUpdateTransactionModal(
 ): UseModalForm {
   const { secondaryBook, amount, date, type, particular, order } = entry;
   const fy = useFYState();
-  const { updateEntryInBook } = useTransactionAPI();
+  const { updateEntryInBook } = useBookTransactionAPI();
   const formProps = useCreateRNGForm(
     BookTransactionSchema.pick({
       amount: true,

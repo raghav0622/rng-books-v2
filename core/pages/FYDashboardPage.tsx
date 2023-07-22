@@ -1,13 +1,12 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
-import { useAccountData, useFYState } from "../api";
+import { useAccountData } from "../api";
 import { GroupedBooks } from "../components";
 
 export default function FYDashboardPage() {
-  const { groups } = useFYState();
   const { primaryAccounts } = useAccountData();
-  const primaryGroups = groups.filter((g) => !g.group);
+
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       <Stack gap={2}>

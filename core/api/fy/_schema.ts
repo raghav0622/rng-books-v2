@@ -3,7 +3,7 @@
 import z from "zod";
 
 import { boolean, date, number, string } from "@/schema-utils";
-import { BookSchema } from "../book/_schema";
+import { BookSchema } from "../book";
 import { CapitalSchema } from "../capital/_schema";
 import { GroupSchema } from "../group/_schema";
 import { TransactionSchema } from "../transaction/_schema";

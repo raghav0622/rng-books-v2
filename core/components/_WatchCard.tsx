@@ -18,9 +18,15 @@ export const WatchCard: React.FC<{
   const fy = useFYState();
 
   const isBook = watch.recordType === "book";
+  const isAccount = isBook && watch.type === "Account";
+  const isLedger = isBook && watch.type === "Ledger";
+
   const href = isBook
-    ? "/company/" + fy.id + "/book/" + watch.id
+    ? isAccount
+      ? "/company/" + fy.id + "/account/" + watch.id
+      : "/company/" + fy.id + "/ledger/" + watch.id
     : "/company/" + fy.id + "/group/" + watch.id;
+
   return (
     <Card
       sx={{

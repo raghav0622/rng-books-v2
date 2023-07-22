@@ -10,8 +10,8 @@ import {
   Transaction,
   UseModalForm,
   useBookState,
+  useBookTransactionAPI,
   useFYState,
-  useTransactionAPI,
 } from "../api";
 
 export function useTransactionForm(id: string): UseModalForm {
@@ -19,7 +19,7 @@ export function useTransactionForm(id: string): UseModalForm {
   const book = get(id);
 
   const { books, fyStart, fyEnd } = useFYState();
-  const { transact } = useTransactionAPI();
+  const { transact } = useBookTransactionAPI();
 
   const [lastDate, setLastDate] = useState<Date | undefined>(() => {
     return book.transactionCount > 0

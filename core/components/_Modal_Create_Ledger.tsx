@@ -10,16 +10,16 @@ import { useFYState } from "@/core/api/state";
 import {
   LedgerSubCategoryOptions,
   NewLedgerSchema,
-  useAccountAPI,
-  useAccountData,
+  useGroupDataAPI,
+  useLedgerAPI,
 } from "../api";
 
 export const useCreateLedgerModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
-  const { createLedger } = useAccountAPI();
-  const { newLedgerGroup } = useAccountData();
+  const { createLedger } = useLedgerAPI();
+  const { newLedgerGroup } = useGroupDataAPI();
   const fy = useFYState();
 
   const formProps = useCreateRNGForm(NewLedgerSchema, {
@@ -29,14 +29,12 @@ export const useCreateLedgerModal = (): {
 
     initialValues: {
       name: undefined,
-      type: "Ledger",
       subCategory: "Volatile Ledger",
       openBalance: undefined,
       openDate: fireDate(fy.fyEnd),
       openParticular: undefined,
       capital: undefined,
       group: undefined,
-      primary: false,
       linkedAccount: undefined,
     },
     onSubmit: async (values) => {
@@ -48,7 +46,6 @@ export const useCreateLedgerModal = (): {
       });
     },
     uiSchema: [
-      { name: "type", type: "hidden" },
       { name: "linkedAccount", type: "hidden" },
 
       {
@@ -68,11 +65,6 @@ export const useCreateLedgerModal = (): {
         label: "Name",
         gridProps: { xs: 8 },
         autoFocus: true,
-      },
-
-      {
-        name: "primary",
-        type: "hidden",
       },
       {
         name: "capital",

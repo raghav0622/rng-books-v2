@@ -11,9 +11,9 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
-import { Book, bookAtomFamily, bookIdAtom, useAccountAPI } from "../book";
+import { Book, bookAtomFamily, bookIdAtom, useBookAPI } from "../book";
 import { WatchBookOrGroup, createWatch } from "../common";
-import { useExecuteOperation } from "../state";
+import { useExecuteOperation, useFYState } from "../state";
 import { Group, GroupMetaData, NewGroup, useValidateNewGroup } from "./_schema";
 
 export const groupIdAtom = atom<string[]>({
@@ -151,7 +151,7 @@ export const useGroupAPI = () => {
   const { setGroupMetaData, resetGroupMetaData, getGroupMetaData } =
     useGroupMetaDataState();
   const { addGroupId, removeGroupId } = useGroupIdState();
-  const { removeBookGroup } = useAccountAPI();
+  const { removeBookGroup } = useBookAPI();
   const execute = useExecuteOperation();
   const validate = useValidateNewGroup();
 
@@ -195,4 +195,16 @@ export const useGroupAPI = () => {
     execute();
   };
   return { create, remove, getGroupData, updateGroup, removeGroupGroup };
+};
+
+export const useGroupDataAPI = () => {
+  const fy = useFYState();
+
+  const newGroupGroup = fy.groups.filter((g) => !!g.editable);
+  const newLedgerGroup = newGroupGroup.filter((g) => g.type === "Ledger");
+
+  return {
+    newGroupGroup,
+    newLedgerGroup,
+  };
 };

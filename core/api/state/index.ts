@@ -145,12 +145,14 @@ export const usePopulateAndDepopulateState = () => {
   const { setSynced, resetSynced } = useSyncedState();
   const { populateBook: populateBookState, resetBook: resetBook } =
     useBookState();
-  const { populate: populateTransactionsState, reset: resetTransaction } =
+  const { populateTransactionRecord, resetTransactionRecord } =
     useTransactionState();
   const { populateBookId: populateBookID, resetBookId: resetBookID } =
     useBookIdState();
-  const { populate: populateTransactionID, reset: resetTransID } =
-    useTransactionIdState();
+  const {
+    populateTransactionIds: populateTransactionID,
+    resetTransactionIds: resetTransID,
+  } = useTransactionIdState();
   const firestore = useFirestore();
   const fy = useFYState();
   const { populateGroupId, resetGroupId } = useGroupIdState();
@@ -189,7 +191,7 @@ export const usePopulateAndDepopulateState = () => {
 
       fy.transactions.length > 0 &&
         fy.transactions.forEach((transaction) =>
-          populateTransactionsState(transaction)
+          populateTransactionRecord(transaction)
         );
 
       setSynced(true);
@@ -205,7 +207,7 @@ export const usePopulateAndDepopulateState = () => {
         fy.groups.forEach((b) => resetGroup(b.id));
       }
       if (fy.transactions.length > 0) {
-        fy.transactions.forEach((b) => resetTransaction(b.id));
+        fy.transactions.forEach((b) => resetTransactionRecord(b.id));
       }
       resetGroupId();
       resetBookID();

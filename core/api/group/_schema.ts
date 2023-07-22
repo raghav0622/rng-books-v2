@@ -11,6 +11,7 @@ export const GroupSchema = BaseBookAndGroupSchema.extend({
   watch: z.array(WatchBookOrGroupSchema),
   recordType: z.literal("group"),
   editable: boolean,
+  primary: boolean,
 });
 
 export type Group = z.infer<typeof GroupSchema>;

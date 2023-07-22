@@ -10,16 +10,16 @@ import { useFYState } from "@/core/api/state";
 import {
   LedgerSubCategoryOptions,
   NewLedgerSchema,
-  useBookAPI,
-  useBookDataAPI,
+  useAccountAPI,
+  useAccountData,
 } from "../api";
 
 export const useCreateLedgerModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
-  const { createLedger } = useBookAPI();
-  const { newLedgerGroup } = useBookDataAPI();
+  const { createLedger } = useAccountAPI();
+  const { newLedgerGroup } = useAccountData();
   const fy = useFYState();
 
   const formProps = useCreateRNGForm(NewLedgerSchema, {

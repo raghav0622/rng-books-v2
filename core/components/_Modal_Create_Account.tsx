@@ -7,8 +7,8 @@ import { APIFormErrorHandler, boolean, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import {
   NewAccountSchema,
-  useBookAPI,
-  useBookDataAPI,
+  useAccountAPI,
+  useAccountData,
   useFYState,
 } from "../api";
 
@@ -21,9 +21,9 @@ export const useCreateAccountModal = (): {
     createDepriciationLedger,
     createInterestLedger,
     createTdsLedger,
-  } = useBookAPI();
+  } = useAccountAPI();
   const fy = useFYState();
-  const { newAccountOptions } = useBookDataAPI();
+  const { newAccountOptions } = useAccountData();
 
   const formProps = useCreateRNGForm(
     NewAccountSchema.extend({

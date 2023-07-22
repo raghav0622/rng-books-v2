@@ -5,8 +5,8 @@ import {
   Book,
   UpdateBookSchema,
   UseModalForm,
-  useBookAPI,
-  useBookDataAPI,
+  useAccountAPI,
+  useAccountData,
   useFYState,
 } from "../api";
 
@@ -22,8 +22,8 @@ export const useUpdateBookModal = (book: Book): UseModalForm => {
     primary,
   } = book;
   const fy = useFYState();
-  const { updateBook } = useBookAPI();
-  const { newLedgerGroup } = useBookDataAPI();
+  const { updateBook } = useAccountAPI();
+  const { newLedgerGroup } = useAccountData();
   const formProps = useCreateRNGForm(UpdateBookSchema, {
     name: "update-book-modal",
     modal: true,

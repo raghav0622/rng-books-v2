@@ -1,12 +1,12 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
-import { useBookDataAPI, useFYState } from "../api";
+import { useAccountData, useFYState } from "../api";
 import { GroupedBooks } from "../components";
 
 export default function FYDashboardPage() {
   const { groups } = useFYState();
-  const { primaryAccounts } = useBookDataAPI();
+  const { primaryAccounts } = useAccountData();
   const primaryGroups = groups.filter((g) => !g.group);
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>

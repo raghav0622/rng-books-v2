@@ -11,7 +11,7 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
-import { Book, bookAtomFamily, bookIdAtom, useBookAPI } from "../book";
+import { Book, bookAtomFamily, bookIdAtom, useAccountAPI } from "../book";
 import { WatchBookOrGroup, createWatch } from "../common";
 import { useExecuteOperation } from "../state";
 import { Group, GroupMetaData, NewGroup, useValidateNewGroup } from "./_schema";
@@ -151,7 +151,7 @@ export const useGroupAPI = () => {
   const { setGroupMetaData, resetGroupMetaData, getGroupMetaData } =
     useGroupMetaDataState();
   const { addGroupId, removeGroupId } = useGroupIdState();
-  const { removeBookGroup } = useBookAPI();
+  const { removeBookGroup } = useAccountAPI();
   const execute = useExecuteOperation();
   const validate = useValidateNewGroup();
 

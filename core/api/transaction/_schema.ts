@@ -11,9 +11,6 @@ export const TransactionTypeOptions: TransactionType[] = ["CR", "DR"];
 
 export const TransactionSchema = z.object({
   id: string,
-  companyId: string,
-  companyFYId: string,
-  userId: string,
 
   date: date,
   amount: number,

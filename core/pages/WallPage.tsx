@@ -1,12 +1,12 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
-import { useBookDataAPI, useFYState } from "../api";
+import { useAccountData, useFYState } from "../api";
 import { GroupedBooks, ViewCard_Group } from "../components";
 
 export default function WallPage() {
   const { groups } = useFYState();
-  const { soloBooks } = useBookDataAPI();
+  const { soloBooks } = useAccountData();
 
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>

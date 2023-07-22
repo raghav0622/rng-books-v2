@@ -18,6 +18,7 @@ const DasboardContent: React.FC<
       setSidebar(sidebarView);
     }
   }, [sidebarView]);
+
   return (
     <>
       {sidebarViewActual ? (

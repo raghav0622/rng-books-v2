@@ -13,7 +13,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { useBookAPI, useBookState } from "../api";
+import { useAccountAPI, useBookState } from "../api";
 import {
   BookTransactionTable,
   ConfirmPasswordModal,
@@ -24,7 +24,7 @@ import {
 export default function BookDashboardPage({ book_id }: { book_id: string }) {
   const { getBook } = useBookState();
   const book = getBook(book_id);
-  const { removeBook, toggleBookLock } = useBookAPI();
+  const { removeBook, toggleBookLock } = useAccountAPI();
 
   const { open, content: updateModalContent } = useUpdateBookModal(book);
   if (!!book) {

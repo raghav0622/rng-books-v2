@@ -6,14 +6,14 @@ import { APIFormErrorHandler } from "@/schema-utils";
 import {
   NewGroupSchema,
   UseModalForm,
-  useBookDataAPI,
+  useAccountData,
   useFYState,
   useGroupAPI,
 } from "../api";
 
 export const useCreateGroupModal = (): UseModalForm => {
   const { create } = useGroupAPI();
-  const { newGroupGroup } = useBookDataAPI();
+  const { newGroupGroup } = useAccountData();
   const fy = useFYState();
   const formProps = useCreateRNGForm(NewGroupSchema, {
     name: "create-book-group-modal",

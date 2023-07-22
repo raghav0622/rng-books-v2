@@ -12,7 +12,8 @@ import {
   useSetRecoilState,
 } from "recoil";
 import { v4 as uuidv4 } from "uuid";
-import { Book, BookTransaction, useBookState } from "../book";
+import { Book, useBookState } from "../book";
+import { BookTransaction } from "../book/base";
 import { useExecuteOperation, useFYState } from "../state";
 import {
   AddTransaction,
@@ -371,14 +372,11 @@ export const useTransactionAPI = () => {
     const secondaryType = secondaryBook.type;
 
     const payload = cleanEmpty({
-      companyFYId: primaryBook.companyFYId,
       amount: entry.amount,
-      companyId: primaryBook.companyId,
       date: entry.date,
       primaryBook: primaryBook.id,
       primaryBookType: primaryType,
       type: entry.type,
-      userId: primaryBook.userId,
       particular: entry.particular,
       primaryTransactionRef: entry.primaryTransactionRef,
       secondaryBook: secondaryBook.id,

@@ -8,14 +8,8 @@ import { Group } from "../group";
 export const BaseBookAndGroupSchema = z.object({
   id: string,
   type: z.enum(["Account", "Ledger"]),
-  companyId: string,
-  companyFYId: string,
-  userId: string,
-
   name: string,
-
   balance: number,
-
   capital: boolean.optional(),
   group: optionalString,
   recordType: z.enum(["book", "group"]),

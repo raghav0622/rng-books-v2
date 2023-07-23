@@ -1,7 +1,8 @@
 import { APIError } from "@/rng-resource";
 import { cleanEmpty, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
-import { useExecuteOperation } from "../../state";
+import { sortBy } from "lodash";
+import { useExecuteOperation, useFYState } from "../../state";
 import {
   AddTransaction,
   OpeningTransactionPayload,
@@ -11,7 +12,9 @@ import {
   useTransactionState,
 } from "../../transaction";
 import { Book, useBookState } from "../_api";
+import { AccountBook } from "../account";
 import { BookTransaction } from "../base";
+import { LedgerBook } from "../ledger";
 
 export const useBookTransactionAPI = () => {
   const execute = useExecuteOperation();
@@ -210,7 +213,12 @@ export const useBookTransactionAPI = () => {
 
     if (book.transactionCount === 0) {
       const newTransaction = addTransactionRecord({
-        ...payload,
+        amount: payload.amount < 0 ? -payload.amount : payload.amount,
+        date: payload.date,
+        primaryBook: book.id,
+        primaryBookType: book.type,
+        type: payload.amount < 0 ? "DR" : "CR",
+        particular: payload.particular,
         secondaryBook: undefined,
         secondaryBookType: undefined,
         secondaryTransactionRef: undefined,
@@ -460,5 +468,39 @@ export const useBookTransactionAPI = () => {
     transact,
     deleteTransaction,
     updateEntryInBook,
+  };
+};
+
+export const useTransactionOptionAPI = () => {
+  const fy = useFYState();
+  const ledgersOpen = fy.books.filter(
+    (b) => b.type === "Ledger" && b.open
+  ) as LedgerBook[];
+  const accountsOpen = fy.books.filter(
+    (b) => b.type === "Account" && b.open
+  ) as AccountBook[];
+
+  return (payload: Book): Book[] => {
+    const isAccount = payload.type === "Account";
+
+    if (isAccount) {
+      const result = sortBy(
+        [
+          ...accountsOpen.filter((i) => i.id !== payload.id),
+          ...ledgersOpen.filter(
+            (l) =>
+              l.linkedAccount === payload.id ||
+              l.group === "fd-accounts-interest" ||
+              !!!l.linkedAccount
+          ),
+        ],
+        "type",
+        "subCategory"
+      );
+
+      return result;
+    }
+
+    return [];
   };
 };

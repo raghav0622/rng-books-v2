@@ -10,16 +10,15 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import * as React from "react";
-import { Book, Group, useFYState, useGroupAPI } from "../api";
+import { WatchBookOrGroup, useFYState, useGroupAPI } from "../api";
 
 export const WatchCard: React.FC<{
-  watch: Book | Group;
+  watch: WatchBookOrGroup;
 }> = ({ watch }) => {
   const fy = useFYState();
   const { getGroupData } = useGroupAPI();
   const isBook = watch.recordType === "book";
   const isAccount = isBook && watch.type === "Account";
-  const isLedger = isBook && watch.type === "Ledger";
 
   const href = isBook
     ? isAccount

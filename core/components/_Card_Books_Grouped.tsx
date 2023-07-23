@@ -1,6 +1,6 @@
 import { Card, CardContent, Stack, Typography } from "@mui/material";
 import { Book } from "../api";
-import { WatchCard } from "./_WatchCard";
+import { WatchCard } from "./_Card_WatchBookOrGroup";
 
 export const GroupedBooks: React.FC<{ books: Book[]; title: string }> = ({
   books,

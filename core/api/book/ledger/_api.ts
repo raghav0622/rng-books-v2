@@ -76,8 +76,6 @@ export const useLedgerAPI = () => {
         date: payload.openDate,
         type: payload.openBalance > 0 ? "CR" : "DR",
         particular: payload.openParticular,
-        primaryBookType: book.type,
-        primaryBook: book.id,
       });
     }
 

@@ -2,7 +2,7 @@
 
 import { Stack } from "@mui/material";
 import { useFYState } from "../api";
-import { ViewCard_Group } from "./_GroupCard";
+import { ViewCard_Group } from "./_Card_Group";
 
 export const GroupSection = () => {
   const { groups: payload } = useFYState();

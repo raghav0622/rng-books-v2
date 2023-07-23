@@ -10,7 +10,7 @@ import {
 
 import Link from "next/link";
 import { FYLink, useDeleteFYLink } from "../api";
-import { ConfirmPasswordModal } from "./_Modal_ConfirmPassword";
+import { ConfirmPasswordModal } from "./_Modal_User_ConfirmPassword";
 
 export const FYLinkCard: React.FC<{
   fyLink: FYLink;

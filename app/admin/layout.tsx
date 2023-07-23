@@ -1,7 +1,8 @@
 "use client";
 
 import { useAuthorization, useCurrentUser } from "@/core/api";
-import DashboardLayout from "@/layout/DashboardLayout";
+import React from "react";
+const DashboardLayout = React.lazy(() => import("@/layout/DashboardLayout"));
 
 export default function AuthLayout({
   children,

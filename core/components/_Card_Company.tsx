@@ -9,9 +9,9 @@ import {
   Company,
   useDeleteCompany,
 } from "../api";
-import { FYLinkCard } from "./Card_FYLink";
+import { FYLinkCard } from "./_Card_Company_FY";
+import { useUpdateCompanyModal } from "./_Modal_Company_Update";
 import { useInitiateFYModal } from "./_Modal_InitiateFy";
-import { useUpdateCompanyModal } from "./_UpdateCompanyModal";
 
 const InitiateFYModal: React.FC<{ company: Company }> = ({ company }) => {
   const { content: fyModal, open: openFYModal } = useInitiateFYModal(company);

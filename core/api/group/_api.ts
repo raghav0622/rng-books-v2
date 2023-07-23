@@ -159,7 +159,7 @@ export const useGroupAPI = () => {
     return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
   });
 
-  const create = async (payload: NewGroup) => {
+  const create = (payload: NewGroup) => {
     const group = validate(payload);
     addGroupId(group.id);
     setGroupMetaData(group.id, group);

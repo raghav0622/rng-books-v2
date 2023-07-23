@@ -27,14 +27,12 @@ export const useCreateGroupModal = (): UseModalForm => {
       type: "Ledger",
     },
     onSubmit: async (values) => {
-      const data = await APIFormErrorHandler(async () => {
+      return await APIFormErrorHandler(async () => {
         create(values);
         return {
           errors: false,
         };
       });
-
-      return data;
     },
     uiSchema: [
       {

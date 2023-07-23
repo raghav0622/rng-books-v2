@@ -1,6 +1,6 @@
 "use client";
 
-import { date, number, optionalString, string } from "@/schema-utils";
+import { date, numberPositive, optionalString, string } from "@/schema-utils";
 import z from "zod";
 
 export const TransactionTypeSchema = z.enum(["CR", "DR"]);
@@ -13,7 +13,7 @@ export const TransactionSchema = z.object({
   id: string,
 
   date: date,
-  amount: number,
+  amount: numberPositive,
   particular: optionalString,
   type: TransactionTypeSchema,
 
@@ -29,19 +29,18 @@ export const TransactionSchema = z.object({
 export type Transaction = z.infer<typeof TransactionSchema>;
 export type TransactionWithoutId = Omit<Transaction, "id">;
 
-export type OpeningTransactionPayload = Omit<
-  Transaction,
-  | "id"
-  | "secondaryBook"
-  | "secondaryBookType"
-  | "secondaryTransactionRef"
-  | "primaryTransactionRef"
->;
+export const OpenTransactionSchema = TransactionSchema.pick({
+  amount: true,
+  date: true,
+  particular: true,
+  type: true,
+});
+
+export type OpeningTransactionPayload = z.infer<typeof OpenTransactionSchema>;
 
 export const AddTransactionSchema = TransactionSchema.omit({
   id: true,
-  companyFYId: true,
-  companyId: true,
+
   primaryBookType: true,
   secondaryBookType: true,
   userId: true,

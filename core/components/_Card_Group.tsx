@@ -10,10 +10,10 @@ import {
   Typography,
 } from "@mui/material";
 import * as React from "react";
-import { Group, useBookState, useGroupAPI } from "../api";
-import { ConfirmPasswordModal } from "./_Modal_ConfirmPassword";
+import { Group, useGroupAPI, watchToBooks } from "../api";
+import { WatchCard } from "./_Card_WatchBookOrGroup";
 import { useUpdateGroupModal } from "./_Modal_Group_Update";
-import { WatchCard } from "./_WatchCard";
+import { ConfirmPasswordModal } from "./_Modal_User_ConfirmPassword";
 
 const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
@@ -64,15 +64,18 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
 export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
   const { getGroupData } = useGroupAPI();
   const g = getGroupData(id);
-  const { getBook } = useBookState();
+  const books = React.useMemo(
+    () => watchToBooks(g.watch, getGroupData),
+    [g.watch]
+  );
 
-  if (g.watch.length > 0)
+  if (g.watch?.length > 0)
     return (
       <Card
         sx={{
           borderColor: "primary.light",
           borderWidth: "0.5px",
-          flex: "0 0 auto",
+          flex: "1 1 auto",
           borderStyle: "solid",
           maxWidth: "100%",
         }}
@@ -93,15 +96,11 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
             </Stack>
 
             {logicalRender(
-              !!g.watch.length,
+              !!books.length,
               <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
-                {g.watch.map((watch) => (
+                {books.map((watch) => (
                   <WatchCard
-                    watch={
-                      watch.recordType === "book"
-                        ? getBook(watch.id)
-                        : getGroupData(watch.id)
-                    }
+                    watch={watch}
                     key={"group-section-watch-book" + watch.id}
                   />
                 ))}

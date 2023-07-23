@@ -2,38 +2,8 @@
 
 import { Grid, Typography } from "@mui/material";
 import React, { useMemo } from "react";
-import { Group, WatchBookOrGroup, useGroupAPI } from "../api";
+import { WatchBookOrGroup, useGroupAPI, watchToBooks } from "../api";
 import { SoloReportingTable, ViewTransaction } from "./SoloReportingTable";
-
-const watchToBooks = (
-  payload: WatchBookOrGroup[],
-  getGroupData: (id: string) => Group
-) => {
-  const result = [] as WatchBookOrGroup[];
-
-  payload.forEach((w) => {
-    if (w.recordType === "group" && !!!w.pirmary) {
-      const groupWatch = getGroupData(w.id).watch;
-
-      console.log(groupWatch);
-      groupWatch.forEach((b) => {
-        if (b.recordType === "group") {
-          const newGroupData = getGroupData(b.id).watch;
-
-          const yolo = watchToBooks(newGroupData, getGroupData);
-
-          console.log(yolo);
-          result.push(...yolo);
-        } else {
-          result.push(b);
-        }
-      });
-    } else {
-      result.push(w);
-    }
-  });
-  return result;
-};
 
 export const ReportingTransactionTable: React.FC<{
   id: string;

@@ -1,16 +1,24 @@
 "use client";
 
 import { useFYState } from "@/core/api/state";
-import React from "react";
+import React, { useMemo } from "react";
+import { WatchBookOrGroup, createWatch } from "../api";
 import { ReportingTransactionTable } from "./ReportingTransactionTable";
 
 export const ReportBalanceSheet: React.FC = () => {
   const { capital, groups, books, name } = useFYState();
-  const bsGroups = groups.filter((g) => !g.capital && !g.group);
 
-  const bsbooks = books.filter((g) => !g.capital && !g.group);
+  const watch = useMemo(() => {
+    const bsGroups = groups
+      .filter((g) => !g.capital && !g.group)
+      .map((w) => createWatch(w)) as WatchBookOrGroup[];
+    const bsbooks = books
+      .filter((g) => !g.capital && !g.group)
+      .map((w) => createWatch(w)) as WatchBookOrGroup[];
 
-  const watch = [...bsGroups, ...bsbooks];
+    const result = [...bsGroups, ...bsbooks];
+    return result;
+  }, [groups, books]);
 
   return (
     <ReportingTransactionTable

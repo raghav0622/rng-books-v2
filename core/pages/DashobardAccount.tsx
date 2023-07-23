@@ -2,7 +2,7 @@
 
 import ShortcutIconButton from "@/components/ShortcutIconButton";
 import { currency, logicalRender } from "@/schema-utils";
-import { Add, Edit, Lock, LockOpen } from "@mui/icons-material";
+import { Add, Edit, Lock, LockOpen, Remove } from "@mui/icons-material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import {
   AppBar,
@@ -24,9 +24,10 @@ import {
 import {
   BookTransactionTable,
   ConfirmPasswordModal,
-  useTransactionForm,
+  useCreditTransactionModal,
   useUpdateAccountModal,
 } from "../components";
+import { useDebitTransactionModal } from "../components/_Modal_Transaction_Debit";
 
 export default function DashboardAccountPage({ book_id }: { book_id: string }) {
   const { id } = useFYState();
@@ -39,7 +40,10 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
   const { open, content: updateModalContent } = useUpdateAccountModal(book);
 
   if (!!book) {
-    const { open: openTranasction, content } = useTransactionForm(book_id);
+    const { open: openCreditTranasction, content: creditTransModal } =
+      useCreditTransactionModal(book_id);
+    const { open: openDebitTransaction, content: debitTransModal } =
+      useDebitTransactionModal(book_id);
 
     return (
       <>
@@ -75,15 +79,25 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
               </Button>
             )}
             <ShortcutIconButton
-              title="Add Transaction"
+              title="Add Devit Transaction"
               color="info"
               size="medium"
-              shortcut={"SHIFT+T"}
-              onClick={() => openTranasction()}
+              shortcut={"shift + d"}
+              onClick={() => openDebitTransaction()}
+            >
+              <Remove />
+            </ShortcutIconButton>
+            <ShortcutIconButton
+              title="Add Credit Transaction"
+              color="info"
+              size="medium"
+              shortcut={"SHIFT + c"}
+              onClick={() => openCreditTranasction()}
             >
               <Add />
             </ShortcutIconButton>
-            {content}
+            {debitTransModal}
+            {creditTransModal}
             <ShortcutIconButton
               title="Lock Account"
               color="info"

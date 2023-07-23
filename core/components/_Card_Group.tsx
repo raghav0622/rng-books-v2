@@ -69,47 +69,44 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
     [g.watch]
   );
 
-  if (g.watch?.length > 0)
-    return (
-      <Card
-        sx={{
-          borderColor: "primary.light",
-          borderWidth: "0.5px",
-          flex: "1 1 auto",
-          borderStyle: "solid",
-          maxWidth: "100%",
-        }}
-      >
-        <CardContent>
-          <Stack gap={2}>
-            <Stack direction={"row"}>
-              <Stack>
-                <Typography variant="h6" noWrap>
-                  {g.name}
-                </Typography>
-                <Typography variant="body1" noWrap>
-                  {currency(g.balance, true)}
-                </Typography>
-              </Stack>
-              <div style={{ flexGrow: 1 }} />
-              {logicalRender(g.editable, <MoreMenu group={g} />)}
+  return (
+    <Card
+      sx={{
+        borderColor: "primary.light",
+        borderWidth: "0.5px",
+        flex: "1 1 auto",
+        borderStyle: "solid",
+        maxWidth: "100%",
+      }}
+    >
+      <CardContent>
+        <Stack gap={2}>
+          <Stack direction={"row"}>
+            <Stack>
+              <Typography variant="h6" noWrap>
+                {g.name}
+              </Typography>
+              <Typography variant="body1" noWrap>
+                {currency(g.balance, true)}
+              </Typography>
             </Stack>
-
-            {logicalRender(
-              !!books.length,
-              <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
-                {books.map((watch) => (
-                  <WatchCard
-                    watch={watch}
-                    key={"group-section-watch-book" + watch.id}
-                  />
-                ))}
-              </Stack>
-            )}
+            <div style={{ flexGrow: 1 }} />
+            {logicalRender(g.editable, <MoreMenu group={g} />)}
           </Stack>
-        </CardContent>
-      </Card>
-    );
 
-  return null;
+          {logicalRender(
+            !!books.length,
+            <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
+              {books.map((watch) => (
+                <WatchCard
+                  watch={watch}
+                  key={"group-section-watch-book" + watch.id}
+                />
+              ))}
+            </Stack>
+          )}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
 };

@@ -41,7 +41,12 @@ export const useCreateGroupModal = (): UseModalForm => {
         label: "Name",
         autoFocus: true,
       },
-      { name: "primary", type: "hidden" },
+      {
+        name: "primary",
+        type: "switch",
+        label: "Primary Group",
+        labelOnFalse: "Not a Primary Group",
+      },
       { name: "type", type: "hidden" },
       {
         name: "capital",

@@ -2,11 +2,10 @@
 
 import { APIError } from "@/rng-resource";
 import { boolean, cleanEmpty } from "@/schema-utils";
-import { uniqueId } from "lodash";
+import { v4 as uuidv4 } from "uuid";
 import z from "zod";
 import { BaseBookAndGroupSchema, WatchBookOrGroupSchema } from "../common";
 import { useFYState } from "../state";
-
 export const GroupSchema = BaseBookAndGroupSchema.extend({
   watch: z.array(WatchBookOrGroupSchema),
   recordType: z.literal("group"),
@@ -43,7 +42,7 @@ export const useValidateNewGroup = () => {
     }
 
     const newGroup = cleanEmpty({
-      id: uniqueId(),
+      id: uuidv4(),
       balance: 0,
       capital: payload.capital,
       companyFYId: fy.id,

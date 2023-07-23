@@ -20,12 +20,18 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
       name: true,
       capital: true,
       group: true,
+      primary: true,
     }),
     {
       name: "update-book-group-modal",
       modal: true,
       meta: { formTitle: "Update Group Data" },
-      initialValues: { capital, name, group: group.group },
+      initialValues: {
+        capital,
+        name,
+        group: group.group,
+        primary: group.primary,
+      },
       onSubmit: async (values) => {
         return await APIFormErrorHandler(async () => {
           updateGroup(group.id, { ...values });
@@ -36,6 +42,12 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
       },
       uiSchema: [
         { name: "name", type: "text", label: "Name", autoFocus: true },
+        {
+          name: "primary",
+          type: "switch",
+          label: "Primary Group",
+          labelOnFalse: "Not a Primary Group",
+        },
         {
           name: "capital",
           type: "switch",

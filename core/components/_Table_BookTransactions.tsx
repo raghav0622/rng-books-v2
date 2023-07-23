@@ -16,7 +16,7 @@ import {
 import React from "react";
 import { Book, BookTransaction, useBookState } from "../api";
 import { useBookTransactionAPI } from "../api/book/transaction";
-import { useUpdateTransactionModal } from "./_Modal_BookTransaction";
+import { useUpdateTransactionModal } from "./_Modal_BookTransaction_Update";
 
 type BasicTableProps = { book: string };
 

@@ -2,7 +2,7 @@
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
-import { APIFormErrorHandler, fireDate } from "@/schema-utils";
+import { APIFormErrorHandler, fireDate, number } from "@/schema-utils";
 import {
   BookTransaction,
   BookTransactionSchema,
@@ -19,11 +19,10 @@ export function useUpdateTransactionModal(
   const { updateEntryInBook } = useBookTransactionAPI();
   const formProps = useCreateRNGForm(
     BookTransactionSchema.pick({
-      amount: true,
       date: true,
       particular: true,
       secondaryBook: true,
-    }),
+    }).extend({ amount: number }),
     {
       name: "update-transaction-form",
       meta: { formTitle: "Edit Transaction" },

@@ -8,7 +8,6 @@ import { useState } from "react";
 import {
   AddTransactionSchema,
   Book,
-  Transaction,
   UseModalForm,
   useBookState,
   useBookTransactionAPI,
@@ -16,7 +15,7 @@ import {
   useTransactionOptionAPI,
 } from "../api";
 
-export function useTransactionForm(id: string): UseModalForm {
+export function useCreditTransactionModal(id: string): UseModalForm {
   const { getBook: get } = useBookState();
   const book = get(id) as Book;
   const secondaryBookOptions = useTransactionOptionAPI()(book);
@@ -45,16 +44,11 @@ export function useTransactionForm(id: string): UseModalForm {
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
-        const newTransaction = {
-          ...values,
-          type: values.amount > 0 ? "CR" : "DR",
-          amount: values.amount > 0 ? values.amount : -values.amount,
-        } as Transaction;
         const isValidDate =
-          dayjs(newTransaction.date).isSame(fireDate(fyStart)) ||
-          dayjs(newTransaction.date).isSame(dayjs(fireDate(fyEnd))) ||
-          (dayjs(newTransaction.date).isAfter(dayjs(fireDate(fyStart))) &&
-            dayjs(newTransaction.date).isBefore(dayjs(fireDate(fyEnd))));
+          dayjs(values.date).isSame(fireDate(fyStart)) ||
+          dayjs(values.date).isSame(dayjs(fireDate(fyEnd))) ||
+          (dayjs(values.date).isAfter(dayjs(fireDate(fyStart))) &&
+            dayjs(values.date).isBefore(dayjs(fireDate(fyEnd))));
 
         if (!isValidDate) {
           return {
@@ -66,8 +60,8 @@ export function useTransactionForm(id: string): UseModalForm {
             ],
           };
         } else {
-          setLastDate(newTransaction.date);
-          transact(newTransaction);
+          setLastDate(values.date);
+          transact(values);
           return {
             errors: false,
           };

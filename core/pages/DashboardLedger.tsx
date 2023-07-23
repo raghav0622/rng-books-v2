@@ -23,7 +23,7 @@ import {
 import {
   BookTransactionTable,
   ConfirmPasswordModal,
-  useTransactionForm,
+  useCreditTransactionModal,
   useUpdateLedgerModal,
 } from "../components";
 
@@ -36,7 +36,7 @@ export default function DashboardLedgerPage({ book_id }: { book_id: string }) {
   const { open, content: updateModalContent } = useUpdateLedgerModal(book);
 
   if (!!book) {
-    const { content } = useTransactionForm(book_id);
+    const { content } = useCreditTransactionModal(book_id);
 
     return (
       <>

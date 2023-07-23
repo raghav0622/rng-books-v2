@@ -16,23 +16,19 @@ export const watchToBooks = (
 ) => {
   const result = [] as WatchBookOrGroup[];
 
-  payload.forEach((w) => {
-    if (w.recordType === "group" && !!!w.pirmary) {
-      const groupWatch = getGroupData(w.id).watch;
-
-      groupWatch.forEach((b) => {
-        if (b.recordType === "group") {
-          const newGroupData = getGroupData(b.id).watch;
-
-          const yolo = watchToBooks(newGroupData, getGroupData);
-
-          result.push(...yolo);
-        } else {
-          result.push(b);
-        }
-      });
-    } else {
+  payload?.forEach((w) => {
+    if (w.recordType === "book") {
       result.push(w);
+    } else {
+      console.log(w);
+      if (w.recordType === "group" && w.pirmary === true) {
+        result.push(w);
+      } else {
+        const groupWatch = getGroupData(w.id).watch;
+
+        const yolo = watchToBooks(groupWatch, getGroupData);
+        result.push(...yolo);
+      }
     }
   });
   return result;

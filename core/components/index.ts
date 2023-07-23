@@ -9,7 +9,7 @@ export * from "./_Card_WatchBookOrGroup";
 export * from "./_Menu_User";
 export * from "./_Modal_Account_Update";
 export * from "./_Modal_Account_create";
-export * from "./_Modal_BookTransaction";
+export * from "./_Modal_BookTransaction_Update";
 export * from "./_Modal_Capital_UpdateBackForward";
 export * from "./_Modal_Company_Create";
 export * from "./_Modal_Company_Update";

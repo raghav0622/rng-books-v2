@@ -64,7 +64,7 @@ export function useUpdateTransactionModal(
 
         {
           name: "secondaryBook",
-          type: order === 1 ? "hidden" : "select",
+          type: "select",
           label: "Link Book",
           gridProps: { xs: 12 },
           ...createSelectProps(

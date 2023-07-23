@@ -23,6 +23,8 @@ export const BaseBookSchema = BaseBookAndGroupSchema.extend({
   transactions: z.array(BookTransactionSchema),
 
   recordType: z.literal("book"),
+}).omit({
+  primary: true,
 });
 
 export type BaseBook = z.infer<typeof BaseBookSchema>;

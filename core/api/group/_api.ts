@@ -130,7 +130,7 @@ export const GroupSelectorFamily = selectorFamily<Group, string>({
       const groupWatch = groups
         .filter((g) => g.group === id)
         .map(
-          (group) => createWatch(group) as WatchBookOrGroup
+          (group) => createWatch({ ...group }) as WatchBookOrGroup
         ) as WatchBookOrGroup[];
 
       const groupBalance = groupWatch.reduce((partialSum, elem) => {
@@ -200,8 +200,19 @@ export const useGroupAPI = () => {
 export const useGroupDataAPI = () => {
   const fy = useFYState();
 
-  const newGroupGroup = fy.groups.filter((g) => !!g.editable);
-  const newLedgerGroup = newGroupGroup.filter((g) => g.type === "Ledger");
+  const newGroupGroup = fy.groups.filter(
+    (g) =>
+      g.type === "Ledger" &&
+      !!!g.name.startsWith("TDS - ") &&
+      !!!g.name.startsWith("Interest -")
+  );
+
+  const newLedgerGroup = fy.groups.filter(
+    (g) =>
+      g.type === "Ledger" &&
+      !!!g.name.startsWith("TDS - ") &&
+      !!!g.name.startsWith("Interest -")
+  );
 
   return {
     newGroupGroup,

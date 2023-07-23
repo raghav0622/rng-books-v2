@@ -31,7 +31,7 @@ export const useCreateLedgerModal = (): {
       name: undefined,
       subCategory: "Volatile Ledger",
       openBalance: undefined,
-      openDate: fireDate(fy.fyEnd),
+      openDate: fireDate(fy.fyStart),
       openParticular: undefined,
       capital: undefined,
       group: undefined,

@@ -10,18 +10,30 @@ import {
   UpdateTranasction,
   useTransactionState,
 } from "../../transaction";
-import { useBookState } from "../_api";
+import { Book, useBookState } from "../_api";
 import { BookTransaction } from "../base";
 
 export const useBookTransactionAPI = () => {
   const execute = useExecuteOperation();
-  const { getBook, updateBookTransactionData } = useBookState();
+  const { getBook, setBook } = useBookState();
   const {
-    addTransactionRecord,
     removeTransactionRecord,
+    addTransactionRecord,
     updateTransactionRecord,
   } = useTransactionState();
 
+  const updateBookTransactionData = (
+    id: string,
+    payload: Pick<Book, "transactionCount" | "balance" | "transactions">
+  ) => {
+    const book = getBook(id);
+
+    setBook(id, {
+      ...book,
+      ...payload,
+    });
+    execute();
+  };
   const genTransactionDataForSecondaryBook = (
     entry: Transaction
   ): Transaction => {
@@ -77,6 +89,7 @@ export const useBookTransactionAPI = () => {
       transactionCount: newTransactions.length,
       transactions: newTransactions,
     });
+    execute();
   };
 
   const addEntryInBook = (id: string, transaction: Transaction) => {
@@ -131,6 +144,7 @@ export const useBookTransactionAPI = () => {
 
       updateAndRecalculateBookTransactions(book.id, newTransactions);
     }
+    execute();
   };
 
   const removeEntryInBook = (bookId: string, transactionId: string) => {
@@ -222,6 +236,7 @@ export const useBookTransactionAPI = () => {
         transactions: [newEntry],
       });
     }
+    execute();
   };
 
   const transact = (entry: AddTransaction) => {
@@ -296,6 +311,7 @@ export const useBookTransactionAPI = () => {
     }
 
     removeTransactionRecord(id);
+    execute();
   };
 
   const updateEntryInBook = (

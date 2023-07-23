@@ -32,6 +32,7 @@ export function useTransactionForm(id: string): UseModalForm {
     {
       name: "create-transaction-form",
       meta: { formTitle: "Create New Transaction" },
+      modal: true,
       initialValues: {
         primaryBook: book.id,
         date: lastDate,
@@ -78,17 +79,10 @@ export function useTransactionForm(id: string): UseModalForm {
       uiSchema: [
         { name: "primaryBook", type: "hidden" },
         {
-          name: "date",
-          type: "date",
-          label: "Transaction Date",
-          gridProps: { xs: 12, md: 6, lg: 2 },
-          autoFocus: true,
-        },
-        {
           name: "secondaryBook",
           type: "select",
+          autoFocus: true,
           label: "Link Book",
-          gridProps: { xs: 12, md: 6, lg: 4 },
           ...createSelectProps(
             books.filter((b) => b.id !== book.id),
             {
@@ -99,16 +93,19 @@ export function useTransactionForm(id: string): UseModalForm {
           ),
         },
         {
+          name: "date",
+          type: "date",
+          label: "Transaction Date",
+        },
+        {
           name: "amount",
           type: "number",
           label: "Amount",
-          gridProps: { xs: 12, md: 4, lg: 6 },
         },
         {
           name: "particular",
           type: "text",
           label: "Particular if Any",
-          gridProps: { xs: 12 },
         },
 
         { name: "primaryTransactionRef", type: "hidden" },

@@ -1,15 +1,15 @@
 "use client";
 
-import { currency } from "@/schema-utils";
-import { Edit, Lock, LockOpen } from "@mui/icons-material";
+import ShortcutIconButton from "@/components/ShortcutIconButton";
+import { currency, logicalRender } from "@/schema-utils";
+import { Add, Edit, Lock, LockOpen } from "@mui/icons-material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import {
   AppBar,
+  Button,
   Chip,
   Container,
   Divider,
-  IconButton,
-  Paper,
   Stack,
   Typography,
 } from "@mui/material";
@@ -19,6 +19,7 @@ import {
   useBookAPI,
   useBookState,
   useFYState,
+  useLedgerAPI,
 } from "../api";
 import {
   BookTransactionTable,
@@ -33,11 +34,12 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
   const { removeAccount } = useAccountAPI();
   const book = getBook(book_id) as AccountBook;
   const { toggleBookLock } = useBookAPI();
+  const { createInterestLedger } = useLedgerAPI();
 
   const { open, content: updateModalContent } = useUpdateAccountModal(book);
 
   if (!!book) {
-    const { content } = useTransactionForm(book_id);
+    const { open: openTranasction, content } = useTransactionForm(book_id);
 
     return (
       <>
@@ -64,9 +66,29 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
               variant="outlined"
               label={"Balance - " + currency(book.balance, true)}
             />
-            <IconButton
+            {logicalRender(
+              book.subCategory !== "Cash" &&
+                book.subCategory !== "Fixed Asset" &&
+                !!!book.linkedIntLedger,
+              <Button onClick={() => createInterestLedger(book)}>
+                Add Interest Ledger
+              </Button>
+            )}
+            <ShortcutIconButton
+              title="Add Transaction"
               color="info"
               size="medium"
+              shortcut={"SHIFT+T"}
+              onClick={() => openTranasction()}
+            >
+              <Add />
+            </ShortcutIconButton>
+            {content}
+            <ShortcutIconButton
+              title="Lock Account"
+              color="info"
+              size="medium"
+              shortcut={"SHIFT+L"}
               onClick={() => toggleBookLock(book.id)}
             >
               {book.locked ? (
@@ -74,12 +96,18 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
               ) : (
                 <LockOpen fontSize="inherit" />
               )}
-            </IconButton>
+            </ShortcutIconButton>
             {!book.locked ? (
               <>
-                <IconButton color="info" size="medium" onClick={open}>
+                <ShortcutIconButton
+                  title="Edit Account"
+                  color="info"
+                  size="medium"
+                  shortcut={"SHIFT+E"}
+                  onClick={open}
+                >
                   <Edit fontSize="inherit" />
-                </IconButton>
+                </ShortcutIconButton>
                 {updateModalContent}
                 <ConfirmPasswordModal
                   onSuccess={() => {
@@ -88,9 +116,15 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
                   push={"/company/" + id}
                 >
                   {(open) => (
-                    <IconButton color="error" size="medium" onClick={open}>
+                    <ShortcutIconButton
+                      title="Delete Account"
+                      shortcut={"SHIFT+DELETE"}
+                      color="error"
+                      size="medium"
+                      onClick={open}
+                    >
                       <DeleteIcon fontSize="inherit" />
-                    </IconButton>
+                    </ShortcutIconButton>
                   )}
                 </ConfirmPasswordModal>
               </>
@@ -99,7 +133,6 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
         </AppBar>
         <Container maxWidth="xl" sx={{ my: 2 }}>
           <Stack gap={2}>
-            <Paper sx={{ p: 1 }}>{content}</Paper>
             {/* {addTransactionForm} */}
             <Divider flexItem />
             <BookTransactionTable book={book.id} />

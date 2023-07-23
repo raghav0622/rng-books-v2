@@ -4,7 +4,7 @@ import { APIError } from "@/rng-resource";
 import { sortBy } from "lodash";
 import { v4 as uuidv4 } from "uuid";
 import { useExecuteOperation, useFYState } from "../../state";
-import { useBookState } from "../_api";
+import { useBookAPI, useBookState } from "../_api";
 import { useBookTransactionAPI } from "../transaction";
 import { AccountBook, AccountSubCategoryOptions, NewAccount } from "./_schema";
 
@@ -72,6 +72,8 @@ export const useValidateNewAccount = () => {
         ? "fa-accounts"
         : payload.subCategory === "Fixed Deposit"
         ? "fd-accounts"
+        : payload.subCategory === "PPF Account"
+        ? "bank-accounts"
         : payload.subCategory === "Other Accounts"
         ? "other-accounts"
         : undefined;
@@ -104,7 +106,8 @@ export const useValidateNewAccount = () => {
 };
 
 export const useAccountAPI = () => {
-  const { setBook, getBook, addBook, removeBook } = useBookState();
+  const { addBook, removeBook } = useBookAPI();
+  const { setBook, getBook } = useBookState();
   const { addOpeningTransaction } = useBookTransactionAPI();
   const validateNewAccount = useValidateNewAccount();
 

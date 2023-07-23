@@ -37,8 +37,9 @@ const SidebarButton: React.FC<SidebarButtonProps> = ({
   href,
 }) => {
   if (typeof shortcut !== "undefined" && typeof onClick !== "undefined")
-    useHotkeys(shortcut, () => {
+    useHotkeys(shortcut, (e) => {
       (async function () {
+        e.preventDefault();
         await onClick();
       })();
     });

@@ -19,7 +19,7 @@ const CreateAccount = () => {
 
   return (
     <>
-      <SidebarButton title="Create Account" shortcut="shift+4" onClick={open} />
+      <SidebarButton title="Create Account" shortcut="shift+a" onClick={open} />
       {content}
     </>
   );
@@ -29,7 +29,7 @@ const CreateLedger = () => {
 
   return (
     <>
-      <SidebarButton title="Create Ledger" shortcut="shift+5" onClick={open} />
+      <SidebarButton title="Create Ledger" shortcut="shift+b" onClick={open} />
       {content}
     </>
   );
@@ -40,7 +40,7 @@ const CreateGroup = () => {
 
   return (
     <>
-      <SidebarButton title="Create Group" shortcut="shift+6" onClick={open} />
+      <SidebarButton title="Create Group" shortcut="shift+g" onClick={open} />
       {content}
     </>
   );
@@ -83,19 +83,9 @@ export const CompanySidebar = () => {
         shortcut="shift+1"
       />
       <SidebarLink
-        href={"/company/" + fy.id + "/report"}
-        title={"Report"}
-        shortcut="shift+p"
-      />
-      <SidebarLink
         href={"/company/" + fy.id + "/wall"}
         title={"Wall of Books"}
         shortcut="shift+2"
-      />
-      <SidebarLink
-        href={"/company/" + fy.id + "/capital"}
-        title={"Capital Account"}
-        shortcut="shift+3"
       />
       <Sync />
 
@@ -176,7 +166,17 @@ export const CompanySidebar = () => {
             );
           })
         : null} */}
+      <SidebarLink
+        href={"/company/" + fy.id + "/report"}
+        title={"Report"}
+        shortcut="shift+p"
+      />
 
+      <SidebarLink
+        href={"/company/" + fy.id + "/capital"}
+        title={"Capital Account"}
+        shortcut="shift+3"
+      />
       <div style={{ flexGrow: 1 }}></div>
       <SidebarLink href={"/admin"} title={"Exit Company"} shortcut={"ctrl+q"} />
     </List>

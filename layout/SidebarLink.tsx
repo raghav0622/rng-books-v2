@@ -15,7 +15,8 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({ title, href, shortcut }) => {
   const router = useRouter();
 
   if (shortcut)
-    useHotkeys(shortcut, () => {
+    useHotkeys(shortcut, (e) => {
+      e.preventDefault();
       router.push(href);
     });
 

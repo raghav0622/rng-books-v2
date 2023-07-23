@@ -13,6 +13,7 @@ import { useExecuteOperation } from "../state";
 import { useTransactionState } from "../transaction";
 import { AccountBook, AccountSchema } from "./account";
 import { LedgerBook, LedgerSchema } from "./ledger";
+import { useBookTransactionAPI } from "./transaction";
 
 export const BookSchema = AccountSchema.or(LedgerSchema);
 export type Book = AccountBook | LedgerBook;
@@ -75,6 +76,23 @@ export const useBookState = () => {
     reset(bookAtomFamily(id));
   });
 
+  const populateBook = (book: Book) => setBook(book.id, book);
+
+  return {
+    setBook,
+    getBook,
+    resetBook,
+    populateBook,
+  };
+};
+
+export const useBookAPI = () => {
+  const { setBook, getBook, resetBook } = useBookState();
+  const execute = useExecuteOperation();
+  const { deleteTransaction } = useBookTransactionAPI();
+
+  const { addBookID, removeBookID } = useBookIdState();
+
   const addBook = (book: Book) => {
     addBookID(book.id);
     setBook(book.id, book);
@@ -83,44 +101,15 @@ export const useBookState = () => {
   const removeBook = (id: string) => {
     const data = getBook(id);
     if (data !== undefined) {
-      if (data.transactionCount !== 0) {
+      if (data.transactions.length > 0) {
         data.transactions.forEach((t) => {
-          removeTransactionRecord(t.id);
+          deleteTransaction(t);
         });
       }
       resetBook(id);
       removeBookID(id);
     }
   };
-
-  const populateBook = (book: Book) => setBook(book.id, book);
-
-  const updateBookTransactionData = (
-    id: string,
-    payload: Pick<Book, "transactionCount" | "balance" | "transactions">
-  ) => {
-    const book = getBook(id);
-
-    setBook(id, {
-      ...book,
-      ...payload,
-    });
-  };
-
-  return {
-    setBook,
-    getBook,
-    resetBook,
-    populateBook,
-    addBook,
-    removeBook,
-    updateBookTransactionData,
-  };
-};
-
-export const useBookAPI = () => {
-  const { setBook, getBook } = useBookState();
-  const execute = useExecuteOperation();
 
   const toggleBookLock = (id: string) => {
     const prev = getBook(id);
@@ -147,5 +136,7 @@ export const useBookAPI = () => {
     toggleBookLock,
     removeBookGroup,
     updateBook,
+    addBook,
+    removeBook,
   };
 };

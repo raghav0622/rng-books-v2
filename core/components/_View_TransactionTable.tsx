@@ -137,25 +137,37 @@ const TransactionDetail: React.FC<{
 }> = ({ viewer, transaction }) => {
   const { getBook: getBookData } = useBookState();
 
-  if (!transaction.secondaryBook) return null;
+  if (!!!transaction.secondaryBook) return null;
 
   const primaryBook = getBookData(transaction.primaryBook);
   const secondaryBook = getBookData(transaction.secondaryBook);
 
   const primaryType = primaryBook.type;
-  const secondaryType = secondaryBook.type;
+  const secondaryType = secondaryBook?.type;
 
   const transactionType = transaction.type;
 
   if (primaryType === "Account" && secondaryType === "Ledger") {
     if (viewer.id === primaryBook.id) {
-      return transactionType === "DR"
-        ? "Debit To " + secondaryBook.name
-        : "Credit From " + secondaryBook.name;
+      return transactionType === "DR" ? (
+        <>
+          Debit To <b>{secondaryBook.name}</b>
+        </>
+      ) : (
+        <>
+          Credit From <b>{secondaryBook.name}</b>
+        </>
+      );
     } else {
-      return transactionType === "DR"
-        ? "Debit From " + primaryBook.name
-        : "Credit in " + primaryBook.name;
+      return transactionType === "DR" ? (
+        <>
+          Debit From <b>{primaryBook.name}</b>
+        </>
+      ) : (
+        <>
+          Credit in <b>{primaryBook.name}</b>
+        </>
+      );
     }
   }
 
@@ -163,9 +175,15 @@ const TransactionDetail: React.FC<{
     (primaryType === "Account" && secondaryType === "Account") ||
     (primaryType === "Ledger" && secondaryType === "Ledger")
   ) {
-    return transactionType === "DR"
-      ? "Debit To " + secondaryBook.name
-      : "Credit From " + secondaryBook.name;
+    return transactionType === "DR" ? (
+      <>
+        Debit To <b>{secondaryBook.name}</b>
+      </>
+    ) : (
+      <>
+        Credit From <b>{secondaryBook.name}</b>
+      </>
+    );
   }
 };
 

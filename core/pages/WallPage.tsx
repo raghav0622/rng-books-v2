@@ -1,20 +1,28 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
+import { sortBy } from "lodash";
 import { useAccountData, useFYState } from "../api";
-import { GroupedBooks, ViewCard_Group } from "../components";
+import { WatchCard } from "../components";
 
 export default function WallPage() {
-  const { groups } = useFYState();
+  const { books } = useFYState();
   const { accounts } = useAccountData();
-
+  const sortedBooks = sortBy(
+    books,
+    "type",
+    "group",
+    "capital",
+    "subcategory",
+    "name"
+  );
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       <Stack flexDirection={"row"} flexWrap={"wrap"} gap={2}>
-        <GroupedBooks books={accounts} title="Solo Riders" />
-
-        {groups.map((g) => (
-          <ViewCard_Group key={"grouped" + g.id} id={g.id} />
+        {sortedBooks.map((g) => (
+          <>
+            <WatchCard watch={g} />
+          </>
         ))}
       </Stack>
     </Container>

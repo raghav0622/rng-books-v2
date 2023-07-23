@@ -1,6 +1,6 @@
 "use client";
 
-import { currency } from "@/schema-utils";
+import { currency, logicalRender } from "@/schema-utils";
 import {
   Card,
   CardActionArea,
@@ -10,13 +10,13 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import * as React from "react";
-import { Book, Group, useFYState } from "../api";
+import { Book, Group, useFYState, useGroupAPI } from "../api";
 
 export const WatchCard: React.FC<{
   watch: Book | Group;
 }> = ({ watch }) => {
   const fy = useFYState();
-
+  const { getGroupData } = useGroupAPI();
   const isBook = watch.recordType === "book";
   const isAccount = isBook && watch.type === "Account";
   const isLedger = isBook && watch.type === "Ledger";
@@ -37,11 +37,11 @@ export const WatchCard: React.FC<{
       }}
     >
       <CardActionArea
-        sx={{ height: "100%", display: "flex", alignItems: "center" }}
+        sx={{ height: "100%", display: "flex" }}
         LinkComponent={Link}
         href={href}
       >
-        <CardContent>
+        <CardContent sx={{ height: "100%" }}>
           <Stack gap={2}>
             <Stack>
               <Typography variant="h6" noWrap>
@@ -50,6 +50,15 @@ export const WatchCard: React.FC<{
               <Typography variant="body1" noWrap>
                 {currency(watch.balance, true)}
               </Typography>
+              {logicalRender(
+                !!watch.group,
+                <Typography variant="caption" noWrap>
+                  {
+                    //@ts-expect-error
+                    getGroupData(watch.group).name
+                  }
+                </Typography>
+              )}
             </Stack>
           </Stack>
         </CardContent>

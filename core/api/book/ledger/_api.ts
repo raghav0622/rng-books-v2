@@ -46,7 +46,7 @@ export const useValidateNewLedger = () => {
 
       group: payload.group,
       linkedAccount: payload.linkedAccount,
-      capital: payload.capital,
+      capital: payload.capital || false,
       subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,
@@ -57,8 +57,8 @@ export const useValidateNewLedger = () => {
 };
 
 export const useLedgerAPI = () => {
-  const { setBook, getBook, addBook, removeBook } = useBookState();
-  const { updateBook } = useBookAPI();
+  const { setBook, getBook } = useBookState();
+  const { addBook, removeBook, updateBook } = useBookAPI();
   const { addOpeningTransaction } = useBookTransactionAPI();
   const validateNewLedger = useValidateNewLedger();
 
@@ -88,6 +88,8 @@ export const useLedgerAPI = () => {
 
   const removeLedger = (data: LedgerBook) => {
     if (!!!data.linkedAccount) {
+      if (data.transactions.length > 0) {
+      }
       removeBook(data.id);
       execute();
     }

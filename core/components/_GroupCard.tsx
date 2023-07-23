@@ -72,7 +72,7 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
         sx={{
           borderColor: "primary.light",
           borderWidth: "0.5px",
-          flex: "1 1 auto",
+          flex: "0 0 auto",
           borderStyle: "solid",
           maxWidth: "100%",
         }}

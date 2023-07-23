@@ -2,8 +2,38 @@
 
 import { Grid, Typography } from "@mui/material";
 import React, { useMemo } from "react";
-import { WatchBookOrGroup, useGroupAPI } from "../api";
+import { Group, WatchBookOrGroup, useGroupAPI } from "../api";
 import { SoloReportingTable, ViewTransaction } from "./SoloReportingTable";
+
+const watchToBooks = (
+  payload: WatchBookOrGroup[],
+  getGroupData: (id: string) => Group
+) => {
+  const result = [] as WatchBookOrGroup[];
+
+  payload.forEach((w) => {
+    if (w.recordType === "group" && !!!w.pirmary) {
+      const groupWatch = getGroupData(w.id).watch;
+
+      console.log(groupWatch);
+      groupWatch.forEach((b) => {
+        if (b.recordType === "group") {
+          const newGroupData = getGroupData(b.id).watch;
+
+          const yolo = watchToBooks(newGroupData, getGroupData);
+
+          console.log(yolo);
+          result.push(...yolo);
+        } else {
+          result.push(b);
+        }
+      });
+    } else {
+      result.push(w);
+    }
+  });
+  return result;
+};
 
 export const ReportingTransactionTable: React.FC<{
   id: string;
@@ -12,6 +42,7 @@ export const ReportingTransactionTable: React.FC<{
   crForwardLabel: string;
   drForwardLabel: string;
   title: string;
+  watchUpdater?: (watch: WatchBookOrGroup) => WatchBookOrGroup;
 }> = ({
   id,
   watch: payload,
@@ -19,23 +50,22 @@ export const ReportingTransactionTable: React.FC<{
   crForwardLabel,
   drForwardLabel,
   title,
+  watchUpdater,
 }) => {
   const { getGroupData } = useGroupAPI();
 
   const watch = useMemo(() => {
-    const watchPayload: WatchBookOrGroup[] = [];
-    payload.forEach((w) => {
-      if (w.recordType === "group" && !w.pirmary) {
-        const groupWatch = getGroupData(w.id).watch;
-        groupWatch.forEach((b) => {
-          watchPayload.push(b);
-        });
-      } else {
-        watchPayload.push(w);
-      }
-    });
-    return watchPayload;
-  }, [payload]);
+    const watchPayload: WatchBookOrGroup[] = watchToBooks(
+      payload,
+      getGroupData
+    );
+
+    if (watchUpdater) {
+      return watchPayload.map((w) => watchUpdater(w));
+    } else {
+      return watchPayload;
+    }
+  }, [payload, watchUpdater]);
 
   const additionalCRTransactions = additionalTransactions
     ? additionalTransactions.filter((w) => w.balance && w.balance > 0)

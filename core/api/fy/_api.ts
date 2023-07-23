@@ -29,8 +29,7 @@ export const useInitiateFY = () => {
     const commonGroupData = {
       recordType: "group",
       userId: company.userId,
-      nickName: undefined,
-      editable: false,
+      editable: true,
       balance: 0,
       companyFYId: id,
       companyId: company.id,
@@ -41,11 +40,20 @@ export const useInitiateFY = () => {
     const defaultGroups = [
       cleanEmpty({
         ...commonGroupData,
+        id: "bank-accounts",
+        name: "Bank Accounts",
+        capital: false,
+        primary: false,
+        type: "Account",
+      } as Group),
+      cleanEmpty({
+        ...commonGroupData,
         id: "saving-accounts",
         name: "Saving Accounts",
         capital: false,
         primary: false,
         type: "Account",
+        group: "bank-accounts",
       } as Group),
       cleanEmpty({
         ...commonGroupData,
@@ -54,6 +62,7 @@ export const useInitiateFY = () => {
         capital: false,
         primary: false,
         type: "Account",
+        group: "bank-accounts",
       } as Group),
       cleanEmpty({
         ...commonGroupData,
@@ -62,6 +71,7 @@ export const useInitiateFY = () => {
         capital: false,
         primary: false,
         type: "Account",
+        group: "bank-accounts",
       } as Group),
 
       cleanEmpty({
@@ -76,9 +86,10 @@ export const useInitiateFY = () => {
         ...commonGroupData,
         id: "saving-accounts-interest",
         name: "Interest - Saving Accounts",
-        capital: true,
+        capital: false,
         primary: false,
         type: "Ledger",
+        group: "interest",
       } as Group),
       cleanEmpty({
         ...commonGroupData,
@@ -93,18 +104,20 @@ export const useInitiateFY = () => {
         ...commonGroupData,
         id: "od-accounts-interest",
         name: "Interest - Overdraft Accounts",
-        capital: true,
+        capital: false,
         primary: false,
         type: "Ledger",
+        group: "interest",
       } as Group),
 
       cleanEmpty({
         ...commonGroupData,
         id: "other-accounts-interest",
         name: "Interest - Other Accounts",
-        capital: true,
+        capital: false,
         primary: false,
         type: "Ledger",
+        group: "interest",
       } as Group),
 
       cleanEmpty({
@@ -120,9 +133,10 @@ export const useInitiateFY = () => {
         ...commonGroupData,
         id: "fd-accounts-interest",
         name: "Interest - Fixed Deposits",
-        capital: true,
+        capital: false,
         primary: false,
         type: "Ledger",
+        group: "interest",
       } as Group),
       cleanEmpty({
         ...commonGroupData,
@@ -140,6 +154,15 @@ export const useInitiateFY = () => {
         capital: false,
         primary: false,
         type: "Account",
+      } as Group),
+
+      cleanEmpty({
+        ...commonGroupData,
+        id: "interest",
+        name: "Interest",
+        capital: true,
+        primary: false,
+        type: "Ledger",
       } as Group),
 
       cleanEmpty({

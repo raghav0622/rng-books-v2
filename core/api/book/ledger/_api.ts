@@ -71,10 +71,8 @@ export const useLedgerAPI = () => {
     // step 4 - first entry if any
     if (payload.openBalance && payload.openParticular) {
       addOpeningTransaction(book.id, {
-        amount:
-          payload.openBalance > 0 ? payload.openBalance : -payload.openBalance,
+        amount: payload.openBalance,
         date: payload.openDate,
-        type: payload.openBalance > 0 ? "CR" : "DR",
         particular: payload.openParticular,
       });
     }

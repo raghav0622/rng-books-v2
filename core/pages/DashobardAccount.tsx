@@ -1,8 +1,8 @@
 "use client";
 
 import ShortcutIconButton from "@/components/ShortcutIconButton";
-import { currency, logicalRender } from "@/schema-utils";
-import { Add, Edit, Lock, LockOpen, Remove } from "@mui/icons-material";
+import { currency, fireDate, logicalRender } from "@/schema-utils";
+import { Add, Close, Edit, Lock, LockOpen, Remove } from "@mui/icons-material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import {
   AppBar,
@@ -13,6 +13,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useState } from "react";
 import {
   AccountBook,
   useAccountAPI,
@@ -20,31 +21,33 @@ import {
   useBookState,
   useFYState,
   useLedgerAPI,
+  useTransactionOptionAPI,
 } from "../api";
 import {
   BookTransactionTable,
   ConfirmPasswordModal,
-  useCreditTransactionModal,
+  TransactionModal,
   useUpdateAccountModal,
 } from "../components";
-import { useDebitTransactionModal } from "../components/_Modal_Transaction_Debit";
 
 export default function DashboardAccountPage({ book_id }: { book_id: string }) {
   const { id } = useFYState();
   const { getBook } = useBookState();
   const { removeAccount } = useAccountAPI();
   const book = getBook(book_id) as AccountBook;
-  const { toggleBookLock } = useBookAPI();
-  const { createInterestLedger } = useLedgerAPI();
+  const { toggleBookLock, reopenBook, closeBook } = useBookAPI();
+  const { createInterestLedger, createTdsLedger } = useLedgerAPI();
 
   const { open, content: updateModalContent } = useUpdateAccountModal(book);
+  const secondaryBookOptions = useTransactionOptionAPI()(book);
+
+  const [lastDate, setLastDate] = useState<Date | undefined>(() => {
+    return book.transactionCount > 0
+      ? fireDate(book.transactions[book.transactionCount - 1].date)
+      : fireDate(book.openDate);
+  });
 
   if (!!book) {
-    const { open: openCreditTranasction, content: creditTransModal } =
-      useCreditTransactionModal(book_id);
-    const { open: openDebitTransaction, content: debitTransModal } =
-      useDebitTransactionModal(book_id);
-
     return (
       <>
         <AppBar
@@ -71,46 +74,99 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
               label={"Balance - " + currency(book.balance, true)}
             />
             {logicalRender(
-              book.subCategory !== "Cash" &&
-                book.subCategory !== "Fixed Asset" &&
-                !!!book.linkedIntLedger,
-              <Button onClick={() => createInterestLedger(book)}>
-                Add Interest Ledger
+              !!!book.open,
+              <Button size="small" onClick={() => reopenBook(book)}>
+                Reopen Book
               </Button>
             )}
-            <ShortcutIconButton
-              title="Add Devit Transaction"
-              color="info"
-              size="medium"
-              shortcut={"shift + d"}
-              onClick={() => openDebitTransaction()}
-            >
-              <Remove />
-            </ShortcutIconButton>
-            <ShortcutIconButton
-              title="Add Credit Transaction"
-              color="info"
-              size="medium"
-              shortcut={"SHIFT + c"}
-              onClick={() => openCreditTranasction()}
-            >
-              <Add />
-            </ShortcutIconButton>
-            {debitTransModal}
-            {creditTransModal}
-            <ShortcutIconButton
-              title="Lock Account"
-              color="info"
-              size="medium"
-              shortcut={"SHIFT+L"}
-              onClick={() => toggleBookLock(book.id)}
-            >
-              {book.locked ? (
-                <Lock fontSize="inherit" />
-              ) : (
-                <LockOpen fontSize="inherit" />
-              )}
-            </ShortcutIconButton>
+            {logicalRender(
+              !!book.open,
+              <>
+                {logicalRender(
+                  book.subCategory !== "Cash" &&
+                    book.subCategory !== "Fixed Asset" &&
+                    !!!book.linkedIntLedger,
+                  <Button onClick={() => createInterestLedger(book)}>
+                    Add Interest Ledger
+                  </Button>
+                )}
+                {logicalRender(
+                  book.subCategory !== "Cash" &&
+                    book.subCategory !== "Fixed Asset" &&
+                    book.subCategory !== "Other Accounts" &&
+                    book.subCategory !== "PPF Account" &&
+                    !!!book.linkedTdsLedger,
+                  <Button onClick={() => createTdsLedger(book)}>
+                    Add TDS Ledger
+                  </Button>
+                )}
+
+                <TransactionModal
+                  type="DR"
+                  book={book}
+                  lastDate={lastDate}
+                  options={secondaryBookOptions}
+                  setLastDate={setLastDate}
+                >
+                  {(open) => (
+                    <ShortcutIconButton
+                      title="Add Debit Transaction"
+                      color="info"
+                      size="medium"
+                      shortcut={"shift + d"}
+                      onClick={() => open()}
+                    >
+                      <Remove />
+                    </ShortcutIconButton>
+                  )}
+                </TransactionModal>
+                <TransactionModal
+                  type="CR"
+                  book={book}
+                  lastDate={lastDate}
+                  options={secondaryBookOptions}
+                  setLastDate={setLastDate}
+                >
+                  {(open) => (
+                    <ShortcutIconButton
+                      title="Add Credit Transaction"
+                      color="info"
+                      size="medium"
+                      shortcut={"SHIFT + c"}
+                      onClick={() => open()}
+                    >
+                      <Add />
+                    </ShortcutIconButton>
+                  )}
+                </TransactionModal>
+                <ShortcutIconButton
+                  title="Lock Account"
+                  color="info"
+                  size="medium"
+                  shortcut={"SHIFT+L"}
+                  onClick={() => toggleBookLock(book.id)}
+                >
+                  {book.locked ? (
+                    <Lock fontSize="inherit" />
+                  ) : (
+                    <LockOpen fontSize="inherit" />
+                  )}
+                </ShortcutIconButton>
+
+                {logicalRender(
+                  book.open && book.balance === 0,
+                  <ShortcutIconButton
+                    title="Close Account"
+                    color="info"
+                    size="medium"
+                    shortcut={"shift + >"}
+                    onClick={() => closeBook(book)}
+                  >
+                    <Close />
+                  </ShortcutIconButton>
+                )}
+              </>
+            )}
             {!book.locked ? (
               <>
                 <ShortcutIconButton

@@ -4,33 +4,28 @@ import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
 import { APIFormErrorHandler, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
-import { useState } from "react";
+import React, { Dispatch, SetStateAction, memo } from "react";
 import {
   AddTransactionSchema,
   Book,
-  UseModalForm,
-  useBookState,
   useBookTransactionAPI,
   useFYState,
-  useTransactionOptionAPI,
 } from "../api";
 
-export function useCreditTransactionModal(id: string): UseModalForm {
-  const { getBook: get } = useBookState();
-  const book = get(id) as Book;
-  const secondaryBookOptions = useTransactionOptionAPI()(book);
+export const TransactionModalComponent: React.FC<{
+  book: Book;
+  type: "CR" | "DR";
+  options: Book[];
+  lastDate: Date | undefined;
+  setLastDate: Dispatch<SetStateAction<Date | undefined>>;
+  children: (open: () => void) => React.ReactNode;
+}> = ({ book, children, lastDate, options, setLastDate, type }) => {
   const { fyStart, fyEnd } = useFYState();
   const { transact } = useBookTransactionAPI();
 
-  const [lastDate, setLastDate] = useState<Date | undefined>(() => {
-    return book.transactionCount > 0
-      ? fireDate(book.transactions[book.transactionCount - 1].date)
-      : fireDate(book.openDate);
-  });
-
   const formProps = useCreateRNGForm(AddTransactionSchema, {
-    name: "create-credit-transaction-form",
-    meta: { formTitle: "CR Transaction - " + book.name },
+    name: `create-${type}-transaction-form`,
+    meta: { formTitle: type + " Transaction - " + book.name },
     modal: true,
     initialValues: {
       primaryBook: book.id,
@@ -40,7 +35,7 @@ export function useCreditTransactionModal(id: string): UseModalForm {
       particular: undefined,
       primaryTransactionRef: undefined,
       secondaryTransactionRef: undefined,
-      type: "CR",
+      type: type,
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
@@ -77,7 +72,7 @@ export function useCreditTransactionModal(id: string): UseModalForm {
         type: "select",
         autoFocus: true,
         label: "Link Book",
-        ...createSelectProps(secondaryBookOptions, {
+        ...createSelectProps(options, {
           getOptionLabel: (option) => option.name,
           optionModifier: (option) => option.id,
           isOptionEqualToValue: (t, v) => t.id === v.id,
@@ -113,10 +108,12 @@ export function useCreditTransactionModal(id: string): UseModalForm {
   });
 
   const { content, open } = useRNGForm(formProps);
-  return {
-    content,
-    open: () => {
-      if (open) open();
-    },
-  };
-}
+  return (
+    <>
+      {children(open)}
+      {content}
+    </>
+  );
+};
+
+export const TransactionModal = memo(TransactionModalComponent);

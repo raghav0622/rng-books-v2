@@ -24,4 +24,3 @@ export * from "./_Report_BalanceSheet";
 export * from "./_Report_Capital";
 export * from "./_Report_CapitalGroups";
 export * from "./_Table_BookTransactions";
-export * from "./_View_Capital";

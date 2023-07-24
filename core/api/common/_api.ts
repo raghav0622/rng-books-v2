@@ -20,7 +20,6 @@ export const watchToBooks = (
     if (w.recordType === "book") {
       result.push(w);
     } else {
-      console.log(w);
       if (w.recordType === "group" && w.pirmary === true) {
         result.push(w);
       } else {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Grid, Typography } from "@mui/material";
+import { Grid, Stack, Typography } from "@mui/material";
 import React, { useMemo } from "react";
 import { WatchBookOrGroup, useGroupAPI, watchToBooks } from "../api";
 import { SoloReportingTable, ViewTransaction } from "./SoloReportingTable";
@@ -8,6 +8,7 @@ import { SoloReportingTable, ViewTransaction } from "./SoloReportingTable";
 export const ReportingTransactionTable: React.FC<{
   id: string;
   watch: WatchBookOrGroup[];
+  action?: React.ReactNode;
   additionalTransactions?: ViewTransaction[];
   crForwardLabel: string;
   drForwardLabel: string;
@@ -20,6 +21,7 @@ export const ReportingTransactionTable: React.FC<{
   crForwardLabel,
   drForwardLabel,
   title,
+  action = null,
   watchUpdater,
 }) => {
   const { getGroupData } = useGroupAPI();
@@ -90,9 +92,18 @@ export const ReportingTransactionTable: React.FC<{
   return (
     <Grid container spacing={2}>
       <Grid item xs={12}>
-        <Typography variant="h6" fontWeight={700} textAlign={"center"}>
-          {title}
-        </Typography>
+        <Stack
+          direction="row"
+          gap={2}
+          alignItems="center"
+          justifyContent="center"
+          width="100%"
+        >
+          <Typography variant="h6" fontWeight={700} textAlign={"center"}>
+            {title}
+          </Typography>
+          {action}
+        </Stack>
       </Grid>
       <Grid item xs={12} lg={6}>
         <SoloReportingTable

@@ -4,6 +4,7 @@ import { useFYState } from "@/core/api/state";
 import React, { useMemo } from "react";
 import { WatchBookOrGroup, createWatch } from "../api";
 import { ReportingTransactionTable } from "./ReportingTransactionTable";
+import { BalanceSheetGroups } from "./_Report_BalanceSheetGroups";
 
 export const ReportBalanceSheet: React.FC = () => {
   const { capital, groups, books, name } = useFYState();
@@ -21,23 +22,26 @@ export const ReportBalanceSheet: React.FC = () => {
   }, [groups, books]);
 
   return (
-    <ReportingTransactionTable
-      id="report-balance-sheet"
-      title={`Balance Sheet for ${name}`}
-      watch={watch}
-      crForwardLabel="Short"
-      drForwardLabel="Surplus"
-      watchUpdater={(w) => ({
-        ...w,
-        balance: w.type === "Ledger" ? -w.balance : w.balance,
-      })}
-      additionalTransactions={[
-        {
-          name: "Capital Account",
-          balance: -capital.carryForward,
-          bold: true,
-        },
-      ]}
-    />
+    <>
+      <ReportingTransactionTable
+        id="report-balance-sheet"
+        title={`Balance Sheet for ${name}`}
+        watch={watch}
+        crForwardLabel="Short"
+        drForwardLabel="Surplus"
+        watchUpdater={(w) => ({
+          ...w,
+          balance: w.type === "Ledger" ? -w.balance : w.balance,
+        })}
+        additionalTransactions={[
+          {
+            name: "Capital Account",
+            balance: -capital.carryForward,
+            bold: true,
+          },
+        ]}
+      />
+      <BalanceSheetGroups />
+    </>
   );
 };

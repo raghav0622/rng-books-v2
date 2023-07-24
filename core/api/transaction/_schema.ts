@@ -33,7 +33,6 @@ export const OpenTransactionSchema = TransactionSchema.pick({
   amount: true,
   date: true,
   particular: true,
-  type: true,
 });
 
 export type OpeningTransactionPayload = z.infer<typeof OpenTransactionSchema>;

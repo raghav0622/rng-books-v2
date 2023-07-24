@@ -1,6 +1,7 @@
 import { currency } from "@/schema-utils";
 import { Box, Typography } from "@mui/material";
-import { WatchBookOrGroup } from "../api";
+import Link from "next/link";
+import { WatchBookOrGroup, useFYState } from "../api";
 
 export type ViewTransaction = {
   name: string;
@@ -32,6 +33,7 @@ export const SoloReportingTable: React.FC<{
   minTransactionCount,
   lastTransaction,
 }) => {
+  const fy = useFYState();
   const openbalance = lastTransaction?.balance || 0;
   const addTransactions = additionalTransactions || [];
 
@@ -48,6 +50,7 @@ export const SoloReportingTable: React.FC<{
     (prev, elem) => elem.balance + prev,
     openbalance
   );
+
   return (
     <>
       <Box
@@ -101,18 +104,31 @@ export const SoloReportingTable: React.FC<{
               </>
             </tr>
           ))}
-          {watch.map((watch) => (
-            <tr key={id + watch.id}>
-              <td>
-                <Typography fontWeight={500}>{watch.name}</Typography>
-              </td>
-              <td align="right">
-                <Typography fontWeight={500}>
-                  {currency(watch.balance, true)}
-                </Typography>
-              </td>
-            </tr>
-          ))}
+          {watch.map((watch) => {
+            const isBook = watch.recordType === "book";
+            const isAccount = isBook && watch.type === "Account";
+
+            const href = isBook
+              ? isAccount
+                ? "/company/" + fy.id + "/account/" + watch.id
+                : "/company/" + fy.id + "/ledger/" + watch.id
+              : "/company/" + fy.id + "/group/" + watch.id;
+
+            return (
+              <tr key={id + watch.id}>
+                <td>
+                  <Link href={href} legacyBehavior>
+                    <Typography fontWeight={500}>{watch.name}</Typography>
+                  </Link>
+                </td>
+                <td align="right">
+                  <Typography fontWeight={500}>
+                    {currency(watch.balance, true)}
+                  </Typography>
+                </td>
+              </tr>
+            );
+          })}
           {Array.apply(0, Array(transCountExtra)).map((v, i) => (
             <tr key={id + "transcount-extra" + i}>
               <td>

@@ -1,6 +1,6 @@
 "use client";
 
-import { cleanEmpty } from "@/schema-utils";
+import { cleanEmpty, fireDate } from "@/schema-utils";
 import {
   atom,
   atomFamily,
@@ -10,7 +10,6 @@ import {
   useSetRecoilState,
 } from "recoil";
 import { useExecuteOperation } from "../state";
-import { useTransactionState } from "../transaction";
 import { AccountBook, AccountSchema } from "./account";
 import { LedgerBook, LedgerSchema } from "./ledger";
 import { useBookTransactionAPI } from "./transaction";
@@ -62,8 +61,6 @@ export const bookAtomFamily = atomFamily<Book, string>({
 });
 
 export const useBookState = () => {
-  const { addBookID, removeBookID } = useBookIdState();
-  const { removeTransactionRecord } = useTransactionState();
   const setBook = useRecoilCallback(({ set }) => (id: string, data: Book) => {
     set(bookAtomFamily(id), cleanEmpty(data));
   });
@@ -132,11 +129,36 @@ export const useBookAPI = () => {
     execute();
   };
 
+  const closeBook = (payload: Book) => {
+    const isBalanceZero = payload.balance === 0;
+    if (isBalanceZero) {
+      updateBook(payload.id, {
+        open: false,
+        locked: true,
+        closeDate: fireDate(
+          payload.transactions[payload.transactionCount - 1].date
+        ),
+      });
+    }
+  };
+
+  const reopenBook = (payload: Book) => {
+    if (!!!payload.open) {
+      updateBook(payload.id, {
+        open: true,
+        locked: false,
+        closeDate: undefined,
+      });
+    }
+  };
+
   return {
     toggleBookLock,
     removeBookGroup,
     updateBook,
     addBook,
     removeBook,
+    closeBook,
+    reopenBook,
   };
 };

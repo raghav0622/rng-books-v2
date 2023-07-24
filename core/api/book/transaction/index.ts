@@ -2,6 +2,7 @@ import { APIError } from "@/rng-resource";
 import { cleanEmpty, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import { sortBy } from "lodash";
+import { useMemo } from "react";
 import { useExecuteOperation, useFYState } from "../../state";
 import {
   AddTransaction,
@@ -473,34 +474,54 @@ export const useBookTransactionAPI = () => {
 
 export const useTransactionOptionAPI = () => {
   const fy = useFYState();
-  const ledgersOpen = fy.books.filter(
-    (b) => b.type === "Ledger" && b.open
-  ) as LedgerBook[];
-  const accountsOpen = fy.books.filter(
-    (b) => b.type === "Account" && b.open
-  ) as AccountBook[];
+
+  const ledgersOpen = useMemo(
+    () => fy.books.filter((b) => b.type === "Ledger" && b.open) as LedgerBook[],
+    [fy.books.length]
+  );
+
+  const accountsOpen = useMemo(
+    () =>
+      fy.books.filter((b) => b.type === "Account" && b.open) as AccountBook[],
+    [fy.books.length]
+  );
 
   return (payload: Book): Book[] => {
     const isAccount = payload.type === "Account";
 
     if (isAccount) {
-      const result = sortBy(
-        [
-          ...accountsOpen.filter((i) => i.id !== payload.id),
-          ...ledgersOpen.filter(
-            (l) =>
-              l.linkedAccount === payload.id ||
-              l.group === "fd-accounts-interest" ||
-              !!!l.linkedAccount
-          ),
-        ],
-        "type",
-        "subCategory"
-      );
+      const result = [
+        ...accountsOpen.filter((i) => i.id !== payload.id),
+        ...ledgersOpen.filter(
+          (l) =>
+            l.linkedAccount === payload.id ||
+            !!!l.linkedAccount ||
+            l.group === "fd-accounts-interest"
+        ),
+      ];
 
       return result;
-    }
+    } else {
+      if (!!payload.linkedAccount) {
+        const result = sortBy(
+          [...accountsOpen.filter((i) => i.id === payload.linkedAccount)],
+          "type",
+          "subCategory"
+        );
 
-    return [];
+        return result;
+      } else {
+        const result = sortBy(
+          [
+            ...accountsOpen.filter((i) => i.id !== payload.id),
+            ...ledgersOpen.filter((l) => l.id !== payload.id),
+          ],
+          "type",
+          "subCategory"
+        );
+
+        return result;
+      }
+    }
   };
 };

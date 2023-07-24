@@ -124,6 +124,13 @@ export function Select<
     }
   }, [option]);
 
+  useEffect(() => {
+    if (options.length === 1) {
+      setOption(options[0]);
+      setInputValue(getOptionLabel(options[0]));
+    }
+  }, []);
+
   if (render) {
     return (
       <Grid {...gridProps}>

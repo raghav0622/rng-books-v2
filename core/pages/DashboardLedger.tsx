@@ -1,43 +1,52 @@
 "use client";
 
-import { currency, logicalRender } from "@/schema-utils";
-import { Edit, Lock, LockOpen } from "@mui/icons-material";
+import ShortcutIconButton from "@/components/ShortcutIconButton";
+import { currency, fireDate, logicalRender } from "@/schema-utils";
+import { Add, Close, Edit, Lock, LockOpen, Remove } from "@mui/icons-material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import {
   AppBar,
+  Button,
   Chip,
   Container,
   Divider,
-  IconButton,
-  Paper,
   Stack,
   Typography,
 } from "@mui/material";
+import { useState } from "react";
 import {
   LedgerBook,
   useBookAPI,
   useBookState,
   useFYState,
   useLedgerAPI,
+  useTransactionOptionAPI,
 } from "../api";
 import {
   BookTransactionTable,
   ConfirmPasswordModal,
-  useCreditTransactionModal,
+  TransactionModal,
   useUpdateLedgerModal,
 } from "../components";
 
 export default function DashboardLedgerPage({ book_id }: { book_id: string }) {
-  const { removeLedger } = useLedgerAPI();
+  const { id } = useFYState();
   const { getBook } = useBookState();
+  const { removeLedger } = useLedgerAPI();
   const book = getBook(book_id) as LedgerBook;
-  const { toggleBookLock } = useBookAPI();
-  const { id: fyId } = useFYState();
+  const { toggleBookLock, closeBook, reopenBook } = useBookAPI();
+
   const { open, content: updateModalContent } = useUpdateLedgerModal(book);
 
-  if (!!book) {
-    const { content } = useCreditTransactionModal(book_id);
+  const secondaryBookOptions = useTransactionOptionAPI()(book);
 
+  const [lastDate, setLastDate] = useState<Date | undefined>(() => {
+    return book.transactionCount > 0
+      ? fireDate(book.transactions[book.transactionCount - 1].date)
+      : fireDate(book.openDate);
+  });
+
+  if (!!book) {
     return (
       <>
         <AppBar
@@ -55,7 +64,7 @@ export default function DashboardLedgerPage({ book_id }: { book_id: string }) {
               {book.name}
             </Typography>
             <Typography variant="h6" fontWeight={300} noWrap>
-              Ledger
+              {book.subCategory}
             </Typography>
             <div style={{ flexGrow: 1 }} />
             <Chip
@@ -63,45 +72,126 @@ export default function DashboardLedgerPage({ book_id }: { book_id: string }) {
               variant="outlined"
               label={"Balance - " + currency(book.balance, true)}
             />
-            <IconButton
-              color="info"
-              size="medium"
-              onClick={() => toggleBookLock(book.id)}
-            >
-              {book.locked ? (
-                <Lock fontSize="inherit" />
-              ) : (
-                <LockOpen fontSize="inherit" />
-              )}
-            </IconButton>
-            {!book.locked
-              ? logicalRender(
+            {logicalRender(
+              !!!book.open,
+              <Button size="small" onClick={() => reopenBook(book)}>
+                Reopen Book
+              </Button>
+            )}
+            {logicalRender(
+              !!book.open,
+              <>
+                <TransactionModal
+                  type="DR"
+                  book={book}
+                  lastDate={lastDate}
+                  options={secondaryBookOptions}
+                  setLastDate={setLastDate}
+                >
+                  {(open) => (
+                    <ShortcutIconButton
+                      title="Add Debit Transaction"
+                      color="info"
+                      size="medium"
+                      shortcut={"shift + d"}
+                      onClick={() => open()}
+                    >
+                      <Remove />
+                    </ShortcutIconButton>
+                  )}
+                </TransactionModal>
+
+                {logicalRender(
+                  !!!book.name.startsWith("Depriciation"),
+                  <TransactionModal
+                    type="CR"
+                    book={book}
+                    lastDate={lastDate}
+                    options={secondaryBookOptions}
+                    setLastDate={setLastDate}
+                  >
+                    {(open) => (
+                      <ShortcutIconButton
+                        title="Add Credit Transaction"
+                        color="info"
+                        size="medium"
+                        shortcut={"SHIFT + c"}
+                        onClick={() => open()}
+                      >
+                        <Add />
+                      </ShortcutIconButton>
+                    )}
+                  </TransactionModal>
+                )}
+                {logicalRender(
+                  book.open && book.balance === 0,
+                  <ShortcutIconButton
+                    title="Close Ledger"
+                    color="info"
+                    size="medium"
+                    shortcut={"shift + >"}
+                    onClick={() => closeBook(book)}
+                  >
+                    <Close />
+                  </ShortcutIconButton>
+                )}
+                <ShortcutIconButton
+                  title="Lock Ledger"
+                  color="info"
+                  size="medium"
+                  shortcut={"SHIFT+L"}
+                  onClick={() => toggleBookLock(book.id)}
+                >
+                  {book.locked ? (
+                    <Lock fontSize="inherit" />
+                  ) : (
+                    <LockOpen fontSize="inherit" />
+                  )}
+                </ShortcutIconButton>
+              </>
+            )}
+
+            {!book.locked ? (
+              <>
+                {logicalRender(
                   !!!book.linkedAccount,
                   <>
-                    <IconButton color="info" size="medium" onClick={open}>
-                      <Edit fontSize="inherit" />
-                    </IconButton>
-                    {updateModalContent}
-                    <ConfirmPasswordModal
-                      onSuccess={() => {
-                        removeLedger(book);
-                      }}
-                      push={"/company/" + fyId}
+                    <ShortcutIconButton
+                      title="Edit Ledger"
+                      color="info"
+                      size="medium"
+                      shortcut={"SHIFT+E"}
+                      onClick={open}
                     >
-                      {(open) => (
-                        <IconButton color="error" size="medium" onClick={open}>
-                          <DeleteIcon fontSize="inherit" />
-                        </IconButton>
-                      )}
-                    </ConfirmPasswordModal>
+                      <Edit fontSize="inherit" />
+                    </ShortcutIconButton>
+                    {updateModalContent}
                   </>
-                )
-              : null}
+                )}
+                <ConfirmPasswordModal
+                  onSuccess={() => {
+                    removeLedger(book);
+                  }}
+                  push={"/company/" + id}
+                >
+                  {(open) => (
+                    <ShortcutIconButton
+                      title="Delete Ledger"
+                      shortcut={"SHIFT+DELETE"}
+                      color="error"
+                      size="medium"
+                      onClick={open}
+                    >
+                      <DeleteIcon fontSize="inherit" />
+                    </ShortcutIconButton>
+                  )}
+                </ConfirmPasswordModal>
+              </>
+            ) : null}
           </Stack>
         </AppBar>
         <Container maxWidth="xl" sx={{ my: 2 }}>
           <Stack gap={2}>
-            <Paper sx={{ p: 1 }}>{content}</Paper>
             {/* {addTransactionForm} */}
             <Divider flexItem />
             <BookTransactionTable book={book.id} />

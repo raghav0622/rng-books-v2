@@ -72,8 +72,6 @@ export const useValidateNewAccount = () => {
         ? "fa-accounts"
         : payload.subCategory === "Fixed Deposit"
         ? "fd-accounts"
-        : payload.subCategory === "PPF Account"
-        ? "bank-accounts"
         : payload.subCategory === "Other Accounts"
         ? "other-accounts"
         : undefined;
@@ -106,8 +104,8 @@ export const useValidateNewAccount = () => {
 };
 
 export const useAccountAPI = () => {
-  const { addBook, removeBook } = useBookAPI();
-  const { setBook, getBook } = useBookState();
+  const { addBook, removeBook, updateBook } = useBookAPI();
+  const { getBook } = useBookState();
   const { addOpeningTransaction } = useBookTransactionAPI();
   const validateNewAccount = useValidateNewAccount();
 
@@ -120,10 +118,8 @@ export const useAccountAPI = () => {
     // step 4 - first entry if any
     if (payload.openBalance && payload.openParticular) {
       addOpeningTransaction(book.id, {
-        amount:
-          payload.openBalance > 0 ? payload.openBalance : -payload.openBalance,
+        amount: payload.openBalance,
         date: payload.openDate,
-        type: payload.openBalance > 0 ? "CR" : "DR",
         particular: payload.openParticular,
       });
     }
@@ -150,11 +146,29 @@ export const useAccountAPI = () => {
   };
 
   const updateAccount = (id: string, payload: Partial<AccountBook>) => {
-    const prev = getBook(id);
-    setBook(id, {
-      ...prev,
+    const prev = getBook(id) as AccountBook;
+
+    if (prev.name !== payload.name) {
+      if (!!prev.linkedDepriciationLedger) {
+        updateBook(prev.linkedDepriciationLedger, {
+          name: `Depriciation - ${payload.name}`,
+        });
+      }
+      if (!!prev.linkedIntLedger) {
+        updateBook(prev.linkedIntLedger, {
+          name: `Interest - ${payload.name}`,
+        });
+      }
+      if (!!prev.linkedTdsLedger) {
+        updateBook(prev.linkedTdsLedger, {
+          name: "TDS - " + payload.name,
+        });
+      }
+    }
+
+    updateBook(id, {
       ...payload,
-    } as AccountBook);
+    });
     execute();
   };
 

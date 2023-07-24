@@ -193,8 +193,7 @@ export const BookTransactionTable: React.FC<BasicTableProps> = ({
   const { getBook } = useBookState();
   const book = getBook(id);
 
-  if (!book) return null;
-
+  const transactions = [...book.transactions].reverse();
   return (
     <TableContainer component={Paper}>
       <Table>
@@ -210,7 +209,7 @@ export const BookTransactionTable: React.FC<BasicTableProps> = ({
           </TableRow>
         </TableHead>
         <TableBody>
-          {book.transactions.map((row) => (
+          {transactions.map((row) => (
             <StyledTableRow key={row.id}>
               <TableCell component="td" scope="row">
                 {row.order}
@@ -241,9 +240,8 @@ export const BookTransactionTable: React.FC<BasicTableProps> = ({
                 <MoveUpTransaction book={book} transaction={row} />
                 <MoveDownTransaction book={book} transaction={row} />*/}
                 <UpdateTransaction transaction={row} />
-                {row.order !== 1 ? (
-                  <DeleteTransactionBtn transaction={row} />
-                ) : null}
+
+                <DeleteTransactionBtn transaction={row} />
               </TableCell>
             </StyledTableRow>
           ))}

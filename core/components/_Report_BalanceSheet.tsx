@@ -7,7 +7,7 @@ import { ReportingTransactionTable } from "./ReportingTransactionTable";
 import { BalanceSheetGroups } from "./_Report_BalanceSheetGroups";
 
 export const ReportBalanceSheet: React.FC = () => {
-  const { capital, groups, books, name } = useFYState();
+  const { capital, groups, books } = useFYState();
 
   const watch = useMemo(() => {
     const bsGroups = groups
@@ -25,7 +25,7 @@ export const ReportBalanceSheet: React.FC = () => {
     <>
       <ReportingTransactionTable
         id="report-balance-sheet"
-        title={`Balance Sheet for ${name}`}
+        title={`Balance Sheet`}
         watch={watch}
         crForwardLabel="Short"
         drForwardLabel="Surplus"
@@ -33,6 +33,8 @@ export const ReportBalanceSheet: React.FC = () => {
           ...w,
           balance: w.type === "Ledger" ? -w.balance : w.balance,
         })}
+        crDescription="Assets"
+        drDescription="Liabilites"
         additionalTransactions={[
           {
             name: "Capital Account",

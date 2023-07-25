@@ -1,6 +1,6 @@
 "use client";
 
-import { Container, Stack } from "@mui/material";
+import { Grid } from "@mui/material";
 import {
   CapitalGroupsReport,
   CapitalReport,
@@ -9,12 +9,10 @@ import {
 
 export default function ReportPage() {
   return (
-    <Container maxWidth="lg" sx={{ my: 2 }}>
-      <Stack gap={8}>
-        <CapitalGroupsReport />
-        <CapitalReport />
-        <ReportBalanceSheet />
-      </Stack>
-    </Container>
+    <Grid maxWidth="md" container mx="auto" my={4} spacing={2}>
+      <CapitalGroupsReport />
+      <CapitalReport></CapitalReport>
+      <ReportBalanceSheet />
+    </Grid>
   );
 }

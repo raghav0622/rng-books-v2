@@ -7,15 +7,20 @@ import { ReportingTransactionTable } from "./ReportingTransactionTable";
 const GroupReport: React.FC<{ id: string }> = ({ id }) => {
   const { getGroupData } = useGroupAPI();
   const group = getGroupData(id);
-  const { name } = useFYState();
 
   return (
     <ReportingTransactionTable
       id={"report-bs-groups" + group.id}
-      title={`${group.name} for ${name}`}
+      title={group.name}
       watch={group.watch}
       crForwardLabel="Net Cr"
       drForwardLabel="Net Dr"
+      watchUpdater={(w) => ({
+        ...w,
+        balance: w.type === "Ledger" ? -w.balance : w.balance,
+      })}
+      crDescription="Assets"
+      drDescription="Liabilites"
     />
   );
 };

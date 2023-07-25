@@ -1,7 +1,7 @@
 "use client";
 
-import { currency, fireDateString } from "@/schema-utils";
-import { Delete, Edit } from "@mui/icons-material";
+import { currency, fireDate, fireDateString } from "@/schema-utils";
+import { ArrowDownward, ArrowUpward, Delete, Edit } from "@mui/icons-material";
 import {
   IconButton,
   Paper,
@@ -13,6 +13,7 @@ import {
   TableRow,
   styled,
 } from "@mui/material";
+import dayjs from "dayjs";
 import React from "react";
 import { Book, BookTransaction, useBookState } from "../api";
 import { useBookTransactionAPI } from "../api/book/transaction";
@@ -20,59 +21,61 @@ import { useUpdateTransactionModal } from "./_Modal_BookTransaction_Update";
 
 type BasicTableProps = { book: string };
 
-// const MoveUpTransaction: React.FC<{ book: Book; transaction: BookEntry }> = ({
-//   book,
-//   transaction,
-// }) => {
-//   const mutate = useEntryMoveUp();
-//   const openTrans = transaction.order === 1;
-//   const currentTransDate = fireDate(transaction.date);
-//   const prevTransDate =
-//     !openTrans && fireDate(book.transactions[transaction.order - 2].date);
-//   const prevAndCurrentSame =
-//     prevTransDate && dayjs(currentTransDate).isSame(prevTransDate);
-//   const primaryLock = book.locked;
+const MoveUpTransaction: React.FC<{
+  book: Book;
+  transaction: BookTransaction;
+}> = ({ book, transaction }) => {
+  const { moveEntryUp: mutate } = useBookTransactionAPI();
+  const openTrans = transaction.order === 1;
+  const currentTransDate = fireDate(transaction.date);
+  const prevTransDate =
+    !openTrans && fireDate(book.transactions[transaction.order - 2].date);
+  const prevAndCurrentSame =
+    prevTransDate && dayjs(currentTransDate).isSame(prevTransDate);
+  const primaryLock = book.locked;
 
-//   if (primaryLock || openTrans || !prevAndCurrentSame) {
-//     return null;
-//   }
-//   return (
-//     <Button
-//       onClick={async () => {
-//         await mutate(book, transaction);
-//       }}
-//     >
-//       Move Up
-//     </Button>
-//   );
-// };
+  if (primaryLock || openTrans || !prevAndCurrentSame) {
+    return null;
+  }
+  return (
+    <IconButton
+      onClick={async () => {
+        mutate(book, transaction);
+      }}
+      size="small"
+    >
+      <ArrowDownward />
+    </IconButton>
+  );
+};
 
-// const MoveDownTransaction: React.FC<{ book: Book; transaction: BookEntry }> = ({
-//   book,
-//   transaction,
-// }) => {
-//   const mutate = useEntryMoveDown();
-//   const lastTransaction = transaction.order === book.transactionCount;
-//   const currentTransDate = fireDate(transaction.date);
-//   const nextTransDate =
-//     !lastTransaction && fireDate(book.transactions[transaction.order].date);
-//   const prevAndCurrentSame =
-//     nextTransDate && dayjs(currentTransDate).isSame(nextTransDate);
-//   const primaryLock = book.locked;
+const MoveDownTransaction: React.FC<{
+  book: Book;
+  transaction: BookTransaction;
+}> = ({ book, transaction }) => {
+  const { moveEntryDown: mutate } = useBookTransactionAPI();
+  const lastTransaction = transaction.order === book.transactionCount;
+  const currentTransDate = fireDate(transaction.date);
+  const nextTransDate =
+    !lastTransaction && fireDate(book.transactions[transaction.order].date);
+  const prevAndCurrentSame =
+    nextTransDate && dayjs(currentTransDate).isSame(nextTransDate);
+  const primaryLock = book.locked;
 
-//   if (primaryLock || lastTransaction || !prevAndCurrentSame) {
-//     return null;
-//   }
-//   return (
-//     <Button
-//       onClick={async () => {
-//         await mutate(book, transaction);
-//       }}
-//     >
-//       Move Down
-//     </Button>
-//   );
-// };
+  if (primaryLock || lastTransaction || !prevAndCurrentSame) {
+    return null;
+  }
+  return (
+    <IconButton
+      onClick={async () => {
+        mutate(book, transaction);
+      }}
+      size="small"
+    >
+      <ArrowUpward />
+    </IconButton>
+  );
+};
 
 const DeleteTransactionBtn: React.FC<{
   transaction: BookTransaction;
@@ -236,9 +239,8 @@ export const BookTransactionTable: React.FC<BasicTableProps> = ({
                 {currency(row.nextBalance, true)}
               </TableCell>
               <TableCell component="td" scope="row">
-                {/* <UpdateTransactionButton entry={row} />
                 <MoveUpTransaction book={book} transaction={row} />
-                <MoveDownTransaction book={book} transaction={row} />*/}
+                <MoveDownTransaction book={book} transaction={row} />
                 <UpdateTransaction transaction={row} />
 
                 <DeleteTransactionBtn transaction={row} />

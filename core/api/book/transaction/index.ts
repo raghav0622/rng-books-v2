@@ -166,45 +166,37 @@ export const useBookTransactionAPI = () => {
     }
   };
 
-  // export const useEntryMoveUp = () => {
-  //   const reCalc = useRecalculateBookData();
+  const moveEntryUp = (book: Book, transaction: BookTransaction) => {
+    const { transactions } = book;
 
-  //   return async (book: Book, transaction: BookEntry) => {
-  //     const { transactions } = book;
+    const currentTransactionOrder = transaction.order - 1;
+    const prevTransactionOrder = currentTransactionOrder - 1;
 
-  //     const currentTransactionOrder = transaction.order - 1;
-  //     const prevTransactionOrder = currentTransactionOrder - 1;
+    const newTransactions = [...transactions];
 
-  //     const newTransactions = [...transactions];
+    const temp = newTransactions[prevTransactionOrder];
+    newTransactions[prevTransactionOrder] =
+      newTransactions[currentTransactionOrder];
+    newTransactions[currentTransactionOrder] = temp;
 
-  //     const temp = newTransactions[prevTransactionOrder];
-  //     newTransactions[prevTransactionOrder] =
-  //       newTransactions[currentTransactionOrder];
-  //     newTransactions[currentTransactionOrder] = temp;
+    updateAndRecalculateBookTransactions(book.id, newTransactions);
+  };
 
-  //     await reCalc(book, newTransactions);
-  //   };
-  // };
+  const moveEntryDown = (book: Book, transaction: BookTransaction) => {
+    const { transactions } = book;
 
-  // export const useEntryMoveDown = () => {
-  //   const recalc = useRecalculateBookData();
+    const currentTransactionOrder = transaction.order;
+    const prevTransactionOrder = transaction.order - 1;
 
-  //   return async (book: Book, transaction: BookEntry) => {
-  //     const { transactions } = book;
+    const newTransactions = [...transactions];
 
-  //     const currentTransactionOrder = transaction.order;
-  //     const prevTransactionOrder = transaction.order - 1;
+    const temp = newTransactions[prevTransactionOrder];
+    newTransactions[prevTransactionOrder] =
+      newTransactions[currentTransactionOrder];
+    newTransactions[currentTransactionOrder] = temp;
 
-  //     const newTransactions = [...transactions];
-
-  //     const temp = newTransactions[prevTransactionOrder];
-  //     newTransactions[prevTransactionOrder] =
-  //       newTransactions[currentTransactionOrder];
-  //     newTransactions[currentTransactionOrder] = temp;
-
-  //     await recalc(book, newTransactions);
-  //   };
-  // };
+    updateAndRecalculateBookTransactions(book.id, newTransactions);
+  };
 
   const addOpeningTransaction = (
     bookId: string,
@@ -469,6 +461,8 @@ export const useBookTransactionAPI = () => {
     transact,
     deleteTransaction,
     updateEntryInBook,
+    moveEntryUp,
+    moveEntryDown,
   };
 };
 

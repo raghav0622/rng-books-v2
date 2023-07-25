@@ -1,6 +1,7 @@
-import { currency } from "@/schema-utils";
-import { Box, Typography } from "@mui/material";
+import { currency, logicalRender } from "@/schema-utils";
+import { ButtonBase, Card, Typography } from "@mui/material";
 import Link from "next/link";
+import React from "react";
 import { WatchBookOrGroup, useFYState } from "../api";
 
 export type ViewTransaction = {
@@ -20,157 +21,190 @@ export const CreateViewTransactions = (
   });
 };
 
+const BookEntry: React.FC<{ book: WatchBookOrGroup }> = ({ book }) => {
+  const fy = useFYState();
+  const isBook = book.recordType === "book";
+  const isAccount = isBook && book.type === "Account";
+
+  const href = isBook
+    ? isAccount
+      ? "/company/" + fy.id + "/account/" + book.id
+      : "/company/" + fy.id + "/ledger/" + book.id
+    : "/company/" + fy.id + "/group/" + book.id;
+
+  return (
+    <ButtonBase
+      sx={{
+        display: "flex",
+        p: 1,
+        boxShadow: 0,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        "&:hover": {
+          borderColor: "primary.light",
+        },
+      }}
+      LinkComponent={Link}
+      href={href}
+    >
+      <Typography
+        variant="body1"
+        flexGrow={1}
+        textAlign={"left"}
+        noWrap
+        fontWeight={500}
+      >
+        {book.name}
+      </Typography>
+      <Typography textAlign={"right"} variant="body1">
+        {currency(book.balance)}
+      </Typography>
+    </ButtonBase>
+  );
+};
+
+const SimpleEntry: React.FC<{ transaction: ViewTransaction }> = ({
+  transaction,
+}) => {
+  return (
+    <Card
+      sx={{
+        display: "flex",
+        p: 1,
+        boxShadow: 0,
+        border: 1,
+        borderColor: "divider",
+      }}
+    >
+      <Typography variant="body1" flexGrow={1} noWrap fontWeight={800}>
+        {transaction.name}
+      </Typography>
+      <Typography variant="body1" fontWeight={800}>
+        {currency(transaction.balance)}
+      </Typography>
+    </Card>
+  );
+};
+
+const TitleOrDescription: React.FC<{
+  title?: string;
+  description?: string;
+}> = ({ title, description }) => {
+  return (
+    <>
+      {logicalRender(
+        !!title,
+        <Card
+          sx={{
+            display: "flex",
+            p: 1,
+            boxShadow: 0,
+          }}
+        >
+          <Typography
+            variant="h6"
+            flexGrow={1}
+            noWrap
+            textAlign={"center"}
+            fontWeight={700}
+          >
+            {title}
+          </Typography>
+        </Card>
+      )}
+      {logicalRender(
+        !!description,
+        <Card
+          sx={{
+            display: "flex",
+            p: 1,
+            boxShadow: 0,
+          }}
+        >
+          <Typography
+            variant="subtitle2"
+            flexGrow={1}
+            noWrap
+            fontWeight={600}
+            fontStyle={"italic"}
+            textAlign={"center"}
+          >
+            {description}
+          </Typography>
+        </Card>
+      )}
+    </>
+  );
+};
+
 export const SoloReportingTable: React.FC<{
   id: string;
   watch: WatchBookOrGroup[];
-  minTransactionCount: number;
   additionalTransactions?: ViewTransaction[];
-  lastTransaction: ViewTransaction | undefined;
+  lastTransaction?: ViewTransaction;
+  renderGrowth: boolean;
+  title?: string;
+  description?: string;
+  card?: boolean;
 }> = ({
   id,
   additionalTransactions,
   watch,
-  minTransactionCount,
   lastTransaction,
+  renderGrowth,
+  title,
+  description,
+  card,
 }) => {
-  const fy = useFYState();
   const openbalance = lastTransaction?.balance || 0;
   const addTransactions = additionalTransactions || [];
-
   const transactions: Array<ViewTransaction | WatchBookOrGroup> = [
     ...addTransactions,
     ...watch,
   ];
-
-  const transCount = transactions.length;
-  const transCountExtra =
-    transCount < minTransactionCount ? minTransactionCount - transCount : 0;
-
   const total = transactions.reduce(
     (prev, elem) => elem.balance + prev,
     openbalance
   );
 
   return (
-    <>
-      <Box
-        component="table"
-        sx={{
-          flexGrow: 1,
-          width: "100%",
-          borderSpacing: 0,
-          border: 1,
-          borderCollapse: "collapse",
-          borderColor: "divider",
+    <Card
+      sx={{
+        flexGrow: 1,
+        display: "flex",
+        flexDirection: "column",
+        p: card ? 2 : 0,
+        gap: 1,
+        boxShadow: 0,
+        border: card ? 1 : 0,
+        borderColor: "primary.main",
+      }}
+    >
+      <TitleOrDescription title={title} />
+      <TitleOrDescription description={description} />
+      {addTransactions.map((row) => (
+        <SimpleEntry transaction={row} key={id + row.name} />
+      ))}
+      {watch.map((watch) => {
+        return <BookEntry key={id + watch.id} book={watch} />;
+      })}
+      {logicalRender(renderGrowth, <div style={{ flexGrow: 1 }} />)}
+      {logicalRender(
+        !!lastTransaction,
+        <SimpleEntry
+          key={id + "last-transaction"}
+          //@ts-ignore
+          transaction={lastTransaction}
+        />
+      )}
 
-          "& > tbody > tr": {
-            "&:nth-child(odd)": { background: "rgba(0,0,0,0.05)" },
-            "&:last-child": { fontWeight: 600 },
-          },
-          "& th": {
-            fontSize: "80%",
-            fontStyle: "italic",
-          },
-          "& th, & td": {
-            verticalAlign: "top",
-            border: 1,
-            py: 0.5,
-            px: 1,
-            borderCollapse: "collapse",
-            borderColor: "divider",
-          },
+      <SimpleEntry
+        transaction={{
+          name: "Total",
+          balance: total,
         }}
-      >
-        <thead>
-          <tr>
-            <th>Particular</th>
-            <th>Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {addTransactions.map((row) => (
-            <tr key={id + row.name}>
-              <>
-                <td>
-                  <Typography fontWeight={row.bold ? 800 : 500}>
-                    {row.name}
-                  </Typography>
-                </td>
-                <td align="right">
-                  <Typography fontWeight={row.bold ? 800 : 500}>
-                    {currency(row.balance, true)}
-                  </Typography>
-                </td>
-              </>
-            </tr>
-          ))}
-          {watch.map((watch) => {
-            const isBook = watch.recordType === "book";
-            const isAccount = isBook && watch.type === "Account";
-
-            const href = isBook
-              ? isAccount
-                ? "/company/" + fy.id + "/account/" + watch.id
-                : "/company/" + fy.id + "/ledger/" + watch.id
-              : "/company/" + fy.id + "/group/" + watch.id;
-
-            return (
-              <tr key={id + watch.id}>
-                <td>
-                  <Link href={href} legacyBehavior>
-                    <Typography fontWeight={500}>{watch.name}</Typography>
-                  </Link>
-                </td>
-                <td align="right">
-                  <Typography fontWeight={500}>
-                    {currency(watch.balance, true)}
-                  </Typography>
-                </td>
-              </tr>
-            );
-          })}
-          {Array.apply(0, Array(transCountExtra)).map((v, i) => (
-            <tr key={id + "transcount-extra" + i}>
-              <td>
-                <Typography>&nbsp;</Typography>
-              </td>
-              <td>
-                <Typography>&nbsp;</Typography>
-              </td>
-            </tr>
-          ))}
-          {lastTransaction?.name ? (
-            <tr key={id + "last-transaction"}>
-              <td>
-                <Typography fontWeight={lastTransaction.bold ? 800 : 500}>
-                  {lastTransaction.name}
-                </Typography>
-              </td>
-              <td align="right">
-                <Typography fontWeight={lastTransaction.bold ? 800 : 500}>
-                  {currency(lastTransaction.balance, true)}
-                </Typography>
-              </td>
-            </tr>
-          ) : (
-            <tr key={id + "last-transaction-empty"}>
-              <td>
-                <Typography>&nbsp;</Typography>
-              </td>
-              <td>
-                <Typography>&nbsp;</Typography>
-              </td>
-            </tr>
-          )}
-
-          <tr>
-            <td>
-              <>Total</>
-            </td>
-            <td align="right">{currency(total, true)}</td>
-          </tr>
-        </tbody>
-      </Box>
-    </>
+      />
+    </Card>
   );
 };

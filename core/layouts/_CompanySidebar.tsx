@@ -87,6 +87,11 @@ export const CompanySidebar = () => {
         title={"Report"}
         shortcut="shift+2"
       />
+      <SidebarLink
+        href={"/company/" + fy.id + "/report-pdf"}
+        title={"PDF Report"}
+        shortcut="shift+3"
+      />
       <Sync />
 
       <Divider flexItem />

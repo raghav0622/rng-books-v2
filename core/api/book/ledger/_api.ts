@@ -112,23 +112,13 @@ export const useLedgerAPI = () => {
       payload.subCategory === "PPF Account"
     ) {
       const { subCategory } = payload;
-      const intGroup =
-        subCategory === "Savings Account"
-          ? "saving-accounts-interest"
-          : subCategory === "Overdraft Account"
-          ? "od-accounts-interest"
-          : subCategory === "Other Accounts"
-          ? "other-accounts-interest"
-          : subCategory === "Fixed Deposit"
-          ? "fd-accounts-interest"
-          : undefined;
       //interest ledger
       const intLedger = createLedger({
         name: `Interest - ${payload.name}`,
         openDate: payload.openDate,
         subCategory: "Volatile Ledger",
-        capital: undefined,
-        group: intGroup,
+        capital: true,
+        group: undefined,
         openBalance: undefined,
         openParticular: undefined,
 
@@ -147,14 +137,6 @@ export const useLedgerAPI = () => {
       payload.subCategory === "Savings Account" ||
       payload.subCategory === "Fixed Deposit"
     ) {
-      const { subCategory } = payload;
-
-      const tdsGroup =
-        subCategory === "Savings Account"
-          ? "saving-accounts-tds"
-          : subCategory === "Overdraft Account"
-          ? "od-accounts-tds"
-          : "fd-accounts-tds";
       // TDS ledger
       const tdsLedger = createLedger({
         openBalance: undefined,
@@ -163,7 +145,7 @@ export const useLedgerAPI = () => {
         openDate: payload.openDate,
         subCategory: "Volatile Ledger",
         capital: undefined,
-        group: tdsGroup,
+        group: undefined,
         linkedAccount: payload.id,
       });
 
@@ -179,8 +161,8 @@ export const useLedgerAPI = () => {
         name: `Depriciation - ${payload.name}`,
         openDate: payload.openDate,
         subCategory: "Volatile Ledger",
-        capital: undefined,
-        group: "fa-accounts-depriciation",
+        capital: true,
+        group: undefined,
         openBalance: undefined,
         openParticular: undefined,
         linkedAccount: payload.id,

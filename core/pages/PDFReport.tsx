@@ -1,10 +1,13 @@
 import { Container } from "@mui/material";
 import { PDFViewer } from "@react-pdf/renderer";
 import React from "react";
-import { FY } from "../api";
+import { Company, FY } from "../api";
 import { BalanceSheetReportDocument } from "../pdf-components";
 
-const PDFReportPage: React.FC<{ fy: FY }> = ({ fy }) => {
+const PDFReportPage: React.FC<{ fy: FY; company: Company }> = ({
+  fy,
+  company,
+}) => {
   return (
     <Container
       sx={{ display: "flex", alignItems: "center", justifyContent: "center" }}
@@ -16,7 +19,7 @@ const PDFReportPage: React.FC<{ fy: FY }> = ({ fy }) => {
           aspectRatio: 595 / 892,
         }}
       >
-        <BalanceSheetReportDocument fy={fy} />
+        <BalanceSheetReportDocument fy={fy} company={company} />
       </PDFViewer>
     </Container>
   );

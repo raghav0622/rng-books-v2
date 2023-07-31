@@ -1,36 +1,30 @@
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { FY } from "../api";
+import { Document, Page, StyleSheet } from "@react-pdf/renderer";
+import { Company, FY } from "../api";
+import { BalanceSheetPDF } from "./_BalanceSheet";
+import { FixedHeader } from "./_fixed-header";
 
 // Create styles
 const styles = StyleSheet.create({
   page: {
+    display: "flex",
+    gap: "16px",
+    padding: "16px",
+    paddingLeft: "50px",
     flexDirection: "row",
-    backgroundColor: "#E4E4E4",
-  },
-  section: {
-    margin: 10,
-    padding: 10,
-    flexGrow: 1,
-    height: 2000,
+    flexWrap: "wrap",
+    fontSize: "10px",
   },
 });
 
 // Create Document Component
-export const BalanceSheetReportDocument: React.FC<{ fy: FY }> = ({ fy }) => (
+export const BalanceSheetReportDocument: React.FC<{
+  fy: FY;
+  company: Company;
+}> = ({ fy, company }) => (
   <Document>
     <Page size="A4" style={styles.page}>
-      <View fixed>
-        <Text style={{ color: "blue" }}>header</Text>
-      </View>
-      <View style={styles.section}>
-        <Text>Section #1</Text>
-      </View>
-      <View style={styles.section}>
-        <Text>Section #2</Text>
-      </View>
-      <View fixed>
-        <Text>header</Text>
-      </View>
+      <FixedHeader fy={fy} company={company} />
+      <BalanceSheetPDF fy={fy} />
     </Page>
   </Document>
 );

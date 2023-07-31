@@ -11,12 +11,10 @@ export default function DashboardPage() {
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       <Stack gap={2}>
-        <Stack gap={2} direction={"row"} flexWrap={"wrap"}>
-          <GroupedBooks title="Solo Riders" books={books} />
-          {groups.map((g) => (
-            <ViewCard_Group key={"grouped" + g.id} id={g.id} />
-          ))}
-        </Stack>
+        <GroupedBooks title="Solo Riders" books={books} />
+        {groups.map((g) => (
+          <ViewCard_Group key={"grouped" + g.id} id={g.id} />
+        ))}
       </Stack>
     </Container>
   );

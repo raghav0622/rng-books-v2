@@ -12,11 +12,10 @@ export const useValidateNewLedger = () => {
   const { ledgers } = useLedgerData();
 
   return (payload: NewLedger) => {
+    const capital = Boolean(payload.group === "capital");
+
     if (ledgers.filter((val) => val.name === payload.name).length > 0) {
       throw new APIError("Book Name already in use!");
-    }
-    if (payload.group !== undefined && payload.capital === true) {
-      throw new APIError("Both BookGroup & Capital can not be selected.");
     }
 
     if (
@@ -44,9 +43,11 @@ export const useValidateNewLedger = () => {
       type: "Ledger",
       closeDate: undefined,
 
-      group: payload.group,
+      group: capital ? undefined : payload.group,
+      capital: capital,
+
       linkedAccount: payload.linkedAccount,
-      capital: payload.capital || false,
+
       subCategory: payload.subCategory,
       openDate: payload.openDate,
       name: payload.name,
@@ -93,11 +94,14 @@ export const useLedgerAPI = () => {
 
   const updateLedger = (id: string, payload: Partial<LedgerBook>) => {
     const prev = getBook(id) as LedgerBook;
+    const capital = Boolean(payload.group === "capital");
 
     if (!!!prev.linkedAccount) {
       setBook(id, {
         ...prev,
         ...payload,
+        group: capital ? undefined : payload.group,
+        capital: capital,
       } as LedgerBook);
       execute();
     }
@@ -117,8 +121,7 @@ export const useLedgerAPI = () => {
         name: `Interest - ${payload.name}`,
         openDate: payload.openDate,
         subCategory: "Volatile Ledger",
-        capital: true,
-        group: undefined,
+        group: "capital",
         openBalance: undefined,
         openParticular: undefined,
 
@@ -144,7 +147,6 @@ export const useLedgerAPI = () => {
         name: "TDS - " + payload.name,
         openDate: payload.openDate,
         subCategory: "Volatile Ledger",
-        capital: undefined,
         group: undefined,
         linkedAccount: payload.id,
       });
@@ -161,8 +163,7 @@ export const useLedgerAPI = () => {
         name: `Depriciation - ${payload.name}`,
         openDate: payload.openDate,
         subCategory: "Volatile Ledger",
-        capital: true,
-        group: undefined,
+        group: "capital",
         openBalance: undefined,
         openParticular: undefined,
         linkedAccount: payload.id,

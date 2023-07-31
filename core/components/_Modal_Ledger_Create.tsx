@@ -33,7 +33,6 @@ export const useCreateLedgerModal = (): {
       openBalance: undefined,
       openDate: fireDate(fy.fyStart),
       openParticular: undefined,
-      capital: undefined,
       group: undefined,
       linkedAccount: undefined,
     },
@@ -66,13 +65,7 @@ export const useCreateLedgerModal = (): {
         gridProps: { xs: 8 },
         autoFocus: true,
       },
-      {
-        name: "capital",
-        type: "switch",
-        label: "Book Group Falls Under Capital Account",
-        labelOnFalse: "Book Group doesnot Falls Under Capital Account",
-        renderLogic: async (formData) => !formData.group,
-      },
+
       {
         name: "group",
         type: "select",
@@ -84,7 +77,6 @@ export const useCreateLedgerModal = (): {
             return option.id === value.id;
           },
         }),
-        renderLogic: async (formData) => !formData.capital,
       },
       {
         name: "openDate",

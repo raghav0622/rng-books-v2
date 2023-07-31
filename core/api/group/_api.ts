@@ -191,7 +191,13 @@ export const useGroupAPI = () => {
 
   const updateGroup = (id: string, payload: Partial<GroupMetaData>) => {
     const prev = getGroupMetaData(id);
-    setGroupMetaData(id, { ...prev, ...payload });
+    const capital = Boolean(payload.group === "capital");
+    setGroupMetaData(id, {
+      ...prev,
+      ...payload,
+      group: capital ? undefined : payload.group,
+      capital: capital,
+    });
     execute();
   };
   return { create, remove, getGroupData, updateGroup, removeGroupGroup };
@@ -200,19 +206,25 @@ export const useGroupAPI = () => {
 export const useGroupDataAPI = () => {
   const fy = useFYState();
 
-  const newGroupGroup = fy.groups.filter(
-    (g) =>
-      g.type === "Ledger" &&
-      !!!g.name.startsWith("TDS - ") &&
-      !!!g.name.startsWith("Interest -")
-  );
+  const newGroupGroup = [
+    { id: "capital", name: "Capital A/c" },
+    ...fy.groups.filter(
+      (g) =>
+        g.type === "Ledger" &&
+        !!!g.name.startsWith("TDS - ") &&
+        !!!g.name.startsWith("Interest -")
+    ),
+  ];
 
-  const newLedgerGroup = fy.groups.filter(
-    (g) =>
-      g.type === "Ledger" &&
-      !!!g.name.startsWith("TDS - ") &&
-      !!!g.name.startsWith("Interest -")
-  );
+  const newLedgerGroup = [
+    { id: "capital", name: "Capital A/c" },
+    ...fy.groups.filter(
+      (g) =>
+        g.type === "Ledger" &&
+        !!!g.name.startsWith("TDS - ") &&
+        !!!g.name.startsWith("Interest -")
+    ),
+  ];
 
   return {
     newGroupGroup,

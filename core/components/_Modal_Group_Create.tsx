@@ -6,7 +6,6 @@ import { APIFormErrorHandler } from "@/schema-utils";
 import {
   NewGroupSchema,
   UseModalForm,
-  useFYState,
   useGroupAPI,
   useGroupDataAPI,
 } from "../api";
@@ -14,14 +13,12 @@ import {
 export const useCreateGroupModal = (): UseModalForm => {
   const { create } = useGroupAPI();
   const { newGroupGroup } = useGroupDataAPI();
-  const fy = useFYState();
   const formProps = useCreateRNGForm(NewGroupSchema, {
     name: "create-book-group-modal",
     modal: true,
     meta: { formTitle: "Create New Book Group" },
     initialValues: {
       name: undefined,
-      capital: false,
       group: undefined,
       primary: false,
       type: "Ledger",
@@ -49,12 +46,6 @@ export const useCreateGroupModal = (): UseModalForm => {
       },
       { name: "type", type: "hidden" },
       {
-        name: "capital",
-        type: "switch",
-        label: "Book Group Falls Under Capital Account",
-        labelOnFalse: "Book Group doesnot Falls Under Capital Account",
-      },
-      {
         name: "group",
         type: "select",
         label: "Book Group",
@@ -65,7 +56,6 @@ export const useCreateGroupModal = (): UseModalForm => {
             return option.id === value.id;
           },
         }),
-        renderLogic: async (formData) => !formData.capital,
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

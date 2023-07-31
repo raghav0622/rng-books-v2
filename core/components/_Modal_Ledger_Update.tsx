@@ -19,8 +19,7 @@ export const useUpdateLedgerModal = (book: LedgerBook): UseModalForm => {
     meta: { formTitle: "Update Ledger Data" },
     initialValues: {
       name: name,
-      group: group,
-      capital: capital,
+      group: capital ? "capital" : group,
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
@@ -40,13 +39,6 @@ export const useUpdateLedgerModal = (book: LedgerBook): UseModalForm => {
         autoFocus: true,
       },
       {
-        name: "capital",
-        type: "switch",
-        label: "Book Falls Under Capital Account",
-        labelOnFalse: "Book doesnot Falls Under Capital Account",
-        renderLogic: async (formData) => !formData.group,
-      },
-      {
         name: "group",
         type: "select",
         label: "Book Group",
@@ -57,7 +49,6 @@ export const useUpdateLedgerModal = (book: LedgerBook): UseModalForm => {
             return option.id === value.id;
           },
         }),
-        renderLogic: async (formData) => !formData.capital,
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

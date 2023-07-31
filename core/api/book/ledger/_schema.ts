@@ -28,6 +28,7 @@ export const NewLedgerSchema = LedgerSchema.omit({
   transactionCount: true,
   transactions: true,
   type: true,
+  capital: true,
 }).extend({
   openParticular: optionalString,
   openBalance: optionalNumber,
@@ -36,7 +37,6 @@ export const NewLedgerSchema = LedgerSchema.omit({
 export type NewLedger = z.infer<typeof NewLedgerSchema>;
 
 export const UpdateLedgerSchema = LedgerSchema.pick({
-  capital: true,
   group: true,
   name: true,
 });

@@ -21,7 +21,6 @@ export type GroupMetaData = Omit<Group, "balance" | "watch">;
 
 export const NewGroupSchema = GroupSchema.pick({
   name: true,
-  capital: true,
   group: true,
   primary: true,
   type: true,
@@ -37,21 +36,18 @@ export const useValidateNewGroup = () => {
     if (groups.filter((val) => val.name === payload.name).length > 0) {
       throw new APIError("Group Name already in use!", "name");
     }
-    if (payload.group !== undefined && payload.capital === true) {
-      throw new APIError("Both BookGroup & Capital can not be selected.");
-    }
-
+    const capital = Boolean(payload.group === "capital");
     const newGroup = cleanEmpty({
       id: uuidv4(),
       balance: 0,
-      capital: payload.capital,
+      capital,
       companyFYId: fy.id,
       companyId: fy.companyId,
       name: payload.name,
       recordType: "group",
       userId: fy.userId,
       watch: [],
-      group: payload.group,
+      group: capital ? undefined : payload.group,
       editable: true,
       primary: payload.primary,
       type: payload.type,

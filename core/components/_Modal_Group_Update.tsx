@@ -18,7 +18,6 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
   const formProps = useCreateRNGForm(
     GroupSchema.pick({
       name: true,
-      capital: true,
       group: true,
       primary: true,
     }),
@@ -27,9 +26,8 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
       modal: true,
       meta: { formTitle: "Update Group Data" },
       initialValues: {
-        capital,
         name,
-        group: group.group,
+        group: capital ? "capital" : group.group,
         primary: group.primary,
       },
       onSubmit: async (values) => {
@@ -48,13 +46,6 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
           label: "Primary Group",
           labelOnFalse: "Not a Primary Group",
         },
-        {
-          name: "capital",
-          type: "switch",
-          label: "Book Group Falls Under Capital Account",
-          labelOnFalse: "Book Group doesnot Falls Under Capital Account",
-          renderLogic: async (formData) => !formData.group,
-        },
 
         {
           name: "group",
@@ -70,7 +61,6 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
               },
             }
           ),
-          renderLogic: async (formData) => !formData.capital,
         },
       ],
       ui: { submitButtonProps: { fullWidth: true } },

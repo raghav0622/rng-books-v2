@@ -4,7 +4,7 @@ import { logicalRender } from "@/schema-utils";
 import { Text, View } from "@react-pdf/renderer";
 import React from "react";
 import { FY, Group, WatchBookOrGroup, watchToBooks } from "../api";
-import { PDFSoloReportingTable, ViewTransaction } from "./SoloReportingTable";
+import { PDFSoloReportingTable, ViewTransaction } from "./_SoloReportingTable";
 
 export const PDFReportingTransactionTable: React.FC<{
   id: string;
@@ -16,6 +16,7 @@ export const PDFReportingTransactionTable: React.FC<{
   crForwardLabel: string;
   drForwardLabel: string;
   title: string;
+  forceBoth?: boolean;
   watchUpdater?: (watch: WatchBookOrGroup) => WatchBookOrGroup;
 }> = ({
   id,
@@ -27,6 +28,7 @@ export const PDFReportingTransactionTable: React.FC<{
   watchUpdater,
   crDescription = "Particulars (CR)",
   fy,
+  forceBoth,
   drDescription = "Particulars (DR)",
 }) => {
   const getGroupData = (id: string) => {
@@ -101,7 +103,7 @@ export const PDFReportingTransactionTable: React.FC<{
   const renderDROnly = drtTransCount !== 0;
   const renderCROnly = crTransCount !== 0;
 
-  if (renderBoth) {
+  if (renderBoth || forceBoth) {
     const crTransCount =
       lastCrTransLen + creditWatch.length + additionalCRTransactions.length;
     const drtTransCount =

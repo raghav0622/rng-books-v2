@@ -64,7 +64,9 @@ export const useValidateNewAccount = () => {
     }
 
     const newAccountGroup =
-      payload.subCategory === "Savings Account"
+      payload.subCategory === "PPF Account"
+        ? "bank-accounts"
+        : payload.subCategory === "Savings Account"
         ? "saving-accounts"
         : payload.subCategory === "Overdraft Account"
         ? "ovderdraft-accounts"

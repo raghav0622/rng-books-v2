@@ -1,13 +1,48 @@
 import { Container } from "@mui/material";
-import { PDFViewer } from "@react-pdf/renderer";
+import { Document, PDFViewer } from "@react-pdf/renderer";
 import React from "react";
-import { Company, FY } from "../api";
-import { BalanceSheetReportDocument } from "../pdf-components";
+import {
+  Company,
+  FY,
+  useCompanyState,
+  useFYState,
+  useReportData,
+} from "../api";
+import PDFBalanceSheet from "../pdf-pages/BalanceSheetPage";
+import BookStatementsPages from "../pdf-pages/BookStatementsPages";
 
-const PDFReportPage: React.FC<{ fy: FY; company: Company }> = ({
+const PDFReportViewer: React.FC<{ fy: FY; company: Company }> = ({
   fy,
   company,
 }) => {
+  const { accountSatements, ledgerStatements, getBookData } = useReportData(fy);
+  return (
+    <Document>
+      <PDFBalanceSheet fy={fy} company={company} />
+
+      <BookStatementsPages
+        key={"balancesheet-statement-account"}
+        title={"Accounts Statement"}
+        getBookData={getBookData}
+        company={company}
+        fy={fy}
+        books={accountSatements}
+      />
+      <BookStatementsPages
+        key={"balancesheet-statement-ledgers"}
+        title={"Ledger Statement"}
+        getBookData={getBookData}
+        company={company}
+        fy={fy}
+        books={ledgerStatements}
+      />
+    </Document>
+  );
+};
+
+const PDFReportPage: React.FC = () => {
+  const fy = useFYState();
+  const { company } = useCompanyState();
   return (
     <Container
       sx={{ display: "flex", alignItems: "center", justifyContent: "center" }}
@@ -19,7 +54,7 @@ const PDFReportPage: React.FC<{ fy: FY; company: Company }> = ({
           aspectRatio: 595 / 892,
         }}
       >
-        <BalanceSheetReportDocument fy={fy} company={company} />
+        <PDFReportViewer fy={fy} company={company} />
       </PDFViewer>
     </Container>
   );

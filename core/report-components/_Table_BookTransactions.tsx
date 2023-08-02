@@ -17,7 +17,7 @@ import dayjs from "dayjs";
 import React from "react";
 import { Book, BookTransaction, useBookState } from "../api";
 import { useBookTransactionAPI } from "../api/book/transaction";
-import { useUpdateTransactionModal } from "./_Modal_BookTransaction_Update";
+import { useUpdateTransactionModal } from "../components/_Modal_BookTransaction_Update";
 
 type BasicTableProps = { book: string };
 

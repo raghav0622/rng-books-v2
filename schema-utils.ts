@@ -193,7 +193,9 @@ export const fireDateString = (date: Date) => {
   //@ts-expect-error
   const is = typeof date.toDate === "function";
   //@ts-expect-error timestamp to date
-  return dayjs(is ? date.toDate() : date).format("MM/DD/YYYY");
+  return dayjs(is ? date.toDate() : date)
+    .format("MM/DD/YYYY")
+    .toString();
 };
 
 export const fireDate = (date: Date): Date => {

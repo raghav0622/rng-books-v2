@@ -23,11 +23,11 @@ import {
   useTransactionOptionAPI,
 } from "../api";
 import {
-  BookTransactionTable,
   ConfirmPasswordModal,
   TransactionModal,
   useUpdateLedgerModal,
 } from "../components";
+import { BookTransactionTable } from "../report-components";
 
 export default function DashboardLedgerPage({ book_id }: { book_id: string }) {
   const { id } = useFYState();

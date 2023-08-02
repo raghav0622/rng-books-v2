@@ -1,5 +1,3 @@
-export * from "./ReportingTransactionTable";
-export * from "./SoloReportingTable";
 export * from "./_Card_Books_Grouped";
 export * from "./_Card_Company";
 export * from "./_Card_Company_FY";
@@ -20,7 +18,3 @@ export * from "./_Modal_Ledger_Create";
 export * from "./_Modal_Ledger_Update";
 export * from "./_Modal_Transaction_Credit";
 export * from "./_Modal_User_ConfirmPassword";
-export * from "./_Report_BalanceSheet";
-export * from "./_Report_Capital";
-export * from "./_Report_CapitalGroups";
-export * from "./_Table_BookTransactions";

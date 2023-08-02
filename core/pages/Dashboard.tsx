@@ -1,18 +1,16 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
-import { useFYState } from "../api";
-import { GroupedBooks, ViewCard_Group } from "../components";
+import { useFYState, useReportData } from "../api";
+import { ViewCard_Group } from "../components";
 
 export default function DashboardPage() {
-  const { groups: g, books: b } = useFYState();
-  const books = b.filter((i) => !!!i.group);
-  const groups = g.filter((i) => !!!i.group);
+  const fy = useFYState();
+  const { bsGroups } = useReportData(fy);
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       <Stack gap={2}>
-        <GroupedBooks title="Solo Riders" books={books} />
-        {groups.map((g) => (
+        {bsGroups.map((g) => (
           <ViewCard_Group key={"grouped" + g.id} id={g.id} />
         ))}
       </Stack>

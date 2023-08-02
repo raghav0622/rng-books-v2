@@ -24,11 +24,11 @@ import {
   useTransactionOptionAPI,
 } from "../api";
 import {
-  BookTransactionTable,
   ConfirmPasswordModal,
   TransactionModal,
   useUpdateAccountModal,
 } from "../components";
+import { BookTransactionTable } from "../report-components";
 
 export default function DashboardAccountPage({ book_id }: { book_id: string }) {
   const { id } = useFYState();

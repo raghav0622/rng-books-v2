@@ -32,3 +32,22 @@ export const watchToBooks = (
   });
   return result;
 };
+
+export const watchToBooksForce = (
+  payload: WatchBookOrGroup[],
+  getGroupData: (id: string) => Group
+) => {
+  const result = [] as WatchBookOrGroup[];
+
+  payload?.forEach((w) => {
+    if (w.recordType === "book") {
+      result.push(w);
+    } else {
+      const groupWatch = getGroupData(w.id).watch;
+
+      const yolo = watchToBooks(groupWatch, getGroupData);
+      result.push(...yolo);
+    }
+  });
+  return result;
+};

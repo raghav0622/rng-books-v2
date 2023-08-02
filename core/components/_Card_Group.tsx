@@ -10,7 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import * as React from "react";
-import { Group, useGroupAPI, watchToBooks } from "../api";
+import { Group, useGroupAPI, watchToBooksForce } from "../api";
 import { WatchCard } from "./_Card_WatchBookOrGroup";
 import { useUpdateGroupModal } from "./_Modal_Group_Update";
 import { ConfirmPasswordModal } from "./_Modal_User_ConfirmPassword";
@@ -64,10 +64,14 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
 export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
   const { getGroupData } = useGroupAPI();
   const g = getGroupData(id);
-  const books = React.useMemo(
-    () => watchToBooks(g.watch, getGroupData),
+  const watch = React.useMemo(
+    () => watchToBooksForce(g.watch, getGroupData),
     [g.watch]
   );
+
+  if (!!!watch.length) {
+    return null;
+  }
 
   return (
     <Card
@@ -95,9 +99,9 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
           </Stack>
 
           {logicalRender(
-            !!books.length,
+            !!watch.length,
             <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
-              {books.map((watch) => (
+              {watch.map((watch) => (
                 <WatchCard
                   watch={watch}
                   key={"group-section-watch-book" + watch.id}

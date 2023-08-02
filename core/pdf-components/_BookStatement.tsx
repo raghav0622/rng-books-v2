@@ -1,7 +1,7 @@
 import { fireDateString, logicalRender } from "@/schema-utils";
 import { Text, View } from "@react-pdf/renderer";
 import React from "react";
-import { Book, BookTransaction, FY } from "../api";
+import { Book, BookTransaction } from "../api";
 
 import { StyleSheet } from "@react-pdf/renderer";
 import { currency } from "./_common";
@@ -16,74 +16,59 @@ const styles = StyleSheet.create({
   bookentryValue: { textAlign: "right" },
 });
 
-const getBookData = (id: string, fy: FY) => {
-  const book = fy.books.filter((i) => i.id === id);
-  if (book.length > 0) {
-    return book[0] as Book;
-  }
-  return undefined;
-};
-
 const TransactionDetail: React.FC<{
   viewer: Book;
+  primaryBook: Book;
+  secondaryBook: Book;
   transaction: BookTransaction;
-  fy: FY;
-}> = ({ fy, viewer, transaction }) => {
-  if (!!!transaction.secondaryBook) return null;
-
-  const primaryBook = getBookData(transaction.primaryBook, fy);
-  const secondaryBook = getBookData(transaction.secondaryBook, fy);
+}> = ({ viewer, primaryBook, transaction, secondaryBook }) => {
   let result: React.ReactNode = null;
-  if (!!primaryBook && !!secondaryBook) {
-    const primaryType = primaryBook.type;
-    const secondaryType = secondaryBook?.type;
-    const transactionType = transaction.type;
+  const primaryType = primaryBook.type;
+  const secondaryType = secondaryBook?.type;
+  const transactionType = transaction.type;
 
-    if (primaryType === "Account" && secondaryType === "Ledger") {
-      if (viewer.id === primaryBook.id) {
-        result =
-          transactionType === "DR" ? (
-            <>Debit To {secondaryBook.name}</>
-          ) : (
-            <>Credit From {secondaryBook.name}</>
-          );
-      } else {
-        result =
-          transactionType === "DR" ? (
-            <>Debit From {primaryBook.name}</>
-          ) : (
-            <>Credit in {primaryBook.name}</>
-          );
-      }
-    }
-
-    if (
-      (primaryType === "Account" && secondaryType === "Account") ||
-      (primaryType === "Ledger" && secondaryType === "Ledger")
-    ) {
+  if (primaryType === "Account" && secondaryType === "Ledger") {
+    if (viewer.id === primaryBook.id) {
       result =
         transactionType === "DR" ? (
           <>Debit To {secondaryBook.name}</>
         ) : (
           <>Credit From {secondaryBook.name}</>
         );
+    } else {
+      result =
+        transactionType === "DR" ? (
+          <>Debit From {primaryBook.name}</>
+        ) : (
+          <>Credit in {primaryBook.name}</>
+        );
     }
-
-    return (
-      <Text style={{ display: "flex", flexDirection: "row", flexWrap: "wrap" }}>
-        {result}
-      </Text>
-    );
-  } else {
-    return null;
   }
+
+  if (
+    (primaryType === "Account" && secondaryType === "Account") ||
+    (primaryType === "Ledger" && secondaryType === "Ledger")
+  ) {
+    result =
+      transactionType === "DR" ? (
+        <>Debit To {secondaryBook.name}</>
+      ) : (
+        <>Credit From {secondaryBook.name}</>
+      );
+  }
+
+  return (
+    <Text style={{ display: "flex", flexDirection: "row", flexWrap: "wrap" }}>
+      {result}
+    </Text>
+  );
 };
 
 const TransactionView: React.FC<{
   viewer: Book;
   transaction: BookTransaction;
-  fy: FY;
-}> = ({ transaction, viewer, fy }) => {
+  getBookData: (id: string) => Book;
+}> = ({ transaction, viewer, getBookData }) => {
   return (
     <View
       style={{
@@ -119,7 +104,14 @@ const TransactionView: React.FC<{
           flex: "0 0 215px",
         }}
       >
-        <TransactionDetail viewer={viewer} fy={fy} transaction={transaction} />
+        {!!transaction.primaryBook && !!transaction.secondaryBook ? (
+          <TransactionDetail
+            viewer={viewer}
+            transaction={transaction}
+            secondaryBook={getBookData(transaction.secondaryBook)}
+            primaryBook={getBookData(transaction.primaryBook)}
+          />
+        ) : null}
         {transaction.particular && (
           <Text
             style={{
@@ -182,27 +174,36 @@ const TitleOrDescription: React.FC<{
   );
 };
 
-export const PDFBookTable: React.FC<{
-  id: string;
+export const PDFBookStatement: React.FC<{
   book: Book;
   title: string;
   description: string;
-  fy: FY;
-}> = ({ id, book, title, description, fy }) => {
+  getBookData: (id: string) => Book;
+}> = ({ book, title, description, getBookData }) => {
   return (
-    <>
+    <View
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "4px",
+        border: "1px solid #000",
+        padding: 4,
+      }}
+      wrap={book.transactionCount > 20 ? true : false}
+      break={book.transactionCount > 20 ? true : false}
+    >
       <TitleOrDescription title={title} />
       <TitleOrDescription description={description} />
       {book.transactions.map((transaction) => {
         return (
           <TransactionView
-            fy={fy}
+            getBookData={getBookData}
             viewer={book}
             transaction={transaction}
-            key={transaction.id + book.id + id}
+            key={transaction.id + book.id + "tareafasdas"}
           />
         );
       })}
-    </>
+    </View>
   );
 };

@@ -17,6 +17,7 @@ export const ReportingTransactionTable: React.FC<{
   drForwardLabel: string;
   title: string;
   watchUpdater?: (watch: WatchBookOrGroup) => WatchBookOrGroup;
+  forceBoth?: boolean;
 }> = ({
   id,
   watch: payload,
@@ -28,6 +29,7 @@ export const ReportingTransactionTable: React.FC<{
   watchUpdater,
   crDescription = "Particulars (CR)",
   drDescription = "Particulars (DR)",
+  forceBoth,
 }) => {
   const { getGroupData } = useGroupAPI();
 
@@ -104,7 +106,11 @@ export const ReportingTransactionTable: React.FC<{
   const renderDROnly = drtTransCount !== 0;
   const renderCROnly = crTransCount !== 0;
 
-  if (renderBoth) {
+  if (drtTransCount === 0 && crTransCount === 0) {
+    return null;
+  }
+
+  if (renderBoth || forceBoth) {
     const crTransCount =
       lastCrTransLen + creditWatch.length + additionalCRTransactions.length;
     const drtTransCount =

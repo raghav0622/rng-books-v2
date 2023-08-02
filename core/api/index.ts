@@ -1,4 +1,3 @@
-export * from "../../components/FireWrapper";
 export * from "./auth";
 export * from "./book";
 export * from "./capital";
@@ -10,3 +9,5 @@ export * from "./group";
 export * from "./resources";
 export * from "./state";
 export * from "./transaction";
+
+export * from "./report";

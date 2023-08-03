@@ -16,7 +16,6 @@ export const ReportingTransactionTable: React.FC<{
   crForwardLabel: string;
   drForwardLabel: string;
   title: string;
-  watchUpdater?: (watch: WatchBookOrGroup) => WatchBookOrGroup;
   forceBoth?: boolean;
 }> = ({
   id,
@@ -26,7 +25,6 @@ export const ReportingTransactionTable: React.FC<{
   drForwardLabel,
   title,
   action = null,
-  watchUpdater,
   crDescription = "Particulars (CR)",
   drDescription = "Particulars (DR)",
   forceBoth,
@@ -39,12 +37,8 @@ export const ReportingTransactionTable: React.FC<{
       getGroupData
     );
 
-    if (watchUpdater) {
-      return watchPayload.map((w) => watchUpdater(w));
-    } else {
-      return watchPayload;
-    }
-  }, [payload, watchUpdater]);
+    return watchPayload;
+  }, [payload]);
 
   const additionalCRTransactions = additionalTransactions
     ? additionalTransactions.filter((w) => w.balance && w.balance > 0)

@@ -3,14 +3,9 @@
 import { Button, Card, CardContent, Stack, Typography } from "@mui/material";
 
 import Grid from "@mui/material/Unstable_Grid2"; // Grid version 2
-import {
-  CanDeleteCompany,
-  CanInitiateFY,
-  Company,
-  useDeleteCompany,
-} from "../api";
+import { Company, useDeleteCompany } from "../api";
 import { FYLinkCard } from "./_Card_Company_FY";
-import { useUpdateCompanyModal } from "./_Modal_Company_Update";
+import { useUpdateCompanyModal } from "./_Company_UpdateModal";
 import { useInitiateFYModal } from "./_Modal_InitiateFy";
 
 const InitiateFYModal: React.FC<{ company: Company }> = ({ company }) => {
@@ -27,9 +22,6 @@ export const CompanyCard: React.FC<{
   company: Company;
 }> = ({ company }) => {
   const { content, open } = useUpdateCompanyModal(company);
-  const canInitateFY = CanInitiateFY(company);
-  const canDelete = CanDeleteCompany(company);
-
   const deleteCompany = useDeleteCompany();
   return (
     <Card sx={{ boxShadow: 6 }}>
@@ -43,21 +35,24 @@ export const CompanyCard: React.FC<{
             }}
           >
             <Stack direction={"row"} spacing={1}>
-              <Typography
-                variant="h6"
-                textTransform={"uppercase"}
-                fontWeight={600}
-              >
-                {company.name}
-              </Typography>
+              <Stack>
+                <Typography variant="h6" my={0} fontWeight={600}>
+                  {company.name}
+                </Typography>
+                <Stack direction={"row"} spacing={2}>
+                  <Typography variant="subtitle2">{company.panCard}</Typography>
+                  <Typography variant="subtitle2">
+                    {company.mobileNumber}
+                  </Typography>
+                  <Typography variant="subtitle2">{company.email}</Typography>
+                </Stack>
+              </Stack>
               <div style={{ flexGrow: 1 }} />
-              {canInitateFY ? <InitiateFYModal company={company} /> : null}
+              <InitiateFYModal company={company} />
               <Button onClick={open}>Edit</Button> {content}
-              {canDelete ? (
-                <Button onClick={async () => await deleteCompany(company.id)}>
-                  Delete
-                </Button>
-              ) : null}
+              <Button onClick={async () => await deleteCompany(company.id)}>
+                Delete
+              </Button>
             </Stack>
           </Grid>
 

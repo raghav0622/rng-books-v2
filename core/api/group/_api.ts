@@ -1,5 +1,6 @@
 "use client";
 
+import { APIError } from "@/rng-resource";
 import { cleanEmpty } from "@/schema-utils";
 import {
   atom,
@@ -11,10 +12,40 @@ import {
   useResetRecoilState,
   useSetRecoilState,
 } from "recoil";
+import { v4 as uuidv4 } from "uuid";
 import { Book, bookAtomFamily, bookIdAtom, useBookAPI } from "../book";
 import { WatchBookOrGroup, createWatch } from "../common";
 import { useExecuteOperation, useFYState } from "../state";
-import { Group, GroupMetaData, NewGroup, useValidateNewGroup } from "./_schema";
+import { CreateGroupPayload, Group } from "./_schema";
+
+export const useValidateNewGroup = () => {
+  const fy = useFYState();
+  const { groups } = fy;
+
+  return (payload: CreateGroupPayload): Group => {
+    if (groups.filter((val) => val.name === payload.name).length > 0) {
+      throw new APIError("Group Name already in use!", "name");
+    }
+    const capital = Boolean(payload.group === "capital");
+    const newGroup = cleanEmpty({
+      id: uuidv4(),
+      balance: 0,
+      capital,
+      companyFYId: fy.id,
+      companyId: fy.companyId,
+      name: payload.name,
+      recordType: "group",
+      userId: fy.userId,
+      watch: [],
+      group: capital ? undefined : payload.group,
+      editable: true,
+      summarize: payload.summarize,
+      type: "Ledger",
+    }) as Group;
+
+    return newGroup;
+  };
+};
 
 export const groupIdAtom = atom<string[]>({
   key: "groups",
@@ -151,7 +182,7 @@ export const useGroupAPI = () => {
   const { setGroupMetaData, resetGroupMetaData, getGroupMetaData } =
     useGroupMetaDataState();
   const { addGroupId, removeGroupId } = useGroupIdState();
-  const { removeBookGroup } = useBookAPI();
+  const { removeBookGroupFromLedger: removeBookGroup } = useBookAPI();
   const execute = useExecuteOperation();
   const validate = useValidateNewGroup();
 
@@ -159,7 +190,7 @@ export const useGroupAPI = () => {
     return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
   });
 
-  const create = (payload: NewGroup) => {
+  const create = (payload: CreateGroupPayload) => {
     const group = validate(payload);
     addGroupId(group.id);
     setGroupMetaData(group.id, group);
@@ -171,7 +202,7 @@ export const useGroupAPI = () => {
     const data = getGroupData(payload);
     if (data.watch.length > 0) {
       data.watch.forEach((w) => {
-        if (w.recordType === "book") {
+        if (w.recordType === "book" && w.type === "Ledger") {
           removeBookGroup(w.id);
         } else {
           removeGroupGroup(w.id);
@@ -185,18 +216,15 @@ export const useGroupAPI = () => {
 
   const removeGroupGroup = (id: string) => {
     const currentGroup = getGroupMetaData(id);
-    setGroupMetaData(id, { ...currentGroup, group: undefined });
+    setGroupMetaData(id, { ...currentGroup, group: "capital" });
     execute();
   };
 
   const updateGroup = (id: string, payload: Partial<GroupMetaData>) => {
     const prev = getGroupMetaData(id);
-    const capital = Boolean(payload.group === "capital");
     setGroupMetaData(id, {
       ...prev,
       ...payload,
-      group: capital ? undefined : payload.group,
-      capital: capital,
     });
     execute();
   };

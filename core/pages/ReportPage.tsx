@@ -63,10 +63,6 @@ export default function ReportPage() {
         watch={balanceSheetWatch}
         crForwardLabel="Short"
         drForwardLabel="Surplus"
-        watchUpdater={(w) => ({
-          ...w,
-          balance: w.type === "Ledger" ? -w.balance : w.balance,
-        })}
         crDescription="Assets"
         drDescription="Liabilites"
         additionalTransactions={[
@@ -83,10 +79,6 @@ export default function ReportPage() {
           id={"report-bs-groups-" + group.id}
           title={group.name}
           watch={group.watch}
-          watchUpdater={(w) => ({
-            ...w,
-            balance: w.type === "Ledger" ? -w.balance : w.balance,
-          })}
           crDescription="Assets"
           drDescription="Liabilites"
           crForwardLabel="Net Cr"

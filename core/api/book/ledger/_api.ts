@@ -1,16 +1,16 @@
 "use client";
 
 import { APIError } from "@/rng-resource";
-import { v4 } from "uuid";
+import { fireDate } from "@/schema-utils";
+import { v4 as uuidv4 } from "uuid";
 import { useExecuteOperation, useFYState } from "../../state";
 import { useBookAPI, useBookState } from "../_api";
 import { AccountBook } from "../account";
-import { useBookTransactionAPI } from "../transaction";
 import { LedgerBook, NewLedger } from "./_schema";
 
 export const useValidateNewLedger = () => {
   const { ledgers } = useLedgerData();
-
+  const fy = useFYState();
   return (payload: NewLedger) => {
     const capital = Boolean(payload.group === "capital");
 
@@ -18,39 +18,28 @@ export const useValidateNewLedger = () => {
       throw new APIError("Book Name already in use!");
     }
 
-    if (
-      !(payload.openParticular === "" || !payload.openParticular) &&
-      !payload.openBalance
-    ) {
-      throw new APIError("Add opening balance", "openBalance");
-    }
-
-    if (
-      payload.openBalance &&
-      (payload.openParticular === "" || !payload.openParticular)
-    ) {
-      throw new APIError("Add opening particular", "openParticular");
-    }
-
     const newBook = {
-      id: v4(),
-      balance: 0,
-      locked: false,
-      open: true,
-      recordType: "book",
-      transactionCount: 0,
-      transactions: [],
+      id: uuidv4(),
+
       type: "Ledger",
-      closeDate: undefined,
+      recordType: "book",
+
+      name: payload.name,
 
       group: capital ? undefined : payload.group,
       capital: capital,
 
       linkedAccount: payload.linkedAccount,
 
-      subCategory: payload.subCategory,
-      openDate: payload.openDate,
-      name: payload.name,
+      open: true,
+      openDate: fireDate(fy.fyStart),
+      closeDate: undefined,
+
+      locked: false,
+
+      balance: 0,
+      transactionCount: 0,
+      transactions: [],
     } as LedgerBook;
 
     return newBook;
@@ -60,7 +49,6 @@ export const useValidateNewLedger = () => {
 export const useLedgerAPI = () => {
   const { setBook, getBook } = useBookState();
   const { addBook, removeBook, updateBook } = useBookAPI();
-  const { addOpeningTransaction } = useBookTransactionAPI();
   const validateNewLedger = useValidateNewLedger();
 
   const execute = useExecuteOperation();
@@ -68,15 +56,6 @@ export const useLedgerAPI = () => {
   const createLedger = (payload: NewLedger): LedgerBook => {
     const book = validateNewLedger(payload);
     addBook(book);
-
-    // step 4 - first entry if any
-    if (payload.openBalance && payload.openParticular) {
-      addOpeningTransaction(book.id, {
-        amount: payload.openBalance,
-        date: payload.openDate,
-        particular: payload.openParticular,
-      });
-    }
 
     execute();
 
@@ -115,15 +94,10 @@ export const useLedgerAPI = () => {
       payload.subCategory === "Fixed Deposit" ||
       payload.subCategory === "PPF Account"
     ) {
-      const { subCategory } = payload;
       //interest ledger
       const intLedger = createLedger({
         name: `Interest - ${payload.name}`,
-        openDate: payload.openDate,
-        subCategory: "Volatile Ledger",
         group: "capital",
-        openBalance: undefined,
-        openParticular: undefined,
 
         linkedAccount: payload.id,
       });
@@ -134,38 +108,11 @@ export const useLedgerAPI = () => {
     }
   };
 
-  const createTdsLedger = (payload: AccountBook) => {
-    if (
-      payload.subCategory === "Overdraft Account" ||
-      payload.subCategory === "Savings Account" ||
-      payload.subCategory === "Fixed Deposit"
-    ) {
-      // TDS ledger
-      const tdsLedger = createLedger({
-        openBalance: undefined,
-        openParticular: undefined,
-        name: "TDS - " + payload.name,
-        openDate: payload.openDate,
-        subCategory: "Volatile Ledger",
-        group: undefined,
-        linkedAccount: payload.id,
-      });
-
-      updateBook(payload.id, {
-        linkedTdsLedger: tdsLedger.id,
-      });
-    }
-  };
-
   const createDepriciationLedger = (payload: AccountBook) => {
     if (payload.subCategory === "Fixed Asset") {
       const depriciationLeger = createLedger({
         name: `Depriciation - ${payload.name}`,
-        openDate: payload.openDate,
-        subCategory: "Volatile Ledger",
         group: "capital",
-        openBalance: undefined,
-        openParticular: undefined,
         linkedAccount: payload.id,
       });
 
@@ -180,7 +127,6 @@ export const useLedgerAPI = () => {
     removeLedger,
     updateLedger,
     createInterestLedger,
-    createTdsLedger,
     createDepriciationLedger,
   };
 };

@@ -3,16 +3,7 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
 
-import { APIFormErrorHandler, fireDate } from "@/schema-utils";
-import dayjs from "dayjs";
-
-import { useFYState } from "@/core/api/state";
-import {
-  LedgerSubCategoryOptions,
-  NewLedgerSchema,
-  useGroupDataAPI,
-  useLedgerAPI,
-} from "../api";
+import { NewLedgerSchema, useGroupDataAPI, useLedgerAPI } from "../api";
 
 export const useCreateLedgerModal = (): {
   open: () => void;
@@ -20,7 +11,6 @@ export const useCreateLedgerModal = (): {
 } => {
   const { createLedger } = useLedgerAPI();
   const { newLedgerGroup } = useGroupDataAPI();
-  const fy = useFYState();
 
   const formProps = useCreateRNGForm(NewLedgerSchema, {
     name: "create-ledger-modal",
@@ -29,40 +19,20 @@ export const useCreateLedgerModal = (): {
 
     initialValues: {
       name: undefined,
-      subCategory: "Volatile Ledger",
-      openBalance: undefined,
-      openDate: fireDate(fy.fyStart),
-      openParticular: undefined,
       group: undefined,
       linkedAccount: undefined,
     },
-    onSubmit: async (values) => {
-      return await APIFormErrorHandler(async () => {
-        createLedger(values);
-        return {
-          errors: false,
-        };
-      });
+    onSubmit: (payload) => {
+      createLedger(payload);
     },
     uiSchema: [
       { name: "linkedAccount", type: "hidden" },
 
       {
-        name: "subCategory",
-        type: "select",
-        label: "Ledger Type",
-        gridProps: { xs: 4 },
-        ...createSelectProps(LedgerSubCategoryOptions, {
-          getOptionLabel: (option) => option,
-          optionModifier: (option) => option,
-          isOptionEqualToValue: (o, v) => o == v,
-        }),
-      },
-      {
         name: "name",
         type: "text",
         label: "Name",
-        gridProps: { xs: 8 },
+        gridProps: { xs: 12 },
         autoFocus: true,
       },
 
@@ -77,25 +47,6 @@ export const useCreateLedgerModal = (): {
             return option.id === value.id;
           },
         }),
-      },
-      {
-        name: "openDate",
-        type: "date",
-        label: "Book Opening Date",
-        minDate: dayjs(fireDate(fy.fyStart)),
-        maxDate: dayjs(fireDate(fy.fyEnd)),
-        gridProps: { xs: 6 },
-      },
-      {
-        name: "openBalance",
-        type: "number",
-        label: "Opening Balance",
-        gridProps: { xs: 6 },
-      },
-      {
-        name: "openParticular",
-        type: "text",
-        label: "Opening Balance Particular",
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

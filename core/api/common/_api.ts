@@ -16,11 +16,12 @@ export const watchToBooks = (
 ) => {
   const result = [] as WatchBookOrGroup[];
 
-  payload?.forEach((w) => {
+  payload.forEach((w) => {
     if (w.recordType === "book") {
       result.push(w);
     } else {
-      if (w.recordType === "group" && w.pirmary === true) {
+      if (w.recordType === "group" && w.summarize) {
+        console.log(w, "hello");
         result.push(w);
       } else {
         const groupWatch = getGroupData(w.id).watch;
@@ -39,7 +40,7 @@ export const watchToBooksForce = (
 ) => {
   const result = [] as WatchBookOrGroup[];
 
-  payload?.forEach((w) => {
+  payload.forEach((w) => {
     if (w.recordType === "book") {
       result.push(w);
     } else {

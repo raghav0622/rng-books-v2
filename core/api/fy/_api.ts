@@ -6,23 +6,7 @@ import { useFYResource } from "@/core/api/resources";
 import { useFYState, useSyncedState } from "@/core/api/state";
 import { cleanEmpty } from "@/schema-utils";
 import { cloneDeep } from "lodash";
-import { useUpdateLinkData } from "../company-fy-link/_api";
-import { FYLink, createFYLinkData } from "../company-fy-link/_schema";
 import { FY } from "./_schema";
-
-export const useToggleLock = (fy: FY | FYLink) => {
-  const { getRef: getRefByID } = useFYResource();
-
-  const updateLinkData = useUpdateLinkData();
-
-  return async (toggle: boolean) => {
-    await updateDoc(getRefByID(fy.id), { finalizedAndLocked: toggle });
-
-    await updateLinkData(
-      createFYLinkData({ ...fy, finalizedAndLocked: toggle })
-    );
-  };
-};
 
 export const useUpdateFYData = () => {
   const { getRef } = useFYResource();

@@ -36,7 +36,7 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
   const { removeAccount } = useAccountAPI();
   const book = getBook(book_id) as AccountBook;
   const { toggleBookLock, reopenBook, closeBook } = useBookAPI();
-  const { createInterestLedger, createTdsLedger } = useLedgerAPI();
+  const { createInterestLedger } = useLedgerAPI();
 
   const { open, content: updateModalContent } = useUpdateAccountModal(book);
   const secondaryBookOptions = useTransactionOptionAPI()(book);
@@ -88,16 +88,6 @@ export default function DashboardAccountPage({ book_id }: { book_id: string }) {
                     !!!book.linkedIntLedger,
                   <Button onClick={() => createInterestLedger(book)}>
                     Add Interest Ledger
-                  </Button>
-                )}
-                {logicalRender(
-                  book.subCategory !== "Cash" &&
-                    book.subCategory !== "Fixed Asset" &&
-                    book.subCategory !== "Other Accounts" &&
-                    book.subCategory !== "PPF Account" &&
-                    !!!book.linkedTdsLedger,
-                  <Button onClick={() => createTdsLedger(book)}>
-                    Add TDS Ledger
                   </Button>
                 )}
 

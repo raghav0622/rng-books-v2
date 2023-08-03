@@ -2,43 +2,49 @@
 
 import z from "zod";
 
-import { boolean, date, number, string } from "@/schema-utils";
-import { BookSchema } from "../book";
-import { CapitalSchema } from "../capital/_schema";
-import { GroupSchema } from "../group/_schema";
-import { TransactionSchema } from "../transaction/_schema";
+import { date, number, string } from "@/schema-utils";
+import { AccountSchema, LedgerSchema } from "../book";
+import { GroupSchema } from "../group";
 
 export const FYSchema = z.object({
+  // static data
   id: string,
   companyId: string,
   userId: string,
-  order: number,
-  finalizedAndLocked: boolean,
 
   name: string,
 
   fyStart: date,
   fyEnd: date,
 
-  capital: CapitalSchema,
+  capitalBackForward: number,
 
-  bookIds: z.array(string),
-  books: z.array(BookSchema),
+  // dynamic data
 
-  transactionIds: z.array(string),
-  transactions: z.array(TransactionSchema),
+  capitalCarryFoward: number,
+  capitalWatch: z.array(LedgerSchema.or(GroupSchema)),
+
+  accountsIds: z.array(string),
+  accounts: z.array(AccountSchema),
+
+  ledgersIds: z.array(string),
+  ledgers: z.array(LedgerSchema),
 
   groupIds: z.array(string),
   groups: z.array(GroupSchema),
+
+  // transactionIds: z.array(string),
+  // transactions: z.array(TransactionSchema),
 });
 
 export type FY = z.infer<typeof FYSchema>;
 
-export const InitiateFYSchema = z.object({
+export const CreateFYSchema = FYSchema.pick({
+  capitalBackForward: true,
+}).extend({
   startYear: number.refine((v) => v > 1999 && v < 2100, {
     message: "Invalid year!",
   }),
-  capitalBackForward: number,
 });
 
-export type InitiateFY = z.infer<typeof InitiateFYSchema>;
+export type CreateFYPayload = z.infer<typeof CreateFYSchema>;

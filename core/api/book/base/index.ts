@@ -1,8 +1,7 @@
 "use client";
 
-import { boolean, date, number } from "@/schema-utils";
+import { boolean, date, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
-import { BaseBookAndGroupSchema } from "../../common";
 import { TransactionSchema } from "../../transaction";
 
 export const BookTransactionSchema = TransactionSchema.extend({
@@ -13,7 +12,12 @@ export const BookTransactionSchema = TransactionSchema.extend({
 
 export type BookTransaction = z.infer<typeof BookTransactionSchema>;
 
-export const BaseBookSchema = BaseBookAndGroupSchema.extend({
+export const BaseBookSchema = z.object({
+  id: string,
+  type: z.enum(["Account", "Ledger"]),
+
+  name: string,
+
   open: boolean,
   openDate: date,
   closeDate: date.optional(),
@@ -21,10 +25,12 @@ export const BaseBookSchema = BaseBookAndGroupSchema.extend({
 
   transactionCount: number,
   transactions: z.array(BookTransactionSchema),
+  balance: number,
+
+  group: optionalString,
+  capital: boolean,
 
   recordType: z.literal("book"),
-}).omit({
-  primary: true,
 });
 
 export type BaseBook = z.infer<typeof BaseBookSchema>;

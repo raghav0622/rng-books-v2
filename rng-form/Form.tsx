@@ -27,6 +27,7 @@ import { FormStateProvider } from "./FormStateContext";
 import { RNGFormItem, renderFormItem } from "./renderer";
 import { OnSubmitResult, RNGFormProps } from "./types";
 /* eslint-disable react-hooks/exhaustive-deps */
+import { APIFormErrorHandler } from "@/schema-utils";
 import { useState } from "react";
 
 const DialogWrapper: React.FC<
@@ -153,7 +154,12 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                     clearErrors();
 
                     if (onSubmit) {
-                      const result: OnSubmitResult = await onSubmit(values);
+                      const result: OnSubmitResult = await APIFormErrorHandler(
+                        async () => {
+                          await onSubmit(values);
+                          return { errors: false };
+                        }
+                      );
 
                       if (result.errors !== false) {
                         result.errors.map((item, index) => {

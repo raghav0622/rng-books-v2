@@ -26,33 +26,25 @@ export const AccountSubCategorySchema = z.enum([
 
 export type AccountSubCategory = z.infer<typeof AccountSubCategorySchema>;
 
-export const AccountSchema = BaseBookSchema.extend({
+export const AccountSchema = BaseBookSchema.omit({
+  type: true,
+}).extend({
   type: z.literal("Account"),
   subCategory: AccountSubCategorySchema,
   accountNumber: optionalString,
   ifscCode: optionalString,
   linkedIntLedger: optionalString,
-  linkedTdsLedger: optionalString,
   linkedDepriciationLedger: optionalString,
 });
 
 export type AccountBook = z.infer<typeof AccountSchema>;
 
-export const NewAccountSchema = AccountSchema.omit({
-  balance: true,
-  capital: true,
-  closeDate: true,
-  group: true,
-  id: true,
-  locked: true,
-  open: true,
-  recordType: true,
-  transactionCount: true,
-  transactions: true,
-  type: true,
-  linkedDepriciationLedger: true,
-  linkedIntLedger: true,
-  linkedTdsLedger: true,
+export const NewAccountSchema = AccountSchema.pick({
+  accountNumber: true,
+  ifscCode: true,
+  name: true,
+  openDate: true,
+  subCategory: true,
 }).extend({
   openParticular: optionalString,
   openBalance: optionalNumber,

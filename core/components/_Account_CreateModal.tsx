@@ -1,9 +1,9 @@
 "use client";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
-import { createSelectProps } from "@/rng-form/components";
 
-import { APIFormErrorHandler, fireDate } from "@/schema-utils";
+import { createSelectProps } from "@/rng-form/components";
+import { fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import {
   NewAccountSchema,
@@ -28,26 +28,24 @@ export const useCreateAccountModal = (): {
     meta: { formTitle: "Create New Account" },
 
     initialValues: {
-      name: undefined,
       subCategory: "Savings Account",
-      openBalance: undefined,
-      openDate: fireDate(fy.fyStart),
-      openParticular: undefined,
+
+      name: undefined,
+
       accountNumber: undefined,
       ifscCode: undefined,
+
+      openDate: fireDate(fy.fyStart),
+
+      openBalance: undefined,
+      openParticular: undefined,
     },
-    onSubmit: async (values) => {
-      return await APIFormErrorHandler(async () => {
-        const book = createAccount(values);
+    onSubmit: (values) => {
+      const book = createAccount(values);
 
-        if (book.subCategory === "Fixed Asset") {
-          createDepriciationLedger(book);
-        }
-
-        return {
-          errors: false,
-        };
-      });
+      if (book.subCategory === "Fixed Asset") {
+        createDepriciationLedger(book);
+      }
     },
     uiSchema: [
       {
@@ -55,14 +53,14 @@ export const useCreateAccountModal = (): {
         type: "select",
         label: "Account Type",
         autoFocus: true,
-        gridProps: { xs: 4 },
+        gridProps: { xs: 12 },
         ...createSelectProps(newAccountSubcategoryOptions, {
           getOptionLabel: (option) => option,
           optionModifier: (option) => option,
           isOptionEqualToValue: (o, v) => o == v,
         }),
       },
-      { name: "name", type: "text", label: "Name", gridProps: { xs: 8 } },
+      { name: "name", type: "text", label: "Name", gridProps: { xs: 12 } },
       {
         name: "accountNumber",
         type: "text",

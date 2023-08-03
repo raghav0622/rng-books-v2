@@ -1,23 +1,26 @@
 "use client";
 
-import { addDoc, deleteDoc, query, updateDoc, where } from "firebase/firestore";
+import { deleteDoc, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { useFirestoreCollectionData } from "reactfire";
 
-import { useCompanyResource } from "@/core/api/resources";
+import { useCompanyResource, useFYResource } from "@/core/api/resources";
 import { APIError } from "@/rng-resource";
+import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth";
-import { updateDocId } from "../common";
+import { FY } from "../fy";
 import { Company, CreateOrUpdateCompany } from "./_schema";
 
 export function useValidateCreateOrUpdateCompany() {
   const existingCompanies = useCompanyList();
 
-  return async function (name: string) {
-    if (existingCompanies.filter((val) => val.name === name).length > 0) {
+  return async function (payload: CreateOrUpdateCompany) {
+    if (
+      existingCompanies.filter((val) => val.name === payload.name).length > 0
+    ) {
       throw new APIError("Company Name already in use!", "name");
     }
 
-    return name;
+    return payload;
   };
 }
 
@@ -46,48 +49,24 @@ export const useComapanyData = () => {
   return { getByIdStrict };
 };
 
-export const CanInitiateFY = (company: Company) => {
-  const count = company.fy.length;
-
-  if (count > 0) {
-    return false;
-  }
-
-  return true;
-};
-
-export const CanDeleteCompany = (company: Company) => {
-  const count = company.fy.length;
-
-  if (count > 0) {
-    return false;
-  }
-
-  return true;
-};
-
 export const useCreateCompany = () => {
-  const { ref } = useCompanyResource();
+  const { getRef } = useCompanyResource();
   const validate = useValidateCreateOrUpdateCompany();
   const { id: userId } = useCurrentUserStrict();
 
   return async (payload: CreateOrUpdateCompany): Promise<Company> => {
-    const name = await validate(payload.name);
+    const data = await validate(payload);
 
     const updatedPayload = {
-      name,
-      id: "",
+      id: uuidv4(),
       userId,
       fy: [],
+      ...data,
     } as Company;
 
-    const companyRef = await addDoc(ref, updatedPayload);
+    await setDoc(getRef(updatedPayload.id), updatedPayload);
 
-    await updateDocId(companyRef);
-
-    const finalPayload = { ...updatedPayload, id: companyRef.id } as Company;
-
-    return finalPayload;
+    return updatedPayload;
   };
 };
 
@@ -96,12 +75,12 @@ export const useUpdateCompany = () => {
   const validate = useValidateCreateOrUpdateCompany();
 
   return async (payload: CreateOrUpdateCompany, id: string): Promise<void> => {
-    const name = await validate(payload.name);
+    await validate(payload);
 
     const companyRef = getRefByID(id);
 
     await updateDoc(companyRef, {
-      name,
+      ...payload,
     });
   };
 };
@@ -114,4 +93,14 @@ export const useDeleteCompany = () => {
 
     await deleteDoc(companyRef);
   };
+};
+
+export const useCompanyFYList = (id: string) => {
+  const { ref } = useFYResource();
+
+  const q = query(ref, where("companyId", "==", id));
+
+  const data = useFirestoreCollectionData(q).data as FY[];
+
+  return data;
 };

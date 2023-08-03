@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthorization } from "@/core/api";
+import RootLoader from "./loading";
 
 export default function RootPage() {
   useAuthorization({
@@ -8,5 +9,5 @@ export default function RootPage() {
     redirectAuthenticatedTo: "/admin",
   });
 
-  return null;
+  return <RootLoader />;
 }

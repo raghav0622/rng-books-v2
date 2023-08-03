@@ -41,7 +41,7 @@ export interface RNGFormProps<Schema extends z.ZodTypeAny>
   };
   onSubmit?: (
     values: z.infer<Schema>
-  ) => Promise<OnSubmitResult> | OnSubmitResult;
+  ) => Promise<void | OnSubmitResult> | void | OnSubmitResult;
   onChange?: (values: z.infer<Schema>) => Promise<void> | void;
   ui?: {
     submitText?: string;

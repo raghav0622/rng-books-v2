@@ -487,14 +487,11 @@ export const useTransactionOptionAPI = () => {
       const result = [
         ...accountsOpen.filter((i) => i.id !== payload.id),
         ...ledgersOpen.filter(
-          (l) =>
-            l.linkedAccount === payload.id ||
-            !!!l.linkedAccount ||
-            l.group === "fd-accounts-interest"
+          (l) => !!!l.linkedAccount || l.linkedAccount === payload.id
         ),
       ];
 
-      return result;
+      return sortBy(result, "type", "subCategory");
     } else {
       if (!!payload.linkedAccount) {
         const result = sortBy(

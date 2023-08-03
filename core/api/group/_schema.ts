@@ -1,58 +1,28 @@
 "use client";
 
-import { APIError } from "@/rng-resource";
-import { boolean, cleanEmpty } from "@/schema-utils";
-import { v4 as uuidv4 } from "uuid";
+import { boolean, number, string } from "@/schema-utils";
 import z from "zod";
-import { BaseBookAndGroupSchema, WatchBookOrGroupSchema } from "../common";
-import { useFYState } from "../state";
-export const GroupSchema = BaseBookAndGroupSchema.extend({
-  watch: z.array(WatchBookOrGroupSchema),
+
+export const GroupSchema = z.object({
+  id: string,
   recordType: z.literal("group"),
+
+  name: string,
   editable: boolean,
-  primary: boolean,
+  summarize: boolean,
+
+  balance: number,
+  watch: z.array(z.any()),
+
+  type: z.enum(["Account", "Ledger"]),
+  group: string,
 });
 
 export type Group = z.infer<typeof GroupSchema>;
 
-export type GroupBalanceData = Pick<Group, "balance" | "watch">;
-
-export type GroupMetaData = Omit<Group, "balance" | "watch">;
-
-export const NewGroupSchema = GroupSchema.pick({
+export const CreateGroupSchema = GroupSchema.pick({
   name: true,
-  group: true,
-  primary: true,
-  type: true,
-});
+  summarize: true,
+}).extend({ group: string });
 
-export type NewGroup = z.infer<typeof NewGroupSchema>;
-
-export const useValidateNewGroup = () => {
-  const fy = useFYState();
-  const { groups } = fy;
-
-  return (payload: NewGroup): Group => {
-    if (groups.filter((val) => val.name === payload.name).length > 0) {
-      throw new APIError("Group Name already in use!", "name");
-    }
-    const capital = Boolean(payload.group === "capital");
-    const newGroup = cleanEmpty({
-      id: uuidv4(),
-      balance: 0,
-      capital,
-      companyFYId: fy.id,
-      companyId: fy.companyId,
-      name: payload.name,
-      recordType: "group",
-      userId: fy.userId,
-      watch: [],
-      group: capital ? undefined : payload.group,
-      editable: true,
-      primary: payload.primary,
-      type: payload.type,
-    }) as Group;
-
-    return newGroup;
-  };
-};
+export type CreateGroupPayload = z.infer<typeof CreateGroupSchema>;

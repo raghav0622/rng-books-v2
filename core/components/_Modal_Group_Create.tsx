@@ -2,9 +2,8 @@
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
-import { APIFormErrorHandler } from "@/schema-utils";
 import {
-  NewGroupSchema,
+  CreateGroupSchema,
   UseModalForm,
   useGroupAPI,
   useGroupDataAPI,
@@ -13,23 +12,17 @@ import {
 export const useCreateGroupModal = (): UseModalForm => {
   const { create } = useGroupAPI();
   const { newGroupGroup } = useGroupDataAPI();
-  const formProps = useCreateRNGForm(NewGroupSchema, {
-    name: "create-book-group-modal",
+  const formProps = useCreateRNGForm(CreateGroupSchema, {
+    name: "create-ledger-group-modal",
     modal: true,
-    meta: { formTitle: "Create New Book Group" },
+    meta: { formTitle: "Create New Ledger Group" },
     initialValues: {
       name: undefined,
       group: undefined,
-      primary: false,
-      type: "Ledger",
+      summarize: false,
     },
     onSubmit: async (values) => {
-      return await APIFormErrorHandler(async () => {
-        create(values);
-        return {
-          errors: false,
-        };
-      });
+      create(values);
     },
     uiSchema: [
       {
@@ -38,13 +31,6 @@ export const useCreateGroupModal = (): UseModalForm => {
         label: "Name",
         autoFocus: true,
       },
-      {
-        name: "primary",
-        type: "switch",
-        label: "Primary Group",
-        labelOnFalse: "Not a Primary Group",
-      },
-      { name: "type", type: "hidden" },
       {
         name: "group",
         type: "select",
@@ -56,6 +42,12 @@ export const useCreateGroupModal = (): UseModalForm => {
             return option.id === value.id;
           },
         }),
+      },
+      {
+        name: "summarize",
+        type: "switch",
+        label: "Summarize Group",
+        labelOnFalse: "Do not Summarize Group",
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

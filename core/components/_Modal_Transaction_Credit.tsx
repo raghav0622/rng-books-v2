@@ -77,7 +77,11 @@ export const TransactionModalComponent: React.FC<{
           optionModifier: (option) => option.id,
           isOptionEqualToValue: (t, v) => t.id === v.id,
           groupBy(option) {
-            return option.subCategory;
+            if (option.type === "Account") {
+              return option.subCategory;
+            } else {
+              return option.type;
+            }
           },
         }),
       },

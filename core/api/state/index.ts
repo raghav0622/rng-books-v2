@@ -10,54 +10,22 @@ import {
   useRecoilValue,
   useResetRecoilState,
 } from "recoil";
-import {
-  Book,
-  bookAtomFamily,
-  bookIdAtom,
-  useBookIdState,
-  useBookState,
-} from "../book";
-import { Capital } from "../capital";
-import { WatchBookOrGroup, createWatch } from "../common";
-import { Company } from "../company";
+import { useBookIdState, useBookState } from "../book";
+import { Company, useCompanyStateAPI } from "../company";
 import { FY } from "../fy";
-import {
-  GroupSelectorFamily,
-  groupIdAtom,
-  groupMetaDataAtomFamily,
-  useGroupIdState,
-  useGroupMetaDataState,
-} from "../group";
-import {
-  Transaction,
-  transactionAtomFamily,
-  transactionIdsAtom,
-  useTransactionIdState,
-  useTransactionState,
-} from "../transaction";
+import { useGroupIdState, useGroupMetaDataState } from "../group";
+import { useTransactionIdState, useTransactionState } from "../transaction";
 
-export const InitalFYAtom = atom<FY>({
-  key: "initial-fy-state",
+export const DbFyDataAtom = atom<FY>({
+  key: "company-fy-data-firestore",
   default: undefined,
 });
 
-export const useInitialFYState = () => {
-  const [initialFy, setInitialFy] = useRecoilState(InitalFYAtom);
-  const resetInitialFy = useResetRecoilState(InitalFYAtom);
+export const useDbFyDataAPI = () => {
+  const [dbFy, setDbFy] = useRecoilState(DbFyDataAtom);
+  const resetDbFy = useResetRecoilState(DbFyDataAtom);
 
-  return { initialFy, setInitialFy, resetInitialFy };
-};
-
-export const CompanyAtom = atom<Company>({
-  key: "company-state",
-  default: undefined,
-});
-
-export const useCompanyState = () => {
-  const [company, setCompany] = useRecoilState(CompanyAtom);
-  const resetCompany = useResetRecoilState(CompanyAtom);
-
-  return { company, setCompany, resetCompany };
+  return { dbFy, setDbFy, resetDbFy };
 };
 
 export const SyncedStateAtom = atom<boolean>({
@@ -84,52 +52,52 @@ export const fySelector = selector<FY>({
   key: "fy-selector",
 
   get({ get }) {
-    const initalFY = get(InitalFYAtom);
+    const initalFY = get(DbFyDataAtom);
 
     if (initalFY) {
-      const bookIds = get(bookIdAtom);
-      const books = bookIds
-        .map((id) => get(bookAtomFamily(id)))
-        .filter((el) => el !== undefined) as Book[];
+      // const bookIds = get(bookIdAtom);
+      // const books = bookIds
+      //   .map((id) => get(bookAtomFamily(id)))
+      //   .filter((el) => el !== undefined) as Book[];
 
-      const groupIds = get(groupIdAtom);
-      const groups = groupIds.map((id) => {
-        return {
-          ...get(groupMetaDataAtomFamily(id)),
-          ...get(GroupSelectorFamily(id)),
-        };
-      });
-      const transactionIds = get(transactionIdsAtom);
-      const transactions = transactionIds
-        .map((id) => get(transactionAtomFamily(id)))
-        .filter((el) => el !== undefined) as Transaction[];
+      // const groupIds = get(groupIdAtom);
+      // const groups = groupIds.map((id) => {
+      //   return {
+      //     ...get(groupMetaDataAtomFamily(id)),
+      //     ...get(GroupSelectorFamily(id)),
+      //   };
+      // });
+      // const transactionIds = get(transactionIdsAtom);
+      // const transactions = transactionIds
+      //   .map((id) => get(transactionAtomFamily(id)))
+      //   .filter((el) => el !== undefined) as Transaction[];
 
-      const capitalBookWatch = [...groups, ...books]
-        .filter((t) => t.capital)
-        .map((t) => createWatch(t) as WatchBookOrGroup) as WatchBookOrGroup[];
+      // const capitalBookWatch = [...groups, ...books]
+      //   .filter((t) => t.capital)
+      //   .map((t) => createWatch(t) as WatchBookOrGroup) as WatchBookOrGroup[];
 
-      const carryForwardCapital = capitalBookWatch.reduce(
-        (partialSum, elem) => {
-          return partialSum + elem.balance;
-        },
-        initalFY.capital.backForward
-      );
+      // const carryForwardCapital = capitalBookWatch.reduce(
+      //   (partialSum, elem) => {
+      //     return partialSum + elem.balance;
+      //   },
+      //   initalFY.capitalBackForward
+      // );
 
-      const capital = {
-        backForward: initalFY.capital.backForward,
-        carryForward: carryForwardCapital,
-        watch: [...capitalBookWatch],
-      } as Capital;
+      // const capital = {
+      //   backForward: initalFY.,
+      //   carryForward: carryForwardCapital,
+      //   watch: [...capitalBookWatch],
+      // } as Capital;
 
       return {
         ...initalFY,
-        bookIds,
-        groupIds,
-        groups,
-        books,
-        transactionIds,
-        transactions,
-        capital,
+        // bookIds,
+        // groupIds,
+        // groups,
+        // books,
+        // transactionIds,
+        // transactions,
+        // capital,
       };
     } else {
       return initalFY;
@@ -140,8 +108,12 @@ export const fySelector = selector<FY>({
 export const useFYState = () => useRecoilValue(fySelector);
 
 export const usePopulateAndDepopulateState = () => {
-  const { initialFy, resetInitialFy, setInitialFy } = useInitialFYState();
-  const { company, setCompany, resetCompany } = useCompanyState();
+  const {
+    dbFy: initialFy,
+    resetDbFy: resetInitialFy,
+    setDbFy: setInitialFy,
+  } = useDbFyDataAPI();
+  const { company, setCompany, resetCompany } = useCompanyStateAPI();
   const { setSynced, resetSynced } = useSyncedState();
   const { populateBook: populateBookState, resetBook: resetBook } =
     useBookState();

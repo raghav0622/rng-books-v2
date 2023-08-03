@@ -1,38 +1,21 @@
 "use client";
 
-import { optionalNumber, optionalString } from "@/schema-utils";
+import { optionalString, string } from "@/schema-utils";
 import z from "zod";
 import { BaseBookSchema } from "../base";
 
-export const LedgerSubCategorySchema = z.enum(["Volatile Ledger", "Ledger"]);
-
-export const LedgerSubCategoryOptions = ["Volatile Ledger", "Ledger"];
-
-export type LedgerSubCategory = z.infer<typeof LedgerSubCategorySchema>;
-
 export const LedgerSchema = BaseBookSchema.extend({
-  subCategory: LedgerSubCategorySchema,
   linkedAccount: optionalString,
   type: z.literal("Ledger"),
 });
 
 export type LedgerBook = z.infer<typeof LedgerSchema>;
 
-export const NewLedgerSchema = LedgerSchema.omit({
-  balance: true,
-  closeDate: true,
-  id: true,
-  locked: true,
-  open: true,
-  recordType: true,
-  transactionCount: true,
-  transactions: true,
-  type: true,
-  capital: true,
-}).extend({
-  openParticular: optionalString,
-  openBalance: optionalNumber,
-});
+export const NewLedgerSchema = LedgerSchema.pick({
+  name: true,
+  group: true,
+  linkedAccount: true,
+}).extend({ group: string });
 
 export type NewLedger = z.infer<typeof NewLedgerSchema>;
 
@@ -41,4 +24,4 @@ export const UpdateLedgerSchema = LedgerSchema.pick({
   name: true,
 });
 
-export type UpdateLedger = z.infer<typeof LedgerSubCategorySchema>;
+export type UpdateLedger = z.infer<typeof UpdateLedgerSchema>;

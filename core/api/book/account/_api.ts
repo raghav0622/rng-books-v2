@@ -69,7 +69,7 @@ export const useValidateNewAccount = () => {
         : payload.subCategory === "Savings Account"
         ? "saving-accounts"
         : payload.subCategory === "Overdraft Account"
-        ? "ovderdraft-accounts"
+        ? "overdraft-accounts"
         : payload.subCategory === "Fixed Asset"
         ? "fixed-assets"
         : payload.subCategory === "Fixed Deposit"
@@ -92,7 +92,6 @@ export const useValidateNewAccount = () => {
       group: newAccountGroup,
       linkedDepriciationLedger: undefined,
       linkedIntLedger: undefined,
-      linkedTdsLedger: undefined,
 
       name: payload.name,
       openDate: payload.openDate,
@@ -138,9 +137,6 @@ export const useAccountAPI = () => {
     if (!!data.linkedIntLedger) {
       removeBook(data.linkedIntLedger);
     }
-    if (!!data.linkedTdsLedger) {
-      removeBook(data.linkedTdsLedger);
-    }
 
     removeBook(data.id);
 
@@ -161,17 +157,12 @@ export const useAccountAPI = () => {
           name: `Interest - ${payload.name}`,
         });
       }
-      if (!!prev.linkedTdsLedger) {
-        updateBook(prev.linkedTdsLedger, {
-          name: "TDS - " + payload.name,
-        });
-      }
-    }
 
-    updateBook(id, {
-      ...payload,
-    });
-    execute();
+      updateBook(id, {
+        ...payload,
+      });
+      execute();
+    }
   };
 
   return {
@@ -185,20 +176,15 @@ export const useAccountData = () => {
   const fy = useFYState();
 
   const cashAccountLength = fy.books.filter(
-    (b) => b.subCategory === "Cash"
+    (b) => b.type === "Account" && b.subCategory === "Cash"
   ).length;
   const ppfAccountLength = fy.books.filter(
-    (b) => b.subCategory === "PPF Account"
+    (b) => b.type === "Account" && b.subCategory === "PPF Account"
   ).length;
 
   const accounts = fy.books.filter(
     (b) => b.type === "Account"
   ) as AccountBook[];
-
-  // const cashAccounts =
-  //   cashAccountLength > 0
-  //     ? fy.books.filter((b) => b.subCategory === "Cash")[0]
-  //     : undefined;
 
   const newAccountSubcategoryOptions = AccountSubCategoryOptions.filter(
     (opt) => {

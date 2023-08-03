@@ -1,11 +1,11 @@
 "use client";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler } from "@/schema-utils";
-import { Company, InitiateFYSchema, UseModalForm, useInitiateFY } from "../api";
+import { Company, CreateFYSchema, UseModalForm, useCreateFY } from "../api";
 
 export function useInitiateFYModal(company: Company): UseModalForm {
-  const add = useInitiateFY();
-  const formProps = useCreateRNGForm(InitiateFYSchema, {
+  const add = useCreateFY();
+  const formProps = useCreateRNGForm(CreateFYSchema, {
     name: "create-fy-modal",
     modal: true,
     meta: { formTitle: "Initiate Comapny Financial Year" },

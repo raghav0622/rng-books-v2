@@ -1,7 +1,7 @@
 "use client";
 
 import { CompanySchema, FYSchema, UserSchema } from "@/core/api";
-import { useCreateResource } from "../../../rng-resource";
+import { useCreateResource } from "@/rng-resource";
 
 export const useUserResource = () =>
   useCreateResource({

@@ -28,7 +28,7 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
       initialValues: {
         name,
         group: capital ? "capital" : group.group,
-        primary: group.primary,
+        summarize: group.summarize,
       },
       onSubmit: async (values) => {
         return await APIFormErrorHandler(async () => {

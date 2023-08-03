@@ -1,9 +1,9 @@
 "use client";
 
-import { useExecuteOperation, useInitialFYState } from "../state";
+import { useDbFyDataAPI, useExecuteOperation } from "../state";
 
 export const useCapitalAPI = () => {
-  const { setInitialFy } = useInitialFYState();
+  const { setDbFy: setInitialFy } = useDbFyDataAPI();
   const execute = useExecuteOperation();
   const updateCapitalBackForwawrd = (backForward: number) => {
     setInitialFy((val) => ({

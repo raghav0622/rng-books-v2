@@ -1,7 +1,6 @@
 "use client";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
-import { APIFormErrorHandler } from "@/schema-utils";
 import {
   CreateOrUpdateCompanySchema,
   UseModalForm,
@@ -15,19 +14,22 @@ export function useCreateCompanyModal(): UseModalForm {
     name: "create-company-modal",
     modal: true,
     meta: { formTitle: "Create New Company" },
+
     initialValues: {
       name: undefined,
+      email: undefined,
+      mobileNumber: undefined,
+      panCard: undefined,
     },
     onSubmit: async (values) => {
-      return await APIFormErrorHandler(async () => {
-        await createCompany(values);
-
-        return {
-          errors: false,
-        };
-      });
+      await createCompany(values);
     },
-    uiSchema: [{ name: "name", type: "text", label: "Name", autoFocus: true }],
+    uiSchema: [
+      { name: "name", type: "text", label: "Name", autoFocus: true },
+      { name: "email", type: "text", label: "Email" },
+      { name: "mobileNumber", type: "text", label: "Mobile Number" },
+      { name: "panCard", type: "text", label: "Pan Card" },
+    ],
     ui: { submitText: "Create Company" },
   });
 

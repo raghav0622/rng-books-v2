@@ -10,7 +10,7 @@ import {
 } from "../api";
 
 export const useUpdateLedgerModal = (book: LedgerBook): UseModalForm => {
-  const { name, group, capital, type, subCategory } = book;
+  const { name, group, capital } = book;
   const { updateLedger } = useLedgerAPI();
   const { newLedgerGroup } = useGroupDataAPI();
   const formProps = useCreateRNGForm(UpdateLedgerSchema, {

@@ -114,10 +114,12 @@ export const useBookAPI = () => {
     execute();
   };
 
-  const removeBookGroup = (id: string) => {
+  const removeBookGroupFromLedger = (id: string) => {
     const currentBook = getBook(id);
-    setBook(id, { ...currentBook, group: undefined });
-    execute();
+    if (currentBook.type === "Ledger") {
+      setBook(id, { ...currentBook, group: undefined, capital: false });
+      execute();
+    }
   };
 
   const updateBook = (id: string, payload: Partial<Book>) => {
@@ -154,7 +156,7 @@ export const useBookAPI = () => {
 
   return {
     toggleBookLock,
-    removeBookGroup,
+    removeBookGroupFromLedger,
     updateBook,
     addBook,
     removeBook,

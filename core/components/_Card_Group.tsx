@@ -24,7 +24,7 @@ const MoreMenu: React.FC<{ group: Group }> = ({ group }) => {
   const handleClose = () => {
     setAnchorEl(null);
   };
-  const { remove, updateGroup } = useGroupAPI();
+  const { remove } = useGroupAPI();
   const { content: updateModal, open: openUdpateModal } =
     useUpdateGroupModal(group);
 
@@ -69,10 +69,6 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
     [g.watch]
   );
 
-  if (!!!watch.length) {
-    return null;
-  }
-
   return (
     <Card
       sx={{
@@ -80,7 +76,6 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
         borderWidth: "0.5px",
         flex: "1 1 auto",
         borderStyle: "solid",
-        maxWidth: "100%",
       }}
     >
       <CardContent>
@@ -100,7 +95,7 @@ export const ViewCard_Group: React.FC<{ id: string }> = ({ id }) => {
 
           {logicalRender(
             !!watch.length,
-            <Stack direction="row" flexWrap="wrap" maxWidth="100%" gap={2}>
+            <Stack direction="row" flexWrap="wrap" gap={2}>
               {watch.map((watch) => (
                 <WatchCard
                   watch={watch}

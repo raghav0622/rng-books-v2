@@ -1,13 +1,14 @@
 "use client";
 
 import { useAuthorization } from "@/core/api";
-import RootLoader from "./loading";
+import { lazy } from "react";
+
+const UserDashboardPage = lazy(() => import("@/core/pages/UserDashboardPage"));
 
 export default function RootPage() {
   useAuthorization({
     redirectUnAuthenticatedTo: "/auth/signin",
-    redirectAuthenticatedTo: "/admin",
   });
 
-  return <RootLoader />;
+  return <UserDashboardPage />;
 }

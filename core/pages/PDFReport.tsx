@@ -5,7 +5,7 @@ import {
   Company,
   FY,
   useCompanyState,
-  useFYState,
+  useFYWatch,
   useReportData,
 } from "../api";
 import PDFBalanceSheet from "../pdf-pages/BalanceSheetPage";
@@ -41,7 +41,7 @@ const PDFReportViewer: React.FC<{ fy: FY; company: Company }> = ({
 };
 
 const PDFReportPage: React.FC = () => {
-  const fy = useFYState();
+  const fy = useFYWatch();
   const { company } = useCompanyState();
   return (
     <Container

@@ -3,8 +3,10 @@
 import z from "zod";
 
 import { date, number, string } from "@/schema-utils";
-import { AccountSchema, LedgerSchema } from "../book";
+import { AccountBookSchema } from "../account/_schema";
 import { GroupSchema } from "../group";
+// import { AccountSchema, LedgerSchema } from "../book";
+// import { GroupSchema } from "../group";
 
 export const FYSchema = z.object({
   // static data
@@ -22,13 +24,13 @@ export const FYSchema = z.object({
   // dynamic data
 
   capitalCarryFoward: number,
-  capitalWatch: z.array(LedgerSchema.or(GroupSchema)),
+  // capitalWatch: z.array(LedgerSchema.or(GroupSchema)),
 
   accountsIds: z.array(string),
-  accounts: z.array(AccountSchema),
+  accounts: z.array(AccountBookSchema),
 
   ledgersIds: z.array(string),
-  ledgers: z.array(LedgerSchema),
+  // ledgers: z.array(LedgerSchema),
 
   groupIds: z.array(string),
   groups: z.array(GroupSchema),

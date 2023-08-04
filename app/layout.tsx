@@ -3,6 +3,7 @@ import ThemeRegistry from "@/Theme/ThemeRegistry";
 import { LayoutProvider } from "@/layout/LayoutContext";
 import dynamic from "next/dynamic";
 import React from "react";
+import { RecoilRoot } from "recoil";
 const FirebaseWrapper = dynamic(() => import("@/components/FireWrapper"), {
   ssr: false,
 });
@@ -20,11 +21,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <ThemeRegistry>
-          <FirebaseWrapper>
-            <LayoutProvider>{children}</LayoutProvider>
-          </FirebaseWrapper>
-        </ThemeRegistry>
+        <RecoilRoot>
+          <ThemeRegistry>
+            <FirebaseWrapper>
+              <LayoutProvider>{children}</LayoutProvider>
+            </FirebaseWrapper>
+          </ThemeRegistry>
+        </RecoilRoot>
       </body>
     </html>
   );

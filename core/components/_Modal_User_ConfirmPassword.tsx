@@ -11,14 +11,15 @@ export const ConfirmPasswordModal: React.FC<{
   onSuccess: () => Promise<void> | void;
   children: (open: () => void) => React.ReactNode;
   push?: string;
-}> = ({ onSuccess, children, push }) => {
+  description?: string;
+}> = ({ onSuccess, children, push, description }) => {
   const user = useCurrentUserStrict();
   const { currentUser } = useAuth();
   const router = useRouter();
   const formProps = useCreateRNGForm(z.object({ password: string }), {
     name: "confirm-password-modal",
     modal: true,
-    meta: { formTitle: "Confirm User Password" },
+    meta: { formTitle: description || "Confirm Password" },
     initialValues: {
       password: undefined,
     },

@@ -13,11 +13,11 @@ export default function CompanyLayout({
   children: React.ReactNode;
   id: string;
 }) {
-  const { render, populate, dePopulate } = usePopulateAndDepopulateState();
+  const { render, populate, dePopulate } = usePopulateAndDepopulateState(id);
 
   useEffect(() => {
     (async function () {
-      await populate(id);
+      await populate();
     })();
     return () => {
       dePopulate();

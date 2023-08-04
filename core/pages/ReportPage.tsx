@@ -1,7 +1,7 @@
 "use client";
 
 import { Grid } from "@mui/material";
-import { useFYState, useReportData } from "../api";
+import { useFYWatch, useReportData } from "../api";
 import { useUpdateCapitalModal } from "../components";
 
 import { Edit } from "@mui/icons-material";
@@ -27,7 +27,7 @@ const EditCapitalButton: React.FC = () => {
 };
 
 export default function ReportPage() {
-  const fy = useFYState();
+  const fy = useFYWatch();
   const { primaryCapitalGroups, capital, balanceSheetWatch, bsGroupsWatchBs } =
     useReportData(fy);
   return (

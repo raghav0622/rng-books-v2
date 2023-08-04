@@ -1,4 +1,4 @@
 "use client";
 export default function RootLoader() {
-  return <>Loading...</>;
+  return <>Root Loading...</>;
 }

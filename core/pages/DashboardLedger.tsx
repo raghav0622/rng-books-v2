@@ -18,7 +18,7 @@ import {
   LedgerBook,
   useBookAPI,
   useBookState,
-  useFYState,
+  useFYWatch,
   useLedgerAPI,
   useTransactionOptionAPI,
 } from "../api";
@@ -30,7 +30,7 @@ import {
 import { BookTransactionTable } from "../report-components";
 
 export default function DashboardLedgerPage({ book_id }: { book_id: string }) {
-  const { id } = useFYState();
+  const { id } = useFYWatch();
   const { getBook } = useBookState();
   const { removeLedger } = useLedgerAPI();
   const book = getBook(book_id) as LedgerBook;

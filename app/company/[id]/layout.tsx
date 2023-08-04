@@ -1,12 +1,9 @@
 "use client";
 
 import { useAuthorization, useCurrentUser } from "@/core/api";
-import React from "react";
-
+import CompanyLayout from "@/core/layouts";
 import { usePathname } from "next/navigation";
-import { RecoilRoot } from "recoil";
-
-const CompanyLayout = React.lazy(() => import("@/core/layouts"));
+import React from "react";
 
 export default function AuthLayout({
   children,
@@ -21,9 +18,5 @@ export default function AuthLayout({
   });
   if (!user) return null;
 
-  return (
-    <RecoilRoot>
-      <CompanyLayout id={id}>{children}</CompanyLayout>
-    </RecoilRoot>
-  );
+  return <CompanyLayout id={id}>{children}</CompanyLayout>;
 }

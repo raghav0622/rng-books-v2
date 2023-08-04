@@ -75,7 +75,7 @@ export function DashboardLayout({
             md: {
               variant: "permanent",
               headerMagnetEnabled: true,
-              width: 256,
+              width: "min(25%,300px)",
               collapsible: true,
               collapsedWidth: 0,
             },

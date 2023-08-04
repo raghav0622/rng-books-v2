@@ -19,7 +19,7 @@ import {
   useAccountAPI,
   useBookAPI,
   useBookState,
-  useFYState,
+  useFYWatch,
   useLedgerAPI,
   useTransactionOptionAPI,
 } from "../api";
@@ -31,7 +31,7 @@ import {
 import { BookTransactionTable } from "../report-components";
 
 export default function DashboardAccountPage({ book_id }: { book_id: string }) {
-  const { id } = useFYState();
+  const { id } = useFYWatch();
   const { getBook } = useBookState();
   const { removeAccount } = useAccountAPI();
   const book = getBook(book_id) as AccountBook;

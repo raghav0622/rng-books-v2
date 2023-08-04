@@ -3,6 +3,11 @@ import dayjs from "dayjs";
 import { ZodError, z } from "zod";
 import { APIError } from "./rng-resource";
 
+export type UseModalForm = {
+  open: () => void;
+  content: React.ReactNode;
+};
+
 export type OnSubmitResult = {
   errors:
     | false

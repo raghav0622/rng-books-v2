@@ -3,7 +3,7 @@
 import { updateDoc } from "firebase/firestore";
 
 import { useFYResource } from "@/core/api/resources";
-import { useFYState, useSyncedState } from "@/core/api/state";
+import { useFYWatch, useSyncStateAPI } from "@/core/api/state";
 import { cleanEmpty } from "@/schema-utils";
 import { cloneDeep } from "lodash";
 import { FY } from "./_schema";
@@ -17,8 +17,8 @@ export const useUpdateFYData = () => {
 
 export const useSyncAPI = () => {
   const { getRef } = useFYResource();
-  const fy = useFYState();
-  const { synced, setSynced } = useSyncedState();
+  const fy = useFYWatch();
+  const { synced, setSynced } = useSyncStateAPI();
 
   return async () => {
     if (!synced) {

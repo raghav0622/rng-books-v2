@@ -10,7 +10,7 @@ import {
 import { v4 } from "uuid";
 import { AccountBook, AccountsWatchSelector } from "../account";
 import { FY } from "../fy";
-import { LedgerBook, LedgersWatchSelector } from "../ledger";
+import { LedgerBook, LedgersWatchSelector, useLedgerAPI } from "../ledger";
 import { SyncedStateAtom } from "../state";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
 import {
@@ -168,7 +168,7 @@ export const useValidateNewGroup = () => {
 export const useGroupAPI = () => {
   const { addID, removeID, populateIds, depopulateIds } =
     useIdsStateAPI(GroupsIdAtom);
-
+  const { updateLedgerState } = useLedgerAPI();
   const {
     getAtom,
     depopulateAtom: resetAtom,
@@ -195,6 +195,13 @@ export const useGroupAPI = () => {
   const deleteGroup = (id: string) => {
     const data = getAtom(id);
     if (data !== undefined) {
+      if (data.type === "Ledger" && data.id !== "Capital") {
+        data.watch.forEach((watch) => {
+          updateLedgerState(watch.id, () => ({
+            group: "Capital",
+          }));
+        });
+      }
       resetAtom(id);
       removeID(id);
     }

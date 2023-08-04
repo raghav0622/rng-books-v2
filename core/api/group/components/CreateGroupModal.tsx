@@ -1,7 +1,6 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 
 import { createSelectProps } from "@/rng-form/components";
-import { useFYWatch } from "../../state";
 import { useGroupAPI, useNewGroupGroupOptions } from "../_api";
 import { CreateGroupSchema } from "../_schema";
 
@@ -11,7 +10,6 @@ export const useCreateGroupModal = (): {
 } => {
   const { createGroup } = useGroupAPI();
   // const { createDepriciationLedger } = useLedgerAPI();
-  const fy = useFYWatch();
   const groupOptions = useNewGroupGroupOptions();
 
   const formProps = useCreateRNGForm(CreateGroupSchema, {

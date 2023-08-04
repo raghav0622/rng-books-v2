@@ -56,3 +56,12 @@ export const CreateGroupSchema = GroupSchema.pick({
 });
 
 export type CreateGroupPayload = z.infer<typeof CreateGroupSchema>;
+
+export const UpdateGroupSchema = GroupSchema.pick({
+  name: true,
+  description: true,
+  group: true,
+  summarize: true,
+});
+
+export type UpdateGroupPayload = z.infer<typeof UpdateGroupSchema>;

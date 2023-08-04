@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import * as React from "react";
 import { useGroupAPI } from "../_api";
+import GroupToolbar from "./GroupToolbar";
 
 export const GroupCard: React.FC<{
   group: string;
@@ -27,7 +28,7 @@ export const GroupCard: React.FC<{
         minWidth: "16rem",
       }}
     >
-      <CardContent sx={{ height: "100%" }}>
+      <CardContent>
         <Stack gap={1}>
           <Typography variant="h6" noWrap textAlign={"center"}>
             {watch.name}
@@ -40,7 +41,7 @@ export const GroupCard: React.FC<{
         </Stack>
       </CardContent>
       <CardActions sx={{ display: "flex" }}>
-        {/* <AccountToolbar account={watch} /> */}
+        <GroupToolbar group={watch} />
       </CardActions>
     </Card>
   );

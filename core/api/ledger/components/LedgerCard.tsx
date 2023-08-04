@@ -13,6 +13,7 @@ import Link from "next/link";
 import * as React from "react";
 import { useFYWatch } from "../../state";
 import { useLedgerAPI } from "../_api";
+import LedgerToolbar from "./LedgerToolbar";
 
 export const LedgerCard: React.FC<{
   ledger: string;
@@ -48,7 +49,7 @@ export const LedgerCard: React.FC<{
         </CardContent>
       </CardActionArea>
       <CardActions sx={{ display: "flex" }}>
-        {/* <AccountToolbar account={watch} /> */}
+        <LedgerToolbar ledger={watch} />
       </CardActions>
     </Card>
   );

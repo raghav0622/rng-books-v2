@@ -44,9 +44,11 @@ export const AccountCard: React.FC<{
               <Typography variant="subtitle1" noWrap>
                 {currency(watch.balance, true)}
               </Typography>
-              <Typography variant="caption" noWrap>
-                Balance as on {fireDateString(watch.lastTransactionDate)}
-              </Typography>
+              {watch.lastTransactionDate && (
+                <Typography variant="caption" noWrap>
+                  Balance as on {fireDateString(watch.lastTransactionDate)}
+                </Typography>
+              )}
             </Stack>
           </Stack>
         </CardContent>

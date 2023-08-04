@@ -2,12 +2,8 @@
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIError } from "@/rng-resource";
-import {
-  Company,
-  CreateOrUpdateCompanySchema,
-  UseModalForm,
-  useUpdateCompany,
-} from "../api";
+import { UseModalForm } from "@/schema-utils";
+import { Company, CreateOrUpdateCompanySchema, useUpdateCompany } from "../api";
 
 export function useUpdateCompanyModal(company: Company): UseModalForm {
   const update = useUpdateCompany();

@@ -2,39 +2,37 @@
 import ShortcutIconButton from "@/components/ShortcutIconButton";
 import { ConfirmPasswordModal } from "@/core/components";
 import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
-import { Button } from "@mui/material";
 import { useLedgerAPI } from "../_api";
 import { LedgerBook } from "../_schema";
-import { useUpdateAccountModal } from "./UpdateAccountModal";
+import { useUpdateLedgerModal } from "./UpdateLedgerModal";
 
-const AccountToolbar: React.FC<{
-  account: LedgerBook;
+const LedgerToolbar: React.FC<{
+  ledger: LedgerBook;
   shortcut?: boolean;
-}> = ({ account, shortcut }) => {
-  const { deleteAccount, updateAccountState } = useLedgerAPI();
+}> = ({ ledger, shortcut }) => {
+  const { deleteLedger, updateLedgerState } = useLedgerAPI();
   const { open: updateModalOpen, content: updateModalContent } =
-    useUpdateAccountModal(account);
+    useUpdateLedgerModal(ledger);
   return (
     <>
-      <Button size="small">Transact</Button>
       <div style={{ flexGrow: 1 }} />
       <ShortcutIconButton
-        title={account.locked ? "Unfreeze Account" : "Freeze Account"}
+        title={ledger.locked ? "Unfreeze Ledger" : "Freeze Ledger"}
         color="info"
         size="small"
         shortcut={shortcut ? "SHIFT+L" : undefined}
         onClick={() =>
-          updateAccountState(account.id, (prev) => ({ locked: !!!prev.locked }))
+          updateLedgerState(ledger.id, (prev) => ({ locked: !!!prev.locked }))
         }
       >
-        {account.locked ? (
+        {ledger.locked ? (
           <Lock fontSize="inherit" />
         ) : (
           <LockOpen fontSize="inherit" />
         )}
       </ShortcutIconButton>
       <ShortcutIconButton
-        title="Edit Account Data"
+        title="Edit Ledger Data"
         color="info"
         size="small"
         shortcut={shortcut ? "SHIFT+E" : undefined}
@@ -44,15 +42,15 @@ const AccountToolbar: React.FC<{
       </ShortcutIconButton>
       {updateModalContent}
       <ConfirmPasswordModal
-        description={`Delete Account - ${account.name}`}
+        description={`Delete Ledger - ${ledger.name}`}
         onSuccess={() => {
-          deleteAccount(account.id);
+          deleteLedger(ledger.id);
         }}
         // push={"/company/" + id}
       >
         {(open) => (
           <ShortcutIconButton
-            title="Delete Account"
+            title="Delete Ledger"
             shortcut={shortcut ? "SHIFT+E" : undefined}
             color="error"
             size="small"
@@ -66,4 +64,4 @@ const AccountToolbar: React.FC<{
   );
 };
 
-export default AccountToolbar;
+export default LedgerToolbar;

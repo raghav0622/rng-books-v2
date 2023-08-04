@@ -1,2 +1,2 @@
 export * from "./CreateGroupModal";
-export * from "./GroupCard";
+export * from "./GroupSection";

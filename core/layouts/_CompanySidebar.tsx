@@ -10,12 +10,22 @@ import {
 } from "../api";
 import { useCreateAccountModal } from "../api/account";
 import { useCreateGroupModal } from "../api/group";
+import { useCreateLedgerModal } from "../api/ledger";
 
 const CreateAccount = () => {
   const { open, content } = useCreateAccountModal();
   return (
     <>
       <SidebarButton title="Create Account" shortcut="shift+a" onClick={open} />
+      {content}
+    </>
+  );
+};
+const CreateLedger = () => {
+  const { open, content } = useCreateLedgerModal();
+  return (
+    <>
+      <SidebarButton title="Create Ledger" shortcut="shift+b" onClick={open} />
       {content}
     </>
   );
@@ -68,6 +78,7 @@ export const CompanySidebar = () => {
         shortcut="shift+1"
       />
       <CreateAccount />
+      <CreateLedger />
       <CreateGroup />
       {/* <SidebarLink
         href={"/company/" + fy?.id + "/report"}

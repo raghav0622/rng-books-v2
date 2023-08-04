@@ -38,7 +38,7 @@ export const useCreateGroupModal = (): {
       {
         name: "group",
         type: "select",
-        label: "Account Type",
+        label: "Group",
         autoFocus: true,
         ...createSelectProps(groupOptions, {
           getOptionLabel: (option) => option.name,

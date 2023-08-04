@@ -5,7 +5,7 @@ import { boolean, date, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
 
 export const BookCommonData = z.object({
-  lastTransactionDate: date,
+  lastTransactionDate: date.optional(),
   transactionCount: number,
   transactions: z.array(z.any()),
   balance: number,

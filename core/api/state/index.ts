@@ -13,6 +13,7 @@ import { AccountsWatchSelector, useAccountAPI } from "../account";
 import { Company, useCompanyStateAPI } from "../company";
 import { FY } from "../fy";
 import { GroupsWatchSelector, useGroupAPI } from "../group";
+import { LedgersWatchSelector, useLedgerAPI } from "../ledger";
 import { useAtomStateAPI } from "../utils";
 
 export const SyncedFYAtom = atom<FY>({
@@ -50,18 +51,7 @@ export const FYWatchSelector = selector<FY>({
 
     const accountData = get(AccountsWatchSelector);
     const groupData = get(GroupsWatchSelector);
-    // const bookIds = get(bookIdAtom);
-    // const books = bookIds
-    //   .map((id) => get(bookAtomFamily(id)))
-    //   .filter((el) => el !== undefined) as Book[];
-
-    // const groupIds = get(groupIdAtom);
-    // const groups = groupIds.map((id) => {
-    //   return {
-    //     ...get(groupMetaDataAtomFamily(id)),
-    //     ...get(GroupSelectorFamily(id)),
-    //   };
-    // });
+    const ledgerData = get(LedgersWatchSelector);
     // const transactionIds = get(transactionIdsAtom);
     // const transactions = transactionIds
     //   .map((id) => get(transactionAtomFamily(id)))
@@ -88,6 +78,7 @@ export const FYWatchSelector = selector<FY>({
       ...syncedFY,
       ...accountData,
       ...groupData,
+      ...ledgerData,
     } as FY;
   },
 });
@@ -119,6 +110,13 @@ export const usePopulateAndDepopulateState = (id: string) => {
   } = useAccountAPI();
 
   const {
+    populateLedgerIds,
+    populateLedgerState,
+    depopulateLedgerIds,
+    depopulateLedgerState,
+  } = useLedgerAPI();
+
+  const {
     populateGroupIds,
     populateGroupState,
     depopulateGroupIds,
@@ -141,7 +139,9 @@ export const usePopulateAndDepopulateState = (id: string) => {
       populateCompany(company.id, company);
       populateAccountIds(fy.accountsIds);
       populateGroupIds(fy.groupIds);
+      populateLedgerIds(fy.ledgersIds);
       fy.groups.forEach((group) => populateGroupState(group.id, group));
+      fy.ledgers.forEach((ledger) => populateLedgerState(ledger.id, ledger));
       fy.accounts.forEach((account) =>
         populateAccountState(account.id, account)
       );
@@ -157,6 +157,10 @@ export const usePopulateAndDepopulateState = (id: string) => {
     if (fyWatch.groups.length > 0) {
       depopulateGroupIds();
       fyWatch.groups.forEach((group) => depopulateGroupState(group.id));
+    }
+    if (fyWatch.ledgers.length > 0) {
+      depopulateLedgerIds();
+      fyWatch.ledgers.forEach((ledger) => depopulateLedgerState(ledger.id));
     }
 
     depopulateCompany(fyWatch.companyId);

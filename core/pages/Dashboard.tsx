@@ -1,15 +1,15 @@
 "use client";
 
 import { Container, Stack } from "@mui/material";
-import { GroupCard, useAccountGroupsList } from "../api/group";
+import { GroupCard, useGroupsList } from "../api/group";
 
 export default function DashboardPage() {
-  const groups = useAccountGroupsList();
+  const { groups } = useGroupsList();
   return (
     <Container maxWidth="xl" sx={{ my: 2 }}>
       <Stack gap={2}>
         {groups.map((group) => (
-          <GroupCard group={group} key={group.id + "group-card"} />
+          <GroupCard group={group.id} key={group.id + "group-card"} />
         ))}
         {/* <Stack direction="row" flexWrap="wrap" gap={2}>
           {accounts.map((acc) => (

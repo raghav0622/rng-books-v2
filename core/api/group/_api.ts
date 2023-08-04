@@ -10,8 +10,16 @@ import {
 import { v4 } from "uuid";
 import { AccountBook, AccountsWatchSelector } from "../account";
 import { FY } from "../fy";
+import { LedgerBook, LedgersWatchSelector } from "../ledger";
+import { SyncedStateAtom } from "../state";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
-import { CreateGroupPayload, Group, GroupWatch, createWatch } from "./_schema";
+import {
+  CreateGroupPayload,
+  Group,
+  GroupWatch,
+  Watch,
+  createWatch,
+} from "./_schema";
 
 export const GroupsIdAtom = atom<string[]>({
   key: "groups-id",
@@ -32,28 +40,30 @@ export const GroupBookBalanceSelectorFamily = selectorFamily<
     (id) =>
     ({ get }) => {
       const group = get(GroupsAtomFamily(id));
+      let watch: Watch[];
 
       if (group.type === "Account") {
         const accounts = get(AccountsWatchSelector).accounts.filter(
           (el) => el.group === id
         ) as AccountBook[];
 
-        const watch = accounts.map((book) => createWatch(book));
-
-        const balance = watch.reduce((partialSum, elem) => {
-          return partialSum + elem.balance;
-        }, 0);
-
-        return {
-          watch,
-          balance,
-        };
+        watch = accounts.map((book) => createWatch(book));
       } else {
-        return {
-          watch: [],
-          balance: 0,
-        };
+        const ledgers = get(LedgersWatchSelector).ledgers.filter(
+          (el) => el.group === id
+        ) as LedgerBook[];
+
+        watch = ledgers.map((book) => createWatch(book));
       }
+
+      const balance = watch.reduce((partialSum, elem) => {
+        return partialSum + elem.balance;
+      }, 0);
+
+      return {
+        watch,
+        balance,
+      };
     },
 });
 
@@ -61,11 +71,36 @@ export const GroupSelectorFamily = selectorFamily<Group, string>({
   key: "group-data-watching",
   get:
     (id) =>
-    ({ get }) => {
+    ({ get, getCallback }) => {
       const group = get(GroupsAtomFamily(id));
-      const booksBalance = get(GroupBookBalanceSelectorFamily(id));
 
-      const payload = { ...group, ...booksBalance } as Group;
+      const groupIds = get(GroupsIdAtom);
+
+      const groupsWatch = groupIds
+        .map((id) => ({
+          ...get(GroupsAtomFamily(id)),
+          ...get(GroupBookBalanceSelectorFamily(id)),
+        }))
+        .filter((g) => g.group === id)
+        .map((i) => createWatch(i));
+
+      const booksWatch = get(GroupBookBalanceSelectorFamily(id));
+
+      const balance = groupsWatch.reduce((partialSum, elem) => {
+        return partialSum + elem.balance;
+      }, 0);
+
+      const payload = {
+        ...group,
+        balance: booksWatch.balance + balance,
+        watch: [...booksWatch.watch, ...groupsWatch],
+      } as Group;
+
+      //@ts-ignore
+      getCallback(({ set }) => {
+        set(GroupsAtomFamily(id), payload);
+        set(SyncedStateAtom, false);
+      });
       return payload;
     },
 });

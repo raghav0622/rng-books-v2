@@ -5,6 +5,7 @@ import z from "zod";
 import { date, number, string } from "@/schema-utils";
 import { AccountBookSchema } from "../account/_schema";
 import { GroupSchema } from "../group";
+import { LedgerBookSchema } from "../ledger";
 // import { AccountSchema, LedgerSchema } from "../book";
 // import { GroupSchema } from "../group";
 
@@ -30,7 +31,7 @@ export const FYSchema = z.object({
   accounts: z.array(AccountBookSchema),
 
   ledgersIds: z.array(string),
-  // ledgers: z.array(LedgerSchema),
+  ledgers: z.array(LedgerBookSchema),
 
   groupIds: z.array(string),
   groups: z.array(GroupSchema),

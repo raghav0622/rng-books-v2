@@ -71,7 +71,6 @@ export const NewAccountBookSchema = AccountBookSchema.pick({
   ifscCode: true,
   name: true,
   openDate: true,
-  subCategory: true,
   group: true,
   description: true,
 }).extend({
@@ -87,11 +86,6 @@ export const UpdateAccountBookSchema = AccountBookSchema.pick({
 
   accountNumber: true,
   ifscCode: true,
-  locked: true,
-
-  open: true,
-  openDate: true,
-  closeDate: true,
 }).partial();
 
 export type UpdateAccountBookPayload = z.infer<typeof UpdateAccountBookSchema>;

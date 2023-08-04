@@ -1,18 +1,21 @@
 import { boolean, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
 import { AccountBook } from "../account";
+import { LedgerBook } from "../ledger";
 
 export const WatchSchema = z.object({
   id: string,
   name: string,
-  recordType: z.enum(["account-book", "group"]),
+  recordType: z.enum(["account-book", "group", "ledger-book"]),
   group: string,
   balance: number,
 });
 
 export type Watch = z.infer<typeof WatchSchema>;
 
-export const createWatch = (watch: Watch | AccountBook | Group) => {
+export const createWatch = (
+  watch: Watch | AccountBook | LedgerBook | Group
+) => {
   const { balance, group, id, name, recordType } = watch;
 
   return {

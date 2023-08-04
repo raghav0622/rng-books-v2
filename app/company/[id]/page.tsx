@@ -1,6 +1,10 @@
 "use client";
 
-import DashboardPage from "@/core/pages/Dashboard";
+import dynamic from "next/dynamic";
+
+const DashboardPage = dynamic(() => import("@/core/pages/Dashboard"), {
+  ssr: false,
+});
 
 export default function FYDashboardPage() {
   return <DashboardPage />;

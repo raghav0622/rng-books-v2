@@ -12,6 +12,7 @@ import {
 import { AccountsWatchSelector, useAccountAPI } from "../account";
 import { Company, useCompanyStateAPI } from "../company";
 import { FY } from "../fy";
+import { GroupsWatchSelector, useGroupAPI } from "../group";
 import { useAtomStateAPI } from "../utils";
 
 export const SyncedFYAtom = atom<FY>({
@@ -48,6 +49,7 @@ export const FYWatchSelector = selector<FY>({
     const syncedFY = get(SyncedFYAtom);
 
     const accountData = get(AccountsWatchSelector);
+    const groupData = get(GroupsWatchSelector);
     // const bookIds = get(bookIdAtom);
     // const books = bookIds
     //   .map((id) => get(bookAtomFamily(id)))
@@ -85,6 +87,7 @@ export const FYWatchSelector = selector<FY>({
     return {
       ...syncedFY,
       ...accountData,
+      ...groupData,
     } as FY;
   },
 });
@@ -114,6 +117,13 @@ export const usePopulateAndDepopulateState = (id: string) => {
     depopulateAccountIds,
     depopulateAccountState,
   } = useAccountAPI();
+
+  const {
+    populateGroupIds,
+    populateGroupState,
+    depopulateGroupIds,
+    depopulateGroupState,
+  } = useGroupAPI();
   const fyWatch = useFYWatch();
 
   useEffect(() => {
@@ -130,6 +140,8 @@ export const usePopulateAndDepopulateState = (id: string) => {
       populateSyncedFYData(fy);
       populateCompany(company.id, company);
       populateAccountIds(fy.accountsIds);
+      populateGroupIds(fy.groupIds);
+      fy.groups.forEach((group) => populateGroupState(group.id, group));
       fy.accounts.forEach((account) =>
         populateAccountState(account.id, account)
       );
@@ -142,6 +154,11 @@ export const usePopulateAndDepopulateState = (id: string) => {
       depopulateAccountIds();
       fyWatch.accounts.forEach((account) => depopulateAccountState(account.id));
     }
+    if (fyWatch.groups.length > 0) {
+      depopulateGroupIds();
+      fyWatch.groups.forEach((group) => depopulateGroupState(group.id));
+    }
+
     depopulateCompany(fyWatch.companyId);
     depopulateSyncedFYData();
     resetSynced();

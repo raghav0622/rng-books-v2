@@ -9,12 +9,22 @@ import {
   useSyncStateAPI,
 } from "../api";
 import { useCreateAccountModal } from "../api/account";
+import { useCreateGroupModal } from "../api/group";
 
 const CreateAccount = () => {
   const { open, content } = useCreateAccountModal();
   return (
     <>
       <SidebarButton title="Create Account" shortcut="shift+a" onClick={open} />
+      {content}
+    </>
+  );
+};
+const CreateGroup = () => {
+  const { open, content } = useCreateGroupModal();
+  return (
+    <>
+      <SidebarButton title="Create Group" shortcut="shift+g" onClick={open} />
       {content}
     </>
   );
@@ -58,6 +68,7 @@ export const CompanySidebar = () => {
         shortcut="shift+1"
       />
       <CreateAccount />
+      <CreateGroup />
       {/* <SidebarLink
         href={"/company/" + fy?.id + "/report"}
         title={"Report"}

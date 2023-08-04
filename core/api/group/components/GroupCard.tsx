@@ -1,0 +1,54 @@
+"use client";
+
+import { currency, logicalRender } from "@/schema-utils";
+import {
+  Card,
+  CardActions,
+  CardContent,
+  Chip,
+  Stack,
+  Typography,
+} from "@mui/material";
+import * as React from "react";
+import { AccountCard } from "../../account";
+import { Group } from "../_schema";
+
+export const GroupCard: React.FC<{
+  group: Group;
+}> = ({ group }) => {
+  return (
+    <Card
+      sx={{
+        borderColor: "#bbb",
+        borderWidth: "0.5px",
+        borderStyle: "solid",
+        flex: "0 0 auto",
+        minWidth: "16rem",
+      }}
+    >
+      <CardContent>
+        <Stack gap={1} direction="row">
+          <Typography variant="h6" noWrap textAlign={"left"}>
+            {group.name}
+          </Typography>
+          <Chip label={currency(group.balance, true)} />
+        </Stack>
+        <CardActions sx={{ display: "flex" }}>
+          {/* <AccountToolbar account={group} /> */}
+        </CardActions>
+        {logicalRender(
+          group.watch.length > 0,
+          <Stack direction="row" gap={2}>
+            {group.type === "Account" &&
+              group.watch.map((watch) =>
+                logicalRender(
+                  watch.recordType === "account-book",
+                  <AccountCard account={watch.id} key={group.id + watch.id} />
+                )
+              )}
+          </Stack>
+        )}
+      </CardContent>
+    </Card>
+  );
+};

@@ -12,12 +12,14 @@ import {
 import Link from "next/link";
 import * as React from "react";
 import { useFYWatch } from "../../state";
-import { AccountBook } from "../_schema";
+import { useAccountAPI } from "../_api";
 import AccountToolbar from "./AccountToolbar";
 
 export const AccountCard: React.FC<{
-  account: AccountBook;
-}> = ({ account: watch }) => {
+  account: string;
+}> = ({ account }) => {
+  const { getAccountState } = useAccountAPI();
+  const watch = getAccountState(account);
   const fy = useFYWatch();
 
   const href = "/company/" + fy.id + "/account/" + watch.id;

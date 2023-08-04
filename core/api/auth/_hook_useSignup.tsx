@@ -1,10 +1,10 @@
 "use client";
 
-import { useUserResource } from "@/core/api/resources";
 import { APIError } from "@/rng-resource";
 import { AuthErrorCodes, createUserWithEmailAndPassword } from "firebase/auth";
 import { setDoc } from "firebase/firestore";
 import { useAuth } from "reactfire";
+import { useUserResource } from "../resources";
 import { CreateUser, User } from "./_schema";
 
 export const useSignUp = () => {

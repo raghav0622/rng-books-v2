@@ -1,8 +1,8 @@
 "use client";
 
-import { useUserResource } from "@/core/api/resources";
 import { useFirestoreDocData, useSigninCheck } from "reactfire";
 import { User } from "./_schema";
+import { useUserResource } from "../resources";
 
 export const useGetCurrentUser = () => {
   const {

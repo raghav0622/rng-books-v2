@@ -1,5 +1,28 @@
 import { boolean, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
+import { AccountBook } from "../account";
+
+export const WatchSchema = z.object({
+  id: string,
+  name: string,
+  recordType: z.enum(["account-book", "group"]),
+  group: string,
+  balance: number,
+});
+
+export type Watch = z.infer<typeof WatchSchema>;
+
+export const createWatch = (watch: Watch | AccountBook | Group) => {
+  const { balance, group, id, name, recordType } = watch;
+
+  return {
+    recordType,
+    id,
+    name,
+    balance,
+    group,
+  } as Watch;
+};
 
 export const GroupSchema = z.object({
   id: string,
@@ -11,13 +34,15 @@ export const GroupSchema = z.object({
   summarize: boolean,
 
   balance: number,
-  watch: z.array(z.any()),
+  watch: z.array(WatchSchema),
 
   type: z.enum(["Account", "Ledger"]),
   group: string,
 });
 
 export type Group = z.infer<typeof GroupSchema>;
+
+export type GroupWatch = Pick<Group, "balance" | "watch">;
 
 export const CreateGroupSchema = GroupSchema.pick({
   name: true,

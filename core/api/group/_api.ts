@@ -1,9 +1,17 @@
 import { APIError } from "@/rng-resource";
-import { atom, atomFamily, selector, useRecoilValue } from "recoil";
+import {
+  atom,
+  atomFamily,
+  selector,
+  selectorFamily,
+  useRecoilCallback,
+  useRecoilValue,
+} from "recoil";
 import { v4 } from "uuid";
+import { AccountBook, AccountsWatchSelector } from "../account";
 import { FY } from "../fy";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
-import { CreateGroupPayload, Group } from "./_schema";
+import { CreateGroupPayload, Group, GroupWatch, createWatch } from "./_schema";
 
 export const GroupsIdAtom = atom<string[]>({
   key: "groups-id",
@@ -15,11 +23,58 @@ export const GroupsAtomFamily = atomFamily<Group, string>({
   default: undefined,
 });
 
+export const GroupBookBalanceSelectorFamily = selectorFamily<
+  GroupWatch,
+  string
+>({
+  key: "group-ki-books-ka-balance-data",
+  get:
+    (id) =>
+    ({ get }) => {
+      const group = get(GroupsAtomFamily(id));
+
+      if (group.type === "Account") {
+        const accounts = get(AccountsWatchSelector).accounts.filter(
+          (el) => el.group === id
+        ) as AccountBook[];
+
+        const watch = accounts.map((book) => createWatch(book));
+
+        const balance = watch.reduce((partialSum, elem) => {
+          return partialSum + elem.balance;
+        }, 0);
+
+        return {
+          watch,
+          balance,
+        };
+      } else {
+        return {
+          watch: [],
+          balance: 0,
+        };
+      }
+    },
+});
+
+export const GroupSelectorFamily = selectorFamily<Group, string>({
+  key: "group-data-watching",
+  get:
+    (id) =>
+    ({ get }) => {
+      const group = get(GroupsAtomFamily(id));
+      const booksBalance = get(GroupBookBalanceSelectorFamily(id));
+
+      const payload = { ...group, ...booksBalance } as Group;
+      return payload;
+    },
+});
+
 export const GroupsWatchSelector = selector<Pick<FY, "groupIds" | "groups">>({
   key: "fy-groups-data",
   get({ get }) {
     const ids = get(GroupsIdAtom);
-    const groups = ids.map((id) => get(GroupsAtomFamily(id)));
+    const groups = ids.map((id) => get(GroupSelectorFamily(id)));
 
     return {
       groupIds: ids,
@@ -32,6 +87,18 @@ export const useGroupsList = () => {
   const data = useRecoilValue(GroupsWatchSelector);
 
   return data;
+};
+
+export const useAccountGroupsList = () => {
+  const data = useGroupsList();
+
+  return data.groups.filter((i) => i.type === "Account");
+};
+
+export const useNewGroupGroupOptions = () => {
+  const data = useGroupsList();
+
+  return data.groups.filter((i) => i.type === "Ledger") as Group[];
 };
 
 export const useValidateNewGroup = () => {
@@ -63,7 +130,7 @@ export const useValidateNewGroup = () => {
   };
 };
 
-export const useAccountAPI = () => {
+export const useGroupAPI = () => {
   const { addID, removeID, populateIds, depopulateIds } =
     useIdsStateAPI(GroupsIdAtom);
 
@@ -76,21 +143,21 @@ export const useAccountAPI = () => {
   } = useAtomFamilyStateAPI(GroupsAtomFamily);
 
   // const { addOpeningTransaction } = useBookTransactionAPI();
-  const validateNewAccount = useValidateNewGroup();
+  const validateNewGroup = useValidateNewGroup();
 
-  const addAccountState = (account: Group) => {
+  const addGroupState = (account: Group) => {
     addID(account.id);
     setAtom(account.id, account);
   };
 
-  const createAccount = (payload: CreateGroupPayload): Group => {
-    const account = validateNewAccount(payload);
-    addAccountState(account);
+  const createGroup = (payload: CreateGroupPayload): Group => {
+    const account = validateNewGroup(payload);
+    addGroupState(account);
 
     return account;
   };
 
-  const deleteAccount = (id: string) => {
+  const deleteGroup = (id: string) => {
     const data = getAtom(id);
     if (data !== undefined) {
       resetAtom(id);
@@ -98,15 +165,19 @@ export const useAccountAPI = () => {
     }
   };
 
+  const getGroupState = useRecoilCallback(({ snapshot }) => (id: string) => {
+    return snapshot.getLoadable(GroupSelectorFamily(id)).contents as Group;
+  });
+
   return {
-    createAccount,
-    deleteAccount,
-    getAccountState: getAtom,
-    depopulateAccountState: resetAtom,
-    setAccountState: setAtom,
-    populateAccountState: populateAtom,
-    updateAccountState: updateAtom,
-    populateAccountIds: populateIds,
-    depopulateAccountIds: depopulateIds,
+    createGroup,
+    deleteGroup,
+    getGroupState,
+    depopulateGroupState: resetAtom,
+    setGroupState: setAtom,
+    populateGroupState: populateAtom,
+    updateGroupState: updateAtom,
+    populateGroupIds: populateIds,
+    depopulateGroupIds: depopulateIds,
   };
 };

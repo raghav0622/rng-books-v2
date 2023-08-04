@@ -1,9 +1,10 @@
 "use client";
 
 import { useAuthorization, useCurrentUser } from "@/core/api";
-import CompanyLayout from "@/core/layouts";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import React from "react";
+const CompanyLayout = dynamic(() => import("@/core/layouts"), { ssr: false });
 
 export default function AuthLayout({
   children,

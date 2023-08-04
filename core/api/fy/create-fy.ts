@@ -4,42 +4,55 @@ import { setDoc } from "firebase/firestore";
 import { Company } from "../company";
 import { useLinkFYToCompany } from "../company-fy-link";
 // import { Group } from "../group";
+import { accountGroupOptions } from "../account";
+import { Group } from "../group";
 import { useFYResource } from "../resources";
 import { CreateFYPayload, FY } from "./_schema";
 
-// export const AccountGroups = () => {
-//   const commonGroupData = {
-//     editable: false,
-//     group: "balance-sheet",
+export const InitalGroups = () => {
+  const commonAccountGroupData = {
+    editable: false,
+    group: "balance-sheet",
 
-//     balance: 0,
-//     watch: [],
+    balance: 0,
+    watch: [],
 
-//     type: "Account",
-//     recordType: "group",
-//   } as Omit<Group, "id" | "name" | "summarize">;
+    type: "Account",
+    recordType: "group",
+    description: null,
+  } as Omit<Group, "id" | "name" | "summarize">;
 
-//   const createGroup = (name: string, summarize: boolean) => {
-//     return {
-//       ...commonGroupData,
-//       id: `${name.replace(/ /g, "-")}`.toLowerCase(),
-//       name,
-//       summarize,
-//     } as Group;
-//   };
+  const createAccountGroup = (name: string, summarize: boolean) => {
+    return {
+      ...commonAccountGroupData,
+      id: name,
+      name,
+      summarize,
+    } as Group;
+  };
 
-//   return [
-//     createGroup("Saving Accounts", true),
-//     createGroup("Overdraft Accounts", true),
-//     createGroup("Fixed Deposits", true),
+  const groups = [
+    {
+      id: "Capital",
+      name: "Capital A/c",
+      balance: 0,
+      editable: false,
+      group: "balance-sheet",
+      recordType: "group",
+      summarize: false,
+      type: "Ledger",
+      watch: [],
+      description: null,
+    },
+    ...accountGroupOptions.map((i) =>
+      createAccountGroup(i, !!!i.startsWith("Other"))
+    ),
+  ] as Group[];
 
-//     createGroup("Other Bank Accounts", true),
+  const groupIds = groups.map((i) => i.id);
 
-//     createGroup("Fixed Assets", true),
-
-//     createGroup("Other Accounts", true),
-//   ] as Group[];
-// };
+  return { groups, groupIds } as Pick<FY, "groupIds" | "groups">;
+};
 
 export const useCreateFY = () => {
   const { getRef } = useFYResource();
@@ -76,8 +89,7 @@ export const useCreateFY = () => {
       ledgers: [],
       ledgersIds: [],
 
-      groups: [],
-      groupIds: [],
+      ...InitalGroups(),
 
       // transactionIds: [],
       // transactions: [],

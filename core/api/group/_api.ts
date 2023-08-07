@@ -6,12 +6,12 @@ import {
   selectorFamily,
   useRecoilCallback,
   useRecoilValue,
+  waitForAll,
 } from "recoil";
 import { v4 } from "uuid";
 import { AccountBook, AccountsWatchSelector } from "../account";
 import { FY } from "../fy";
 import { LedgerBook, LedgersWatchSelector, useLedgerAPI } from "../ledger";
-import { SyncedStateAtom } from "../state";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
 import {
   CreateGroupPayload,
@@ -99,7 +99,6 @@ export const GroupSelectorFamily = selectorFamily<Group, string>({
       //@ts-ignore
       getCallback(({ set }) => {
         set(GroupsAtomFamily(id), payload);
-        set(SyncedStateAtom, false);
       });
       return payload;
     },
@@ -109,7 +108,7 @@ export const GroupsWatchSelector = selector<Pick<FY, "groupIds" | "groups">>({
   key: "fy-groups-data",
   get({ get }) {
     const ids = get(GroupsIdAtom);
-    const groups = ids.map((id) => get(GroupSelectorFamily(id)));
+    const groups = get(waitForAll(ids.map((id) => GroupSelectorFamily(id))));
 
     return {
       groupIds: ids,

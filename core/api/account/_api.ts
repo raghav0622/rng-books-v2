@@ -1,5 +1,5 @@
 import { APIError } from "@/rng-resource";
-import { atom, atomFamily, selector, useRecoilValue } from "recoil";
+import { atom, atomFamily, selector, useRecoilValue, waitForAll } from "recoil";
 import { v4 } from "uuid";
 import { FY } from "../fy";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
@@ -21,7 +21,9 @@ export const AccountsWatchSelector = selector<
   key: "fy-accounts-data",
   get({ get }) {
     const ids = get(AccountsIdAtom);
-    const accounts = ids.map((id) => get(AccountBookAtomFamily(id)));
+    const accounts = get(
+      waitForAll(ids.map((id) => AccountBookAtomFamily(id)))
+    );
 
     return {
       accountsIds: ids,
@@ -104,7 +106,6 @@ export const useValidateNewAccount = () => {
 export const useAccountAPI = () => {
   const { addID, removeID, populateIds, depopulateIds } =
     useIdsStateAPI(AccountsIdAtom);
-
   const {
     getAtom,
     depopulateAtom: resetAtom,
@@ -124,15 +125,6 @@ export const useAccountAPI = () => {
   const createAccount = (payload: NewAccountBookPayload): AccountBook => {
     const account = validateNewAccount(payload);
     addAccountState(account);
-
-    // step 4 - first entry if any
-    if (payload.openBalance && payload.openParticular) {
-      // addOpeningTransaction(book.id, {
-      //   amount: payload.openBalance,
-      //   date: payload.openDate,
-      //   particular: payload.openParticular,
-      // });
-    }
 
     return account;
   };

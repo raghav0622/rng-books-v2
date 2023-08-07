@@ -2,21 +2,35 @@
 import ShortcutIconButton from "@/components/ShortcutIconButton";
 import { ConfirmPasswordModal } from "@/core/components";
 import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
-import { Button } from "@mui/material";
+import { TransactionModal, useVoucherAPI } from "../../voucher";
 import { useAccountAPI } from "../_api";
 import { AccountBook } from "../_schema";
 import { useUpdateAccountModal } from "./UpdateAccountModal";
 
-const AccountToolbar: React.FC<{
+export const AccountToolbar: React.FC<{
   account: AccountBook;
   shortcut?: boolean;
 }> = ({ account, shortcut }) => {
+  const { deleteVoucher } = useVoucherAPI();
   const { deleteAccount, updateAccountState } = useAccountAPI();
   const { open: updateModalOpen, content: updateModalContent } =
     useUpdateAccountModal(account);
+
   return (
     <>
-      <Button size="small">Transact</Button>
+      <TransactionModal book={account}>
+        {(open) => (
+          <ShortcutIconButton
+            title={"Transact"}
+            color="info"
+            size="small"
+            shortcut={shortcut ? "SHIFT+T" : undefined}
+            onClick={open}
+          >
+            Transact
+          </ShortcutIconButton>
+        )}
+      </TransactionModal>
       <div style={{ flexGrow: 1 }} />
       <ShortcutIconButton
         title={account.locked ? "Unfreeze Account" : "Freeze Account"}
@@ -46,6 +60,11 @@ const AccountToolbar: React.FC<{
       <ConfirmPasswordModal
         description={`Delete Account - ${account.name}`}
         onSuccess={() => {
+          if (account.transactions.length > 0) {
+            account.transactions.forEach((i) => {
+              deleteVoucher(i);
+            });
+          }
           deleteAccount(account.id);
         }}
         // push={"/company/" + id}

@@ -1,11 +1,20 @@
+import { boolean, date, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
-import { BookCommonData } from "../book";
 
-export const LedgerBookSchema = BookCommonData.omit({
-  open: true,
-  openDate: true,
-  closeDate: true,
-}).extend({
+export const LedgerBookSchema = z.object({
+  lastTransactionDate: date.optional(),
+  transactionCount: number,
+  transactions: z.array(z.any()),
+
+  balance: number,
+
+  locked: boolean,
+
+  id: string,
+  name: string,
+  description: optionalString,
+  group: string,
+
   recordType: z.literal("ledger-book"),
 });
 

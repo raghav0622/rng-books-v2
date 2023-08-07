@@ -91,8 +91,8 @@ export const useCreateFY = () => {
 
       ...InitalGroups(),
 
-      // transactionIds: [],
-      // transactions: [],
+      transactionIds: [],
+      transactions: [],
     } as FY;
 
     await setDoc(ref, finalPayload);

@@ -4,6 +4,7 @@ import { createSelectProps } from "@/rng-form/components";
 import { fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import { useFYWatch } from "../../state";
+import { useVoucherAPI } from "../../voucher";
 import { useAccountAPI } from "../_api";
 import { NewAccountBookSchema, accountGroupOptions } from "../_schema";
 
@@ -14,6 +15,7 @@ export const useCreateAccountModal = (): {
   const { createAccount } = useAccountAPI();
   // const { createDepriciationLedger } = useLedgerAPI();
   const fy = useFYWatch();
+  const { createSpecialVoucher } = useVoucherAPI();
 
   const formProps = useCreateRNGForm(NewAccountBookSchema, {
     name: "create-new-account-modal",
@@ -37,9 +39,20 @@ export const useCreateAccountModal = (): {
     onSubmit: (values) => {
       const book = createAccount(values);
 
-      // if (book.group === "Fixed Asset") {
-      //   createDepriciationLedger(book);
-      // }
+      if (values.openBalance && values.openParticular) {
+        const t = createSpecialVoucher({
+          primaryBook: book.id,
+          primaryBookType: book.recordType,
+          transacionCategory: "open",
+          type: values.openBalance > 0 ? "CR" : "DR",
+          amount:
+            values.openBalance > 0 ? values.openBalance : -values.openBalance,
+          date: values.openDate,
+          particular: values.openParticular,
+        });
+
+        console.log(t);
+      }
     },
     uiSchema: [
       {

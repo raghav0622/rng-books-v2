@@ -22,6 +22,7 @@ export const GroupSection: React.FC<{
         borderStyle: "solid",
         flex: "0 0 auto",
         minWidth: "16rem",
+        flexWrap: "wrap",
       }}
     >
       <CardContent>
@@ -36,7 +37,7 @@ export const GroupSection: React.FC<{
           </Stack>
           {logicalRender(
             group.watch.length > 0,
-            <Stack direction="row" gap={2}>
+            <Stack direction="row" gap={2} flexWrap="wrap">
               {group.watch.map((watch) => (
                 <>
                   {logicalRender(

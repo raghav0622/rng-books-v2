@@ -22,7 +22,7 @@ export const useCreateGroupModal = (): {
 
       name: undefined,
       description: undefined,
-      summarize: undefined,
+      summarize: false,
       type: "Ledger",
     },
     onSubmit: (values) => {

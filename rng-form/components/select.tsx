@@ -90,18 +90,19 @@ export function Select<
   }, [isSubmitSuccessful]);
 
   useEffect(() => {
-    if (!!value) {
-      const selectedOption = options.filter(
+    let selectedOption;
+    if (typeof value === "object" && !Array.isArray(value) && value !== null) {
+      //@ts-ignore
+      selectedOption = options.filter((option) => value.id === option.id)[0];
+    } else {
+      selectedOption = options.filter(
         (option) => value === (optionModifier ? optionModifier(option) : option)
-      );
+      )[0];
+    }
 
-      if (selectedOption.length > 0) {
-        setOption(selectedOption[0]);
-        setInputValue(getOptionLabel(selectedOption[0]));
-      } else {
-        setOption(null);
-        setInputValue("");
-      }
+    if (selectedOption) {
+      setOption(selectedOption);
+      setInputValue(getOptionLabel(selectedOption));
     } else {
       setOption(null);
       setInputValue("");
@@ -114,6 +115,7 @@ export function Select<
   }, []);
 
   useEffect(() => {
+    console.log(option);
     if (!!option) {
       //@ts-expect-error
       onChange(optionModifier ? optionModifier(option) : option);

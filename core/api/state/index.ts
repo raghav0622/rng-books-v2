@@ -8,6 +8,7 @@ import {
   useRecoilState,
   useRecoilValue,
   useResetRecoilState,
+  waitForAll,
 } from "recoil";
 import { AccountsWatchSelector, useAccountAPI } from "../account";
 import { Company, useCompanyStateAPI } from "../company";
@@ -15,6 +16,7 @@ import { FY } from "../fy";
 import { GroupsWatchSelector, useGroupAPI } from "../group";
 import { LedgersWatchSelector, useLedgerAPI } from "../ledger";
 import { useAtomStateAPI } from "../utils";
+import { VoucherWatchSelector, useVoucherAPI } from "../voucher";
 
 export const SyncedFYAtom = atom<FY>({
   key: "synced-state-fy",
@@ -46,20 +48,16 @@ export const useStateOperation = () => {
 export const FYWatchSelector = selector<FY>({
   key: "fy-watch-selector",
 
-  get({ get }) {
+  get({ get, getCallback }) {
     const syncedFY = get(SyncedFYAtom);
-
-    const accountData = get(AccountsWatchSelector);
-    const groupData = get(GroupsWatchSelector);
-    const ledgerData = get(LedgersWatchSelector);
-    // const transactionIds = get(transactionIdsAtom);
-    // const transactions = transactionIds
-    //   .map((id) => get(transactionAtomFamily(id)))
-    //   .filter((el) => el !== undefined) as Transaction[];
-
-    // const capitalBookWatch = [...groups, ...books]
-    //   .filter((t) => t.capital)
-    //   .map((t) => createWatch(t) as WatchBookOrGroup) as WatchBookOrGroup[];
+    const [accountData, groupData, ledgerData, voucherData] = get(
+      waitForAll([
+        AccountsWatchSelector,
+        GroupsWatchSelector,
+        LedgersWatchSelector,
+        VoucherWatchSelector,
+      ])
+    );
 
     // const carryForwardCapital = capitalBookWatch.reduce(
     //   (partialSum, elem) => {
@@ -74,12 +72,20 @@ export const FYWatchSelector = selector<FY>({
     //   watch: [...capitalBookWatch],
     // } as Capital;
 
-    return {
+    const payload = {
       ...syncedFY,
       ...accountData,
       ...groupData,
       ...ledgerData,
+      ...voucherData,
     } as FY;
+
+    //@ts-ignore
+    getCallback(({ set }) => {
+      set(SyncedStateAtom, false);
+    });
+
+    return payload;
   },
 });
 
@@ -122,6 +128,14 @@ export const usePopulateAndDepopulateState = (id: string) => {
     depopulateGroupIds,
     depopulateGroupState,
   } = useGroupAPI();
+
+  const {
+    populateVoucherIds,
+    populateVoucherState,
+    depopulateVoucherIds,
+    depopulateVoucherState,
+  } = useVoucherAPI();
+
   const fyWatch = useFYWatch();
 
   useEffect(() => {
@@ -140,6 +154,10 @@ export const usePopulateAndDepopulateState = (id: string) => {
       populateAccountIds(fy.accountsIds);
       populateGroupIds(fy.groupIds);
       populateLedgerIds(fy.ledgersIds);
+      populateVoucherIds(fy.transactionIds);
+      fy.transactions.forEach((transaction) =>
+        populateVoucherState(transaction.id, transaction)
+      );
       fy.groups.forEach((group) => populateGroupState(group.id, group));
       fy.ledgers.forEach((ledger) => populateLedgerState(ledger.id, ledger));
       fy.accounts.forEach((account) =>
@@ -161,6 +179,12 @@ export const usePopulateAndDepopulateState = (id: string) => {
     if (fyWatch.ledgers.length > 0) {
       depopulateLedgerIds();
       fyWatch.ledgers.forEach((ledger) => depopulateLedgerState(ledger.id));
+    }
+    if (fyWatch.transactions.length > 0) {
+      depopulateVoucherIds();
+      fyWatch.transactions.forEach((transaction) =>
+        depopulateVoucherState(transaction.id)
+      );
     }
 
     depopulateCompany(fyWatch.companyId);

@@ -6,6 +6,7 @@ import { date, number, string } from "@/schema-utils";
 import { AccountBookSchema } from "../account/_schema";
 import { GroupSchema } from "../group";
 import { LedgerBookSchema } from "../ledger";
+import { VoucherSchema } from "../voucher";
 // import { AccountSchema, LedgerSchema } from "../book";
 // import { GroupSchema } from "../group";
 
@@ -36,8 +37,8 @@ export const FYSchema = z.object({
   groupIds: z.array(string),
   groups: z.array(GroupSchema),
 
-  // transactionIds: z.array(string),
-  // transactions: z.array(TransactionSchema),
+  transactionIds: z.array(string),
+  transactions: z.array(VoucherSchema),
 });
 
 export type FY = z.infer<typeof FYSchema>;

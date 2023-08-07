@@ -1,41 +1,13 @@
-import { optionalNumber, optionalString } from "@/schema-utils";
+import {
+  boolean,
+  date,
+  number,
+  optionalNumber,
+  optionalString,
+  string,
+} from "@/schema-utils";
 
 import z from "zod";
-import { BookCommonData } from "../book";
-
-// export const AccountGroups = () => {
-//   const commonGroupData = {
-//     editable: false,
-//     group: "balance-sheet",
-
-//     balance: 0,
-//     watch: [],
-
-//     type: "Account",
-//     recordType: "group",
-//   } as Omit<Group, "id" | "name" | "summarize">;
-
-//   const createGroup = (name: string, summarize: boolean) => {
-//     return {
-//       ...commonGroupData,
-//       id: `${name.replace(/ /g, "-")}`.toLowerCase(),
-//       name,
-//       summarize,
-//     } as Group;
-//   };
-
-//   return [
-//     createGroup("Saving Accounts", true),
-//     createGroup("Overdraft Accounts", true),
-//     createGroup("Fixed Deposits", true),
-
-//     createGroup("Other Bank Accounts", true),
-
-//     createGroup("Fixed Assets", true),
-
-//     createGroup("Other Accounts", true),
-//   ] as Group[];
-// };
 
 export const AccountGroupOptionSchema = z.enum([
   "Saving Account",
@@ -57,7 +29,22 @@ export const accountGroupOptions: AccountGroupOptions[] = [
   "Other Account",
 ];
 
-export const AccountBookSchema = BookCommonData.extend({
+export const AccountBookSchema = z.object({
+  lastTransactionDate: date.optional(),
+  transactionCount: number,
+  transactions: z.array(z.any()),
+  balance: number,
+
+  open: boolean,
+  openDate: date,
+  closeDate: date.optional(),
+
+  locked: boolean,
+
+  id: string,
+  name: string,
+  description: optionalString,
+
   recordType: z.literal("account-book"),
   accountNumber: optionalString,
   ifscCode: optionalString,

@@ -1,5 +1,5 @@
 import { APIError } from "@/rng-resource";
-import { atom, atomFamily, selector, useRecoilValue } from "recoil";
+import { atom, atomFamily, selector, useRecoilValue, waitForAll } from "recoil";
 import { v4 as uuidv4 } from "uuid";
 import { FY } from "../fy";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
@@ -21,7 +21,7 @@ export const LedgersWatchSelector = selector<
   key: "fy-ledgers-data",
   get({ get }) {
     const ids = get(LedgersIdAtom);
-    const ledgers = ids.map((id) => get(LedgerBookAtomFamily(id)));
+    const ledgers = get(waitForAll(ids.map((id) => LedgerBookAtomFamily(id))));
 
     return {
       ledgersIds: ids,

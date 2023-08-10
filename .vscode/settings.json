@@ -7,7 +7,6 @@
     "**/.DS_Store": true,
     "**/Thumbs.db": true,
     "node_modules": true,
-    "public": true,
     ".gitignore": true,
     "next-env.d.ts": true,
     "package-lock.json": true,
@@ -18,7 +17,6 @@
   },
   "hide-files.files": [
     "node_modules",
-    "public",
     ".gitignore",
     "next-env.d.ts",
     "package-lock.json",

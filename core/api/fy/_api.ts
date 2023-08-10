@@ -11,7 +11,7 @@ import { FY } from "./_schema";
 export const useUpdateFYData = () => {
   const { getRef } = useFYResource();
   return async (payload: FY) => {
-    await updateDoc(getRef(payload.id), cleanEmpty(payload));
+    await updateDoc(getRef(payload.id), cleanEmpty({ ...cloneDeep(payload) }));
   };
 };
 

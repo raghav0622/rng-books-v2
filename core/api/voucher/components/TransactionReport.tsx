@@ -5,6 +5,7 @@ import { Edit } from "@mui/icons-material";
 import {
   IconButton,
   Paper,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -13,14 +14,18 @@ import {
   TableRow,
   styled,
 } from "@mui/material";
+import { Dictionary, groupBy, sortBy } from "lodash";
 import React from "react";
 import { useAccountAPI } from "../../account";
+import { Company } from "../../company";
+import { FY } from "../../fy";
 import { useLedgerAPI } from "../../ledger";
 import { Book } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { useUpdateTransactionModal } from "./UpdateSimpleVoucher";
+import { WatchBook } from "./WatchBook";
 
-type BasicTableProps = { book: Book };
+type BasicTableProps = { book: Book; fy: FY & { company: Company } };
 
 // const MoveUpTransaction: React.FC<{
 //   book: Book;
@@ -196,66 +201,127 @@ const TransactionDetail: React.FC<{
     );
   }
 };
+const useBookSummary = (transactions: BookEntry[]) => {
+  const { getAccountState } = useAccountAPI();
+  const { getLedgerState } = useLedgerAPI();
 
-export const TransactionReport: React.FC<BasicTableProps> = ({ book }) => {
-  const transactions = [...book.transactions].reverse() as BookEntry[];
+  const ledgerTransactionsGrouped = groupBy(
+    transactions.filter(
+      (i) =>
+        i.transacionCategory === "simple" &&
+        i.secondaryBookType === "ledger-book"
+    ),
+    "secondaryBook"
+  );
 
+  const accountTransactionsGrouped = groupBy(
+    transactions.filter(
+      (i) =>
+        i.transacionCategory === "simple" &&
+        i.secondaryBookType === "account-book"
+    ),
+    "secondaryBook"
+  );
+
+  const getBalance = (obj: Dictionary<BookEntry[]>) => {
+    return Object.keys(obj).map((i) => {
+      const balance = obj[i].reduce((partialSum, elem) => {
+        return elem.type === "CR"
+          ? partialSum + elem.amount
+          : partialSum - elem.amount;
+      }, 0);
+      const book = getAccountState(i) || getLedgerState(i);
+      return {
+        name: book.name,
+        balance: balance,
+        type: book.recordType,
+        id: book.id,
+        group: book.group,
+      };
+    });
+  };
+
+  return {
+    accounts: sortBy(
+      getBalance(accountTransactionsGrouped),
+      "balance"
+    ).reverse(),
+    ledgers: sortBy(getBalance(ledgerTransactionsGrouped), "balance").reverse(),
+  };
+};
+
+export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
+  const transactions = book.transactions;
+  const summary = useBookSummary(transactions);
   return (
-    <TableContainer component={Paper}>
-      <Table>
-        <TableHead>
-          <TableRow>
-            <TableCell>#</TableCell>
-            <TableCell>Date</TableCell>
-            <TableCell>Particular</TableCell>
-            <TableCell>DR</TableCell>
-            <TableCell>CR</TableCell>
-            <TableCell>Balance</TableCell>
-            <TableCell>Actions</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {transactions.map((row) => (
-            <StyledTableRow key={row.id}>
-              <TableCell component="td" scope="row">
-                {row.serial}
-              </TableCell>
-              <TableCell component="td" scope="row">
-                {fireDateString(row.date)}
-              </TableCell>
-              <TableCell component="td" scope="row">
-                {row.secondaryBook && (
-                  <TransactionDetail viewer={book} transaction={row} />
-                )}
-                {row.particular && (
-                  <>
-                    {row.secondaryBook ? <br /> : null}
-                    {row.particular}
-                  </>
-                )}
-              </TableCell>
-              <TableCell component="td" scope="row">
-                {row.type === "DR" ? currency(row.amount) : ""}
-              </TableCell>
-              <TableCell component="td" scope="row">
-                {row.type === "CR" ? currency(row.amount) : ""}
-              </TableCell>
-              <TableCell component="td" scope="row">
-                {currency(row.nextBalance, true)}
-              </TableCell>
-              <TableCell component="td" scope="row">
-                {row.transacionCategory === "simple" ? (
-                  <UpdateSimpleVoucher transaction={row} />
-                ) : null}
-                {/* <MoveUpTransaction book={book} transaction={row} />
+    <Stack gap={2}>
+      <Stack gap={2} direction={"row"} flexWrap={"wrap"}>
+        {summary.accounts.map((w) => (
+          <WatchBook {...w} key={w.id + "summary" + book.id} />
+        ))}
+      </Stack>
+      <Stack gap={2} direction={"row"} flexWrap={"wrap"}>
+        {summary.ledgers.map((w) => (
+          <WatchBook {...w} key={w.id + "summary" + book.id} />
+        ))}
+      </Stack>
+
+      <TableContainer component={Paper}>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell>#</TableCell>
+              <TableCell>Date</TableCell>
+              <TableCell>Particular</TableCell>
+              <TableCell>DR</TableCell>
+              <TableCell>CR</TableCell>
+              <TableCell>Balance</TableCell>
+              <TableCell>Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {transactions.map((row) => (
+              <StyledTableRow key={row.id}>
+                <TableCell component="td" scope="row">
+                  {row.serial}
+                </TableCell>
+                <TableCell component="td" scope="row">
+                  {fireDateString(row.date)}
+                </TableCell>
+                <TableCell component="td" scope="row">
+                  {row.secondaryBook && (
+                    <TransactionDetail viewer={book} transaction={row} />
+                  )}
+                  {row.particular && (
+                    <>
+                      {row.secondaryBook ? <br /> : null}
+                      {row.particular}
+                    </>
+                  )}
+                </TableCell>
+                <TableCell component="td" scope="row">
+                  {row.type === "DR" ? currency(row.amount) : ""}
+                </TableCell>
+                <TableCell component="td" scope="row">
+                  {row.type === "CR" ? currency(row.amount) : ""}
+                </TableCell>
+                <TableCell component="td" scope="row">
+                  {currency(row.nextBalance, true)}
+                </TableCell>
+                <TableCell component="td" scope="row">
+                  {row.transacionCategory === "simple" ? (
+                    <UpdateSimpleVoucher transaction={row} />
+                  ) : null}
+                  {/* <MoveUpTransaction book={book} transaction={row} />
                 <MoveDownTransaction book={book} transaction={row} />
 
                 <DeleteTransactionBtn transaction={row} /> */}
-              </TableCell>
-            </StyledTableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+                </TableCell>
+              </StyledTableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Stack>
   );
 };

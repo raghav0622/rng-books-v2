@@ -5,6 +5,7 @@ import {
   AccountToolbar,
   TransactionReport,
   useAccountAPI,
+  useFYWatch,
   useLedgerAPI,
 } from "../api";
 // import { BookTransactionTable } from "../report-components";
@@ -18,9 +19,9 @@ export default function DashboardBookPage({
 }) {
   const { getAccountState } = useAccountAPI();
   const { getLedgerState } = useLedgerAPI();
+  const fy = useFYWatch();
   const book =
     type === "Account" ? getAccountState(book_id) : getLedgerState(book_id);
-
   if (!!book) {
     return (
       <>
@@ -44,12 +45,12 @@ export default function DashboardBookPage({
               {book.name}
             </Typography>
             {book.recordType === "account-book" ? (
-              <AccountToolbar shortcut account={book} />
+              <AccountToolbar page shortcut account={book} />
             ) : null}
           </Stack>
         </AppBar>
         <Container maxWidth="xl" sx={{ my: 2 }}>
-          <TransactionReport book={book} />
+          <TransactionReport fy={fy} book={book} />
         </Container>
       </>
     );

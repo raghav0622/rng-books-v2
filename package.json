@@ -21,6 +21,7 @@
     "@mui/x-date-pickers": "^6.9.0",
     "@react-pdf/renderer": "^3.1.12",
     "dayjs": "^1.11.8",
+    "file-saver": "^2.0.5",
     "firebase": "^9.23.0",
     "lodash": "^4.17.21",
     "next": "^13.4.8",
@@ -34,6 +35,7 @@
     "zod": "^3.21.4"
   },
   "devDependencies": {
+    "@types/file-saver": "^2.0.5",
     "@types/lodash": "^4.14.195",
     "@types/node": "^20.3.3",
     "@types/react": "^18.2.14",

@@ -89,7 +89,12 @@ export const FYWatchSelector = selector<FY>({
   },
 });
 
-export const useFYWatch = () => useRecoilValue(FYWatchSelector);
+export const useFYWatch = () => {
+  const fy = useRecoilValue(FYWatchSelector);
+  const { getAtom } = useCompanyStateAPI();
+  const company = getAtom(fy.companyId);
+  return { ...fy, company };
+};
 
 export const usePopulateAndDepopulateState = (id: string) => {
   const firestore = getFirestore();

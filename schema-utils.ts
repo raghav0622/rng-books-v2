@@ -209,3 +209,24 @@ export const fireDate = (date: Date): Date => {
   //@ts-expect-error timestamp to date
   return is ? date.toDate() : date;
 };
+
+export const getBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve) => {
+    let fileInfo;
+    let baseURL = "";
+    // Make new FileReader
+    let reader = new FileReader();
+
+    // Convert the file to base64 text
+    reader.readAsDataURL(file);
+
+    // on reader load somthing...
+    reader.onload = () => {
+      //@ts-ignore
+      baseURL = reader.result;
+
+      console.log(baseURL);
+      resolve(baseURL);
+    };
+  });
+};

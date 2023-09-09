@@ -8,7 +8,7 @@ import { RNGFormUISchema } from "./renderer";
 export type BaseItem<Schema extends z.ZodTypeAny> = {
   label: string;
   name: Path<z.infer<Schema>>;
-  description?: (value: any) => string;
+  description?: (value: z.infer<Schema>) => string;
   renderLogic?: (formData: z.infer<Schema>) => Promise<boolean>;
 } & { gridProps?: Grid2Props };
 

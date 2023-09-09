@@ -5,6 +5,7 @@ import {
   // DateInput,
   // DependentField,
   HiddenInput,
+  ImageMultiUplaod,
   // Switch,
   JSXInput,
   NumberInput,
@@ -48,15 +49,8 @@ export function renderFormItem<Schema extends z.ZodTypeAny>(
   if (item.type === "switch") {
     return <Switch key={key} {...item} />;
   }
-  // if (item.type === "dependent") {
-  //   return <DependentField key={key} {...item} />;
-  // }
-  // if (item.type === "switch") {
-  //   return <Switch key={key} {...item} />;
-  // }
-  // if (item.type === "segmented") {
-  //   return <Segmeneted key={key} {...item} />;
-  // }
-
+  if (item.type === "images-multi") {
+    return <ImageMultiUplaod key={key} {...item} />;
+  }
   return null;
 }

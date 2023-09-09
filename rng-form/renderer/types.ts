@@ -4,6 +4,7 @@ import {
   // DateInputProps,
   // DependentFieldProps,
   HiddenInputProps,
+  ImageMultiUploadProps,
   // SegmentedProps,
   // SelectProps,
   JSXInputProps,
@@ -24,7 +25,8 @@ export type RNGFormItem<Schema extends z.ZodTypeAny> =
   | ToggleButtonsProps<Schema, any>
   | PasswordProps<Schema>
   | HiddenInputProps<Schema>
-  | SwitchProps<Schema>;
+  | SwitchProps<Schema>
+  | ImageMultiUploadProps<Schema>;
 
 export type RNGFormUISchema<Schema extends z.ZodTypeAny> = Array<
   RNGFormItem<Schema>

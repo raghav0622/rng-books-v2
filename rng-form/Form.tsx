@@ -178,9 +178,11 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                   <Stack spacing={2} sx={{ position: "relative" }}>
                     {!modal && meta?.formTitle && (
                       <Stack spacing={0}>
-                        <Typography variant="h6">{meta.formTitle}</Typography>
+                        <Typography variant="h6" align="center">
+                          {meta.formTitle}
+                        </Typography>
                         {meta?.formDescription && (
-                          <Typography variant="body2">
+                          <Typography variant="body2" align="center">
                             {meta.formDescription}
                           </Typography>
                         )}

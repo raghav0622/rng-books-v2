@@ -1,9 +1,10 @@
 import { Company } from "../company";
 import { FY } from "../fy";
+import { Group } from "../group";
 import { Book } from "../voucher";
 
 export const useReportData = (fy: FY & { company: Company }) => {
-  // const { capital, groups, books } = fy;
+  const { accounts, ledgers } = fy;
 
   // const primaryCapitalGroups = groups.filter((g) => g.summarize && g.capital);
 
@@ -38,8 +39,12 @@ export const useReportData = (fy: FY & { company: Company }) => {
       (i) => i.id === id
     )[0] as Book;
   };
+  const getGroupData = (id: string) => {
+    return [...fy.groups].filter((i) => i.id === id)[0] as Group;
+  };
   return {
     getBookData,
+    getGroupData,
     company: fy.company,
   };
 };

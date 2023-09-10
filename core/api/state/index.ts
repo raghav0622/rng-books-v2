@@ -59,12 +59,12 @@ export const FYWatchSelector = selector<FY>({
       ])
     );
 
-    // const carryForwardCapital = capitalBookWatch.reduce(
-    //   (partialSum, elem) => {
-    //     return partialSum + elem.balance;
-    //   },
-    //   initalFY.capitalBackForward
-    // );
+    const carryForwardCapital = ledgerData.ledgers.reduce(
+      (partialSum, elem) => {
+        return partialSum + elem.balance;
+      },
+      syncedFY?.capitalBackForward || 0
+    );
 
     // const capital = {
     //   backForward: initalFY.,
@@ -78,6 +78,7 @@ export const FYWatchSelector = selector<FY>({
       ...groupData,
       ...ledgerData,
       ...voucherData,
+      capitalCarryFoward: carryForwardCapital,
     } as FY;
 
     //@ts-ignore

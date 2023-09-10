@@ -1,15 +1,196 @@
-"use client";
-
+import { Book, FY, Group } from "@/core/api";
+import { currency } from "@/core/api/book/_common";
 import { logicalRender } from "@/schema-utils";
-import { Text, View } from "@react-pdf/renderer";
+import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import React from "react";
-import { FY, Group, WatchBookOrGroup, watchToBooks } from "../api";
-import { PDFSoloReportingTable, ViewTransaction } from "./_SoloReportingTable";
+
+type WatchBookOrGroup = Book | Group;
+
+export const watchToBooks = (
+  payload: WatchBookOrGroup[],
+  getGroupData: (id: string) => Group
+) => {
+  const result = [] as WatchBookOrGroup[];
+
+  if (!!!payload) {
+    return [];
+  }
+  payload.forEach((w) => {
+    if (w.recordType !== "group") {
+      result.push(w);
+    } else {
+      if (!!w.summarize) {
+        result.push(w);
+      } else {
+        //@ts-ignore
+        const yolo = watchToBooks(w.watch, getGroupData);
+        result.push(...yolo);
+      }
+    }
+  });
+  return result;
+};
+
+// Create styles
+const styles = StyleSheet.create({
+  entry: {
+    display: "flex",
+    flexDirection: "row",
+  },
+  bookentryTitle: {
+    flexGrow: 1,
+    fontWeight: 900,
+  },
+  bookentryValue: { textAlign: "right" },
+});
+
+export type ViewTransaction = {
+  name: string;
+  balance: number;
+  bold?: boolean;
+};
+
+export const CreateViewTransactions = (
+  watch: WatchBookOrGroup[]
+): ViewTransaction[] => {
+  return watch.map((w) => {
+    return {
+      name: w.name,
+      balance: w.balance,
+    };
+  });
+};
+
+const BookEntry: React.FC<{ book: WatchBookOrGroup }> = ({ book }) => {
+  return (
+    <View style={styles.entry}>
+      <Text style={styles.bookentryTitle}>{book.name}</Text>
+      <Text style={styles.bookentryValue}>{currency(book.balance)}</Text>
+    </View>
+  );
+};
+
+const SimpleEntry: React.FC<{ transaction: ViewTransaction }> = ({
+  transaction,
+}) => {
+  return (
+    <View style={styles.entry}>
+      <Text style={styles.bookentryTitle}>{transaction.name}</Text>
+      <Text style={styles.bookentryValue}>{currency(transaction.balance)}</Text>
+    </View>
+  );
+};
+
+const TitleOrDescription: React.FC<{
+  title?: string;
+  description?: string;
+}> = ({ title, description }) => {
+  return (
+    <>
+      {logicalRender(
+        !!title,
+        <Text
+          style={{
+            textAlign: "center",
+            fontSize: 12,
+          }}
+        >
+          {title}
+        </Text>
+      )}
+      {logicalRender(
+        !!description,
+        <Text
+          style={{
+            textAlign: "center",
+          }}
+        >
+          {description}
+        </Text>
+      )}
+    </>
+  );
+};
+
+export const PDFSoloReportingTable: React.FC<{
+  id: string;
+  watch: WatchBookOrGroup[];
+  additionalTransactions?: ViewTransaction[];
+  lastTransaction?: ViewTransaction;
+  renderGrowth: boolean;
+  title?: string;
+  description?: string;
+  card?: boolean;
+}> = ({
+  id,
+  additionalTransactions,
+  watch,
+  lastTransaction,
+  renderGrowth,
+  title,
+  description,
+  card,
+}) => {
+  const openbalance = lastTransaction?.balance || 0;
+  const addTransactions = additionalTransactions || [];
+  const transactions: Array<ViewTransaction | WatchBookOrGroup> = [
+    ...addTransactions,
+    ...watch,
+  ];
+  const total = transactions.reduce(
+    (prev, elem) => elem.balance + prev,
+    openbalance
+  );
+
+  return (
+    <View
+      style={{
+        flex: "0 0 48.4%",
+        display: "flex",
+        flexDirection: "column",
+        border: card ? "1px solid #000" : 0,
+        gap: "12px",
+        padding: card ? "16px" : "0px",
+      }}
+      wrap={false}
+    >
+      <TitleOrDescription title={title} />
+      <TitleOrDescription description={description} />
+      {addTransactions.map((row) => (
+        <SimpleEntry transaction={row} key={id + row.name} />
+      ))}
+      {watch.map((watch) => {
+        return <BookEntry key={id + watch.id} book={watch} />;
+      })}
+      {logicalRender(renderGrowth && !!!card, <View style={{ flexGrow: 1 }} />)}
+      {logicalRender(
+        !!card,
+        <View style={{ flexGrow: 1, marginVertical: -4 }} />
+      )}
+
+      {logicalRender(
+        !!lastTransaction,
+        <SimpleEntry
+          key={id + "last-transaction"}
+          //@ts-ignore
+          transaction={lastTransaction}
+        />
+      )}
+
+      <SimpleEntry
+        transaction={{
+          name: "Total",
+          balance: total,
+        }}
+      />
+    </View>
+  );
+};
 
 export const PDFReportingTransactionTable: React.FC<{
   id: string;
   fy: FY;
-  watch: WatchBookOrGroup[];
+  watch: (Book | Group)[];
   additionalTransactions?: ViewTransaction[];
   crDescription?: string;
   drDescription?: string;
@@ -17,7 +198,6 @@ export const PDFReportingTransactionTable: React.FC<{
   drForwardLabel: string;
   title: string;
   forceBoth?: boolean;
-  watchUpdater?: (watch: WatchBookOrGroup) => WatchBookOrGroup;
 }> = ({
   id,
   watch: payload,
@@ -25,7 +205,6 @@ export const PDFReportingTransactionTable: React.FC<{
   crForwardLabel,
   drForwardLabel,
   title,
-  watchUpdater,
   crDescription = "Particulars (CR)",
   fy,
   forceBoth,
@@ -39,10 +218,6 @@ export const PDFReportingTransactionTable: React.FC<{
 
   const watchPayload: WatchBookOrGroup[] = watchToBooks(payload, getGroupData);
 
-  const watch = watchUpdater
-    ? watchPayload.map((w) => watchUpdater(w))
-    : watchPayload;
-
   const additionalCRTransactions = additionalTransactions
     ? additionalTransactions.filter((w) => w.balance && w.balance > 0)
     : [];
@@ -50,9 +225,9 @@ export const PDFReportingTransactionTable: React.FC<{
     ? additionalTransactions.filter((w) => w.balance && w.balance < 0)
     : [];
 
-  const creditWatch = watch.filter((w) => w.balance > 0);
+  const creditWatch = watchPayload.filter((w) => w.balance > 0);
 
-  const debitWatch = watch.filter((w) => w.balance < 0);
+  const debitWatch = watchPayload.filter((w) => w.balance < 0);
 
   const crTotal =
     creditWatch.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
@@ -121,7 +296,7 @@ export const PDFReportingTransactionTable: React.FC<{
         }}
         wrap={false}
       >
-        <Text style={{ textAlign: "center" }}>{title}</Text>
+        <Text style={{ textAlign: "center", fontSize: 12 }}>{title}</Text>
         <View
           style={{
             display: "flex",

@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  Button,
-  Card,
-  CardActionArea,
-  CardActions,
-  CardHeader,
-} from "@mui/material";
+import { Card, CardActionArea, CardHeader } from "@mui/material";
 
 import Link from "next/link";
 import { FYLink, useDeleteFYLink } from "../api";
-import { ConfirmPasswordModal } from "./_Modal_User_ConfirmPassword";
 
 export const FYLinkCard: React.FC<{
   fyLink: FYLink;
@@ -26,7 +19,7 @@ export const FYLinkCard: React.FC<{
           />
         </CardActionArea>
       </Link>
-      <CardActions>
+      {/* <CardActions>
         <ConfirmPasswordModal onSuccess={async () => await deleteFy()}>
           {(open) => (
             <Button size="small" onClick={open}>
@@ -34,7 +27,7 @@ export const FYLinkCard: React.FC<{
             </Button>
           )}
         </ConfirmPasswordModal>
-      </CardActions>
+      </CardActions> */}
     </Card>
   );
 };

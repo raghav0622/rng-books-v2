@@ -50,9 +50,9 @@ export const CompanyCard: React.FC<{
               <div style={{ flexGrow: 1 }} />
               <InitiateFYModal company={company} />
               <Button onClick={open}>Edit</Button> {content}
-              <Button onClick={async () => await deleteCompany(company.id)}>
+              {/* <Button onClick={async () => await deleteCompany(company.id)}>
                 Delete
-              </Button>
+              </Button> */}
             </Stack>
           </Grid>
 

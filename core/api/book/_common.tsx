@@ -71,5 +71,7 @@ export const currency = (num: number, withPostfix?: boolean) => {
     maximumFractionDigits: 2,
     minimumFractionDigits: 2,
     signDisplay: "never",
-  }).format(num)} ${postfix}`;
+  })
+    .format(num)
+    .toString()} ${postfix}`;
 };

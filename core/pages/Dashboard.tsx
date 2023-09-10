@@ -1,10 +1,10 @@
 "use client";
 
-import { fireDateString } from "@/schema-utils";
+import BalanceSheetPDF from "@/components/BalancSheetPDF";
 import TabContext from "@mui/lab/TabContext";
 import TabList from "@mui/lab/TabList";
 import TabPanel from "@mui/lab/TabPanel";
-import { Card, Container, Stack, Tab } from "@mui/material";
+import { Container, Stack, Tab } from "@mui/material";
 import { useState } from "react";
 import { useVouchersList } from "../api";
 import { GroupSection, useGroupsList } from "../api/group";
@@ -30,7 +30,7 @@ export default function DashboardPage() {
           <TabList onChange={handleChange}>
             <Tab label="Accounts" value="Accounts" />
             <Tab label="Ledgers" value="Ledgers" />
-            <Tab label="Transactions" value="Transactions" />
+            <Tab label="Report" value="Report" />
           </TabList>
           <TabPanel value="Accounts" sx={{ p: 0 }}>
             <Stack gap={2}>
@@ -56,15 +56,8 @@ export default function DashboardPage() {
                 ))}
             </Stack>
           </TabPanel>
-          <TabPanel value="Transactions" sx={{ p: 0 }}>
-            <Stack gap={2}>
-              {transactions.map((transaction) => (
-                <Card key={transaction.id}>
-                  {transaction.particular || null} {transaction.amount}{" "}
-                  {transaction.type} {fireDateString(transaction.date)}
-                </Card>
-              ))}
-            </Stack>
+          <TabPanel value="Report" sx={{ p: 0 }}>
+            <BalanceSheetPDF />
           </TabPanel>
         </Stack>
       </TabContext>

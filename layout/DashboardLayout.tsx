@@ -1,14 +1,33 @@
 "use client";
-import { EdgeTrigger, Header, Root } from "@mui-treasury/layout";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import { ReactNode, useEffect } from "react";
-
 import { UserMenu } from "@/core/components";
-import Menu from "@mui/icons-material/Menu";
-import { Theme, Typography, useMediaQuery } from "@mui/material";
+import {
+  Content,
+  EdgeSidebar,
+  EdgeTrigger,
+  Header,
+  Root,
+  SidebarContent,
+} from "@mui-treasury/layout";
+import MenuIcon from "@mui/icons-material/Menu";
+import {
+  AppBar,
+  Box,
+  IconButton,
+  Theme,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
+import { PropsWithChildren, ReactNode, useEffect } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useLayoutCtx } from "./LayoutContext";
+
+const DashboardSidebar: React.FC<PropsWithChildren> = ({ children }) => {
+  return (
+    <EdgeSidebar anchor="left">
+      <SidebarContent>{children}</SidebarContent>
+    </EdgeSidebar>
+  );
+};
 
 const MenuTrigger: React.FC<{
   open: boolean;
@@ -24,25 +43,31 @@ const MenuTrigger: React.FC<{
       onClick={() => setOpen(!open)}
       color="inherit"
     >
-      <Menu />
+      <MenuIcon />
     </IconButton>
   );
 };
 
 export function DashboardLayout({
   children,
-  viewSidebar = true,
+  sidebar,
+  sidebarView = false,
+  primaryToolbar,
+  secondaryToolbar,
 }: {
   children: ReactNode;
-  viewSidebar?: boolean;
+  sidebar?: React.ReactNode;
+  primaryToolbar?: React.ReactNode;
+  secondaryToolbar?: React.ReactNode;
+  sidebarView?: boolean;
 }) {
-  const { sidebar, setSidebar } = useLayoutCtx();
+  const { sidebar: sidebarValue, setSidebar } = useLayoutCtx();
 
   useEffect(() => {
-    if (viewSidebar !== undefined) {
-      setSidebar(viewSidebar);
+    if (sidebarView !== undefined) {
+      setSidebar(sidebarView);
     }
-  }, [viewSidebar]);
+  }, [sidebarView]);
 
   const isMobile = useMediaQuery(
     (theme: Theme) => theme.breakpoints.down("md"),
@@ -50,6 +75,7 @@ export function DashboardLayout({
       defaultMatches: false,
     }
   );
+
   return (
     <Root
       scheme={{
@@ -57,11 +83,11 @@ export function DashboardLayout({
           config: {
             xs: {
               position: "sticky",
-              height: 56,
+              height: 112,
             },
             md: {
               position: "sticky",
-              height: 64,
+              height: 112,
             },
           },
         },
@@ -85,7 +111,16 @@ export function DashboardLayout({
     >
       <Header color="primary">
         <Box
-          sx={{ flex: 1, display: "flex", alignItems: "center", px: 2, gap: 1 }}
+          sx={{
+            flex: 1,
+            display: "flex",
+            alignItems: "center",
+            px: 2,
+            gap: 1,
+            boxSizing: "border-box",
+            height: 56,
+            width: "100%",
+          }}
         >
           {sidebar ? (
             <EdgeTrigger
@@ -103,12 +138,44 @@ export function DashboardLayout({
             RNG Books
           </Typography>
           <div style={{ flexGrow: 1 }} />
+          {!!primaryToolbar ? primaryToolbar : null}
+
           <UserMenu />
         </Box>
+
+        {!!secondaryToolbar ? (
+          <>
+            <AppBar
+              position="relative"
+              color="transparent"
+              sx={{
+                py: 1,
+                boxShadow: 0,
+                borderBottom: 1,
+                borderColor: "divider",
+                background: "white",
+                boxSizing: "border-box",
+                height: 56,
+                width: "100%",
+              }}
+            >
+              <Box
+                sx={{
+                  flex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  px: 2,
+                  gap: 1,
+                }}
+              >
+                {secondaryToolbar}
+              </Box>
+            </AppBar>
+          </>
+        ) : null}
       </Header>
-      {children}
+      {sidebarValue ? <DashboardSidebar>{sidebar}</DashboardSidebar> : null}
+      <Content>{children}</Content>
     </Root>
   );
 }
-
-export default DashboardLayout;

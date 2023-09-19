@@ -3,13 +3,14 @@
 import React, { useContext } from "react";
 import { User } from "./_schema";
 
-export const UserContext = React.createContext<User | undefined>(undefined);
+//@ts-expect-error
+export const UserContext = React.createContext<User>();
 
 export const useCurrentUserStrict = () => {
   const user = useContext(UserContext);
 
   if (!user) {
-    throw new Error("user not defined");
+    throw new Error("user not initialized");
   }
 
   return user;

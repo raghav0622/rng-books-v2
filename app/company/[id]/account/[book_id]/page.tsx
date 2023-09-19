@@ -1,10 +1,46 @@
 "use client";
+import {
+  AccountToolbar,
+  TransactionReport,
+  useAccountAPI,
+  useFYWatch,
+} from "@/core/api";
+import { AppBar, Container, Stack, Typography } from "@mui/material";
 import { useParams } from "next/navigation";
-import React from "react";
 
-const DashboardBook = React.lazy(() => import("@/core/pages/DashobardBook"));
-
-export default function AccountPage() {
+export default function DashboardBookPage() {
   const { book_id } = useParams();
-  return <DashboardBook type="Account" book_id={book_id} />;
+  const { getAccountState } = useAccountAPI();
+  const fy = useFYWatch();
+  const book = getAccountState(book_id);
+  if (!!book) {
+    return (
+      <>
+        <AppBar
+          position="relative"
+          color="transparent"
+          sx={{
+            p: 1,
+            boxShadow: 0,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="h6" fontWeight={300} noWrap>
+              Account of:
+            </Typography>
+            <Typography variant="h6" fontWeight={700} noWrap>
+              {book.name}
+            </Typography>
+            <AccountToolbar page shortcut account={book} />
+          </Stack>
+        </AppBar>
+        <Container maxWidth="xl" sx={{ my: 2 }}>
+          <TransactionReport fy={fy} book={book} />
+        </Container>
+      </>
+    );
+  }
+  return null;
 }

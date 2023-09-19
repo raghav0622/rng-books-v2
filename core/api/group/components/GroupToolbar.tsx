@@ -1,7 +1,7 @@
 "use client";
 import ShortcutIconButton from "@/components/ShortcutIconButton";
-import { ConfirmPasswordModal } from "@/core/components";
 import { Delete, Edit } from "@mui/icons-material";
+import { ConfirmPasswordModal } from "../../auth";
 import { useGroupAPI } from "../_api";
 import { Group } from "../_schema";
 import { useUpdateGroupModal } from "./UpdateGroupModal";

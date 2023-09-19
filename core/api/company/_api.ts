@@ -4,11 +4,17 @@ import { deleteDoc, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { useFirestoreCollectionData } from "reactfire";
 
 import { useCompanyResource, useFYResource } from "@/core/api/resources";
+import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIError } from "@/rng-resource";
+import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
 import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth";
-import { FY } from "../fy";
-import { Company, CreateOrUpdateCompany } from "./_schema";
+import { CreateFYSchema, FY, useCreateFY } from "../fy";
+import {
+  Company,
+  CreateOrUpdateCompany,
+  CreateOrUpdateCompanySchema,
+} from "./_schema";
 
 export function useValidateCreateOrUpdateCompany() {
   const existingCompanies = useCompanyList();
@@ -104,3 +110,114 @@ export const useCompanyFYList = (id: string) => {
 
   return data;
 };
+
+export function useUpdateCompanyModal(company: Company): UseModalForm {
+  const update = useUpdateCompany();
+  const formProps = useCreateRNGForm(CreateOrUpdateCompanySchema, {
+    name: "update-company-modal",
+    modal: true,
+    meta: { formTitle: "update Company Data" },
+    initialValues: {
+      name: company.name,
+      email: company.email,
+      mobileNumber: company.mobileNumber,
+      panCard: company.panCard,
+    },
+    onSubmit: async (values) => {
+      if (
+        company.name !== values.name ||
+        company.email !== values.email ||
+        company.mobileNumber !== values.mobileNumber ||
+        company.panCard !== values.panCard
+      ) {
+        await update(values, company.id);
+      } else {
+        close();
+
+        throw new APIError("Nothing To Update");
+      }
+    },
+    uiSchema: [
+      { name: "name", type: "text", label: "Name", autoFocus: true },
+      { name: "email", type: "text", label: "Email" },
+      { name: "mobileNumber", type: "text", label: "Mobile Number" },
+      { name: "panCard", type: "text", label: "Pan Card" },
+    ],
+    ui: { submitText: "Update Data" },
+  });
+
+  const content = useRNGForm(formProps);
+
+  return content;
+}
+
+export function useCreateCompanyModal(): UseModalForm {
+  const createCompany = useCreateCompany();
+
+  const formProps = useCreateRNGForm(CreateOrUpdateCompanySchema, {
+    name: "create-company-modal",
+    modal: true,
+    meta: { formTitle: "Create New Company" },
+
+    initialValues: {
+      name: undefined,
+      email: undefined,
+      mobileNumber: undefined,
+      panCard: undefined,
+    },
+    onSubmit: async (values) => {
+      await createCompany(values);
+    },
+    uiSchema: [
+      { name: "name", type: "text", label: "Name", autoFocus: true },
+      { name: "email", type: "text", label: "Email" },
+      { name: "mobileNumber", type: "text", label: "Mobile Number" },
+      { name: "panCard", type: "text", label: "Pan Card" },
+    ],
+    ui: { submitText: "Create Company" },
+  });
+
+  const result = useRNGForm(formProps);
+
+  // useHotkeys("shift+c", () => {
+  //   result.open();
+  // });
+
+  return result;
+}
+
+export function useAddFYModal(company: Company): UseModalForm {
+  const add = useCreateFY();
+  const formProps = useCreateRNGForm(CreateFYSchema, {
+    name: "create-fy-modal",
+    modal: true,
+    meta: { formTitle: "Initiate Comapny Financial Year" },
+    initialValues: {
+      startYear: undefined,
+    },
+    onSubmit: async (values) => {
+      return await APIFormErrorHandler(async () => {
+        await add(values, company);
+        return {
+          errors: false,
+        };
+      });
+    },
+    uiSchema: [
+      {
+        name: "startYear",
+        type: "number",
+        label: "Starting Financial Year",
+        autoFocus: true,
+      },
+      {
+        name: "capitalBackForward",
+        type: "number",
+        label: "Capital Back Forward",
+      },
+    ],
+    ui: { submitText: "Add FY" },
+  });
+
+  return useRNGForm(formProps);
+}

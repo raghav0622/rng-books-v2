@@ -1,7 +1,7 @@
 "use client";
 import ShortcutIconButton from "@/components/ShortcutIconButton";
-import { ConfirmPasswordModal } from "@/core/components";
 import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
+import { ConfirmPasswordModal } from "../../auth";
 import { useLedgerAPI } from "../_api";
 import { LedgerBook } from "../_schema";
 import { useUpdateLedgerModal } from "./UpdateLedgerModal";

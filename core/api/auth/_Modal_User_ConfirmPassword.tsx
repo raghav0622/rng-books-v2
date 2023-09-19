@@ -1,11 +1,11 @@
 "use client";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
-import { APIFormErrorHandler, string } from "@/schema-utils";
+import { string } from "@/schema-utils";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useAuth } from "reactfire";
 import { z } from "zod";
-import { useCurrentUserStrict } from "../api";
+import { useCurrentUserStrict } from "./_context";
 
 export const ConfirmPasswordModal: React.FC<{
   onSuccess: () => Promise<void> | void;
@@ -28,18 +28,12 @@ export const ConfirmPasswordModal: React.FC<{
         router.push(push);
       }
 
-      return await APIFormErrorHandler(async () => {
-        const credential = EmailAuthProvider.credential(user.email, password);
+      const credential = EmailAuthProvider.credential(user.email, password);
 
-        if (currentUser) {
-          await reauthenticateWithCredential(currentUser, credential);
-          await onSuccess();
-        }
-
-        return {
-          errors: false,
-        };
-      });
+      if (currentUser) {
+        await reauthenticateWithCredential(currentUser, credential);
+        await onSuccess();
+      }
     },
     uiSchema: [
       {

@@ -1,8 +1,8 @@
 "use client";
 
 import { Grid } from "@mui/material";
-import { useFYWatch, useReportData } from "../api";
-import { useUpdateCapitalModal } from "../components";
+import { useFYWatch, useReportData } from "../core/api";
+import { useUpdateCapitalModal } from "../core/components";
 
 import { Edit } from "@mui/icons-material";
 import { IconButton } from "@mui/material";

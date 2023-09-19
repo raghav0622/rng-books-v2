@@ -1,6 +1,5 @@
 "use client";
 import ShortcutIconButton from "@/components/ShortcutIconButton";
-import { ConfirmPasswordModal } from "@/core/components";
 import { logicalRender } from "@/schema-utils";
 import {
   Delete,
@@ -12,6 +11,7 @@ import {
 } from "@mui/icons-material";
 import { Document, usePDF } from "@react-pdf/renderer";
 import FileSaver from "file-saver";
+import { ConfirmPasswordModal } from "../../auth";
 import { PDFBookStatementsPages, useReportData } from "../../book";
 import { Company } from "../../company";
 import { FY } from "../../fy";

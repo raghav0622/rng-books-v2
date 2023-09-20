@@ -56,7 +56,6 @@ export function DateField<Schema extends z.ZodTypeAny>({
           }}
           inputRef={ref}
           onChange={(date) => {
-            //@ts-expect-error
             onChange(dayjs(date).toDate());
           }}
           disabled={isSubmitting || rest.disabled}

@@ -34,7 +34,6 @@ export function HiddenInput<Schema extends z.ZodTypeAny>({
 
   useEffect(() => {
     if (!render) {
-      //@ts-expect-error
       onChange(undefined);
     }
   }, [onChange, render]);

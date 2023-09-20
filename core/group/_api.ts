@@ -13,7 +13,13 @@ import { AccountBook, AccountsWatchSelector } from "../account";
 import { FY } from "../fy";
 import { LedgerBook, LedgersWatchSelector, useLedgerAPI } from "../ledger";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
-import { CreateGroupPayload, Group, GroupWatch, createWatch } from "./_schema";
+import {
+  CreateGroupPayload,
+  Group,
+  GroupWatch,
+  GroupsWatch,
+  createWatch,
+} from "./_schema";
 
 export const GroupsIdAtom = atom<string[]>({
   key: "groups-id",
@@ -34,7 +40,7 @@ export const GroupBookBalanceSelectorFamily = selectorFamily<
     (id) =>
     ({ get }) => {
       const group = get(GroupsAtomFamily(id));
-      let watch: GroupWatch[];
+      let watch: GroupsWatch[];
 
       if (group.type === "Account") {
         const accounts = get(AccountsWatchSelector).accounts.filter(

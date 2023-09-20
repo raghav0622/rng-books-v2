@@ -19,11 +19,12 @@ export const ShortcutLinkButton: React.FC<ShortcutLinkProps> = ({
   const pathname = usePathname();
   const router = useRouter();
 
-  if (shortcut)
-    useHotkeys(shortcut, (e) => {
+  useHotkeys(shortcut || "", (e) => {
+    if (shortcut) {
       e.preventDefault();
       router.push(href);
-    });
+    }
+  });
 
   return (
     <Tooltip title={shortcut ? `${shortcut}` : undefined}>

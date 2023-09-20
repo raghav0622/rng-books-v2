@@ -32,7 +32,6 @@ export default function UserDashboardPage() {
       }
     >
       <Container maxWidth="xl" sx={{ my: 2 }}>
-        <Container></Container>
         {compaines.length > 0 ? (
           <Stack spacing={2}>
             {compaines.map((c) => (

@@ -6,7 +6,7 @@ import { AppBar, Container, Stack, Typography } from "@mui/material";
 // import { BookTransactionTable } from "../report-components";
 
 export default function DashboardLedgerPage() {
-  const { book_id } = useParams();
+  const { book_id } = useParams<{ book_id: string }>();
   const { getLedgerState } = useLedgerAPI();
   const fy = useFYWatch();
   const book = getLedgerState(book_id);

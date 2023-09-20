@@ -117,11 +117,9 @@ export function Select<
   useEffect(() => {
     console.log(option);
     if (!!option) {
-      //@ts-expect-error
       onChange(optionModifier ? optionModifier(option) : option);
       setInputValue(getOptionLabel(option));
     } else {
-      //@ts-expect-error
       onChange(undefined);
     }
   }, [option]);

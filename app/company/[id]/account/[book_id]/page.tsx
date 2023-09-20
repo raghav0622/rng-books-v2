@@ -9,7 +9,7 @@ import { AppBar, Container, Stack, Typography } from "@mui/material";
 import { useParams } from "next/navigation";
 
 export default function DashboardBookPage() {
-  const { book_id } = useParams();
+  const { book_id } = useParams<{ book_id: string }>();
   const { getAccountState } = useAccountAPI();
   const fy = useFYWatch();
   const book = getAccountState(book_id);

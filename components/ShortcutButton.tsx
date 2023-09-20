@@ -17,13 +17,14 @@ export const ShortcutButton: React.FC<ShortcutButtonProps> = ({
   children,
   ...rest
 }) => {
-  if (typeof shortcut !== "undefined" && typeof onClick !== "undefined")
-    useHotkeys(shortcut, (e) => {
-      (async function () {
+  useHotkeys(shortcut || "", (e) => {
+    (async function () {
+      if (typeof shortcut !== "undefined" && typeof onClick !== "undefined") {
         e.preventDefault();
         await onClick();
-      })();
-    });
+      }
+    })();
+  });
 
   return (
     <Tooltip title={shortcut ? `${title} (${shortcut})` : title}>

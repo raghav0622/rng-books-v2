@@ -36,13 +36,14 @@ export const SidebarButton: React.FC<SidebarButtonProps> = ({
   LinkComponent,
   href,
 }) => {
-  if (typeof shortcut !== "undefined" && typeof onClick !== "undefined")
-    useHotkeys(shortcut, (e) => {
-      (async function () {
+  useHotkeys(shortcut || "", (e) => {
+    (async function () {
+      if (typeof shortcut !== "undefined" && typeof onClick !== "undefined") {
         e.preventDefault();
         await onClick();
-      })();
-    });
+      }
+    })();
+  });
 
   return typeof LinkComponent !== "undefined" && typeof href !== "undefined" ? (
     <ListItemButton

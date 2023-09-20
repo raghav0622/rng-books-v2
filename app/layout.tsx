@@ -63,10 +63,10 @@ export const FirebaseWrapper: React.FC<PropsWithChildren> = ({ children }) => {
   );
 };
 
-export const metadata = {
-  title: "RNG Books",
-  description: "Accounting Books Keeping Software",
-};
+// export const metadata = {
+//   title: "RNG Books",
+//   description: "Accounting Books Keeping Software",
+// };
 
 const Authenticate: React.FC<PropsWithChildren> = ({ children }) => {
   const user = useGetCurrentUser();

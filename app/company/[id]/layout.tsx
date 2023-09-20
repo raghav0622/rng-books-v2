@@ -1,9 +1,12 @@
 "use client";
 
-import { ShortcutButton } from "@/components/ShortcutButton";
-import ShortcutIconButton from "@/components/ShortcutIconButton";
-import ShortcutLinkButton from "@/components/ShortcutLinkButton";
 import {
+  ShortcutButton,
+  ShortcutIconButton,
+  ShortcutLinkButton,
+} from "@/components/";
+import {
+  DashboardLayout,
   useCompanyStateAPI,
   useCreateAccountModal,
   useCreateGroupModal,
@@ -12,10 +15,10 @@ import {
   usePopulateAndDepopulateState,
   useSyncAPI,
   useSyncStateAPI,
-} from "@/core/api";
-import { DashboardLayout } from "@/layout";
+} from "@/core";
 import { Save } from "@mui/icons-material";
-import { Chip, Typography } from "@mui/material";
+import { Button, Chip, Typography } from "@mui/material";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useEffect } from "react";
 
@@ -26,7 +29,7 @@ const Sync = () => {
   return synced ? null : (
     <>
       <ShortcutIconButton
-        color="primary"
+        color="inherit"
         title="Sync Data"
         shortcut="shift+s"
         onClick={async () => await sync()}
@@ -47,6 +50,11 @@ export const SecondaryToolbar = () => {
     useCreateLedgerModal();
   const { open: openCreateGroup, content: contentCreateGroup } =
     useCreateGroupModal();
+
+  // const [instance, updateInstance] = usePDF({
+  //   document: <BalanceSheetPDFReport fy={fy} />,
+  // });
+
   return (
     <>
       {contentCreateGroup}
@@ -55,14 +63,37 @@ export const SecondaryToolbar = () => {
       <Typography variant="h6" fontWeight={700} color="black">
         {company?.name}
       </Typography>
-      <Chip label={fy?.name} color="default" size="small" />
-      <div style={{ flexGrow: 1 }} />
-      <Sync />
+      <Chip label={fy?.name} color="primary" size="small" />
 
       <ShortcutLinkButton href={"/company/" + fy?.id} shortcut="shift+1">
         Dashboard
       </ShortcutLinkButton>
+      <Button component={Link} href={"/company/" + fy.id + "/accounts"}>
+        Accounts
+      </Button>
 
+      <Button component={Link} href={"/company/" + fy.id + "/ledgers"}>
+        Ledgers
+      </Button>
+
+      {/* {!!instance.blob ? (
+        <ShortcutIconButton
+          size="small"
+          title="Download Statement"
+          color="primary"
+          shortcut={"SHIFT+P"}
+          onClick={() => {
+            FileSaver.saveAs(
+              //@ts-expect-error
+              instance.blob,
+              fy.company.name + "-statement"
+            );
+          }}
+        >
+          <Download fontSize="inherit" />
+        </ShortcutIconButton>
+      ) : null} */}
+      <div style={{ flexGrow: 1 }} />
       <ShortcutButton
         title="Create Account"
         shortcut="Shift + A"
@@ -79,14 +110,11 @@ export const SecondaryToolbar = () => {
       </ShortcutButton>
       <ShortcutButton
         title="Create Group of Ledger"
-        shortcut="Shift + L"
+        shortcut="Shift + G"
         onClick={openCreateGroup}
       >
         Add Group
       </ShortcutButton>
-      <ShortcutLinkButton href={"/"} shortcut={"ctrl+q"}>
-        Exit Company
-      </ShortcutLinkButton>
     </>
   );
 };
@@ -99,6 +127,8 @@ export default function CompanyLayout({
   const id = usePathname().split("/")[2];
 
   const { render, populate, dePopulate } = usePopulateAndDepopulateState(id);
+
+  const fy = useFYWatch();
 
   useEffect(() => {
     (async function () {
@@ -114,7 +144,17 @@ export default function CompanyLayout({
   }
 
   return (
-    <DashboardLayout secondaryToolbar={<SecondaryToolbar />}>
+    <DashboardLayout
+      primaryToolbar={
+        <>
+          <Sync />
+          <ShortcutLinkButton color="inherit" href={"/"} shortcut={"ctrl+q"}>
+            Exit Company
+          </ShortcutLinkButton>
+        </>
+      }
+      secondaryToolbar={<SecondaryToolbar />}
+    >
       {children}
     </DashboardLayout>
   );

@@ -3,14 +3,14 @@
 import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 
-type ShortcutIconButtonProps = {
+export type ShortcutIconButtonProps = {
   onClick?: () => Promise<void> | void;
   title: string;
   shortcut?: Keys;
   children: React.ReactNode;
 } & Omit<IconButtonProps, "onClick">;
 
-const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
+export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
   onClick,
   title,
   shortcut,
@@ -33,5 +33,3 @@ const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
     </Tooltip>
   );
 };
-
-export default ShortcutIconButton;

@@ -3,7 +3,7 @@ import List from "@mui/material/List";
 import ListSubheader from "@mui/material/ListSubheader";
 import { PropsWithChildren } from "react";
 
-const SidebarSection: React.FC<
+export const SidebarSection: React.FC<
   PropsWithChildren<{
     title?: string;
   }>
@@ -21,5 +21,3 @@ const SidebarSection: React.FC<
     </List>
   );
 };
-
-export default SidebarSection;

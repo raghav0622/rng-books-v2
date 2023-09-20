@@ -2,15 +2,19 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
-import SidebarButton from "./SidebarButton";
+import { SidebarButton } from "./SidebarButton";
 
-type SidebarLinkProps = {
+export type SidebarLinkProps = {
   title: string;
   href: string;
   shortcut?: Keys;
 };
 
-const SidebarLink: React.FC<SidebarLinkProps> = ({ title, href, shortcut }) => {
+export const SidebarLink: React.FC<SidebarLinkProps> = ({
+  title,
+  href,
+  shortcut,
+}) => {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -30,5 +34,3 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({ title, href, shortcut }) => {
     />
   );
 };
-
-export default SidebarLink;

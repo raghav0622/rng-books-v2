@@ -4,7 +4,7 @@ import {
   TransactionReport,
   useAccountAPI,
   useFYWatch,
-} from "@/core/api";
+} from "@/core";
 import { AppBar, Container, Stack, Typography } from "@mui/material";
 import { useParams } from "next/navigation";
 

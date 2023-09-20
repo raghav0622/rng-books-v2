@@ -14,10 +14,13 @@ import {
   useFirebaseApp,
 } from "reactfire";
 
-import { ThemeRegistry } from "@/Theme";
-import { UserProvider, useGetCurrentUser } from "@/core/api";
-import { LayoutProvider } from "@/layout";
-import LoginPage from "@/page/LoginPage";
+import {
+  LayoutProvider,
+  LoginPage,
+  ThemeRegistry,
+  UserProvider,
+  useGetCurrentUser,
+} from "@/core";
 
 const NoSSRWrapper = dynamic(
   () =>

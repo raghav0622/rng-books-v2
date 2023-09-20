@@ -28,7 +28,7 @@ type SidebarButtonProps = {
   href?: string;
 } & Pick<ListItemButtonProps, "LinkComponent">;
 
-const SidebarButton: React.FC<SidebarButtonProps> = ({
+export const SidebarButton: React.FC<SidebarButtonProps> = ({
   onClick,
   title,
   shortcut,
@@ -74,5 +74,3 @@ const SidebarButton: React.FC<SidebarButtonProps> = ({
     </ListItemButton>
   );
 };
-
-export default SidebarButton;

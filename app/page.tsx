@@ -1,9 +1,12 @@
 "use client";
 
 import { ShortcutButton } from "@/components/ShortcutButton";
-import { useCompanyList, useCreateCompanyModal } from "@/core/api";
-import { CompanyCard } from "@/core/components";
-import { DashboardLayout } from "@/layout";
+import {
+  CompanyCard,
+  DashboardLayout,
+  useCompanyList,
+  useCreateCompanyModal,
+} from "@/core";
 import { Container, Stack } from "@mui/material";
 
 export default function UserDashboardPage() {

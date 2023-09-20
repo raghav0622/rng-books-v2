@@ -3,7 +3,7 @@
 import { Button, ButtonProps, Tooltip } from "@mui/material";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 
-type ShortcutButtonProps = {
+export type ShortcutButtonProps = {
   onClick?: () => Promise<void> | void;
   title: string;
   shortcut?: Keys;

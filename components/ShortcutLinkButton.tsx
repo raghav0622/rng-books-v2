@@ -1,19 +1,20 @@
 "use client";
-import { Button, Tooltip } from "@mui/material";
+import { Button, ButtonProps, Tooltip } from "@mui/material";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 
-type ShortcutLinkProps = {
+export type ShortcutLinkProps = {
   href: string;
   shortcut?: Keys;
   children: React.ReactNode;
-};
+} & ButtonProps;
 
-const ShortcutLinkButton: React.FC<ShortcutLinkProps> = ({
+export const ShortcutLinkButton: React.FC<ShortcutLinkProps> = ({
   href,
   shortcut,
   children,
+  ...rest
 }) => {
   const pathname = usePathname();
   const router = useRouter();
@@ -26,11 +27,9 @@ const ShortcutLinkButton: React.FC<ShortcutLinkProps> = ({
 
   return (
     <Tooltip title={shortcut ? `${shortcut}` : undefined}>
-      <Button component={Link} href={href}>
+      <Button component={Link} href={href} {...rest}>
         {children}
       </Button>
     </Tooltip>
   );
 };
-
-export default ShortcutLinkButton;

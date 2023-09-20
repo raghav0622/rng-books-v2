@@ -1,7 +1,7 @@
 "use client";
 import { useParams } from "next/navigation";
 
-import { TransactionReport, useFYWatch, useLedgerAPI } from "@/core/api";
+import { TransactionReport, useFYWatch, useLedgerAPI } from "@/core";
 import { AppBar, Container, Stack, Typography } from "@mui/material";
 // import { BookTransactionTable } from "../report-components";
 

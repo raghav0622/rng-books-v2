@@ -1,7 +1,7 @@
 "use client";
 
 import { currency, fireDateString } from "@/schema-utils";
-import { Edit } from "@mui/icons-material";
+import { Delete, Edit } from "@mui/icons-material";
 import {
   IconButton,
   Paper,
@@ -16,17 +16,34 @@ import {
 } from "@mui/material";
 import { Dictionary, groupBy, sortBy } from "lodash";
 import React from "react";
-import { useAccountAPI } from "../../account";
+import { AccountBook, useAccountAPI } from "../../account";
 import { Company } from "../../company";
 import { FY } from "../../fy";
-import { useLedgerAPI } from "../../ledger";
+import { LedgerBook, useLedgerAPI } from "../../ledger";
+import { useVoucherAPI } from "../_api";
 import { Book } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { useUpdateTransactionModal } from "./UpdateSimpleVoucher";
 import { WatchBook } from "./WatchBook";
 
 type BasicTableProps = { book: Book; fy: FY & { company: Company } };
+const useBookState = () => {
+  const { getAccountState } = useAccountAPI();
+  const { getLedgerState } = useLedgerAPI();
 
+  const getBook = (
+    id: string,
+    type: "account-book" | "ledger-book"
+  ): AccountBook | LedgerBook => {
+    if (type === "account-book") {
+      return getAccountState(id);
+    } else {
+      return getLedgerState(id);
+    }
+  };
+
+  return { getBook };
+};
 // const MoveUpTransaction: React.FC<{
 //   book: Book;
 //   transaction: BookTransaction;
@@ -83,47 +100,55 @@ type BasicTableProps = { book: Book; fy: FY & { company: Company } };
 //   );
 // };
 
-// const DeleteTransactionBtn: React.FC<{
-//   transaction: BookTransaction;
-// }> = ({ transaction }) => {
-//   const { getBook } = useBookState();
-//   const primaryLock = getBook(transaction.primaryBook).locked || false;
-//   const secondaryLock = transaction.secondaryBook
-//     ? getBook(transaction.secondaryBook)?.locked
-//     : false;
-//   const { deleteTransaction } = useBookTransactionAPI();
+const DeleteTransactionBtn: React.FC<{
+  transaction: BookEntry;
+}> = ({ transaction }) => {
+  const { getBook } = useBookState();
 
-//   if (primaryLock || secondaryLock) {
-//     return null;
-//   }
-//   return (
-//     <IconButton
-//       onClick={async () => {
-//         deleteTransaction(transaction);
-//       }}
-//     >
-//       <Delete fontSize="inherit" />
-//     </IconButton>
-//   );
-// };
+  const primaryLock =
+    getBook(transaction.primaryBook, transaction.primaryBookType).locked ||
+    false;
+
+  const secondaryLock = transaction.secondaryBook
+    ? getBook(transaction.secondaryBook, transaction.secondaryBookType)?.locked
+    : false;
+
+  const { deleteVoucher } = useVoucherAPI();
+
+  if (primaryLock || secondaryLock) {
+    return null;
+  }
+  return (
+    <IconButton
+      size="small"
+      onClick={async () => {
+        deleteVoucher(transaction);
+      }}
+    >
+      <Delete fontSize="inherit" />
+    </IconButton>
+  );
+};
 
 const UpdateSimpleVoucher: React.FC<{
   transaction: SimpleVoucher;
 }> = ({ transaction }) => {
-  // const { getBook } = useBookState();
-
-  // const primaryLock = getBook(transaction.primaryBook).locked || false;
-  // const secondaryLock = transaction.secondaryBook
-  //   ? getBook(transaction.secondaryBook)?.locked
-  //   : false;
+  const { getBook } = useBookState();
+  const primaryLock =
+    getBook(transaction.primaryBook, transaction.primaryBookType).locked ||
+    false;
+  const secondaryLock = transaction.secondaryBook
+    ? getBook(transaction.secondaryBook, transaction.secondaryBookType)?.locked
+    : false;
   const { open, content } = useUpdateTransactionModal(transaction);
-  // if (primaryLock || secondaryLock) {
-  //   return null;
-  // }
+
+  if (primaryLock || secondaryLock) {
+    return null;
+  }
 
   return (
     <>
-      <IconButton onClick={open}>
+      <IconButton onClick={open} size="small">
         <Edit fontSize="inherit" />
       </IconButton>
       {content}
@@ -280,7 +305,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
             </TableRow>
           </TableHead>
           <TableBody>
-            {transactions.map((row) => (
+            {transactions.map((row: BookEntry) => (
               <StyledTableRow key={row.id}>
                 <TableCell component="td" scope="row">
                   {row.serial}
@@ -309,8 +334,12 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   {currency(row.nextBalance, true)}
                 </TableCell>
                 <TableCell component="td" scope="row">
-                  {row.transacionCategory === "simple" ? (
-                    <UpdateSimpleVoucher transaction={row} />
+                  {row.transacionCategory === "simple" &&
+                  book.recordType === "account-book" ? (
+                    <>
+                      <UpdateSimpleVoucher transaction={row} />
+                      <DeleteTransactionBtn transaction={row} />
+                    </>
                   ) : null}
                   {/* <MoveUpTransaction book={book} transaction={row} />
                 <MoveDownTransaction book={book} transaction={row} />

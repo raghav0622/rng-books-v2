@@ -17,10 +17,12 @@ export default function DashboardBookPage() {
     return (
       <>
         <AppBar
-          position="relative"
+          position="sticky"
           color="transparent"
           sx={{
-            p: 1,
+            top: 112,
+            background: "white",
+            p: 2,
             boxShadow: 0,
             borderBottom: 1,
             borderColor: "divider",
@@ -33,7 +35,7 @@ export default function DashboardBookPage() {
             <Typography variant="h6" fontWeight={700} noWrap>
               {book.name}
             </Typography>
-            <AccountToolbar page shortcut account={book} />
+            <AccountToolbar pushOnDelete shortcut account={book} />
           </Stack>
         </AppBar>
         <Container maxWidth="xl" sx={{ my: 2 }}>

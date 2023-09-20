@@ -36,7 +36,6 @@ export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
         type: entry.type,
         date: fireDate(entry.date),
         particular: entry.particular,
-
         secondaryBook: options.filter((i) => i.id === entry.secondaryBook)[0],
       },
       onSubmit: async (values) =>

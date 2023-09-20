@@ -8,7 +8,7 @@ import { currencyPDF } from "./Common";
 
 export type WatchBookOrGroup = Book | Group;
 
-export const watchToBooks = (
+const watchToBooks = (
   payload: WatchBookOrGroup[],
   getGroupData: (id: string) => Group
 ) => {
@@ -46,13 +46,13 @@ const styles = StyleSheet.create({
   bookentryValue: { textAlign: "right" },
 });
 
-export type ViewTransaction = {
+type ViewTransaction = {
   name: string;
   balance: number;
   bold?: boolean;
 };
 
-export const CreateViewTransactions = (
+const CreateViewTransactions = (
   watch: WatchBookOrGroup[]
 ): ViewTransaction[] => {
   return watch.map((w) => {

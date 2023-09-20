@@ -196,7 +196,7 @@ export const currency = (num: number, withPostfix?: boolean) => {
 
 export const fireDateString = (date: Date) => {
   //@ts-expect-error
-  const is = typeof date.toDate === "function";
+  const is = typeof date?.toDate === "function";
   //@ts-expect-error timestamp to date
   return dayjs(is ? date.toDate() : date)
     .format("MMM-DD, YY")

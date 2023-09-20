@@ -1,7 +1,12 @@
 "use client";
 import { useParams } from "next/navigation";
 
-import { TransactionReport, useFYWatch, useLedgerAPI } from "@/core";
+import {
+  LedgerToolbar,
+  TransactionReport,
+  useFYWatch,
+  useLedgerAPI,
+} from "@/core";
 import { AppBar, Container, Stack, Typography } from "@mui/material";
 // import { BookTransactionTable } from "../report-components";
 
@@ -14,10 +19,12 @@ export default function DashboardLedgerPage() {
     return (
       <>
         <AppBar
-          position="relative"
+          position="sticky"
           color="transparent"
           sx={{
-            p: 1,
+            top: 112,
+            background: "white",
+            p: 2,
             boxShadow: 0,
             borderBottom: 1,
             borderColor: "divider",
@@ -30,9 +37,8 @@ export default function DashboardLedgerPage() {
             <Typography variant="h6" fontWeight={700} noWrap>
               {book.name}
             </Typography>
-            {/* {book.recordType === "account-book" ? (
-              <AccountToolbar page shortcut account={book} />
-            ) : null} */}
+
+            <LedgerToolbar pushOnDelete ledger={book} />
           </Stack>
         </AppBar>
         <Container maxWidth="xl" sx={{ my: 2 }}>

@@ -1,9 +1,14 @@
 import { currency, logicalRender } from "@/schema-utils";
 import { ButtonBase, Card, Grid, Stack, Typography } from "@mui/material";
+import { orderBy } from "lodash";
+import Link from "next/link";
 import React from "react";
+import { AccountBook } from "../account";
 import { FY } from "../fy";
 import { Group } from "../group";
+import { LedgerBook } from "../ledger";
 import { WatchBookOrGroup } from "../report-pdf";
+import { useFYWatch } from "../state";
 import { Book } from "../voucher";
 
 export const watchToBooks = (
@@ -51,7 +56,36 @@ export const CreateViewTransactions = (
 const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
   entry,
 }) => {
-  if ((entry as WatchBookOrGroup).recordType === "account-book") {
+  const fy = useFYWatch();
+  let link = "#";
+  if (
+    (entry as WatchBookOrGroup).recordType === "account-book" ||
+    (entry as WatchBookOrGroup).recordType === "ledger-book"
+  ) {
+    if ((entry as WatchBookOrGroup).recordType === "account-book")
+      link = "/company/" + fy.id + "/account/" + (entry as AccountBook).id;
+
+    if ((entry as WatchBookOrGroup).recordType === "ledger-book")
+      link = "/company/" + fy.id + "/ledger/" + (entry as LedgerBook).id;
+
+    return (
+      <ButtonBase
+        LinkComponent={Link}
+        href={link}
+        sx={{
+          display: "flex",
+          flexDirection: "row",
+          boxShadow: 0,
+          border: 1,
+          borderColor: entry.balance >= 0 ? "green" : "red",
+          textAlign: "left",
+          p: 1,
+        }}
+      >
+        <Typography sx={{ flexGrow: 1 }}>{entry.name}</Typography>
+        <Typography textAlign="right">{currency(entry.balance)}</Typography>
+      </ButtonBase>
+    );
   }
   return (
     <ButtonBase
@@ -60,7 +94,7 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
         flexDirection: "row",
         boxShadow: 0,
         border: 1,
-        borderColor: "rgba(0,0,0,0.45)",
+        borderColor: "#eeeeee",
         textAlign: "left",
         p: 1,
       }}
@@ -196,9 +230,17 @@ export const ReportTable: React.FC<{
     ? additionalTransactions.filter((w) => w.balance && w.balance < 0)
     : [];
 
-  const creditWatch = watchPayload.filter((w) => w.balance > 0);
+  const creditWatch = orderBy(
+    watchPayload.filter((w) => w.balance >= 0),
+    ["recordType"],
+    "desc"
+  );
 
-  const debitWatch = watchPayload.filter((w) => w.balance < 0);
+  const debitWatch = orderBy(
+    watchPayload.filter((w) => w.balance < 0),
+    ["recordType"],
+    "desc"
+  );
 
   const crTotal =
     creditWatch.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
@@ -268,6 +310,7 @@ export const ReportTable: React.FC<{
             additionalTransactions={additionalDRTransactions}
             lastTransaction={drLastTransaction}
             description={drDescription}
+            totals
           />
         </Grid>
 
@@ -279,6 +322,7 @@ export const ReportTable: React.FC<{
             additionalTransactions={additionalCRTransactions}
             lastTransaction={crLastTransaction}
             description={crDescription}
+            totals
           />
         </Grid>
       </Grid>

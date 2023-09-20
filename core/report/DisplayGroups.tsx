@@ -2,6 +2,7 @@ import { currency, fireDateString } from "@/schema-utils";
 import {
   Card,
   CardActionArea,
+  CardActions,
   CardHeader,
   Divider,
   Grid,
@@ -11,9 +12,10 @@ import {
 import { sortBy } from "lodash";
 import Link from "next/link";
 import React from "react";
-import { useAccountAPI } from "../account";
+import { AccountBook, useAccountAPI } from "../account";
+import { AccountToolbar, LedgerToolbar } from "../book";
 import { Group, GroupsWatch } from "../group";
-import { useLedgerAPI } from "../ledger";
+import { LedgerBook, useLedgerAPI } from "../ledger";
 import { useFYWatch } from "../state";
 
 const BookCard: React.FC<{ entry: GroupsWatch }> = ({ entry: payload }) => {
@@ -57,6 +59,14 @@ const BookCard: React.FC<{ entry: GroupsWatch }> = ({ entry: payload }) => {
           }}
         />
       </CardActionArea>
+      <CardActions>
+        {payload.recordType === "account-book" ? (
+          <AccountToolbar account={entry as AccountBook} />
+        ) : null}
+        {payload.recordType === "ledger-book" ? (
+          <LedgerToolbar ledger={entry as LedgerBook} />
+        ) : null}
+      </CardActions>
     </Card>
   );
 };

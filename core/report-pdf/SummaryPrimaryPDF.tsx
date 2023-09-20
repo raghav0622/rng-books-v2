@@ -26,6 +26,7 @@ const Summary: React.FC<{
             <PDFReportingTransactionTable
               fy={fy}
               id={"report-groups" + g.id}
+              key={"report-groups" + g.id}
               title={g.name}
               watch={g.watch.map((w) =>
                 w.recordType === "group"

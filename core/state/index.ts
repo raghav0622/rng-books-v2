@@ -65,13 +65,6 @@ export const FYWatchSelector = selector<FY>({
       },
       syncedFY?.capitalBackForward || 0
     );
-
-    // const capital = {
-    //   backForward: initalFY.,
-    //   carryForward: carryForwardCapital,
-    //   watch: [...capitalBookWatch],
-    // } as Capital;
-
     const payload = {
       ...syncedFY,
       ...accountData,
@@ -94,7 +87,7 @@ export const useFYWatch = () => {
   const fy = useRecoilValue(FYWatchSelector);
   const { getAtom } = useCompanyStateAPI();
   const company = getAtom(fy.companyId);
-  return { ...fy, company };
+  return { ...fy, company } as FY & { company: Company };
 };
 
 export const usePopulateAndDepopulateState = (id: string) => {

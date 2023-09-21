@@ -5,11 +5,11 @@ import {
   PDFStackView,
   useFYWatch,
   useReportData,
+  useSyncStateAPI,
 } from "@/core";
-import { Container } from "@mui/material";
 import { Document, PDFViewer, Page, Text } from "@react-pdf/renderer";
 import { sortBy } from "lodash";
-import React from "react";
+import React, { useMemo } from "react";
 import { PDFReportingTransactionTable } from "./GroupSummaryPDF";
 import Summary from "./SummaryPrimaryPDF";
 
@@ -93,11 +93,9 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
   );
 };
 
-export const BalanceSheetPDFDocument: React.FC<{
-  fy: FY & { company: Company };
-}> = ({ fy }) => {
-  const { company } = useReportData(fy);
-
+const BalanceSheetPDFDocument: React.FC<{ fy: FY & { company: Company } }> = ({
+  fy,
+}) => {
   return (
     <Document>
       <Page
@@ -129,7 +127,7 @@ export const BalanceSheetPDFDocument: React.FC<{
             p={8}
           >
             <Text style={{ fontWeight: "bold" }}>
-              {company.name} / {fy.name}
+              {fy.company.name} / {fy.name}
             </Text>
             <Text style={{ flexGrow: 1 }} />
 
@@ -186,21 +184,23 @@ export const BalanceSheetPDFDocument: React.FC<{
 
 const BalanceSheetPDFViewer: React.FC = () => {
   const fy = useFYWatch();
+  const { synced } = useSyncStateAPI();
+
+  const fytoShare = useMemo(() => {
+    return fy;
+  }, [synced]);
 
   return (
-    <Container
-      sx={{ display: "flex", alignItems: "center", justifyContent: "center" }}
+    <PDFViewer
+      style={{
+        marginHorizontal: "auto",
+        width: "100%",
+        maxWidth: "480px",
+        aspectRatio: 595 / 892,
+      }}
     >
-      <PDFViewer
-        style={{
-          width: "100%",
-          maxWidth: "480px",
-          aspectRatio: 595 / 892,
-        }}
-      >
-        <BalanceSheetPDFDocument fy={fy} />
-      </PDFViewer>
-    </Container>
+      <BalanceSheetPDFDocument fy={fytoShare} />
+    </PDFViewer>
   );
 };
 

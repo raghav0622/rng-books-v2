@@ -1,7 +1,14 @@
 "use client";
 
-import { doc, getDoc, getFirestore } from "firebase/firestore";
-import { useEffect } from "react";
+import {
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  query,
+  where,
+} from "firebase/firestore";
+import { useState } from "react";
 import {
   atom,
   selector,
@@ -11,10 +18,12 @@ import {
   waitForAll,
 } from "recoil";
 import { AccountsWatchSelector, useAccountAPI } from "../account";
+import { useCurrentUserStrict } from "../auth";
 import { Company, useCompanyStateAPI } from "../company";
 import { FY } from "../fy";
 import { GroupsWatchSelector, useGroupAPI } from "../group";
 import { LedgersWatchSelector, useLedgerAPI } from "../ledger";
+import { useFYResource } from "../resources";
 import { useAtomStateAPI } from "../utils";
 import { VoucherWatchSelector, useVoucherAPI } from "../voucher";
 
@@ -91,8 +100,11 @@ export const useFYWatch = () => {
 };
 
 export const usePopulateAndDepopulateState = (id: string) => {
-  const firestore = getFirestore();
+  const [render, setRender] = useState(false);
 
+  const firestore = getFirestore();
+  const { ref } = useFYResource();
+  const user = useCurrentUserStrict();
   const {
     value: syncedFy,
     depopulateAtom: depopulateSyncedFYData,
@@ -137,14 +149,15 @@ export const usePopulateAndDepopulateState = (id: string) => {
 
   const fyWatch = useFYWatch();
 
-  useEffect(() => {
-    console.log(fyWatch);
-  }, [fyWatch]);
-
   const populate = async () => {
-    const docref = doc(firestore, "fy/" + id);
-    const fyDB = await getDoc(docref);
-    if (fyDB.exists()) {
+    const docref = query(
+      ref,
+      where("id", "==", id),
+      where("userId", "==", user.id)
+    );
+    const fyDB = (await getDocs(docref)).docs[0];
+
+    if (fyDB?.exists()) {
       const fy = fyDB.data() as FY;
       const companyref = doc(firestore, "company/" + fy.companyId);
       const company = (await getDoc(companyref)).data() as Company;
@@ -163,6 +176,8 @@ export const usePopulateAndDepopulateState = (id: string) => {
         populateAccountState(account.id, account)
       );
       setSynced(true);
+
+      setRender(true);
     }
   };
 
@@ -191,8 +206,8 @@ export const usePopulateAndDepopulateState = (id: string) => {
     resetSynced();
   };
 
-  const render =
+  const renderOpt =
     syncedFy !== undefined && getCompany(syncedFy.companyId) !== undefined;
 
-  return { populate, dePopulate, render };
+  return { populate, dePopulate, render: render && renderOpt };
 };

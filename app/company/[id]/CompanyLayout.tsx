@@ -41,7 +41,7 @@ const Sync = () => {
   );
 };
 
-export const SecondaryToolbar = () => {
+export const SecondaryToolbar: React.FC = () => {
   const fy = useFYWatch();
   const { getAtom } = useCompanyStateAPI();
   const company = getAtom(fy.companyId);
@@ -62,9 +62,6 @@ export const SecondaryToolbar = () => {
       </Typography>
       <Chip label={fy?.name} color="primary" size="small" />
 
-      <ShortcutLinkButton href={"/company/" + fy?.id} shortcut="shift+1">
-        Dashboard
-      </ShortcutLinkButton>
       <Button component={Link} href={"/company/" + fy.id + "/accounts"}>
         Accounts
       </Button>
@@ -118,23 +115,40 @@ export default function CompanyLayout({
     };
   }, []);
 
-  if (!render) {
-    return null;
-  }
-
   return (
     <DashboardLayout
       primaryToolbar={
         <>
-          <Sync />
-          <ShortcutLinkButton color="inherit" href={"/"} shortcut={"ctrl+q"}>
-            Exit Company
+          <ShortcutLinkButton
+            color="inherit"
+            href={render ? "/company/" + id : "/"}
+            shortcut="shift+1"
+          >
+            Dashboard
           </ShortcutLinkButton>
+          {render ? (
+            <>
+              <Sync />
+              <ShortcutLinkButton
+                color="inherit"
+                href={"/"}
+                shortcut={"ctrl+q"}
+              >
+                Exit Company
+              </ShortcutLinkButton>
+            </>
+          ) : null}
         </>
       }
-      secondaryToolbar={<SecondaryToolbar />}
+      secondaryToolbar={render ? <SecondaryToolbar /> : null}
     >
-      {children}
+      {render ? (
+        <>{children}</>
+      ) : (
+        <Typography variant="h4" textAlign="center" mt={5}>
+          Unauthorized access
+        </Typography>
+      )}
     </DashboardLayout>
   );
 }

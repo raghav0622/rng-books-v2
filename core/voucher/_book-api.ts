@@ -141,37 +141,37 @@ export const useBookEntryAPI = () => {
     }
   };
 
-  // const moveEntryUp = (book: Book, transaction: BookTransaction) => {
-  //   const { transactions } = book;
+  const moveEntryUp = (book: Book, transaction: BookEntry) => {
+    const { transactions } = book;
 
-  //   const currentTransactionOrder = transaction.order - 1;
-  //   const prevTransactionOrder = currentTransactionOrder - 1;
+    const currentTransactionOrder = transaction.serial - 1;
+    const prevTransactionOrder = currentTransactionOrder - 1;
 
-  //   const newTransactions = [...transactions];
+    const newTransactions = [...transactions];
 
-  //   const temp = newTransactions[prevTransactionOrder];
-  //   newTransactions[prevTransactionOrder] =
-  //     newTransactions[currentTransactionOrder];
-  //   newTransactions[currentTransactionOrder] = temp;
+    const temp = newTransactions[prevTransactionOrder];
+    newTransactions[prevTransactionOrder] =
+      newTransactions[currentTransactionOrder];
+    newTransactions[currentTransactionOrder] = temp;
 
-  //   updateAndRecalculateBookTransactions(book.id, newTransactions);
-  // };
+    recalcBookEntries(book, newTransactions);
+  };
 
-  // const moveEntryDown = (book: Book, transaction: BookTransaction) => {
-  //   const { transactions } = book;
+  const moveEntryDown = (book: Book, transaction: BookEntry) => {
+    const { transactions } = book;
 
-  //   const currentTransactionOrder = transaction.order;
-  //   const prevTransactionOrder = transaction.order - 1;
+    const currentTransactionOrder = transaction.serial;
+    const prevTransactionOrder = transaction.serial - 1;
 
-  //   const newTransactions = [...transactions];
+    const newTransactions = [...transactions];
 
-  //   const temp = newTransactions[prevTransactionOrder];
-  //   newTransactions[prevTransactionOrder] =
-  //     newTransactions[currentTransactionOrder];
-  //   newTransactions[currentTransactionOrder] = temp;
+    const temp = newTransactions[prevTransactionOrder];
+    newTransactions[prevTransactionOrder] =
+      newTransactions[currentTransactionOrder];
+    newTransactions[currentTransactionOrder] = temp;
 
-  //   updateAndRecalculateBookTransactions(book.id, newTransactions);
-  // };
+    recalcBookEntries(book, newTransactions);
+  };
 
   const updateSimpleVoucherInBook = (
     bookid: string,
@@ -226,58 +226,7 @@ export const useBookEntryAPI = () => {
     removeEntryInBook,
     updateSimpleVoucherInBook,
     // updateEntryInBook,
-    // moveEntryUp,
-    // moveEntryDown,
+    moveEntryUp,
+    moveEntryDown,
   };
 };
-
-// export const useTransactionOptionAPI = () => {
-//   const fy = useFYState();
-
-//   const ledgersOpen = useMemo(
-//     () => fy.books.filter((b) => b.type === "Ledger" && b.open) as LedgerBook[],
-//     [fy.books.length]
-//   );
-
-//   const accountsOpen = useMemo(
-//     () =>
-//       fy.books.filter((b) => b.type === "Account" && b.open) as AccountBook[],
-//     [fy.books.length]
-//   );
-
-//   return (payload: Book): Book[] => {
-//     const isAccount = payload.type === "Account";
-
-//     if (isAccount) {
-//       const result = [
-//         ...accountsOpen.filter((i) => i.id !== payload.id),
-//         ...ledgersOpen.filter(
-//           (l) => !!!l.linkedAccount || l.linkedAccount === payload.id
-//         ),
-//       ];
-
-//       return sortBy(result, "type", "subCategory");
-//     } else {
-//       if (!!payload.linkedAccount) {
-//         const result = sortBy(
-//           [...accountsOpen.filter((i) => i.id === payload.linkedAccount)],
-//           "type",
-//           "subCategory"
-//         );
-
-//         return result;
-//       } else {
-//         const result = sortBy(
-//           [
-//             ...accountsOpen.filter((i) => i.id !== payload.id),
-//             ...ledgersOpen.filter((l) => l.id !== payload.id),
-//           ],
-//           "type",
-//           "subCategory"
-//         );
-
-//         return result;
-//       }
-//     }
-//   };
-// };

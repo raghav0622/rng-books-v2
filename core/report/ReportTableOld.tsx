@@ -13,7 +13,8 @@ import { Book } from "../voucher";
 
 export const watchToBooks = (
   payload: WatchBookOrGroup[],
-  getGroupData: (id: string) => Group
+  getGroupData: (id: string) => Group,
+  force?: boolean
 ) => {
   const result = [] as WatchBookOrGroup[];
 
@@ -24,12 +25,12 @@ export const watchToBooks = (
     if (w.recordType !== "group") {
       result.push(w);
     } else {
-      if (!!w.summarize) {
-        result.push(w);
-      } else {
+      if (force || !w.summarize) {
         //@ts-ignore
-        const yolo = watchToBooks(w.watch, getGroupData);
+        const yolo = watchToBooks(w.watch, getGroupData, force);
         result.push(...yolo);
+      } else {
+        result.push(w);
       }
     }
   });
@@ -204,8 +205,10 @@ export const ReportTable: React.FC<{
   drForwardLabel: string;
   totals?: boolean;
   title: string;
+  forceGroupsToBooks?: boolean;
 }> = ({
   id,
+  forceGroupsToBooks,
   watch: payload,
   additionalTransactions,
   crForwardLabel,
@@ -221,7 +224,11 @@ export const ReportTable: React.FC<{
     return group[0] as Group;
   };
 
-  const watchPayload: WatchBookOrGroup[] = watchToBooks(payload, getGroupData);
+  const watchPayload: WatchBookOrGroup[] = watchToBooks(
+    payload,
+    getGroupData,
+    forceGroupsToBooks
+  );
 
   const additionalCRTransactions = additionalTransactions
     ? additionalTransactions.filter((w) => w.balance && w.balance > 0)

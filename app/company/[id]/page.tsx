@@ -1,6 +1,6 @@
 "use client";
 
-import { Group, WatchBookOrGroup, useFYWatch } from "@/core";
+import { useFYWatch } from "@/core";
 import { ReportTable } from "@/core/report/ReportTableOld";
 import { Container, Stack } from "@mui/material";
 import Tab from "@mui/material/Tab";
@@ -10,27 +10,6 @@ import TabContext from "@mui/lab/TabContext";
 import TabPanel from "@mui/lab/TabPanel";
 import { useState } from "react";
 
-export const watchToBooksForce = (
-  payload: WatchBookOrGroup[],
-  getGroupData: (id: string) => Group
-) => {
-  const result = [] as WatchBookOrGroup[];
-
-  if (!!!payload) {
-    return [];
-  }
-  payload.forEach((w) => {
-    if (w.recordType !== "group") {
-      result.push(w);
-    } else {
-      //@ts-ignore
-      const yolo = watchToBooksForce(w.watch, getGroupData);
-      result.push(...yolo);
-    }
-  });
-  return result;
-};
-
 export default function DashboardPage() {
   const fy = useFYWatch();
 
@@ -38,12 +17,6 @@ export default function DashboardPage() {
 
   const handleChange = (event: React.SyntheticEvent, newValue: string) => {
     setValue(newValue);
-  };
-
-  const getGroupData = (id: string) => {
-    const group = fy.groups.filter((g) => g.id === id);
-
-    return group[0] as Group;
   };
 
   return (
@@ -74,7 +47,6 @@ export default function DashboardPage() {
             {fy.groups
               .filter((g) => g.type === "Account" && !!g.summarize)
               .map((group) => {
-                const books = watchToBooksForce([group], getGroupData);
                 return (
                   <ReportTable
                     key={"balancesheet-group-" + group.id}
@@ -83,7 +55,8 @@ export default function DashboardPage() {
                     fy={fy}
                     id={"yolo-balancesheet-groups" + group.id}
                     title={group.name}
-                    watch={books}
+                    watch={[group]}
+                    forceGroupsToBooks
                     totals
                   />
                 );
@@ -112,7 +85,6 @@ export default function DashboardPage() {
             {fy.groups
               .filter((g) => g.type === "Ledger" && !!g.summarize)
               .map((group) => {
-                const books = watchToBooksForce([group], getGroupData);
                 return (
                   <ReportTable
                     key={"capital-group-" + group.id}
@@ -121,7 +93,8 @@ export default function DashboardPage() {
                     fy={fy}
                     id={"yolo-capital-groups" + group.id}
                     title={group.name}
-                    watch={books}
+                    forceGroupsToBooks
+                    watch={[group]}
                     totals
                   />
                 );

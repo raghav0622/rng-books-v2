@@ -1,7 +1,7 @@
 "use client";
 
-import { currency, fireDateString } from "@/schema-utils";
-import { Delete, Edit } from "@mui/icons-material";
+import { currency, fireDate, fireDateString } from "@/schema-utils";
+import { ArrowDownward, ArrowUpward, Delete, Edit } from "@mui/icons-material";
 import {
   IconButton,
   Paper,
@@ -14,6 +14,7 @@ import {
   TableRow,
   styled,
 } from "@mui/material";
+import dayjs from "dayjs";
 import { Dictionary, groupBy, sortBy } from "lodash";
 import React from "react";
 import { AccountBook, useAccountAPI } from "../../account";
@@ -21,7 +22,7 @@ import { Company } from "../../company";
 import { FY } from "../../fy";
 import { LedgerBook, useLedgerAPI } from "../../ledger";
 import { useVoucherAPI } from "../_api";
-import { Book } from "../_book-api";
+import { Book, useBookEntryAPI } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { useUpdateTransactionModal } from "./UpdateSimpleVoucher";
 import { WatchBook } from "./WatchBook";
@@ -44,61 +45,61 @@ const useBookState = () => {
 
   return { getBook };
 };
-// const MoveUpTransaction: React.FC<{
-//   book: Book;
-//   transaction: BookTransaction;
-// }> = ({ book, transaction }) => {
-//   const { moveEntryUp: mutate } = useBookTransactionAPI();
-//   const openTrans = transaction.order === 1;
-//   const currentTransDate = fireDate(transaction.date);
-//   const prevTransDate =
-//     !openTrans && fireDate(book.transactions[transaction.order - 2].date);
-//   const prevAndCurrentSame =
-//     prevTransDate && dayjs(currentTransDate).isSame(prevTransDate);
-//   const primaryLock = book.locked;
+const MoveUpTransaction: React.FC<{
+  book: Book;
+  transaction: BookEntry;
+}> = ({ book, transaction }) => {
+  const { moveEntryUp: mutate } = useBookEntryAPI();
+  const openTrans = transaction.serial === 1;
+  const currentTransDate = fireDate(transaction.date);
+  const prevTransDate =
+    !openTrans && fireDate(book.transactions[transaction.serial - 2].date);
+  const prevAndCurrentSame =
+    prevTransDate && dayjs(currentTransDate).isSame(prevTransDate);
+  const primaryLock = book.locked;
 
-//   if (primaryLock || openTrans || !prevAndCurrentSame) {
-//     return null;
-//   }
-//   return (
-//     <IconButton
-//       onClick={async () => {
-//         mutate(book, transaction);
-//       }}
-//       size="small"
-//     >
-//       <ArrowDownward />
-//     </IconButton>
-//   );
-// };
+  if (primaryLock || openTrans || !prevAndCurrentSame) {
+    return null;
+  }
+  return (
+    <IconButton
+      onClick={async () => {
+        mutate(book, transaction);
+      }}
+      size="small"
+    >
+      <ArrowUpward />
+    </IconButton>
+  );
+};
 
-// const MoveDownTransaction: React.FC<{
-//   book: Book;
-//   transaction: BookTransaction;
-// }> = ({ book, transaction }) => {
-//   const { moveEntryDown: mutate } = useBookTransactionAPI();
-//   const lastTransaction = transaction.order === book.transactionCount;
-//   const currentTransDate = fireDate(transaction.date);
-//   const nextTransDate =
-//     !lastTransaction && fireDate(book.transactions[transaction.order].date);
-//   const prevAndCurrentSame =
-//     nextTransDate && dayjs(currentTransDate).isSame(nextTransDate);
-//   const primaryLock = book.locked;
+const MoveDownTransaction: React.FC<{
+  book: Book;
+  transaction: BookEntry;
+}> = ({ book, transaction }) => {
+  const { moveEntryDown: mutate } = useBookEntryAPI();
+  const lastTransaction = transaction.serial === book.transactionCount;
+  const currentTransDate = fireDate(transaction.date);
+  const nextTransDate =
+    !lastTransaction && fireDate(book.transactions[transaction.serial].date);
+  const prevAndCurrentSame =
+    nextTransDate && dayjs(currentTransDate).isSame(nextTransDate);
+  const primaryLock = book.locked;
 
-//   if (primaryLock || lastTransaction || !prevAndCurrentSame) {
-//     return null;
-//   }
-//   return (
-//     <IconButton
-//       onClick={async () => {
-//         mutate(book, transaction);
-//       }}
-//       size="small"
-//     >
-//       <ArrowUpward />
-//     </IconButton>
-//   );
-// };
+  if (primaryLock || lastTransaction || !prevAndCurrentSame) {
+    return null;
+  }
+  return (
+    <IconButton
+      onClick={async () => {
+        mutate(book, transaction);
+      }}
+      size="small"
+    >
+      <ArrowDownward />
+    </IconButton>
+  );
+};
 
 const DeleteTransactionBtn: React.FC<{
   transaction: BookEntry;
@@ -339,6 +340,8 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                     <>
                       <UpdateSimpleVoucher transaction={row} />
                       <DeleteTransactionBtn transaction={row} />
+                      <MoveDownTransaction book={book} transaction={row} />
+                      <MoveUpTransaction book={book} transaction={row} />
                     </>
                   ) : null}
                   {/* <MoveUpTransaction book={book} transaction={row} />

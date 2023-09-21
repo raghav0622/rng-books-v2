@@ -1,3 +1,4 @@
+export * from "./DownloadReport";
 export * from "./ShortcutButton";
 export * from "./ShortcutIconButton";
 export * from "./ShortcutLinkButton";

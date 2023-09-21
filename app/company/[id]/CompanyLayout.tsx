@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  DownloadReport,
   ShortcutButton,
   ShortcutIconButton,
   ShortcutLinkButton,
@@ -71,9 +72,7 @@ export const SecondaryToolbar = () => {
       <Button component={Link} href={"/company/" + fy.id + "/ledgers"}>
         Ledgers
       </Button>
-      <Button component={Link} href={"/company/" + fy.id + "/report"}>
-        Report
-      </Button>
+      <DownloadReport />
 
       <div style={{ flexGrow: 1 }} />
       <ShortcutButton

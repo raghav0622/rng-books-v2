@@ -93,9 +93,9 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
   );
 };
 
-const BalanceSheetPDFDocument: React.FC<{ fy: FY & { company: Company } }> = ({
-  fy,
-}) => {
+export const BalanceSheetPDFDocument: React.FC<{
+  fy: FY & { company: Company };
+}> = ({ fy }) => {
   return (
     <Document>
       <Page

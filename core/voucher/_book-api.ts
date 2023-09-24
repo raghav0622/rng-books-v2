@@ -2,7 +2,13 @@ import { cleanEmpty, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import { AccountBook, useAccountAPI } from "../account";
 import { LedgerBook, useLedgerAPI } from "../ledger";
-import { BookEntry, BookType, SimpleVoucher, Voucher } from "./_schema";
+import {
+  BookEntry,
+  BookType,
+  SimpleVoucher,
+  SpecialVoucher,
+  Voucher,
+} from "./_schema";
 
 export type Book = AccountBook | LedgerBook;
 
@@ -220,6 +226,53 @@ export const useBookEntryAPI = () => {
     }
   };
 
+  const updateSpecialVoucherInBook = (
+    bookid: string,
+    bookType: "account-book" | "ledger-book",
+    voucher: SpecialVoucher
+  ) => {
+    const book =
+      bookType === "account-book"
+        ? getAccountState(bookid)
+        : getLedgerState(bookid);
+
+    const bookTransactions = book.transactions;
+    const bookTransactionIndex = bookTransactions.findIndex(
+      (t) => t.id === voucher.id
+    );
+    const bookTransaction = book.transactions[bookTransactionIndex];
+
+    if (dayjs(bookTransaction.date).isSame(fireDate(voucher.date))) {
+      const newBookTransacttions = [...bookTransactions];
+      newBookTransacttions[bookTransactionIndex] = {
+        ...voucher,
+        serial: 1,
+        nextBalance: 0,
+        prevBalance: 0,
+      } as BookEntry;
+
+      recalcBookEntries(book, newBookTransacttions);
+    } else {
+      const newBookTransactions = [...bookTransactions];
+      newBookTransactions.splice(bookTransactionIndex, 1);
+
+      const indexToInsert = newBookTransactions.filter(
+        (t) =>
+          dayjs(fireDate(t.date)).isBefore(voucher.date) ||
+          dayjs(fireDate(t.date)).isSame(voucher.date)
+      ).length;
+
+      newBookTransactions.splice(indexToInsert, 0, {
+        ...voucher,
+        serial: 1,
+        nextBalance: 0,
+        prevBalance: 0,
+      } as BookEntry);
+
+      recalcBookEntries(book, newBookTransactions);
+    }
+  };
+
   return {
     recalcBookEntries,
     addEntryInBook,
@@ -228,5 +281,6 @@ export const useBookEntryAPI = () => {
     // updateEntryInBook,
     moveEntryUp,
     moveEntryDown,
+    updateSpecialVoucherInBook,
   };
 };

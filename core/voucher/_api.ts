@@ -11,7 +11,9 @@ import {
   NewSimpleVoucerPayload,
   NewSpecialVoucerPayload,
   SimpleVoucher,
+  SpecialVoucher,
   UpdateSimpleVoucher,
+  UpdateSpecialVoucher,
   Voucher,
 } from "./_schema";
 
@@ -97,8 +99,12 @@ export const useVoucherAPI = () => {
     populateAtom,
     updateAtom,
   } = useAtomFamilyStateAPI(VoucherAtomFamily);
-  const { addEntryInBook, removeEntryInBook, updateSimpleVoucherInBook } =
-    useBookEntryAPI();
+  const {
+    addEntryInBook,
+    removeEntryInBook,
+    updateSimpleVoucherInBook,
+    updateSpecialVoucherInBook,
+  } = useBookEntryAPI();
   const { getAccountState } = useAccountAPI();
   const { getLedgerState } = useLedgerAPI();
   const validateNewVoucher = useValidateNewSimpleVoucher();
@@ -224,6 +230,26 @@ export const useVoucherAPI = () => {
     }
   };
 
+  const updateSpecialVoucher = (
+    previous: SpecialVoucher,
+    payload: UpdateSpecialVoucher
+  ) => {
+    const updatedVoucher = {
+      ...previous,
+      amount: payload.amount,
+      particular: payload.particular,
+      type: payload.type,
+      date: payload.date,
+    } as SpecialVoucher;
+
+    updateAtom(updatedVoucher.id, () => updatedVoucher);
+    updateSpecialVoucherInBook(
+      previous.primaryBook,
+      previous.primaryBookType,
+      updatedVoucher
+    );
+  };
+
   return {
     createSpecialVoucher,
     createSimpleVoucher,
@@ -236,5 +262,6 @@ export const useVoucherAPI = () => {
     updateVoucherState: updateAtom,
     populateVoucherIds: populateIds,
     depopulateVoucherIds: depopulateIds,
+    updateSpecialVoucher,
   };
 };

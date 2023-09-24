@@ -38,6 +38,7 @@ const SpecialVoucherSchema = baseVoucher.extend({
   transacionCategory: z.enum(["open", "close", "carry"]),
   secondaryBook: z.literal(undefined),
   secondaryBookType: z.literal(undefined),
+  particular: string,
 });
 
 export type SpecialVoucher = z.infer<typeof SpecialVoucherSchema>;
@@ -81,3 +82,12 @@ export const UpdateSimpleVoucherSchema = SimpeVoucherSchema.pick({
 });
 
 export type UpdateSimpleVoucher = z.infer<typeof UpdateSimpleVoucherSchema>;
+
+export const UpdateSpecialVoucherSchema = SpecialVoucherSchema.pick({
+  amount: true,
+  date: true,
+  particular: true,
+  type: true,
+});
+
+export type UpdateSpecialVoucher = z.infer<typeof UpdateSpecialVoucherSchema>;

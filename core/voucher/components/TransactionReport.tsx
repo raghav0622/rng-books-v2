@@ -23,8 +23,11 @@ import { FY } from "../../fy";
 import { LedgerBook, useLedgerAPI } from "../../ledger";
 import { useVoucherAPI } from "../_api";
 import { Book, useBookEntryAPI } from "../_book-api";
-import { BookEntry, SimpleVoucher } from "../_schema";
-import { useUpdateTransactionModal } from "./UpdateSimpleVoucher";
+import { BookEntry, SimpleVoucher, SpecialVoucher } from "../_schema";
+import {
+  useUpdateSpecialTransactionModal,
+  useUpdateTransactionModal,
+} from "./UpdateSimpleVoucher";
 import { WatchBook } from "./WatchBook";
 
 type BasicTableProps = { book: Book; fy: FY & { company: Company } };
@@ -144,6 +147,29 @@ const UpdateSimpleVoucher: React.FC<{
   const { open, content } = useUpdateTransactionModal(transaction);
 
   if (primaryLock || secondaryLock) {
+    return null;
+  }
+
+  return (
+    <>
+      <IconButton onClick={open} size="small">
+        <Edit fontSize="inherit" />
+      </IconButton>
+      {content}
+    </>
+  );
+};
+
+const UpdateSpecialVoucher: React.FC<{
+  transaction: SpecialVoucher;
+}> = ({ transaction }) => {
+  const { getBook } = useBookState();
+  const primaryLock =
+    getBook(transaction.primaryBook, transaction.primaryBookType).locked ||
+    false;
+  const { open, content } = useUpdateSpecialTransactionModal(transaction);
+
+  if (primaryLock) {
     return null;
   }
 
@@ -342,6 +368,11 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                       <DeleteTransactionBtn transaction={row} />
                       <MoveDownTransaction book={book} transaction={row} />
                       <MoveUpTransaction book={book} transaction={row} />
+                    </>
+                  ) : null}
+                  {row.transacionCategory !== "simple" ? (
+                    <>
+                      <UpdateSpecialVoucher transaction={row} />
                     </>
                   ) : null}
                   {/* <MoveUpTransaction book={book} transaction={row} />

@@ -1,5 +1,4 @@
 import {
-  BookStatementPDFShort,
   Company,
   FY,
   PDFStackView,
@@ -8,7 +7,6 @@ import {
   useSyncStateAPI,
 } from "@/core";
 import { Document, PDFViewer, Page, Text } from "@react-pdf/renderer";
-import { sortBy } from "lodash";
 import React, { useMemo } from "react";
 import { PDFReportingTransactionTable } from "./GroupSummaryPDF";
 import Summary from "./SummaryPrimaryPDF";
@@ -25,7 +23,7 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
         groups={fy.groups.filter((g) => g.type === "Ledger")}
         title="Capital Account"
       />
-      {[...sortBy(fy.ledgers, "group")].map((acc) => {
+      {/* {[...sortBy(fy.ledgers, "group")].map((acc) => {
         if (acc.transactionCount > 15) {
           return (
             <React.Fragment key={"pdf-" + acc.id}>
@@ -53,14 +51,14 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
             />
           );
         }
-      })}
+      })} */}
 
       <Summary
         fy={fy}
         groups={fy.groups.filter((g) => g.type === "Account")}
         title="Balance Sheet"
       />
-      {[...sortBy(fy.accounts, "group")].map((acc) => {
+      {/* {[...sortBy(fy.accounts, "group")].map((acc) => {
         if (acc.transactionCount > 15) {
           return (
             <React.Fragment key={"pdf-" + acc.id}>
@@ -88,7 +86,7 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
             />
           );
         }
-      })}
+      })} */}
     </>
   );
 };

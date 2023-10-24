@@ -1,4 +1,5 @@
 import {
+  BookStatementPDFShort,
   Company,
   FY,
   PDFStackView,
@@ -7,6 +8,7 @@ import {
   useSyncStateAPI,
 } from "@/core";
 import { Document, PDFViewer, Page, Text } from "@react-pdf/renderer";
+import { sortBy } from "lodash";
 import React, { useMemo } from "react";
 import { PDFReportingTransactionTable } from "./GroupSummaryPDF";
 import Summary from "./SummaryPrimaryPDF";
@@ -23,42 +25,42 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
         groups={fy.groups.filter((g) => g.type === "Ledger")}
         title="Capital Account"
       />
-      {/* {[...sortBy(fy.ledgers, "group")].map((acc) => {
-        if (acc.transactionCount > 15) {
-          return (
-            <React.Fragment key={"pdf-" + acc.id}>
-              <BookStatementPDFShort
-                getGroupData={getGroupData}
-                getBookData={getBookData}
-                book={acc}
-                company={company}
-                fy={fy}
-              />
-              <Text style={{ marginVertical: -10 }} break>
-                {" "}
-              </Text>
-            </React.Fragment>
-          );
-        } else {
-          return (
-            <BookStatementPDFShort
-              getGroupData={getGroupData}
-              getBookData={getBookData}
-              book={acc}
-              key={"pdf-" + acc.id}
-              company={company}
-              fy={fy}
-            />
-          );
-        }
-      })} */}
 
       <Summary
         fy={fy}
         groups={fy.groups.filter((g) => g.type === "Account")}
         title="Balance Sheet"
       />
-      {/* {[...sortBy(fy.accounts, "group")].map((acc) => {
+      {[...sortBy(fy.ledgers, "group")].map((acc) => {
+        if (acc.transactionCount > 15) {
+          return (
+            <React.Fragment key={"pdf-" + acc.id}>
+              <BookStatementPDFShort
+                getGroupData={getGroupData}
+                getBookData={getBookData}
+                book={acc}
+                company={company}
+                fy={fy}
+              />
+              <Text style={{ marginVertical: -10 }} break>
+                {" "}
+              </Text>
+            </React.Fragment>
+          );
+        } else {
+          return (
+            <BookStatementPDFShort
+              getGroupData={getGroupData}
+              getBookData={getBookData}
+              book={acc}
+              key={"pdf-" + acc.id}
+              company={company}
+              fy={fy}
+            />
+          );
+        }
+      })}
+      {[...sortBy(fy.accounts, "group")].map((acc) => {
         if (acc.transactionCount > 15) {
           return (
             <React.Fragment key={"pdf-" + acc.id}>
@@ -86,7 +88,7 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
             />
           );
         }
-      })} */}
+      })}
     </>
   );
 };

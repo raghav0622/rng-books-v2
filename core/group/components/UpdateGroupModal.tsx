@@ -1,13 +1,22 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
+import { APIError } from "@/rng-resource";
 import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
-import { useGroupAPI, useNewGroupGroupOptions } from "../_api";
-import { Group, UpdateGroupSchema } from "../_schema";
+import { useGroupAPI, useGroupsList } from "../_api";
+import {
+  Group,
+  UpdateGroupSchema,
+  builtinGroupIdForType,
+  groupContains,
+  isBuiltinGroupId,
+} from "../_schema";
 
 export const useUpdateGroupModal = (group: Group): UseModalForm => {
   const { updateGroupState } = useGroupAPI();
-  const groupOptions = useNewGroupGroupOptions().filter(
-    (i) => i.id !== group.id
+  const { groups } = useGroupsList();
+  const groupOptions = groups.filter(
+    (option) =>
+      option.type === group.type && !groupContains(group, option.id)
   );
 
   const formProps = useCreateRNGForm(UpdateGroupSchema, {
@@ -19,7 +28,26 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
     },
     onSubmit: async (values) => {
       const data = await APIFormErrorHandler(async () => {
-        updateGroupState(group.id, () => values);
+        if (isBuiltinGroupId(group.id)) {
+          throw new APIError("Built-in groups cannot be edited.");
+        }
+        if (
+          groups.some(
+            (item) => item.id !== group.id && item.name === values.name
+          )
+        ) {
+          throw new APIError("Group Name already in use!");
+        }
+        if (/^(balance sheet|capital a\/?c)$/i.test((values.name || "").trim())) {
+          throw new APIError("That name is reserved for a built-in group.");
+        }
+        if (values.group && groupContains(group, values.group)) {
+          throw new APIError("A group cannot sit inside itself.");
+        }
+        updateGroupState(group.id, () => ({
+          ...values,
+          group: values.group || builtinGroupIdForType(group.type),
+        }));
         return {
           errors: false,
         };
@@ -29,22 +57,32 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
     },
     uiSchema: [
       { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "description", type: "text", label: "Description" },
+      {
+        name: "description",
+        type: "text",
+        label: "Description (optional)",
+      },
       {
         name: "summarize",
         type: "switch",
-        label: "Sumamrize Group",
+        label: "Summarize Group",
         labelOnFalse: "Do Not Summarize Group",
       },
       {
         name: "group",
         type: "select",
-        label: "Group",
-        ...createSelectProps(groupOptions, {
-          getOptionLabel: (option) => option.name,
-          optionModifier: (option) => option.id,
-          isOptionEqualToValue: (o, v) => o.id == v.id,
-        }),
+        label: "Inside",
+        ...createSelectProps(
+          groupOptions.map((option) => ({
+            id: option.id,
+            name: option.name,
+          })),
+          {
+            getOptionLabel: (option) => option.name,
+            optionModifier: (option) => option.id,
+            isOptionEqualToValue: (o, v) => o.id === v.id,
+          }
+        ),
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

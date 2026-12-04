@@ -1,5 +1,5 @@
-import ReactPDF, { View } from "@react-pdf/renderer";
-import React, { PropsWithChildren } from "react";
+import { View } from "@react-pdf/renderer";
+import React, { ComponentProps, PropsWithChildren } from "react";
 
 export const PDFStackView: React.FC<
   PropsWithChildren<
@@ -8,7 +8,7 @@ export const PDFStackView: React.FC<
       p?: number;
       direction?: "row" | "column";
       flexWrap?: boolean;
-    } & ReactPDF.ViewProps
+    } & ComponentProps<typeof View>
   >
 > = ({ children, direction = "row", g, p, flexWrap, style, ...rest }) => {
   return (

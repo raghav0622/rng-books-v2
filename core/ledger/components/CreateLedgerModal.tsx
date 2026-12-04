@@ -18,17 +18,13 @@ export const useCreateLedgerModal = (): {
     meta: { formTitle: "Create New Ledger" },
 
     initialValues: {
-      group: undefined,
+      group: "",
 
-      name: undefined,
-      description: undefined,
+      name: "",
+      description: "",
     },
     onSubmit: (values) => {
-      const book = createLedger(values);
-
-      // if (book.group === "Fixed Asset") {
-      //   createDepriciationLedger(book);
-      // }
+      createLedger(values);
     },
     uiSchema: [
       {
@@ -39,11 +35,15 @@ export const useCreateLedgerModal = (): {
         ...createSelectProps(options, {
           getOptionLabel: (option) => option.name,
           optionModifier: (option) => option.id,
-          isOptionEqualToValue: (o, v) => o == v,
+          isOptionEqualToValue: (o, v) => o.id === v.id,
         }),
       },
       { name: "name", type: "text", label: "Name" },
-      { name: "description", type: "text", label: "Description" },
+      {
+        name: "description",
+        type: "text",
+        label: "Description (optional)",
+      },
     ],
     ui: { submitButtonProps: { fullWidth: true } },
   });

@@ -2,6 +2,7 @@ import { cleanEmpty, fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import { AccountBook, useAccountAPI } from "../account";
 import { LedgerBook, useLedgerAPI } from "../ledger";
+import type { Book } from "./_schema";
 import {
   BookEntry,
   BookType,
@@ -10,7 +11,7 @@ import {
   Voucher,
 } from "./_schema";
 
-export type Book = AccountBook | LedgerBook;
+export type { Book };
 
 export const useBookEntryAPI = () => {
   const { updateAccountState, getAccountState } = useAccountAPI();
@@ -75,21 +76,21 @@ export const useBookEntryAPI = () => {
   };
 
   const addEntryInBook = (book: Book, transaction: Voucher) => {
-    const { transactionCount, balance, transactions, lastTransactionDate } =
-      book;
+    const { transactionCount, balance, transactions } = book;
 
     const lastTransaction = transactions[transactions.length - 1];
     const lastTransDate =
       lastTransaction !== undefined
         ? fireDate(lastTransaction.date)
         : undefined;
-    const currentTransDate = transaction.date;
-
-    if (
-      (lastTransDate && dayjs(lastTransDate).isBefore(currentTransDate)) ||
+    const currentTransDate = fireDate(transaction.date);
+    const appendEntry =
       transactionCount === 0 ||
-      dayjs(lastTransDate).isSame(currentTransDate)
-    ) {
+      !lastTransDate ||
+      dayjs(lastTransDate).isBefore(currentTransDate) ||
+      dayjs(lastTransDate).isSame(currentTransDate);
+
+    if (appendEntry) {
       const nextBalance =
         transaction.type === "CR"
           ? balance + transaction.amount
@@ -103,7 +104,7 @@ export const useBookEntryAPI = () => {
       }) as BookEntry;
 
       recalcBookEntries(book, [...transactions, newTransaction]);
-    } else if (dayjs(lastTransDate).isAfter(currentTransDate)) {
+    } else {
       const prevTransactionCount = transactions.filter(
         (t) =>
           dayjs(fireDate(t.date)).isBefore(currentTransDate) ||
@@ -195,7 +196,13 @@ export const useBookEntryAPI = () => {
     );
     const bookTransaction = book.transactions[bookTransactionIndex];
 
-    if (dayjs(bookTransaction.date).isSame(fireDate(voucher.date))) {
+    if (!bookTransaction) {
+      return;
+    }
+
+    const voucherDate = fireDate(voucher.date);
+
+    if (dayjs(fireDate(bookTransaction.date)).isSame(voucherDate)) {
       const newBookTransacttions = [...bookTransactions];
       newBookTransacttions[bookTransactionIndex] = {
         ...voucher,
@@ -211,8 +218,8 @@ export const useBookEntryAPI = () => {
 
       const indexToInsert = newBookTransactions.filter(
         (t) =>
-          dayjs(fireDate(t.date)).isBefore(voucher.date) ||
-          dayjs(fireDate(t.date)).isSame(voucher.date)
+          dayjs(fireDate(t.date)).isBefore(voucherDate) ||
+          dayjs(fireDate(t.date)).isSame(voucherDate)
       ).length;
 
       newBookTransactions.splice(indexToInsert, 0, {
@@ -242,7 +249,13 @@ export const useBookEntryAPI = () => {
     );
     const bookTransaction = book.transactions[bookTransactionIndex];
 
-    if (dayjs(bookTransaction.date).isSame(fireDate(voucher.date))) {
+    if (!bookTransaction) {
+      return;
+    }
+
+    const voucherDate = fireDate(voucher.date);
+
+    if (dayjs(fireDate(bookTransaction.date)).isSame(voucherDate)) {
       const newBookTransacttions = [...bookTransactions];
       newBookTransacttions[bookTransactionIndex] = {
         ...voucher,
@@ -258,8 +271,8 @@ export const useBookEntryAPI = () => {
 
       const indexToInsert = newBookTransactions.filter(
         (t) =>
-          dayjs(fireDate(t.date)).isBefore(voucher.date) ||
-          dayjs(fireDate(t.date)).isSame(voucher.date)
+          dayjs(fireDate(t.date)).isBefore(voucherDate) ||
+          dayjs(fireDate(t.date)).isSame(voucherDate)
       ).length;
 
       newBookTransactions.splice(indexToInsert, 0, {

@@ -1,31 +1,41 @@
 "use client";
 
-import {
-  doc,
-  getDoc,
-  getDocs,
-  getFirestore,
-  query,
-  where,
-} from "firebase/firestore";
-import { useState } from "react";
+import "@/core/recoil-react-compat";
+import { doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { useFirestore } from "reactfire";
 import {
   atom,
   selector,
+  useRecoilCallback,
   useRecoilState,
   useRecoilValue,
   useResetRecoilState,
   waitForAll,
 } from "recoil";
-import { AccountsWatchSelector, useAccountAPI } from "../account";
+import {
+  AccountsIdAtom,
+  AccountsWatchSelector,
+  useAccountAPI,
+} from "../account";
 import { useCurrentUserStrict } from "../auth";
 import { Company, useCompanyStateAPI } from "../company";
 import { FY } from "../fy";
-import { GroupsWatchSelector, useGroupAPI } from "../group";
-import { LedgersWatchSelector, useLedgerAPI } from "../ledger";
+import {
+  BALANCE_SHEET_GROUP_ID,
+  CAPITAL_ACCOUNT_GROUP_ID,
+  GroupsIdAtom,
+  GroupsWatchSelector,
+  normalizeGroups,
+  useGroupAPI,
+} from "../group";
+import { LedgersIdAtom, LedgersWatchSelector, useLedgerAPI } from "../ledger";
 import { useFYResource } from "../resources";
 import { useAtomStateAPI } from "../utils";
-import { VoucherWatchSelector, useVoucherAPI } from "../voucher";
+import {
+  VoucherWatchSelector,
+  VouchersIdAtom,
+  useVoucherAPI,
+} from "../voucher/_api";
 
 export const SyncedFYAtom = atom<FY>({
   key: "synced-state-fy",
@@ -57,7 +67,7 @@ export const useStateOperation = () => {
 export const FYWatchSelector = selector<FY>({
   key: "fy-watch-selector",
 
-  get({ get, getCallback }) {
+  get({ get }) {
     const syncedFY = get(SyncedFYAtom);
     const [accountData, groupData, ledgerData, voucherData] = get(
       waitForAll([
@@ -83,11 +93,6 @@ export const FYWatchSelector = selector<FY>({
       capitalCarryFoward: carryForwardCapital,
     } as FY;
 
-    //@ts-ignore
-    getCallback(({ set }) => {
-      set(SyncedStateAtom, false);
-    });
-
     return payload;
   },
 });
@@ -100,22 +105,16 @@ export const useFYWatch = () => {
 };
 
 export const usePopulateAndDepopulateState = (id: string) => {
-  const [render, setRender] = useState(false);
-
-  const firestore = getFirestore();
+  const firestore = useFirestore();
   const { ref } = useFYResource();
   const user = useCurrentUserStrict();
   const {
-    value: syncedFy,
     depopulateAtom: depopulateSyncedFYData,
     populateAtom: populateSyncedFYData,
   } = useSyncedFYStateAPI();
 
-  const {
-    populateAtom: populateCompany,
-    depopulateAtom: depopulateCompany,
-    getAtom: getCompany,
-  } = useCompanyStateAPI();
+  const { populateAtom: populateCompany, depopulateAtom: depopulateCompany } =
+    useCompanyStateAPI();
 
   const { setSynced, resetSynced } = useSyncStateAPI();
 
@@ -147,9 +146,7 @@ export const usePopulateAndDepopulateState = (id: string) => {
     depopulateVoucherState,
   } = useVoucherAPI();
 
-  const fyWatch = useFYWatch();
-
-  const populate = async () => {
+  const populate = async (isCurrent: () => boolean = () => true) => {
     const docref = query(
       ref,
       where("id", "==", id),
@@ -157,57 +154,103 @@ export const usePopulateAndDepopulateState = (id: string) => {
     );
     const fyDB = (await getDocs(docref)).docs[0];
 
-    if (fyDB?.exists()) {
-      const fy = fyDB.data() as FY;
-      const companyref = doc(firestore, "company/" + fy.companyId);
-      const company = (await getDoc(companyref)).data() as Company;
-      populateSyncedFYData(fy);
-      populateCompany(company.id, company);
-      populateAccountIds(fy.accountsIds);
-      populateGroupIds(fy.groupIds);
-      populateLedgerIds(fy.ledgersIds);
-      populateVoucherIds(fy.transactionIds);
-      fy.transactions.forEach((transaction) =>
-        populateVoucherState(transaction.id, transaction)
-      );
-      fy.groups.forEach((group) => populateGroupState(group.id, group));
-      fy.ledgers.forEach((ledger) => populateLedgerState(ledger.id, ledger));
-      fy.accounts.forEach((account) =>
-        populateAccountState(account.id, account)
-      );
-      setSynced(true);
-
-      setRender(true);
+    if (!isCurrent() || !fyDB?.exists()) {
+      return false;
     }
+
+    const fy = fyDB.data() as FY;
+    const companySnap = await getDoc(doc(firestore, "company/" + fy.companyId));
+
+    if (!isCurrent()) {
+      return false;
+    }
+
+    const company = companySnap.data() as Company | undefined;
+
+    if (!company?.id) {
+      return false;
+    }
+
+    const groups = normalizeGroups(fy.groups || []);
+    const ledgers = (fy.ledgers || []).map((ledger) => ({
+      ...ledger,
+      group:
+        ledger.group === BALANCE_SHEET_GROUP_ID || !ledger.group
+          ? CAPITAL_ACCOUNT_GROUP_ID
+          : ledger.group,
+    }));
+    const accounts = (fy.accounts || []).map((account) => ({
+      ...account,
+      group:
+        account.group === CAPITAL_ACCOUNT_GROUP_ID || !account.group
+          ? BALANCE_SHEET_GROUP_ID
+          : account.group,
+    }));
+
+    populateSyncedFYData(fy);
+    populateCompany(company.id, company);
+    populateAccountIds(accounts.map((account) => account.id));
+    populateGroupIds(groups.map((group) => group.id));
+    populateLedgerIds(ledgers.map((ledger) => ledger.id));
+    populateVoucherIds(fy.transactionIds || []);
+    (fy.transactions || []).forEach((transaction) =>
+      populateVoucherState(transaction.id, transaction)
+    );
+    groups.forEach((group) => populateGroupState(group.id, group));
+    ledgers.forEach((ledger) => populateLedgerState(ledger.id, ledger));
+    accounts.forEach((account) => populateAccountState(account.id, account));
+    setSynced(true);
+
+    return true;
   };
 
-  const dePopulate = () => {
-    if (fyWatch.accounts.length > 0) {
-      depopulateAccountIds();
-      fyWatch.accounts.forEach((account) => depopulateAccountState(account.id));
-    }
-    if (fyWatch.groups.length > 0) {
-      depopulateGroupIds();
-      fyWatch.groups.forEach((group) => depopulateGroupState(group.id));
-    }
-    if (fyWatch.ledgers.length > 0) {
-      depopulateLedgerIds();
-      fyWatch.ledgers.forEach((ledger) => depopulateLedgerState(ledger.id));
-    }
-    if (fyWatch.transactions.length > 0) {
-      depopulateVoucherIds();
-      fyWatch.transactions.forEach((transaction) =>
-        depopulateVoucherState(transaction.id)
-      );
-    }
+  const dePopulate = useRecoilCallback(
+    ({ snapshot }) =>
+      () => {
+        const readIds = (idsAtom: typeof AccountsIdAtom) =>
+          snapshot.getLoadable(idsAtom).valueMaybe() ?? [];
 
-    depopulateCompany(fyWatch.companyId);
-    depopulateSyncedFYData();
-    resetSynced();
-  };
+        readIds(AccountsIdAtom).forEach((accountId) =>
+          depopulateAccountState(accountId)
+        );
+        depopulateAccountIds();
 
-  const renderOpt =
-    syncedFy !== undefined && getCompany(syncedFy.companyId) !== undefined;
+        readIds(LedgersIdAtom).forEach((ledgerId) =>
+          depopulateLedgerState(ledgerId)
+        );
+        depopulateLedgerIds();
 
-  return { populate, dePopulate, render: render && renderOpt };
+        readIds(GroupsIdAtom).forEach((groupId) =>
+          depopulateGroupState(groupId)
+        );
+        depopulateGroupIds();
+
+        readIds(VouchersIdAtom).forEach((voucherId) =>
+          depopulateVoucherState(voucherId)
+        );
+        depopulateVoucherIds();
+
+        const fy = snapshot.getLoadable(SyncedFYAtom).valueMaybe();
+        if (fy?.companyId) {
+          depopulateCompany(fy.companyId);
+        }
+        depopulateSyncedFYData();
+        resetSynced();
+      },
+    [
+      depopulateAccountIds,
+      depopulateAccountState,
+      depopulateCompany,
+      depopulateGroupIds,
+      depopulateGroupState,
+      depopulateLedgerIds,
+      depopulateLedgerState,
+      depopulateSyncedFYData,
+      depopulateVoucherIds,
+      depopulateVoucherState,
+      resetSynced,
+    ]
+  );
+
+  return { populate, dePopulate };
 };

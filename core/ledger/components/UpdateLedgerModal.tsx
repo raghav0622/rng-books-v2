@@ -35,11 +35,15 @@ export const useUpdateLedgerModal = (ledger: LedgerBook): UseModalForm => {
         ...createSelectProps(options, {
           getOptionLabel: (option) => option.name,
           optionModifier: (option) => option.id,
-          isOptionEqualToValue: (o, v) => o == v,
+          isOptionEqualToValue: (o, v) => o.id === v.id,
         }),
       },
       { name: "name", type: "text", label: "Name" },
-      { name: "description", type: "text", label: "Description" },
+      {
+        name: "description",
+        type: "text",
+        label: "Description (optional)",
+      },
     ],
     ui: { submitButtonProps: { fullWidth: true } },
   });

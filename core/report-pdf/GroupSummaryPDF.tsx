@@ -1,10 +1,11 @@
 import { logicalRender } from "@/schema-utils";
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import React from "react";
-import { FY } from "../fy";
-import { Group } from "../group";
-import { Book } from "../voucher";
+import { FY } from "../fy/_schema";
+import { Group } from "../group/_schema";
+import { Book } from "../voucher/_schema";
 import { currencyPDF } from "./Common";
+import { PdfDestTitle } from "./PdfDestTitle";
 
 export type WatchBookOrGroup = Book | Group;
 
@@ -24,9 +25,11 @@ const watchToBooks = (
       if (!!w.summarize) {
         result.push(w);
       } else {
-        //@ts-ignore
-        const yolo = watchToBooks(w.watch, getGroupData);
-        result.push(...yolo);
+        const nested = watchToBooks(
+          (w.watch ?? []) as WatchBookOrGroup[],
+          getGroupData
+        );
+        result.push(...nested);
       }
     }
   });
@@ -172,14 +175,12 @@ export const PDFSoloReportingTable: React.FC<{
         <View style={{ flexGrow: 1, marginVertical: -4 }} />
       )}
 
-      {logicalRender(
-        !!lastTransaction,
+      {lastTransaction ? (
         <SimpleEntry
           key={id + "last-transaction"}
-          //@ts-ignore
           transaction={lastTransaction}
         />
-      )}
+      ) : null}
 
       <SimpleEntry
         transaction={{
@@ -202,6 +203,7 @@ export const PDFReportingTransactionTable: React.FC<{
   drForwardLabel: string;
   title: string;
   forceBoth?: boolean;
+  destId?: string;
 }> = ({
   id,
   watch: payload,
@@ -213,6 +215,7 @@ export const PDFReportingTransactionTable: React.FC<{
   fy,
   forceBoth,
   drDescription = "Particulars (DR)",
+  destId,
 }) => {
   const getGroupData = (id: string) => {
     const group = fy.groups.filter((g) => g.id === id);
@@ -229,7 +232,7 @@ export const PDFReportingTransactionTable: React.FC<{
     ? additionalTransactions.filter((w) => w.balance && w.balance < 0)
     : [];
 
-  const creditWatch = watchPayload.filter((w) => w.balance > 0);
+  const creditWatch = watchPayload.filter((w) => w.balance >= 0);
 
   const debitWatch = watchPayload.filter((w) => w.balance < 0);
 
@@ -250,9 +253,7 @@ export const PDFReportingTransactionTable: React.FC<{
   const total = crTotal + drTotal;
 
   const drLastTransaction: ViewTransaction | undefined =
-    total === 0
-      ? undefined
-      : total >= 1
+    total > 0
       ? {
           name: crForwardLabel,
           balance: -total,
@@ -261,9 +262,7 @@ export const PDFReportingTransactionTable: React.FC<{
       : undefined;
 
   const crLastTransaction: ViewTransaction | undefined =
-    total === 0
-      ? undefined
-      : total <= -1
+    total < 0
       ? {
           name: drForwardLabel,
           balance: -total,
@@ -300,7 +299,11 @@ export const PDFReportingTransactionTable: React.FC<{
         }}
         wrap={false}
       >
-        <Text style={{ textAlign: "center", fontSize: 12 }}>{title}</Text>
+        <PdfDestTitle
+          id={destId}
+          title={title}
+          style={{ textAlign: "center", fontSize: 12, fontWeight: "bold" }}
+        />
         <View
           style={{
             display: "flex",
@@ -354,6 +357,13 @@ export const PDFReportingTransactionTable: React.FC<{
             description={crDescription}
           />
         )}
+        {destId ? (
+          <PdfDestTitle
+            id={destId}
+            title={title}
+            style={{ textAlign: "center", fontSize: 12, fontWeight: "bold" }}
+          />
+        ) : null}
       </>
     );
 };

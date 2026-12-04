@@ -9,26 +9,7 @@ import {
 
 import z from "zod";
 
-export const AccountGroupOptionSchema = z.enum([
-  "Saving Account",
-  "Overdraft Account",
-  "Fixed Deposit",
-  "Other Bank Account",
-  "Fixed Asset",
-  "Other Account",
-]);
-
-export type AccountGroupOptions = z.infer<typeof AccountGroupOptionSchema>;
-
-export const accountGroupOptions: AccountGroupOptions[] = [
-  "Saving Account",
-  "Overdraft Account",
-  "Fixed Deposit",
-  "Other Bank Account",
-  "Fixed Asset",
-  "Other Account",
-];
-
+/** Parent group id — user-created groups only; no built-in account types. */
 export const AccountBookSchema = z.object({
   lastTransactionDate: date.optional(),
   transactionCount: number,
@@ -48,19 +29,19 @@ export const AccountBookSchema = z.object({
   recordType: z.literal("account-book"),
   accountNumber: optionalString,
   ifscCode: optionalString,
-  group: AccountGroupOptionSchema,
+  group: string,
 });
 
 export type AccountBook = z.infer<typeof AccountBookSchema>;
 
 export const NewAccountBookSchema = AccountBookSchema.pick({
-  accountNumber: true,
-  ifscCode: true,
   name: true,
-  openDate: true,
   group: true,
-  description: true,
 }).extend({
+  accountNumber: optionalString,
+  ifscCode: optionalString,
+  description: optionalString,
+  openDate: date.optional(),
   openParticular: optionalString,
   openBalance: optionalNumber,
 });

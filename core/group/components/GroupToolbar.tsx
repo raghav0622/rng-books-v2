@@ -2,23 +2,24 @@
 import { ShortcutIconButton } from "@/components";
 import { Delete, Edit } from "@mui/icons-material";
 import { ConfirmPasswordModal } from "../../auth";
+import { useFYWatch } from "../../state";
 import { useGroupAPI } from "../_api";
 import { Group } from "../_schema";
 import { useUpdateGroupModal } from "./UpdateGroupModal";
 
-const GroupToolbar: React.FC<{
+export const GroupToolbar: React.FC<{
   group: Group;
   shortcut?: boolean;
 }> = ({ group: group, shortcut }) => {
+  const fy = useFYWatch();
   const { deleteGroup } = useGroupAPI();
   const { open: updateModalOpen, content: updateModalContent } =
     useUpdateGroupModal(group);
-  if (!!!group.editable) {
+  if (fy.locked || !group.editable) {
     return null;
   }
   return (
     <>
-      <div style={{ flexGrow: 1 }} />
       <ShortcutIconButton
         title="Edit Group Data"
         color="info"

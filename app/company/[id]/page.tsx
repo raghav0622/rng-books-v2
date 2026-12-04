@@ -1,8 +1,14 @@
 "use client";
 
-import { useFYWatch } from "@/core";
+import {
+  BALANCE_SHEET_GROUP_ID,
+  CAPITAL_ACCOUNT_GROUP_ID,
+  statementWatch,
+  useFYWatch,
+} from "@/core";
 import { ReportTable } from "@/core/report/ReportTableOld";
-import { Container, Stack } from "@mui/material";
+import { CapitalOpeningEditor } from "./CapitalOpening";
+import { Container, Stack, Typography } from "@mui/material";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 
@@ -15,26 +21,60 @@ export default function DashboardPage() {
 
   const [value, setValue] = useState("1");
 
-  const handleChange = (event: React.SyntheticEvent, newValue: string) => {
+  const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
     setValue(newValue);
   };
 
   return (
-    <Container maxWidth="md" sx={{ my: 2 }}>
+    <Container
+      maxWidth="lg"
+      sx={{
+        py: { xs: 2, sm: 3, md: 4 },
+        px: { xs: 1.5, sm: 2, md: 3 },
+      }}
+    >
+      <Stack spacing={0.5} sx={{ mb: { xs: 1.5, sm: 2 } }}>
+        <Typography
+          variant="h4"
+          sx={{ fontSize: { xs: "1.5rem", sm: "2rem", md: "2.125rem" } }}
+        >
+          Statements
+        </Typography>
+        <Typography color="text.secondary" variant="body2">
+          {fy.name} · balance sheet and capital account
+        </Typography>
+      </Stack>
       <TabContext value={value}>
-        <Tabs value={value} onChange={handleChange} centered>
+        <Tabs
+          value={value}
+          onChange={handleChange}
+          variant="scrollable"
+          scrollButtons={false}
+          allowScrollButtonsMobile
+          sx={{
+            mb: { xs: 1.5, sm: 2 },
+            borderBottom: 1,
+            borderColor: "divider",
+            minHeight: 40,
+            "& .MuiTab-root": {
+              minHeight: 40,
+              px: { xs: 1.5, sm: 2 },
+              fontSize: { xs: "0.875rem", sm: "0.95rem" },
+            },
+          }}
+        >
           <Tab label="Balance Sheet" value="1" />
           <Tab label="Capital A/c" value="2" />
         </Tabs>
-        <TabPanel value="1">
-          <Stack gap={4}>
+        <TabPanel value="1" sx={{ p: 0 }}>
+          <Stack gap={{ xs: 2, sm: 3, md: 4 }}>
             <ReportTable
               crForwardLabel="Surplus"
               drForwardLabel="Short"
               fy={fy}
-              id="yolo-balance sheet"
+              id="balance-sheet"
               title="Balance Sheet"
-              watch={fy.groups.filter((g) => g.type === "Account")}
+              watch={statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID)}
               additionalTransactions={[
                 {
                   name: "Capital A/c",
@@ -45,7 +85,12 @@ export default function DashboardPage() {
               totals
             />
             {fy.groups
-              .filter((g) => g.type === "Account" && !!g.summarize)
+              .filter(
+                (g) =>
+                  g.type === "Account" &&
+                  !!g.summarize &&
+                  g.id !== BALANCE_SHEET_GROUP_ID
+              )
               .map((group) => {
                 return (
                   <ReportTable
@@ -53,7 +98,7 @@ export default function DashboardPage() {
                     crForwardLabel="Trf. To Balance Sheet"
                     drForwardLabel="Trf. To Balance Sheet"
                     fy={fy}
-                    id={"yolo-balancesheet-groups" + group.id}
+                    id={"balance-sheet-group-" + group.id}
                     title={group.name}
                     watch={[group]}
                     forceGroupsToBooks
@@ -64,18 +109,19 @@ export default function DashboardPage() {
           </Stack>
         </TabPanel>
 
-        <TabPanel value="2">
-          <Stack gap={4}>
+        <TabPanel value="2" sx={{ p: 0 }}>
+          <Stack gap={{ xs: 2, sm: 3, md: 4 }}>
+            <CapitalOpeningEditor />
             <ReportTable
               crForwardLabel="Trf. To Balance Sheet"
               drForwardLabel="Error!"
               fy={fy}
-              id="yolo-capital"
+              id="capital-account"
               title="Capital A/c"
-              watch={fy.groups.filter((g) => g.type === "Ledger")}
+              watch={statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID)}
               additionalTransactions={[
                 {
-                  name: "Capital Carry Forward",
+                  name: "Opening capital",
                   balance: fy.capitalBackForward,
                   bold: true,
                 },
@@ -83,7 +129,12 @@ export default function DashboardPage() {
               totals
             />
             {fy.groups
-              .filter((g) => g.type === "Ledger" && !!g.summarize)
+              .filter(
+                (g) =>
+                  g.type === "Ledger" &&
+                  !!g.summarize &&
+                  g.id !== CAPITAL_ACCOUNT_GROUP_ID
+              )
               .map((group) => {
                 return (
                   <ReportTable
@@ -91,7 +142,7 @@ export default function DashboardPage() {
                     crForwardLabel="Trf. To Capital Account"
                     drForwardLabel="Trf. To Capital Account"
                     fy={fy}
-                    id={"yolo-capital-groups" + group.id}
+                    id={"capital-group-" + group.id}
                     title={group.name}
                     forceGroupsToBooks
                     watch={[group]}

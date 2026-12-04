@@ -1,3 +1,4 @@
+import "@/core/recoil-react-compat";
 import { APIError } from "@/rng-resource";
 import { atom, atomFamily, selector, useRecoilValue, waitForAll } from "recoil";
 import { v4 as uuidv4 } from "uuid";
@@ -44,8 +45,12 @@ export const useValidateNewLedger = () => {
   };
 
   return (payload: NewLedgerBookPayload) => {
+    if (!payload.group?.trim()) {
+      throw new APIError("Pick a group for this ledger.");
+    }
+
     if (!isLedgerNameUnique(payload.name)) {
-      throw new APIError("Account Name already in use!");
+      throw new APIError("Ledger Name already in use!");
     }
 
     const newLedger = {

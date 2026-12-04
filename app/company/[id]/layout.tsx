@@ -1,8 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
-
-const CompanyLayout = dynamic(() => import("./CompanyLayout"), { ssr: false });
+import CompanyLayout from "./CompanyLayout";
 
 export default function CompanyLayoutPage({
   children,

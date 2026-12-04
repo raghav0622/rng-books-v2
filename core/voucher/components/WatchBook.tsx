@@ -11,19 +11,24 @@ export const WatchBook: React.FC<{
   return (
     <Card
       sx={{
-        borderColor: "#bbb",
-        borderWidth: "0.5px",
-        borderStyle: "solid",
         flex: "0 0 auto",
-        p: 1,
+        px: 1.5,
+        py: 1,
+        borderLeft: 3,
+        borderLeftColor: balance >= 0 ? "success.main" : "error.main",
       }}
     >
-      <Stack gap={0.5}>
+      <Stack gap={0.25}>
         <Typography variant="body2" noWrap fontWeight={700}>
           {name}
         </Typography>
 
-        <Typography variant="caption" noWrap>
+        <Typography
+          variant="caption"
+          noWrap
+          color={balance >= 0 ? "success.main" : "error.main"}
+          fontWeight={700}
+        >
           {currency(balance, true)}
         </Typography>
       </Stack>

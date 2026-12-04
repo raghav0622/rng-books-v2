@@ -1,7 +1,8 @@
 "use client";
 import { Button, ButtonProps, Tooltip } from "@mui/material";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 
 export type ShortcutLinkProps = {
@@ -16,19 +17,21 @@ export const ShortcutLinkButton: React.FC<ShortcutLinkProps> = ({
   children,
   ...rest
 }) => {
-  const pathname = usePathname();
   const router = useRouter();
+  const [, startTransition] = useTransition();
 
   useHotkeys(shortcut || "", (e) => {
     if (shortcut) {
       e.preventDefault();
-      router.push(href);
+      startTransition(() => {
+        router.push(href);
+      });
     }
   });
 
   return (
     <Tooltip title={shortcut ? `${shortcut}` : undefined}>
-      <Button component={Link} href={href} {...rest}>
+      <Button component={Link} href={href} prefetch {...rest}>
         {children}
       </Button>
     </Tooltip>

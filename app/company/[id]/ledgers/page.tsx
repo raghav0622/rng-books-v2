@@ -1,16 +1,41 @@
 "use client";
 
-import { DisplayGroups, useFYWatch } from "@/core";
-import { Container, Stack } from "@mui/material";
+import { DisplayGroups, countBooks, rootGroups, useFYWatch } from "@/core";
+import { Box, Container, Stack, Typography } from "@mui/material";
 
 export default function LedgersPage() {
   const fy = useFYWatch();
+  const groups = rootGroups(fy.groups.filter((g) => g.type === "Ledger"));
+  const hasBooks = groups.some((group) => countBooks(group) > 0);
 
   return (
-    <Container maxWidth="xl" sx={{ my: 2 }}>
-      <Stack gap={2}>
-        <DisplayGroups watch={fy.groups.filter((g) => g.type === "Ledger")} />
+    <Container maxWidth="xl" sx={{ py: 4 }}>
+      <Stack spacing={0.5} sx={{ mb: 3 }}>
+        <Typography variant="h4">Ledgers</Typography>
+        <Typography color="text.secondary">
+          Capital and party ledgers for {fy.name}.
+        </Typography>
       </Stack>
+      {hasBooks ? (
+        <DisplayGroups watch={groups} />
+      ) : (
+        <Box
+          sx={{
+            border: 1,
+            borderColor: "divider",
+            borderRadius: 3,
+            bgcolor: "background.paper",
+            px: 3,
+            py: 6,
+            textAlign: "center",
+          }}
+        >
+          <Typography variant="h6">No ledgers yet</Typography>
+          <Typography color="text.secondary">
+            Add a custom group under Capital A/c, then a ledger (Shift + L).
+          </Typography>
+        </Box>
+      )}
     </Container>
   );
 }

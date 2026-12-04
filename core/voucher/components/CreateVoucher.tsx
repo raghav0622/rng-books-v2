@@ -2,8 +2,7 @@
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
-import { APIFormErrorHandler, fireDate } from "@/schema-utils";
-import dayjs from "dayjs";
+import { APIFormErrorHandler, fireDate, isWithinDays } from "@/schema-utils";
 import React, { memo, useState } from "react";
 import { useAccountsList } from "../../account";
 import { WatchSchema, createWatch } from "../../group";
@@ -11,7 +10,7 @@ import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
 import { useVoucherAPI } from "../_api";
 import { Book } from "../_book-api";
-import { NewSimpleVoucherSchema } from "../_schema";
+import { BookType, NewSimpleVoucherSchema } from "../_schema";
 
 export const CreateVoucherModal: React.FC<{
   book: Book;
@@ -54,13 +53,9 @@ export const CreateVoucherModal: React.FC<{
       },
       onSubmit: async ({ primaryBook, secondaryBook, ...values }) => {
         const data = await APIFormErrorHandler(async () => {
-          const isValidDate =
-            dayjs(values.date).isSame(fireDate(fyStart)) ||
-            dayjs(values.date).isSame(dayjs(fireDate(fyEnd))) ||
-            (dayjs(values.date).isAfter(dayjs(fireDate(fyStart))) &&
-              dayjs(values.date).isBefore(dayjs(fireDate(fyEnd))));
-
-          if (!isValidDate) {
+          if (
+            !isWithinDays(values.date, fireDate(fyStart), fireDate(fyEnd))
+          ) {
             return {
               errors: [
                 {
@@ -76,11 +71,8 @@ export const CreateVoucherModal: React.FC<{
               primaryBook: primaryBook.id,
               secondaryBook: secondaryBook.id,
 
-              //@ts-ignore
-              primaryBookType: primaryBook.recordType,
-
-              //@ts-ignore
-              secondaryBookType: secondaryBook.recordType,
+              primaryBookType: primaryBook.recordType as BookType,
+              secondaryBookType: secondaryBook.recordType as BookType,
             });
             return {
               errors: false,

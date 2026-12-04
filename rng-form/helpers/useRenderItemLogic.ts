@@ -28,8 +28,7 @@ export function useRenderItemLogic<Schema extends z.ZodTypeAny>(
 
   useEffect(() => {
     if (!render) {
-      //@ts-ignore
-      onChange(undefined);
+      onChange?.(undefined);
     }
   }, [render]);
 

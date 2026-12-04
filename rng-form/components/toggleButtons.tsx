@@ -104,8 +104,9 @@ export function ToggleButton<
               return (
                 <MuiToggleButton
                   key={getOptionLabel(o)}
-                  //@ts-expect-error
-                  value={optionModifier ? optionModifier(o) : o}
+                  value={
+                    (optionModifier ? optionModifier(o) : o) as string | number
+                  }
                   selected={selected}
                 >
                   {getOptionLabel(o)}

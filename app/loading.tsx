@@ -1,4 +1,7 @@
 "use client";
+
+import { LoadingScreen } from "@/components/LoadingScreen";
+
 export default function RootLoader() {
-  return <>Root Loading...</>;
+  return <LoadingScreen fullPage label="Opening RNG Books..." />;
 }

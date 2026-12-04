@@ -26,9 +26,12 @@ export const watchToBooks = (
       result.push(w);
     } else {
       if (force || !w.summarize) {
-        //@ts-ignore
-        const yolo = watchToBooks(w.watch, getGroupData, force);
-        result.push(...yolo);
+        const nested = watchToBooks(
+          (w.watch ?? []) as WatchBookOrGroup[],
+          getGroupData,
+          force
+        );
+        result.push(...nested);
       } else {
         result.push(w);
       }
@@ -76,15 +79,43 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
         sx={{
           display: "flex",
           flexDirection: "row",
-          boxShadow: 0,
+          alignItems: "center",
+          gap: 1,
+          width: "100%",
           border: 1,
-          borderColor: entry.balance >= 0 ? "green" : "red",
+          borderColor: "divider",
+          borderRadius: 1.5,
           textAlign: "left",
-          p: 1,
+          px: { xs: 1.25, sm: 1.5 },
+          py: { xs: 0.875, sm: 1 },
+          bgcolor: "background.paper",
+          "&:hover": { bgcolor: "action.hover" },
         }}
       >
-        <Typography sx={{ flexGrow: 1 }}>{entry.name}</Typography>
-        <Typography textAlign="right">{currency(entry.balance)}</Typography>
+        <Typography
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            pr: 1,
+            fontSize: { xs: "0.875rem", sm: "1rem" },
+            overflowWrap: "anywhere",
+          }}
+          fontWeight={"bold" in entry && entry.bold ? 700 : 500}
+        >
+          {entry.name}
+        </Typography>
+        <Typography
+          textAlign="right"
+          fontWeight={700}
+          color={entry.balance >= 0 ? "success.main" : "error.main"}
+          sx={{
+            flexShrink: 0,
+            whiteSpace: "nowrap",
+            fontSize: { xs: "0.875rem", sm: "1rem" },
+          }}
+        >
+          {currency(entry.balance)}
+        </Typography>
       </ButtonBase>
     );
   }
@@ -93,15 +124,43 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
       sx={{
         display: "flex",
         flexDirection: "row",
-        boxShadow: 0,
+        alignItems: "center",
+        gap: 1,
+        width: "100%",
         border: 1,
-        borderColor: "#eeeeee",
+        borderColor: "divider",
+        borderRadius: 1.5,
         textAlign: "left",
-        p: 1,
+        px: { xs: 1.25, sm: 1.5 },
+        py: { xs: 0.875, sm: 1 },
+        bgcolor:
+          "bold" in entry && entry.bold ? "action.hover" : "background.paper",
       }}
     >
-      <Typography sx={{ flexGrow: 1 }}>{entry.name}</Typography>
-      <Typography textAlign="right">{currency(entry.balance)}</Typography>
+      <Typography
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          pr: 1,
+          fontSize: { xs: "0.875rem", sm: "1rem" },
+          overflowWrap: "anywhere",
+        }}
+        fontWeight={"bold" in entry && entry.bold ? 700 : 500}
+      >
+        {entry.name}
+      </Typography>
+      <Typography
+        textAlign="right"
+        fontWeight={700}
+        color={entry.balance >= 0 ? "success.main" : "error.main"}
+        sx={{
+          flexShrink: 0,
+          whiteSpace: "nowrap",
+          fontSize: { xs: "0.875rem", sm: "1rem" },
+        }}
+      >
+        {currency(entry.balance)}
+      </Typography>
     </ButtonBase>
   );
 };
@@ -114,13 +173,13 @@ const TitleOrDescription: React.FC<{
     <>
       {logicalRender(
         !!title,
-        <Typography variant="h6" textAlign="center">
+        <Typography variant="subtitle1" fontWeight={700}>
           {title}
         </Typography>
       )}
       {logicalRender(
         !!description,
-        <Typography variant="body2" fontWeight={700} textAlign="center">
+        <Typography variant="caption" color="text.secondary" fontWeight={700}>
           {description}
         </Typography>
       )}
@@ -172,14 +231,9 @@ export const ReportTableOneSide: React.FC<{
       })}
       {logicalRender(renderGrowth, <div style={{ flexGrow: 1 }} />)}
 
-      {logicalRender(
-        !!lastTransaction,
-        <Entry
-          key={id + "last-transaction"}
-          //@ts-ignore
-          entry={lastTransaction}
-        />
-      )}
+      {lastTransaction ? (
+        <Entry key={id + "last-transaction"} entry={lastTransaction} />
+      ) : null}
 
       {logicalRender(
         !!totals,
@@ -266,9 +320,7 @@ export const ReportTable: React.FC<{
   const total = crTotal + drTotal;
 
   const drLastTransaction: ViewTransaction | undefined =
-    total === 0
-      ? undefined
-      : total >= 1
+    total > 0
       ? {
           name: crForwardLabel,
           balance: -total,
@@ -277,9 +329,7 @@ export const ReportTable: React.FC<{
       : undefined;
 
   const crLastTransaction: ViewTransaction | undefined =
-    total === 0
-      ? undefined
-      : total <= -1
+    total < 0
       ? {
           name: drForwardLabel,
           balance: -total,
@@ -296,20 +346,28 @@ export const ReportTable: React.FC<{
     lastDrTransLen + debitWatch.length + additionalDRTransactions.length;
 
   return (
-    <Card sx={{ boxShadow: 5, border: 2, borderColor: "primary.main" }}>
+    <Card
+      sx={{
+        overflow: "hidden",
+        borderRadius: { xs: 2, sm: 2 },
+      }}
+    >
       <Grid
         container
-        spacing={2}
+        spacing={{ xs: 1.5, sm: 2 }}
         sx={{
-          p: 2,
+          p: { xs: 1.5, sm: 2 },
         }}
       >
         <Grid item xs={12}>
-          <Typography variant="h6" style={{ textAlign: "center" }}>
+          <Typography
+            variant="h6"
+            sx={{ fontSize: { xs: "1.05rem", sm: "1.25rem" } }}
+          >
             {title}
           </Typography>
         </Grid>
-        <Grid item xs={12} lg={6}>
+        <Grid item xs={12} md={6}>
           <ReportTableOneSide
             id={id + "dr-table"}
             watch={debitWatch}
@@ -321,7 +379,7 @@ export const ReportTable: React.FC<{
           />
         </Grid>
 
-        <Grid item xs={12} lg={6}>
+        <Grid item xs={12} md={6}>
           <ReportTableOneSide
             id={id + "cr-table"}
             renderGrowth={drtTransCount > crTransCount}

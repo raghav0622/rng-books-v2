@@ -1,22 +1,30 @@
 "use client";
 
+import { APIError } from "@/rng-resource";
+import { fireDate } from "@/schema-utils";
 import {
+  Alert,
   Button,
   Card,
+  CardActionArea,
   CardContent,
-  Divider,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Grid,
   Stack,
   Typography,
 } from "@mui/material";
 
-import { CardActionArea, CardActions, CardHeader } from "@mui/material";
 import Link from "next/link";
+import { useState } from "react";
 import {
   Company,
   FYLink,
   useAddFYModal,
-  useDeleteCompany,
+  useCarryForwardYear,
   useDeleteFYLink,
   useUpdateCompanyModal,
 } from "..";
@@ -27,24 +35,30 @@ export const FYLinkCard: React.FC<{
 }> = ({ fyLink }) => {
   const deleteFy = useDeleteFYLink(fyLink);
   return (
-    <Card sx={{ boxShadow: 4 }}>
-      <Link href={"/company/" + fyLink.id} legacyBehavior>
-        <CardActionArea>
-          <CardHeader
-            title={fyLink.name}
-            titleTypographyProps={{ variant: "h6" }}
-          />
-        </CardActionArea>
-      </Link>
-      <CardActions>
-        <ConfirmPasswordModal onSuccess={async () => await deleteFy()}>
-          {(open) => (
-            <Button size="small" onClick={open}>
-              Delete
-            </Button>
-          )}
-        </ConfirmPasswordModal>
-      </CardActions>
+    <Card sx={{ height: "100%" }}>
+      <CardActionArea component={Link} href={"/company/" + fyLink.id} sx={{ p: 0.5 }}>
+        <CardContent>
+          <Typography variant="overline" color="text.secondary">
+            Financial year
+          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="h6">{fyLink.name}</Typography>
+            {fyLink.locked ? (
+              <Chip size="small" label="Locked" color="warning" />
+            ) : null}
+          </Stack>
+          <Typography variant="body2" color="primary" sx={{ mt: 1 }}>
+            Open books
+          </Typography>
+        </CardContent>
+      </CardActionArea>
+      <ConfirmPasswordModal onSuccess={async () => await deleteFy()}>
+        {(open) => (
+          <Button size="small" color="error" onClick={open} sx={{ m: 1 }}>
+            Delete year
+          </Button>
+        )}
+      </ConfirmPasswordModal>
     </Card>
   );
 };
@@ -53,45 +67,120 @@ export const CompanyCard: React.FC<{
   company: Company;
 }> = ({ company }) => {
   const { content, open } = useUpdateCompanyModal(company);
-  const deleteCompany = useDeleteCompany();
   const { content: fyModal, open: openFYModal } = useAddFYModal(company);
+  const carryForward = useCarryForwardYear();
+  const years = company.fy ?? [];
+  const latest = [...years].sort(
+    (left, right) =>
+      fireDate(left.fyEnd).getTime() - fireDate(right.fyEnd).getTime()
+  )[years.length - 1];
+  const nextName = latest
+    ? fireDate(latest.fyStart).getFullYear() +
+      1 +
+      "-" +
+      String(fireDate(latest.fyStart).getFullYear() + 2).slice(-2)
+    : "";
+  const [carryOpen, setCarryOpen] = useState(false);
+  const [carryError, setCarryError] = useState<string | null>(null);
+  const [carrying, setCarrying] = useState(false);
 
   return (
-    <Card sx={{ boxShadow: 6 }}>
-      <CardContent>
-        <Stack gap={2}>
-          <Stack direction={"row"} spacing={1}>
-            <Stack>
-              <Typography variant="h6" my={0} fontWeight={600}>
-                {company.name}
-              </Typography>
-              <Stack direction={"row"} spacing={2}>
-                <Typography variant="subtitle2">{company.panCard}</Typography>
-                <Typography variant="subtitle2">
-                  {company.mobileNumber}
-                </Typography>
-                <Typography variant="subtitle2">{company.email}</Typography>
+    <Card>
+      <CardContent sx={{ p: 3 }}>
+        <Stack gap={2.5}>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={2}
+            alignItems={{ sm: "flex-start" }}
+          >
+            <Stack spacing={1} sx={{ flex: 1 }}>
+              <Typography variant="h5">{company.name}</Typography>
+              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+                <Chip size="small" label={`PAN ${company.panCard}`} />
               </Stack>
             </Stack>
-            <div style={{ flexGrow: 1 }} />
-            <Button onClick={openFYModal}>Add New FY</Button> {fyModal}
-            <Button onClick={open}>Edit</Button> {content}
-            {/* <Button onClick={async () => await deleteCompany(company.id)}>
-                Delete
-              </Button> */}
+            <Stack direction="row" spacing={1}>
+              {years.length === 0 ? (
+                <Button variant="contained" size="small" onClick={openFYModal}>
+                  Add year
+                </Button>
+              ) : (
+                <Button
+                  variant="contained"
+                  size="small"
+                  onClick={() => {
+                    setCarryError(null);
+                    setCarryOpen(true);
+                  }}
+                >
+                  New year
+                </Button>
+              )}
+              <Button variant="outlined" size="small" onClick={open}>
+                Edit
+              </Button>
+              {fyModal}
+              {content}
+              <Dialog open={carryOpen} onClose={() => setCarryOpen(false)} fullWidth>
+                <DialogTitle>Start {nextName}</DialogTitle>
+                <DialogContent>
+                  <Stack spacing={2} sx={{ pt: 1 }}>
+                    <Typography color="text.secondary">
+                      {latest?.name} stays as it is and is only locked. Its
+                      accounts, ledgers, groups, and closing balances are
+                      copied into {nextName} as the opening balances. Old
+                      entries are not edited or deleted.
+                    </Typography>
+                    {carryError ? (
+                      <Alert severity="warning">{carryError}</Alert>
+                    ) : null}
+                  </Stack>
+                </DialogContent>
+                <DialogActions>
+                  <Button onClick={() => setCarryOpen(false)} disabled={carrying}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="contained"
+                    disabled={carrying}
+                    onClick={async () => {
+                      setCarrying(true);
+                      setCarryError(null);
+                      try {
+                        await carryForward(company);
+                        setCarryOpen(false);
+                      } catch (err) {
+                        setCarryError(
+                          err instanceof APIError
+                            ? err.message
+                            : "The new year could not be created."
+                        );
+                      } finally {
+                        setCarrying(false);
+                      }
+                    }}
+                  >
+                    Lock and carry forward
+                  </Button>
+                </DialogActions>
+              </Dialog>
+            </Stack>
           </Stack>
-          <Divider flexItem />
-          {company.fy.length > 0 ? (
+          {years.length > 0 ? (
             <Grid container spacing={2}>
-              {company.fy.map((fy) => {
+              {years.map((fy) => {
                 return (
-                  <Grid item xs={12} md={4} lg={2} key={"fylink+" + fy.id}>
+                  <Grid item xs={12} sm={6} md={4} lg={3} key={"fylink+" + fy.id}>
                     <FYLinkCard fyLink={fy} />
                   </Grid>
                 );
               })}
             </Grid>
-          ) : null}
+          ) : (
+            <Typography color="text.secondary">
+              No financial year yet. Add a year before posting entries.
+            </Typography>
+          )}
         </Stack>
       </CardContent>
     </Card>

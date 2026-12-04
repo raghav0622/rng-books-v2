@@ -1,16 +1,24 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 
 import { createSelectProps } from "@/rng-form/components";
-import { useGroupAPI, useNewGroupGroupOptions } from "../_api";
-import { CreateGroupSchema } from "../_schema";
+import { useGroupAPI, useGroupsList } from "../_api";
+import {
+  CAPITAL_ACCOUNT_GROUP_ID,
+  CreateGroupSchema,
+  builtinGroupIdForType,
+} from "../_schema";
+
+const STATEMENT_KINDS = [
+  { id: "Account" as const, name: "Balance Sheet" },
+  { id: "Ledger" as const, name: "Capital A/c" },
+];
 
 export const useCreateGroupModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
   const { createGroup } = useGroupAPI();
-  // const { createDepriciationLedger } = useLedgerAPI();
-  const groupOptions = useNewGroupGroupOptions();
+  const { groups } = useGroupsList();
 
   const formProps = useCreateRNGForm(CreateGroupSchema, {
     name: "create-new-group-modal",
@@ -18,39 +26,49 @@ export const useCreateGroupModal = (): {
     meta: { formTitle: "Create New Group" },
 
     initialValues: {
-      group: undefined,
-
-      name: undefined,
-      description: undefined,
+      group: CAPITAL_ACCOUNT_GROUP_ID,
+      name: "",
+      description: "",
       summarize: false,
       type: "Ledger",
     },
     onSubmit: (values) => {
-      const group = createGroup(values);
-
-      // if (book.group === "Fixed Asset") {
-      //   createDepriciationLedger(book);
-      // }
+      createGroup({
+        ...values,
+        group: values.group || builtinGroupIdForType(values.type),
+      });
     },
     uiSchema: [
       {
-        name: "group",
+        name: "type",
         type: "select",
-        label: "Group",
+        label: "Statement",
         autoFocus: true,
-        ...createSelectProps(groupOptions, {
+        ...createSelectProps(STATEMENT_KINDS, {
           getOptionLabel: (option) => option.name,
           optionModifier: (option) => option.id,
-          isOptionEqualToValue: (o, v) => o.id == v.id,
+          isOptionEqualToValue: (o, v) => o.id === v.id,
         }),
       },
+      {
+        name: "group",
+        type: "select",
+        label: "Inside",
+        ...createSelectProps(
+          groups.map((group) => ({ id: group.id, name: group.name })),
+          {
+            getOptionLabel: (option) => option.name,
+            optionModifier: (option) => option.id,
+            isOptionEqualToValue: (o, v) => o.id === v.id,
+          }
+        ),
+      },
       { name: "name", type: "text", label: "Name" },
-      { name: "description", type: "text", label: "Description" },
-      { name: "type", type: "hidden" },
+      { name: "description", type: "text", label: "Description (optional)" },
       {
         name: "summarize",
         type: "switch",
-        label: "Sumamrize Group",
+        label: "Summarize Group",
         labelOnFalse: "Do Not Summarize Group",
       },
     ],

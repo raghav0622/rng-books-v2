@@ -49,7 +49,7 @@ export function TextField<Schema extends z.ZodTypeAny>({
           onChange={onChange}
           fullWidth
           disabled={isSubmitting || rest.disabled}
-          value={render ? value : undefined}
+          value={value ?? ""}
           error={Boolean(error?.message)}
           label={label}
           helperText={
@@ -72,7 +72,7 @@ export function TextField<Schema extends z.ZodTypeAny>({
         name={givenName}
         onChange={onChange}
         disabled={isSubmitting}
-        value={value}
+        value={value ?? ""}
       />
     );
   }

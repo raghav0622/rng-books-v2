@@ -1,12 +1,14 @@
 "use client";
 
+import { APIError } from "@/rng-resource";
+import { fireDate } from "@/schema-utils";
 import {
-  arrayRemove,
   arrayUnion,
   deleteDoc,
+  getDoc,
   updateDoc,
 } from "firebase/firestore";
-import { useComapanyData } from "../company";
+import { Company, useComapanyData } from "../company";
 import { FY } from "../fy";
 import { useCompanyResource, useFYResource } from "../resources";
 import { FYLink, createFYLinkData } from "./_schema";
@@ -49,10 +51,30 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
   const { getRef: getFYRef } = useFYResource();
 
   return async () => {
-    await updateDoc(getRefByID(fy.companyId), {
-      fy: arrayRemove(createFYLinkData(fy)),
-    });
+    const companySnap = await getDoc(getRefByID(fy.companyId));
+    if (!companySnap.exists()) {
+      throw new APIError("The company could not be read.");
+    }
+    const company = companySnap.data() as Company;
+    const years = [...(company.fy ?? [])].sort(
+      (left, right) =>
+        fireDate(left.fyEnd).getTime() - fireDate(right.fyEnd).getTime()
+    );
+    const isLatest = years[years.length - 1]?.id === fy.id;
+    const previous = years.length > 1 ? years[years.length - 2] : undefined;
+    const nextLinks = (company.fy ?? [])
+      .filter((year) => year.id !== fy.id)
+      .map((year) =>
+        isLatest && previous && year.id === previous.id
+          ? { ...year, locked: false }
+          : year
+      );
 
+    if (isLatest && previous) {
+      await updateDoc(getFYRef(previous.id), { locked: false });
+    }
+
+    await updateDoc(getRefByID(fy.companyId), { fy: nextLinks });
     await deleteDoc(getFYRef(fy.id));
   };
 };

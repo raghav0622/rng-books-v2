@@ -2,12 +2,13 @@
 import { useParams } from "next/navigation";
 
 import {
+  BookPageHeader,
   LedgerToolbar,
   TransactionReport,
   useFYWatch,
   useLedgerAPI,
 } from "@/core";
-import { AppBar, Container, Stack, Typography } from "@mui/material";
+import { Container } from "@mui/material";
 // import { BookTransactionTable } from "../report-components";
 
 export default function DashboardLedgerPage() {
@@ -18,29 +19,9 @@ export default function DashboardLedgerPage() {
   if (!!book) {
     return (
       <>
-        <AppBar
-          position="sticky"
-          color="transparent"
-          sx={{
-            top: 112,
-            background: "white",
-            p: 2,
-            boxShadow: 0,
-            borderBottom: 1,
-            borderColor: "divider",
-          }}
-        >
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography variant="h6" fontWeight={300} noWrap>
-              Ledger for
-            </Typography>
-            <Typography variant="h6" fontWeight={700} noWrap>
-              {book.name}
-            </Typography>
-
-            <LedgerToolbar pushOnDelete ledger={book} />
-          </Stack>
-        </AppBar>
+        <BookPageHeader kind="Ledger" name={book.name} balance={book.balance}>
+          <LedgerToolbar pushOnDelete ledger={book} />
+        </BookPageHeader>
         <Container maxWidth="xl" sx={{ my: 2 }}>
           <TransactionReport fy={fy} book={book} />
         </Container>

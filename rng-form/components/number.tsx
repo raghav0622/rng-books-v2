@@ -11,7 +11,7 @@ export type NumberInputProps<Schema extends z.ZodTypeAny> = BaseItem<Schema> &
     type: "number";
   };
 
-export function NumberInput<Schema extends z.ZodTypeAny, undefined>({
+export function NumberInput<Schema extends z.ZodTypeAny>({
   name,
   label,
   description,

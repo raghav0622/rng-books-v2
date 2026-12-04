@@ -11,10 +11,12 @@ import { AccountBookSchema } from "../account";
 import { LedgerBookSchema } from "../ledger";
 
 export const bookType = z.enum(["account-book", "ledger-book"]);
+export const specialBookType = z.enum(["account-book", "ledger-book", "capital"]);
 
 export const transacionCategory = z.enum(["open", "close", "carry", "simple"]);
 
 export type BookType = z.infer<typeof bookType>;
+export type SpecialBookType = z.infer<typeof specialBookType>;
 
 const baseVoucher = z.object({
   id: string,
@@ -24,11 +26,11 @@ const baseVoucher = z.object({
   type: z.enum(["CR", "DR"]),
 
   primaryBook: string,
-  primaryBookType: bookType,
 });
 
 const SimpeVoucherSchema = baseVoucher.extend({
   transacionCategory: z.literal("simple"),
+  primaryBookType: bookType,
   secondaryBook: string,
   secondaryBookType: bookType,
 });
@@ -36,6 +38,7 @@ export type SimpleVoucher = z.infer<typeof SimpeVoucherSchema>;
 
 const SpecialVoucherSchema = baseVoucher.extend({
   transacionCategory: z.enum(["open", "close", "carry"]),
+  primaryBookType: specialBookType,
   secondaryBook: z.literal(undefined),
   secondaryBookType: z.literal(undefined),
   particular: string,
@@ -58,6 +61,7 @@ export const BookEntrySchema = VoucherSchema.and(
 export type BookEntry = z.infer<typeof BookEntrySchema>;
 
 export const BookSchema = AccountBookSchema.or(LedgerBookSchema);
+export type Book = z.infer<typeof BookSchema>;
 
 export const NewSimpleVoucherSchema = SimpeVoucherSchema.omit({
   id: true,

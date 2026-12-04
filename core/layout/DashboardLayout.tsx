@@ -10,7 +10,6 @@ import {
 } from "@mui-treasury/layout";
 import MenuIcon from "@mui/icons-material/Menu";
 import {
-  AppBar,
   Avatar,
   Box,
   Divider,
@@ -26,7 +25,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useLayoutCtx } from "./LayoutContext";
 
 import { useCurrentUserStrict, useLogout } from "@/core";
-import { Logout } from "@mui/icons-material";
+import { Logout, MenuBookOutlined } from "@mui/icons-material";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useTransition } from "react";
@@ -38,6 +37,18 @@ const DashboardSidebar: React.FC<PropsWithChildren> = ({ children }) => {
     </EdgeSidebar>
   );
 };
+
+const SidebarEdgeTrigger = EdgeTrigger as unknown as React.FC<{
+  target: {
+    anchor: "left";
+    field: "open" | "collapsed";
+  };
+  tabIndex?: number;
+  children: (
+    open: boolean,
+    setOpen: (next: boolean) => void
+  ) => React.ReactNode;
+}>;
 
 const MenuTrigger: React.FC<{
   open: boolean;
@@ -63,11 +74,11 @@ export function DashboardLayout({
   sidebar,
   sidebarView = false,
   primaryToolbar,
-  secondaryToolbar,
 }: {
   children: ReactNode;
   sidebar?: React.ReactNode;
   primaryToolbar?: React.ReactNode | undefined;
+  /** @deprecated unused — kept optional so old call sites compile */
   secondaryToolbar?: React.ReactNode;
   sidebarView?: boolean;
 }) {
@@ -75,7 +86,7 @@ export function DashboardLayout({
 
   const user = useCurrentUserStrict();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const logout = useLogout();
   useEffect(() => {
     if (sidebarView !== undefined) {
@@ -97,11 +108,11 @@ export function DashboardLayout({
           config: {
             xs: {
               position: "sticky",
-              height: Boolean(secondaryToolbar) ? 112 : 56,
+              height: 56,
             },
             md: {
               position: "sticky",
-              height: Boolean(secondaryToolbar) ? 112 : 56,
+              height: 56,
             },
           },
         },
@@ -123,55 +134,96 @@ export function DashboardLayout({
         },
       }}
     >
-      <Header color="primary">
+      <Header
+        sx={{
+          bgcolor: "background.paper",
+          color: "text.primary",
+          boxShadow: "none",
+          borderBottom: 1,
+          borderColor: "divider",
+          height: "56px !important",
+          minHeight: 56,
+        }}
+      >
         <Box
           sx={{
             flex: 1,
             display: "flex",
             alignItems: "center",
-            px: 2,
-            gap: 2,
+            px: { xs: 1.5, md: 2 },
+            gap: 1,
             boxSizing: "border-box",
             height: 56,
             width: "100%",
+            minWidth: 0,
           }}
         >
           {sidebar ? (
-            <EdgeTrigger
+            <SidebarEdgeTrigger
               target={{
                 anchor: "left",
                 field: isMobile ? "open" : "collapsed",
               }}
               tabIndex={-1}
             >
-              {/* @ts-expect-error */}
-              {(open, setOpen) => <MenuTrigger open={open} setOpen={setOpen} />}
-            </EdgeTrigger>
+              {(open, setOpen) => (
+                <MenuTrigger open={open} setOpen={setOpen} />
+              )}
+            </SidebarEdgeTrigger>
           ) : null}
-          <Typography variant="h6" fontWeight={700}>
-            RNG Books
-          </Typography>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            alignItems="center"
+            sx={{ flexShrink: 0 }}
+          >
+            <MenuBookOutlined color="primary" fontSize="small" />
+            <Typography
+              variant="subtitle1"
+              fontWeight={700}
+              sx={{ display: { xs: "none", sm: "block" }, whiteSpace: "nowrap" }}
+            >
+              RNG Books
+            </Typography>
+          </Stack>
           <Divider
             flexItem
-            variant="middle"
             orientation="vertical"
-            color="#efefef"
-            sx={{ height: 40, mt: "6px" }}
+            sx={{ height: 24, alignSelf: "center", display: { xs: "none", sm: "block" } }}
           />
-          <Stack direction="row" gap={1}>
-            <Avatar sx={{ width: 36, height: 36 }}>{user.name[0]}</Avatar>
-            <Stack>
-              <Typography fontSize="90%">{user?.name}</Typography>
-              <Typography fontSize="60%" variant="caption">
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              display: "flex",
+              alignItems: "center",
+              overflow: "hidden",
+            }}
+          >
+            {!!primaryToolbar ? primaryToolbar : null}
+          </Box>
+          <Stack direction="row" gap={1} alignItems="center" sx={{ flexShrink: 0 }}>
+            <Avatar
+              sx={{
+                width: 32,
+                height: 32,
+                bgcolor: "primary.main",
+                fontSize: 14,
+              }}
+            >
+              {user.name?.[0] || "?"}
+            </Avatar>
+            <Stack sx={{ display: { xs: "none", lg: "flex" }, lineHeight: 1.1 }}>
+              <Typography variant="body2" fontWeight={700}>
+                {user?.name}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
                 {user?.email}
               </Typography>
             </Stack>
           </Stack>
 
-          <div style={{ flexGrow: 1 }} />
-          {!!primaryToolbar ? primaryToolbar : null}
-
-          <Tooltip title={"Logout"}>
+          <Tooltip title="Log out">
             <IconButton
               onClick={async () => {
                 await logout();
@@ -181,41 +233,15 @@ export function DashboardLayout({
               }}
               color="inherit"
               size="small"
+              aria-label="Log out"
             >
-              <Logout />
+              <Logout fontSize="small" />
             </IconButton>
           </Tooltip>
         </Box>
-
-        {!!secondaryToolbar ? (
-          <>
-            <AppBar
-              position="relative"
-              color="transparent"
-              sx={{
-                py: 1,
-                boxShadow: 2,
-                borderBottom: 1,
-                borderColor: "divider",
-                background: "white",
-                boxSizing: "border-box",
-                height: 56,
-                width: "100%",
-                flex: 1,
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                px: 2,
-                gap: 1,
-              }}
-            >
-              {secondaryToolbar}
-            </AppBar>
-          </>
-        ) : null}
       </Header>
       {sidebarValue ? <DashboardSidebar>{sidebar}</DashboardSidebar> : null}
-      <Content>{children}</Content>
+      <Content sx={{ bgcolor: "background.default" }}>{children}</Content>
     </Root>
   );
 }

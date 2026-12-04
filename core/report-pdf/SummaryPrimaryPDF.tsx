@@ -1,23 +1,28 @@
 import { Text } from "@react-pdf/renderer";
 import React from "react";
-import { Company } from "../company";
-import { FY } from "../fy";
-import { Group } from "../group";
+import { Company } from "../company/_schema";
+import { FY } from "../fy/_schema";
+import { Group } from "../group/_schema";
 import { PDFReportingTransactionTable } from "./GroupSummaryPDF";
+import { PdfDestTitle } from "./PdfDestTitle";
 import { useReportData } from "./useReportData";
 
 const Summary: React.FC<{
   fy: FY & { company: Company };
   title: string;
   groups: Group[];
-}> = ({ fy, title, groups }) => {
-  const { company, getBookData, getGroupData } = useReportData(fy);
+  destId?: string;
+}> = ({ fy, title, groups, destId }) => {
+  const { getBookData, getGroupData } = useReportData(fy);
 
   return (
     <>
-      <Text style={{ textAlign: "center", fontSize: 12 }} break={true}>
-        Summary: {title}
-      </Text>
+      <Text break> </Text>
+      <PdfDestTitle
+        id={destId}
+        title={`Summary: ${title}`}
+        style={{ textAlign: "center", fontSize: 12, fontWeight: "bold" }}
+      />
 
       {groups
         .filter((g) => !!g.summarize)

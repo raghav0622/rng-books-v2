@@ -1,10 +1,12 @@
 "use client";
 
+import "@/core/recoil-react-compat";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
+import { LoadingScreen } from "@/components/LoadingScreen";
 import dynamic from "next/dynamic";
-import React, { PropsWithChildren } from "react";
+import React, { PropsWithChildren, Suspense } from "react";
 import { RecoilRoot } from "recoil";
 
 import {
@@ -12,6 +14,8 @@ import {
   FirebaseAppProvider,
   FirestoreProvider,
   useFirebaseApp,
+  useFirestoreDocData,
+  useSigninCheck,
 } from "reactfire";
 
 import {
@@ -19,8 +23,13 @@ import {
   LoginPage,
   ThemeRegistry,
   UserProvider,
-  useGetCurrentUser,
 } from "@/core";
+import { User } from "@/core/auth/_schema";
+import { useUserResource } from "@/core/resources";
+
+function BootScreen() {
+  return <LoadingScreen fullPage label="Opening RNG Books..." />;
+}
 
 const NoSSRWrapper = dynamic(
   () =>
@@ -29,14 +38,15 @@ const NoSSRWrapper = dynamic(
     )),
   {
     ssr: false,
+    loading: BootScreen,
   }
 );
 
-const firebaseConfigTest = {
+const firebaseConfig = {
   apiKey: "AIzaSyA3ZdxorCtBNLaDQYzjJmICjqEnSyVOUz8",
   authDomain: "rng-books-test.firebaseapp.com",
   projectId: "rng-books-test",
-  storageBucket: "rng-books-test.appspot.com",
+  storageBucket: "rng-books-test.firebasestorage.app",
   messagingSenderId: "981024339411",
   appId: "1:981024339411:web:8f29cc5dc237c33d396b26",
   measurementId: "G-RX2JNG0CP4",
@@ -53,9 +63,9 @@ const FirebaseProviders: React.FC<PropsWithChildren> = ({ children }) => {
   );
 };
 
-export const FirebaseWrapper: React.FC<PropsWithChildren> = ({ children }) => {
+const FirebaseWrapper: React.FC<PropsWithChildren> = ({ children }) => {
   return (
-    <FirebaseAppProvider firebaseConfig={firebaseConfigTest} suspense={true}>
+    <FirebaseAppProvider firebaseConfig={firebaseConfig} suspense={true}>
       <FirebaseProviders>
         <LayoutProvider>{children}</LayoutProvider>
       </FirebaseProviders>
@@ -68,14 +78,30 @@ export const FirebaseWrapper: React.FC<PropsWithChildren> = ({ children }) => {
 //   description: "Accounting Books Keeping Software",
 // };
 
-const Authenticate: React.FC<PropsWithChildren> = ({ children }) => {
-  const user = useGetCurrentUser();
+const SignedInApp: React.FC<PropsWithChildren & { uid: string }> = ({
+  uid,
+  children,
+}) => {
+  const { getRef } = useUserResource();
+  const user = useFirestoreDocData(getRef(uid), { suspense: true }).data as
+    | User
+    | undefined;
 
-  if (!!!user) {
+  if (!user?.id) {
     return <LoginPage />;
-  } else {
-    return <UserProvider value={user}>{children}</UserProvider>;
   }
+
+  return <UserProvider value={user}>{children}</UserProvider>;
+};
+
+const Authenticate: React.FC<PropsWithChildren> = ({ children }) => {
+  const { data } = useSigninCheck({ suspense: true });
+
+  if (!data.signedIn || !data.user) {
+    return <LoginPage />;
+  }
+
+  return <SignedInApp uid={data.user.uid}>{children}</SignedInApp>;
 };
 
 export default function RootLayout({
@@ -84,14 +110,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body>
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <NoSSRWrapper>
           <RecoilRoot>
             <ThemeRegistry>
-              <FirebaseWrapper>
-                <Authenticate>{children}</Authenticate>
-              </FirebaseWrapper>
+              <Suspense fallback={<BootScreen />}>
+                <FirebaseWrapper>
+                  <Authenticate>
+                    <Suspense fallback={<BootScreen />}>{children}</Suspense>
+                  </Authenticate>
+                </FirebaseWrapper>
+              </Suspense>
             </ThemeRegistry>
           </RecoilRoot>
         </NoSSRWrapper>

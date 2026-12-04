@@ -2,17 +2,8 @@
 
 import { useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler } from "@/schema-utils";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import TabContext from "@mui/lab/TabContext";
-import TabPanel from "@mui/lab/TabPanel";
-import {
-  Avatar,
-  Button,
-  Container,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material";
+import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { useLogin, useSignUp } from "./_api";
 import { CreateUserSchema, UserLoginSchema } from "./_schema";
@@ -27,12 +18,14 @@ export const SignUpTab = () => {
   const { content } = useRNGForm({
     schema: CreateUserSchema,
     name: "signup-form",
-    initialValues: { name: undefined, email: undefined, password: undefined },
+    initialValues: { name: "", email: "", password: "" },
     ui: {
+      submitText: "Create account",
       submitButtonProps: {
         fullWidth: true,
         color: "primary",
         variant: "contained",
+        size: "large",
       },
     },
     onSubmit: async (values) => {
@@ -66,23 +59,7 @@ export const SignUpTab = () => {
     ],
   });
 
-  return (
-    <Container maxWidth="xs">
-      <Paper sx={{ mt: 2, p: 2 }} elevation={5}>
-        <Stack spacing={3} alignItems="center">
-          <Stack alignItems={"center"} direction={"row"} spacing={1}>
-            <Avatar sx={{ bgcolor: "primary.main" }}>
-              <LockOutlinedIcon />
-            </Avatar>
-            <Typography component="h1" variant="h5">
-              Sign Up
-            </Typography>
-          </Stack>
-          {content}
-        </Stack>
-      </Paper>
-    </Container>
-  );
+  return content;
 };
 
 export const LoginTab = () => {
@@ -90,12 +67,14 @@ export const LoginTab = () => {
   const { content } = useRNGForm({
     schema: UserLoginSchema,
     name: "login-form",
-    initialValues: { email: undefined, password: undefined },
+    initialValues: { email: "", password: "" },
     ui: {
+      submitText: "Sign in",
       submitButtonProps: {
         fullWidth: true,
         color: "primary",
         variant: "contained",
+        size: "large",
       },
     },
 
@@ -124,61 +103,91 @@ export const LoginTab = () => {
     ],
   });
 
-  return (
-    <Container maxWidth="xs">
-      <Paper sx={{ mt: 2, p: 2 }} elevation={5}>
-        <Stack spacing={3} alignItems="center">
-          <Stack alignItems={"center"} direction={"row"} spacing={1}>
-            <Avatar sx={{ bgcolor: "primary.main" }}>
-              <LockOutlinedIcon />
-            </Avatar>
-            <Typography component="h1" variant="h5">
-              Sign in
-            </Typography>
-          </Stack>
-          {content}
-        </Stack>
-      </Paper>
-    </Container>
-  );
+  return content;
 };
 
 export function LoginPage() {
   const { value: tab, setValue: setTab } = useTab();
-  return (
-    <TabContext value={tab}>
-      <Container maxWidth="xl" sx={{ mt: 2 }}>
-        <Stack
-          mt={4}
-          direction="row"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <Button
-            onClick={() => {
-              if (tab === "Signin") {
-                setTab("Signup");
-              } else {
-                setTab("Signin");
-              }
-            }}
-            sx={{ margin: "0 auto" }}
-          >
-            {tab === "Signin" ? (
-              <>Don&apos;t have an account? Sign Up</>
-            ) : (
-              <>Already have a account? Login</>
-            )}
-          </Button>
-        </Stack>
+  const signingUp = tab === "Signup";
 
-        <TabPanel value="Signin">
-          <LoginTab />
-        </TabPanel>
-        <TabPanel value="Signup">
-          <SignUpTab />
-        </TabPanel>
-      </Container>
-    </TabContext>
+  return (
+    <Box
+      sx={{
+        minHeight: "100vh",
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", md: "1.05fr 0.95fr" },
+        bgcolor: "background.default",
+      }}
+    >
+      <Box
+        sx={{
+          display: { xs: "none", md: "flex" },
+          flexDirection: "column",
+          justifyContent: "space-between",
+          p: 6,
+          color: "primary.contrastText",
+          background:
+            "linear-gradient(165deg, #1f3a5f 0%, #16304f 55%, #0f766e 140%)",
+        }}
+      >
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <MenuBookOutlinedIcon />
+          <Typography variant="h6">RNG Books</Typography>
+        </Stack>
+        <Stack spacing={2} maxWidth={440}>
+          <Typography variant="h3" sx={{ fontWeight: 700, letterSpacing: -1 }}>
+            Books that stay in balance.
+          </Typography>
+          <Typography sx={{ opacity: 0.86, fontSize: 18 }}>
+            Companies, financial years, accounts, and ledgers in one quiet
+            workspace.
+          </Typography>
+        </Stack>
+        <Typography variant="body2" sx={{ opacity: 0.7 }}>
+          Credit increases a balance. Debit reduces it.
+        </Typography>
+      </Box>
+
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          px: 3,
+          py: 6,
+        }}
+      >
+        <Box sx={{ width: "100%", maxWidth: 420 }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            sx={{ mb: 4, display: { md: "none" } }}
+          >
+            <MenuBookOutlinedIcon color="primary" />
+            <Typography variant="h6">RNG Books</Typography>
+          </Stack>
+          <Typography variant="h4" gutterBottom>
+            {signingUp ? "Create an account" : "Welcome back"}
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            {signingUp
+              ? "Use a password of at least 10 characters."
+              : "Sign in to open your companies."}
+          </Typography>
+
+          {signingUp ? <SignUpTab /> : <LoginTab />}
+
+          <Button
+            onClick={() => setTab(signingUp ? "Signin" : "Signup")}
+            sx={{ mt: 2, px: 0 }}
+          >
+            {signingUp
+              ? "Already have an account? Sign in"
+              : "Need an account? Sign up"}
+          </Button>
+        </Box>
+      </Box>
+    </Box>
   );
 }

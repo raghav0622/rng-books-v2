@@ -36,26 +36,35 @@ const BookCard: React.FC<{ entry: GroupsWatch }> = ({ entry: payload }) => {
       : getLedgerState(payload.id);
 
   return (
-    <Card sx={{ border: 2, borderColor: entry.balance >= 0 ? "green" : "red" }}>
+    <Card
+      sx={{
+        height: "100%",
+        borderLeft: 4,
+        borderLeftColor: entry.balance >= 0 ? "success.main" : "error.main",
+      }}
+    >
       <CardActionArea LinkComponent={Link} href={href}>
         <CardHeader
           title={entry.name}
           titleTypographyProps={{
             variant: "h6",
-            sx: { display: "flex", flexDirection: "column" },
           }}
           subheader={
             <>
               <div>{currency(entry.balance, true)}</div>
               {entry.lastTransactionDate !== undefined ? (
-                <Typography variant="caption" noWrap>
-                  Balance as on {fireDateString(entry.lastTransactionDate)}
+                <Typography variant="caption" noWrap color="text.secondary">
+                  As on {fireDateString(entry.lastTransactionDate)}
                 </Typography>
-              ) : null}
+              ) : (
+                <Typography variant="caption" color="text.secondary">
+                  No entries yet
+                </Typography>
+              )}
             </>
           }
           subheaderTypographyProps={{
-            color: entry.balance >= 0 ? "green" : "red",
+            color: entry.balance >= 0 ? "success.main" : "error.main",
           }}
         />
       </CardActionArea>
@@ -74,7 +83,16 @@ const BookCard: React.FC<{ entry: GroupsWatch }> = ({ entry: payload }) => {
 export const DisplayGroup: React.FC<{
   group: Group;
 }> = ({ group }) => {
-  if (group.watch.length === 0) {
+  const books = sortBy(
+    group.watch.filter((entry) => entry.recordType !== "group"),
+    "name"
+  );
+  const children = sortBy(
+    group.watch.filter((entry) => entry.recordType === "group"),
+    "name"
+  ) as Group[];
+
+  if (books.length === 0 && children.length === 0) {
     return null;
   }
 
@@ -82,24 +100,32 @@ export const DisplayGroup: React.FC<{
     <Stack
       sx={{
         height: "100%",
-        gap: 1,
+        gap: 1.5,
       }}
     >
-      <Typography variant="h6" textAlign="center">
-        {group.name}
-      </Typography>
+      <Stack direction="row" alignItems="baseline" justifyContent="space-between">
+        <Typography variant="h6">{group.name}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {currency(group.balance, true)}
+        </Typography>
+      </Stack>
       <Divider flexItem />
-      <Grid container spacing={2}>
-        {sortBy(group.watch, "name").map((watch) => {
-          if (watch.recordType === "group") return null;
-
-          return (
-            <Grid key={watch.id} item xs={6} md={4} lg={3}>
-              <BookCard entry={watch} />
-            </Grid>
-          );
-        })}
-      </Grid>
+      {books.length > 0 ? (
+        <Grid container spacing={2}>
+          {books.map((watch) => {
+            return (
+              <Grid key={watch.id} item xs={6} md={4} lg={3}>
+                <BookCard entry={watch} />
+              </Grid>
+            );
+          })}
+        </Grid>
+      ) : null}
+      {children.map((child) => (
+        <Stack key={child.id} sx={{ pl: { xs: 0, sm: 2 } }}>
+          <DisplayGroup group={child} />
+        </Stack>
+      ))}
     </Stack>
   );
 };
@@ -111,7 +137,7 @@ export const DisplayGroups: React.FC<{
     <Grid container spacing={6}>
       {payload.map((group) => {
         return (
-          <Grid item xs={12} key={"display"}>
+          <Grid item xs={12} key={group.id}>
             <DisplayGroup group={group} />
           </Grid>
         );

@@ -1,3 +1,4 @@
+import "@/core/recoil-react-compat";
 import { APIError } from "@/rng-resource";
 import { atom, atomFamily, selector, useRecoilValue, waitForAll } from "recoil";
 import { v4 } from "uuid";
@@ -51,35 +52,22 @@ export const useValidateNewAccount = () => {
   };
 
   return (payload: NewAccountBookPayload) => {
+    if (!payload.group?.trim()) {
+      throw new APIError("Pick a group for this account.");
+    }
+
     if (!isAccountNameUnique(payload.name)) {
       throw new APIError("Account Name already in use!");
     }
 
     if (
-      !(payload.openParticular === "" || !payload.openParticular) &&
-      !payload.openBalance
+      !!payload.accountNumber &&
+      !isAccountNumberUnique(payload.accountNumber)
     ) {
-      throw new APIError("Add opening balance");
+      throw new APIError("Account Number must be unique.");
     }
 
-    if (
-      payload.openBalance &&
-      (payload.openParticular === "" || !payload.openParticular)
-    ) {
-      throw new APIError("Add opening particular");
-    }
-
-    if (payload.group !== "Fixed Asset" && payload.group !== "Other Account") {
-      if (
-        !!payload.accountNumber &&
-        !isAccountNumberUnique(payload.accountNumber)
-      ) {
-        throw new APIError("Account Number must be unqiue.");
-      }
-      if (!!!payload.accountNumber || !!!payload.ifscCode) {
-        throw new APIError("Please add Account Number & IFSC Code");
-      }
-    }
+    const openDate = payload.openDate ?? new Date();
 
     const newAccount = {
       balance: 0,
@@ -88,14 +76,14 @@ export const useValidateNewAccount = () => {
       locked: false,
       name: payload.name,
       open: true,
-      openDate: payload.openDate,
+      openDate,
       recordType: "account-book",
       transactionCount: 0,
       transactions: [],
       accountNumber: payload.accountNumber,
       closeDate: undefined,
       ifscCode: payload.ifscCode,
-      lastTransactionDate: payload.openDate,
+      lastTransactionDate: openDate,
       description: payload.description,
     } as AccountBook;
 

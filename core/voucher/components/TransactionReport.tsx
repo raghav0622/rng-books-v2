@@ -3,7 +3,11 @@
 import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { ArrowDownward, ArrowUpward, Delete, Edit } from "@mui/icons-material";
 import {
+  Alert,
+  Button,
+  Checkbox,
   IconButton,
+  Link as MuiLink,
   Paper,
   Stack,
   Table,
@@ -12,11 +16,13 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Typography,
   styled,
 } from "@mui/material";
+import Link from "next/link";
 import dayjs from "dayjs";
 import { Dictionary, groupBy, sortBy } from "lodash";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { AccountBook, useAccountAPI } from "../../account";
 import { Company } from "../../company";
 import { FY } from "../../fy";
@@ -28,7 +34,7 @@ import {
   useUpdateSpecialTransactionModal,
   useUpdateTransactionModal,
 } from "./UpdateSimpleVoucher";
-import { WatchBook } from "./WatchBook";
+import { MassEditTransactions } from "./MassEditTransactions";
 
 type BasicTableProps = { book: Book; fy: FY & { company: Company } };
 const useBookState = () => {
@@ -37,13 +43,15 @@ const useBookState = () => {
 
   const getBook = (
     id: string,
-    type: "account-book" | "ledger-book"
-  ): AccountBook | LedgerBook => {
+    type: "account-book" | "ledger-book" | "capital"
+  ): AccountBook | LedgerBook | { locked?: boolean } => {
+    if (type === "capital") {
+      return { locked: false };
+    }
     if (type === "account-book") {
       return getAccountState(id);
-    } else {
-      return getLedgerState(id);
     }
+    return getLedgerState(id);
   };
 
   return { getBook };
@@ -185,11 +193,7 @@ const UpdateSpecialVoucher: React.FC<{
 
 const StyledTableRow = styled(TableRow)(({ theme }) => ({
   "&:nth-of-type(even)": {
-    backgroundColor: "rgba(0,0,0,0.1)",
-  },
-  // hide last border
-  "&:last-child td, &:last-child th": {
-    border: 0,
+    backgroundColor: theme.palette.action.hover,
   },
 }));
 
@@ -277,15 +281,20 @@ const useBookSummary = (transactions: BookEntry[]) => {
 
   const getBalance = (obj: Dictionary<BookEntry[]>) => {
     return Object.keys(obj).map((i) => {
-      const balance = obj[i].reduce((partialSum, elem) => {
-        return elem.type === "CR"
-          ? partialSum + elem.amount
-          : partialSum - elem.amount;
-      }, 0);
+      const debit = obj[i].reduce(
+        (sum, elem) => (elem.type === "DR" ? sum + elem.amount : sum),
+        0
+      );
+      const credit = obj[i].reduce(
+        (sum, elem) => (elem.type === "CR" ? sum + elem.amount : sum),
+        0
+      );
       const book = getAccountState(i) || getLedgerState(i);
       return {
         name: book.name,
-        balance: balance,
+        balance: credit - debit,
+        debit,
+        credit,
         type: book.recordType,
         id: book.id,
         group: book.group,
@@ -302,38 +311,239 @@ const useBookSummary = (transactions: BookEntry[]) => {
   };
 };
 
+function BookSummaryTable({
+  fyId,
+  rows,
+}: {
+  fyId: string;
+  rows: Array<{
+    id: string;
+    name: string;
+    type: string;
+    debit: number;
+    credit: number;
+    balance: number;
+  }>;
+}) {
+  const debit = rows.reduce((sum, row) => sum + row.debit, 0);
+  const credit = rows.reduce((sum, row) => sum + row.credit, 0);
+  const balance = credit - debit;
+
+  return (
+    <TableContainer
+      component={Paper}
+      variant="outlined"
+      sx={{ borderRadius: 2, borderColor: "divider" }}
+    >
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Summary</TableCell>
+            <TableCell align="right">Debit</TableCell>
+            <TableCell align="right">Credit</TableCell>
+            <TableCell align="right">Balance</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((row) => {
+            const section = row.type === "account-book" ? "account" : "ledger";
+            return (
+              <TableRow key={row.id} hover>
+                <TableCell>
+                  <MuiLink
+                    component={Link}
+                    href={"/company/" + fyId + "/" + section + "/" + row.id}
+                    underline="hover"
+                    color="inherit"
+                    fontWeight={600}
+                  >
+                    {row.name}
+                  </MuiLink>
+                </TableCell>
+                <TableCell
+                  align="right"
+                  sx={{ color: "error.main", fontWeight: 600 }}
+                >
+                  {row.debit ? currency(row.debit) : ""}
+                </TableCell>
+                <TableCell
+                  align="right"
+                  sx={{ color: "success.main", fontWeight: 600 }}
+                >
+                  {row.credit ? currency(row.credit) : ""}
+                </TableCell>
+                <TableCell
+                  align="right"
+                  sx={{
+                    fontWeight: 700,
+                    color: row.balance >= 0 ? "success.main" : "error.main",
+                  }}
+                >
+                  {currency(row.balance, true)}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+          <TableRow>
+            <TableCell sx={{ fontWeight: 700 }}>Total</TableCell>
+            <TableCell
+              align="right"
+              sx={{ color: "error.main", fontWeight: 700 }}
+            >
+              {debit ? currency(debit) : ""}
+            </TableCell>
+            <TableCell
+              align="right"
+              sx={{ color: "success.main", fontWeight: 700 }}
+            >
+              {credit ? currency(credit) : ""}
+            </TableCell>
+            <TableCell
+              align="right"
+              sx={{
+                fontWeight: 700,
+                color: balance >= 0 ? "success.main" : "error.main",
+              }}
+            >
+              {currency(balance, true)}
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}
+
 export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
   const transactions = book.transactions;
   const summary = useBookSummary(transactions);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedIds([]);
+    setNotice(null);
+  }, [book.id]);
+  const selected = transactions.filter((row) => selectedIds.includes(row.id));
+  const allSelected =
+    transactions.length > 0 && selected.length === transactions.length;
+
+  const summaryRows = [...summary.accounts, ...summary.ledgers];
+  const editsLocked = book.locked || !!fy.locked;
+
   return (
     <Stack gap={2}>
-      <Stack gap={2} direction={"row"} flexWrap={"wrap"}>
-        {summary.accounts.map((w) => (
-          <WatchBook {...w} key={w.id + "summary" + book.id} />
-        ))}
-      </Stack>
-      <Stack gap={2} direction={"row"} flexWrap={"wrap"}>
-        {summary.ledgers.map((w) => (
-          <WatchBook {...w} key={w.id + "summary" + book.id} />
-        ))}
-      </Stack>
+      {summaryRows.length > 0 ? (
+        <BookSummaryTable fyId={fy.id} rows={summaryRows} />
+      ) : null}
 
-      <TableContainer component={Paper}>
-        <Table>
+      {transactions.length === 0 ? (
+        <Typography color="text.secondary">
+          No entries in this book yet.
+        </Typography>
+      ) : null}
+      {transactions.length > 0 && !editsLocked ? (
+        <Paper
+          variant="outlined"
+          sx={{
+            px: 1.5,
+            py: 1.25,
+            borderRadius: 2,
+            borderColor: "divider",
+            bgcolor: "background.paper",
+          }}
+        >
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            alignItems={{ sm: "center" }}
+          >
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ flexGrow: 1 }}
+            >
+              {selected.length === 0
+                ? "Mass edit: tick rows, then change date, amount, type, linked book, or note together."
+                : selected.length + " transaction(s) selected for mass edit."}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={transactions.length === 0 || allSelected}
+                onClick={() =>
+                  setSelectedIds(transactions.map((row) => row.id))
+                }
+              >
+                Select all
+              </Button>
+              <MassEditTransactions
+                book={book}
+                selected={selected}
+                onDone={(message) => {
+                  setSelectedIds([]);
+                  setNotice(message);
+                }}
+              />
+            </Stack>
+          </Stack>
+        </Paper>
+      ) : null}
+      {notice ? (
+        <Alert severity="success" onClose={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      ) : null}
+      <TableContainer
+        component={Paper}
+        variant="outlined"
+        sx={{ borderRadius: 2, borderColor: "divider" }}
+      >
+        <Table size="small">
           <TableHead>
             <TableRow>
+              {editsLocked ? null : (
+                <TableCell padding="checkbox">
+                  <Checkbox
+                    size="small"
+                    checked={allSelected}
+                    indeterminate={selected.length > 0 && !allSelected}
+                    onChange={() =>
+                      setSelectedIds(
+                        allSelected ? [] : transactions.map((row) => row.id)
+                      )
+                    }
+                  />
+                </TableCell>
+              )}
               <TableCell>#</TableCell>
               <TableCell>Date</TableCell>
               <TableCell>Particular</TableCell>
-              <TableCell>DR</TableCell>
-              <TableCell>CR</TableCell>
+              <TableCell>Debit</TableCell>
+              <TableCell>Credit</TableCell>
               <TableCell>Balance</TableCell>
-              <TableCell>Actions</TableCell>
+              <TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {transactions.map((row: BookEntry) => (
               <StyledTableRow key={row.id}>
+                {editsLocked ? null : (
+                  <TableCell padding="checkbox">
+                    <Checkbox
+                      size="small"
+                      checked={selectedIds.includes(row.id)}
+                      onChange={() =>
+                        setSelectedIds((current) =>
+                          current.includes(row.id)
+                            ? current.filter((id) => id !== row.id)
+                            : [...current, row.id]
+                        )
+                      }
+                    />
+                  </TableCell>
+                )}
                 <TableCell component="td" scope="row">
                   {row.serial}
                 </TableCell>
@@ -351,30 +561,38 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                     </>
                   )}
                 </TableCell>
-                <TableCell component="td" scope="row">
+                <TableCell
+                  component="td"
+                  scope="row"
+                  sx={{ color: "error.main", fontWeight: 600 }}
+                >
                   {row.type === "DR" ? currency(row.amount) : ""}
                 </TableCell>
-                <TableCell component="td" scope="row">
+                <TableCell
+                  component="td"
+                  scope="row"
+                  sx={{ color: "success.main", fontWeight: 600 }}
+                >
                   {row.type === "CR" ? currency(row.amount) : ""}
                 </TableCell>
-                <TableCell component="td" scope="row">
+                <TableCell component="td" scope="row" sx={{ fontWeight: 700 }}>
                   {currency(row.nextBalance, true)}
                 </TableCell>
                 <TableCell component="td" scope="row">
-                  {row.transacionCategory === "simple" &&
-                  book.recordType === "account-book" ? (
+                  {editsLocked ? null : (
                     <>
-                      <UpdateSimpleVoucher transaction={row} />
-                      <DeleteTransactionBtn transaction={row} />
-                      <MoveDownTransaction book={book} transaction={row} />
-                      <MoveUpTransaction book={book} transaction={row} />
+                      {row.transacionCategory === "simple" ? (
+                        <>
+                          <UpdateSimpleVoucher transaction={row} />
+                          <DeleteTransactionBtn transaction={row} />
+                          <MoveDownTransaction book={book} transaction={row} />
+                          <MoveUpTransaction book={book} transaction={row} />
+                        </>
+                      ) : (
+                        <UpdateSpecialVoucher transaction={row} />
+                      )}
                     </>
-                  ) : null}
-                  {row.transacionCategory !== "simple" ? (
-                    <>
-                      <UpdateSpecialVoucher transaction={row} />
-                    </>
-                  ) : null}
+                  )}
                   {/* <MoveUpTransaction book={book} transaction={row} />
                 <MoveDownTransaction book={book} transaction={row} />
 

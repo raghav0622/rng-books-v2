@@ -1,25 +1,28 @@
 import { Font, Text, View } from "@react-pdf/renderer";
 import React from "react";
-import { Company } from "../company";
-import { FY } from "../fy";
-import { Book } from "../voucher";
-
 import { fireDateString, logicalRender } from "@/schema-utils";
-
 import { Dictionary, groupBy, sortBy } from "lodash";
-import { Group } from "../group";
-import { BookEntry } from "../voucher";
+import { Company } from "../company/_schema";
+import { FY } from "../fy/_schema";
+import { Group } from "../group/_schema";
+import { Book, BookEntry } from "../voucher/_schema";
 import { PDFStackView, currencyPDF } from "./Common";
+import { PdfDestTitle } from "./PdfDestTitle";
+
+const origin =
+  typeof self !== "undefined" && "location" in self && self.location?.origin
+    ? self.location.origin
+    : "";
 
 Font.register({
   family: "Roboto",
   fonts: [
     {
-      src: "/font-Roboto/Roboto-Medium.ttf",
+      src: `${origin}/font-Roboto/Roboto-Medium.ttf`,
       fontWeight: "normal",
     },
     {
-      src: "/font-Roboto/Roboto-Black.ttf",
+      src: `${origin}/font-Roboto/Roboto-Black.ttf`,
       fontWeight: "bold",
     },
   ],
@@ -355,9 +358,15 @@ export const BookStatementPDFShort: React.FC<{
         {book.recordType === "account-book" ? "Account" : "Ledger"}
         &nbsp;Statement
       </Text>
-      <Text style={{ fontWeight: "bold", fontSize: 11 }}>
-        {(book as Book).name} ({getGroupData((book as Book).group).name})
-      </Text>
+      <PdfDestTitle
+        id={`book-${book.id}`}
+        title={`${(book as Book).name} (${
+          getGroupData((book as Book).group)?.name ||
+          (book as Book).group ||
+          "Ungrouped"
+        })`}
+        style={{ fontWeight: "bold", fontSize: 11 }}
+      />
       {/* {logicalRender(
             !!book.description,
             <Text>Description: {book.description}</Text>
@@ -374,11 +383,6 @@ export const BookStatementPDFShort: React.FC<{
         >
           Rs. {currencyPDF(book.balance, true)}
         </Text>
-        {/* {logicalRender(
-              !!book.lastTransactionDate,
-              //@ts-ignore
-              <Text>As on {fireDateString(book.lastTransactionDate)}</Text>
-            )} */}
       </PDFStackView>
 
       <PDFStackView g={2} direction="column">

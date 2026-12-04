@@ -2,7 +2,7 @@
 
 import z from "zod";
 
-import { date, number, string } from "@/schema-utils";
+import { boolean, date, number, string } from "@/schema-utils";
 import { AccountBookSchema } from "../account/_schema";
 import { GroupSchema } from "../group";
 import { LedgerBookSchema } from "../ledger";
@@ -20,6 +20,8 @@ export const FYSchema = z.object({
 
   fyStart: date,
   fyEnd: date,
+
+  locked: boolean.optional(),
 
   capitalBackForward: number,
 

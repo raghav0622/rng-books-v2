@@ -5,6 +5,8 @@ import { ConfirmPasswordModal } from "../auth";
 import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useFYWatch } from "../state";
 import { useVoucherAPI } from "../voucher";
+import { ConvertBookButton } from "./ConvertBookDialog";
+import { MergeLedgersButton } from "./MergeLedgersDialog";
 
 export const LedgerToolbar: React.FC<{
   ledger: LedgerBook;
@@ -16,10 +18,12 @@ export const LedgerToolbar: React.FC<{
   const { open: updateModalOpen, content: updateModalContent } =
     useUpdateLedgerModal(ledger);
 
+  if (fy.locked) {
+    return null;
+  }
+
   return (
     <>
-      <div style={{ flexGrow: 1 }} />
-
       <ShortcutIconButton
         title={ledger.locked ? "Unlock Ledger" : "Lock Ledger"}
         color="info"
@@ -34,6 +38,8 @@ export const LedgerToolbar: React.FC<{
           <LockOpen fontSize="inherit" />
         )}
       </ShortcutIconButton>
+      <ConvertBookButton book={ledger} />
+      <MergeLedgersButton ledger={ledger} />
       <ShortcutIconButton
         title="Edit Ledger Data"
         color="info"

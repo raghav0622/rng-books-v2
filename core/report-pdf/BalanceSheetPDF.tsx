@@ -1,17 +1,19 @@
+import { Company } from "../company/_schema";
+import { FY } from "../fy/_schema";
 import {
-  BookStatementPDFShort,
-  Company,
-  FY,
-  PDFStackView,
-  useFYWatch,
-  useReportData,
-  useSyncStateAPI,
-} from "@/core";
-import { Document, PDFViewer, Page, Text } from "@react-pdf/renderer";
+  BALANCE_SHEET_GROUP_ID,
+  CAPITAL_ACCOUNT_GROUP_ID,
+  statementWatch,
+} from "../group/_schema";
+import { Document, Page, Text } from "@react-pdf/renderer";
 import { sortBy } from "lodash";
-import React, { useMemo } from "react";
+import React from "react";
+import { BookStatementPDFShort } from "./BookStatementPDFShort";
+import { PDFStackView } from "./Common";
 import { PDFReportingTransactionTable } from "./GroupSummaryPDF";
+import { ReportIndex } from "./ReportIndex";
 import Summary from "./SummaryPrimaryPDF";
+import { useReportData } from "./useReportData";
 
 const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
   fy: FY & { company: Company };
@@ -23,15 +25,17 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
       <Summary
         fy={fy}
         groups={fy.groups.filter((g) => g.type === "Ledger")}
-        title="Capital Account"
+        title="Capital A/c"
+        destId="summary-capital"
       />
 
       <Summary
         fy={fy}
         groups={fy.groups.filter((g) => g.type === "Account")}
         title="Balance Sheet"
+        destId="summary-balance-sheet"
       />
-      {[...sortBy(fy.ledgers, "group")].map((acc) => {
+      {[...sortBy(fy.ledgers, ["group", "name"])].map((acc) => {
         if (acc.transactionCount > 15) {
           return (
             <React.Fragment key={"pdf-" + acc.id}>
@@ -47,20 +51,19 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
               </Text>
             </React.Fragment>
           );
-        } else {
-          return (
-            <BookStatementPDFShort
-              getGroupData={getGroupData}
-              getBookData={getBookData}
-              book={acc}
-              key={"pdf-" + acc.id}
-              company={company}
-              fy={fy}
-            />
-          );
         }
+        return (
+          <BookStatementPDFShort
+            getGroupData={getGroupData}
+            getBookData={getBookData}
+            book={acc}
+            key={"pdf-" + acc.id}
+            company={company}
+            fy={fy}
+          />
+        );
       })}
-      {[...sortBy(fy.accounts, "group")].map((acc) => {
+      {[...sortBy(fy.accounts, ["group", "name"])].map((acc) => {
         if (acc.transactionCount > 15) {
           return (
             <React.Fragment key={"pdf-" + acc.id}>
@@ -76,18 +79,17 @@ const SummaryStatementsForBalanceSheetAndCapitalAccount: React.FC<{
               />
             </React.Fragment>
           );
-        } else {
-          return (
-            <BookStatementPDFShort
-              getGroupData={getGroupData}
-              getBookData={getBookData}
-              book={acc}
-              key={"pdf-" + acc.id}
-              company={company}
-              fy={fy}
-            />
-          );
         }
+        return (
+          <BookStatementPDFShort
+            getGroupData={getGroupData}
+            getBookData={getBookData}
+            book={acc}
+            key={"pdf-" + acc.id}
+            company={company}
+            fy={fy}
+          />
+        );
       })}
     </>
   );
@@ -97,16 +99,20 @@ export const BalanceSheetPDFDocument: React.FC<{
   fy: FY & { company: Company };
 }> = ({ fy }) => {
   return (
-    <Document>
+    <Document title={`${fy.company.name} · ${fy.name} report`}>
       <Page
         wrap
         size="A4"
         style={{
-          padding: "16px",
-          paddingLeft: "50px",
+          paddingTop: 16,
+          paddingBottom: 20,
+          paddingHorizontal: 28,
+          paddingLeft: 40,
           fontSize: 8,
           fontFamily: "Roboto",
+          color: "#1c2430",
         }}
+        bookmark={`${fy.company.name} / ${fy.name}`}
       >
         <PDFStackView
           direction="column"
@@ -120,37 +126,40 @@ export const BalanceSheetPDFDocument: React.FC<{
             direction="row"
             style={{
               width: "100%",
-              border: "1px solid #000",
-              fontSize: 12,
+              borderBottomWidth: 1.5,
+              borderBottomColor: "#1f3a5f",
+              fontSize: 10,
+              paddingBottom: 6,
+              marginBottom: 2,
             }}
             g={4}
-            p={8}
+            p={0}
           >
-            <Text style={{ fontWeight: "bold" }}>
-              {fy.company.name} / {fy.name}
+            <Text style={{ fontWeight: "bold", color: "#1f3a5f" }}>
+              {fy.company.name}
             </Text>
+            <Text style={{ color: "#5e6872" }}>/ {fy.name}</Text>
             <Text style={{ flexGrow: 1 }} />
-
             <Text
-              style={{ textAlign: "right" }}
-              render={({ subPageNumber, subPageTotalPages }) => (
-                <>
-                  Page No.{subPageNumber} of {subPageTotalPages}
-                </>
-              )}
+              style={{ textAlign: "right", color: "#5e6872" }}
+              render={({ subPageNumber, subPageTotalPages }) =>
+                `Page ${subPageNumber} of ${subPageTotalPages}`
+              }
             />
           </PDFStackView>
 
+          <ReportIndex fy={fy} />
           <PDFReportingTransactionTable
             fy={fy}
             id="report-capital-account"
-            title={`Capital Account`}
-            watch={fy.groups.filter((g) => g.type === "Ledger")}
+            destId="capital-account"
+            title={`Capital A/c`}
+            watch={statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID)}
             crForwardLabel="To Carry Forward"
             drForwardLabel="Error"
             additionalTransactions={[
               {
-                name: "Capital Back Forward",
+                name: "Opening capital",
                 balance: fy.capitalBackForward,
                 bold: true,
               },
@@ -160,15 +169,16 @@ export const BalanceSheetPDFDocument: React.FC<{
           <PDFReportingTransactionTable
             fy={fy}
             id="report-balance-sheet"
+            destId="balance-sheet"
             title={`Balance Sheet`}
-            watch={fy.groups.filter((g) => g.type === "Account")}
+            watch={statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID)}
             crForwardLabel="Short"
             drForwardLabel="Surplus"
             crDescription="Assets"
             drDescription="Liabilites"
             additionalTransactions={[
               {
-                name: "Capital Account",
+                name: "Capital A/c",
                 balance: -fy.capitalCarryFoward,
                 bold: true,
               },
@@ -181,27 +191,3 @@ export const BalanceSheetPDFDocument: React.FC<{
     </Document>
   );
 };
-
-const BalanceSheetPDFViewer: React.FC = () => {
-  const fy = useFYWatch();
-  const { synced } = useSyncStateAPI();
-
-  const fytoShare = useMemo(() => {
-    return fy;
-  }, [synced]);
-
-  return (
-    <PDFViewer
-      style={{
-        marginHorizontal: "auto",
-        width: "100%",
-        maxWidth: "480px",
-        aspectRatio: 595 / 892,
-      }}
-    >
-      <BalanceSheetPDFDocument fy={fytoShare} />
-    </PDFViewer>
-  );
-};
-
-export default BalanceSheetPDFViewer;

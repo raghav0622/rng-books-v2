@@ -207,7 +207,7 @@ export function ImageMultiUplaod<Schema extends z.ZodTypeAny>({
   ...rest
 }: ImageMultiUploadProps<Schema>) {
   const [files, setFiles] = useState<CustomFile[]>([]);
-  const hiddenFileInput = useRef(null);
+  const hiddenFileInput = useRef<HTMLInputElement>(null);
 
   const addFiles = async (files: File[]) => {
     if (files.length > 0) {
@@ -243,8 +243,7 @@ export function ImageMultiUplaod<Schema extends z.ZodTypeAny>({
     autoFocus
   );
   useEffect(() => {
-    //@ts-ignore
-    onChange(files);
+    onChange(files as never);
   }, [files]);
 
   useEffect(() => {
@@ -271,8 +270,7 @@ export function ImageMultiUplaod<Schema extends z.ZodTypeAny>({
               <Tooltip title={"Add Images / Docs"}>
                 <IconButton
                   onClick={() => {
-                    //@ts-ignore
-                    hiddenFileInput?.current?.click();
+                    hiddenFileInput.current?.click();
                   }}
                 >
                   <AddCircle />

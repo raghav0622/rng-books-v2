@@ -2,20 +2,124 @@
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
-import { APIFormErrorHandler, UseModalForm, fireDate } from "@/schema-utils";
-import { useAccountsList } from "../../account";
+import {
+  APIFormErrorHandler,
+  UseModalForm,
+  fireDate,
+  isWithinDays,
+} from "@/schema-utils";
+import { Edit } from "@mui/icons-material";
+import { IconButton } from "@mui/material";
+import { useAccountAPI, useAccountsList } from "../../account";
 import { WatchSchema, createWatch } from "../../group";
-import { useLedgersList } from "../../ledger";
+import { useLedgerAPI, useLedgersList } from "../../ledger";
+import { useFYWatch } from "../../state";
 import { useVoucherAPI } from "../_api";
 import {
+  BookType,
   SimpleVoucher,
   SpecialVoucher,
   UpdateSimpleVoucherSchema,
   UpdateSpecialVoucherSchema,
+  Voucher,
 } from "../_schema";
+
+function useBookLocked(
+  id: string | undefined,
+  type: "account-book" | "ledger-book" | "capital" | undefined
+) {
+  const { getAccountState } = useAccountAPI();
+  const { getLedgerState } = useLedgerAPI();
+
+  if (!id || !type || type === "capital") {
+    return false;
+  }
+  if (type === "account-book") {
+    return Boolean(getAccountState(id)?.locked);
+  }
+  return Boolean(getLedgerState(id)?.locked);
+}
+
+/** Edit control for the transactions list (and anywhere a full voucher is shown). */
+export function EditTransactionButton({
+  transaction,
+}: {
+  transaction: Voucher;
+}) {
+  const fy = useFYWatch();
+  const primaryLocked = useBookLocked(
+    transaction.primaryBook,
+    transaction.primaryBookType
+  );
+  const secondaryLocked = useBookLocked(
+    transaction.transacionCategory === "simple"
+      ? transaction.secondaryBook
+      : undefined,
+    transaction.transacionCategory === "simple"
+      ? transaction.secondaryBookType
+      : undefined
+  );
+
+  if (fy.locked || primaryLocked || secondaryLocked) {
+    return null;
+  }
+
+  if (transaction.transacionCategory === "simple") {
+    return <EditSimpleTransactionButton transaction={transaction} />;
+  }
+
+  return <EditSpecialTransactionButton transaction={transaction} />;
+}
+
+function EditSimpleTransactionButton({
+  transaction,
+}: {
+  transaction: SimpleVoucher;
+}) {
+  const { open, content } = useUpdateTransactionModal(transaction);
+
+  return (
+    <>
+      <IconButton
+        onClick={open}
+        size="small"
+        color="primary"
+        title="Edit transaction"
+        aria-label="Edit transaction"
+      >
+        <Edit fontSize="inherit" />
+      </IconButton>
+      {content}
+    </>
+  );
+}
+
+function EditSpecialTransactionButton({
+  transaction,
+}: {
+  transaction: SpecialVoucher;
+}) {
+  const { open, content } = useUpdateSpecialTransactionModal(transaction);
+
+  return (
+    <>
+      <IconButton
+        onClick={open}
+        size="small"
+        color="primary"
+        title="Edit transaction"
+        aria-label="Edit transaction"
+      >
+        <Edit fontSize="inherit" />
+      </IconButton>
+      {content}
+    </>
+  );
+}
 
 export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
   const { updateSimpleVoucher } = useVoucherAPI();
+  const { fyStart, fyEnd } = useFYWatch();
 
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
@@ -45,10 +149,14 @@ export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
       },
       onSubmit: async (values) =>
         await APIFormErrorHandler(async () => {
+          if (!isWithinDays(values.date, fireDate(fyStart), fireDate(fyEnd))) {
+            return {
+              errors: [{ message: "Invalid Date", path: "date" }],
+            };
+          }
           updateSimpleVoucher(entry, {
             ...values,
-            //@ts-ignore
-            secondaryBookType: values.secondaryBook.recordType,
+            secondaryBookType: values.secondaryBook.recordType as BookType,
             secondaryBook: values.secondaryBook.id,
           });
           return {
@@ -116,6 +224,7 @@ export function useUpdateSpecialTransactionModal(
   entry: SpecialVoucher
 ): UseModalForm {
   const { updateSpecialVoucher } = useVoucherAPI();
+  const { fyStart, fyEnd } = useFYWatch();
 
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
@@ -137,6 +246,11 @@ export function useUpdateSpecialTransactionModal(
     },
     onSubmit: async (values) =>
       await APIFormErrorHandler(async () => {
+        if (!isWithinDays(values.date, fireDate(fyStart), fireDate(fyEnd))) {
+          return {
+            errors: [{ message: "Invalid Date", path: "date" }],
+          };
+        }
         updateSpecialVoucher(entry, values);
         return {
           errors: false,

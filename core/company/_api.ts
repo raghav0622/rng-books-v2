@@ -19,10 +19,12 @@ import {
 export function useValidateCreateOrUpdateCompany() {
   const existingCompanies = useCompanyList();
 
-  return async function (payload: CreateOrUpdateCompany) {
-    if (
-      existingCompanies.filter((val) => val.name === payload.name).length > 0
-    ) {
+  return async function (payload: CreateOrUpdateCompany, excludeId?: string) {
+    const nameTaken = existingCompanies.some(
+      (val) => val.name === payload.name && val.id !== excludeId
+    );
+
+    if (nameTaken) {
       throw new APIError("Company Name already in use!", "name");
     }
 
@@ -81,7 +83,7 @@ export const useUpdateCompany = () => {
   const validate = useValidateCreateOrUpdateCompany();
 
   return async (payload: CreateOrUpdateCompany, id: string): Promise<void> => {
-    await validate(payload);
+    await validate(payload, id);
 
     const companyRef = getRefByID(id);
 
@@ -119,28 +121,17 @@ export function useUpdateCompanyModal(company: Company): UseModalForm {
     meta: { formTitle: "update Company Data" },
     initialValues: {
       name: company.name,
-      email: company.email,
-      mobileNumber: company.mobileNumber,
       panCard: company.panCard,
     },
     onSubmit: async (values) => {
-      if (
-        company.name !== values.name ||
-        company.email !== values.email ||
-        company.mobileNumber !== values.mobileNumber ||
-        company.panCard !== values.panCard
-      ) {
-        await update(values, company.id);
-      } else {
-        close();
-
+      if (company.name === values.name && company.panCard === values.panCard) {
         throw new APIError("Nothing To Update");
       }
+
+      await update(values, company.id);
     },
     uiSchema: [
       { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "email", type: "text", label: "Email" },
-      { name: "mobileNumber", type: "text", label: "Mobile Number" },
       { name: "panCard", type: "text", label: "Pan Card" },
     ],
     ui: { submitText: "Update Data" },
@@ -161,8 +152,6 @@ export function useCreateCompanyModal(): UseModalForm {
 
     initialValues: {
       name: undefined,
-      email: undefined,
-      mobileNumber: undefined,
       panCard: undefined,
     },
     onSubmit: async (values) => {
@@ -170,8 +159,6 @@ export function useCreateCompanyModal(): UseModalForm {
     },
     uiSchema: [
       { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "email", type: "text", label: "Email" },
-      { name: "mobileNumber", type: "text", label: "Mobile Number" },
       { name: "panCard", type: "text", label: "Pan Card" },
     ],
     ui: { submitText: "Create Company" },
@@ -213,7 +200,7 @@ export function useAddFYModal(company: Company): UseModalForm {
       {
         name: "capitalBackForward",
         type: "number",
-        label: "Capital Back Forward",
+        label: "Opening capital",
       },
     ],
     ui: { submitText: "Add FY" },

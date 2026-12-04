@@ -9,7 +9,7 @@ import {
 import { setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useAuth, useFirestoreDocData, useSigninCheck } from "reactfire";
+import { useAuth, useSigninCheck } from "reactfire";
 import { useUserResource } from "../resources";
 import { CreateUser, User, UserLogin } from "./_schema";
 
@@ -21,22 +21,6 @@ export const useLogout = () => {
   };
 
   return mutate;
-};
-
-export const useGetCurrentUser = () => {
-  const {
-    data: { user },
-  } = useSigninCheck({
-    suspense: true,
-  });
-
-  const { getRef: getRefByID } = useUserResource();
-
-  const userDoc = useFirestoreDocData(getRefByID(user?.uid || " "), {
-    suspense: true,
-  }).data as User;
-
-  return userDoc;
 };
 
 export type AuthorizationProps = {
@@ -72,7 +56,25 @@ export const useLogin = () => {
   const auth = useAuth();
 
   const mutate = async (payload: UserLogin): Promise<void> => {
-    await signInWithEmailAndPassword(auth, payload.email, payload.password);
+    try {
+      await signInWithEmailAndPassword(auth, payload.email, payload.password);
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String(err.code)
+          : "";
+
+      if (
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password" ||
+        code === "auth/user-not-found" ||
+        code === "auth/invalid-email"
+      ) {
+        throw new APIError("Email or password is incorrect", "password");
+      }
+
+      throw new APIError("Unable to sign in. Please try again.");
+    }
   };
 
   return mutate;
@@ -106,13 +108,20 @@ export const useSignUp = () => {
 
       return newUser;
     } catch (err) {
-      //@ts-expect-error yolo
-      if (err.code === AuthErrorCodes.EMAIL_EXISTS) {
-        throw new APIError("Email is already linked with another account");
-      } else {
-        //@ts-expect-error yolo
-        throw new APIError(err.code);
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String(err.code)
+          : "";
+
+      if (code === AuthErrorCodes.EMAIL_EXISTS) {
+        throw new APIError("Email is already linked with another account", "email");
       }
+
+      if (code === "auth/weak-password") {
+        throw new APIError("Password is too weak", "password");
+      }
+
+      throw new APIError(code || "Unable to create account");
     }
   };
 

@@ -1,14 +1,14 @@
 import { Font, Page, Text, View } from "@react-pdf/renderer";
 import React from "react";
-import { Company } from "../company";
-import { FY } from "../fy";
-import { Book } from "../voucher";
+import { Company } from "../company/_schema";
+import { FY } from "../fy/_schema";
+import { Book } from "../voucher/_schema";
 
 import { fireDateString, logicalRender } from "@/schema-utils";
 
 import { Dictionary, groupBy, sortBy } from "lodash";
 import { AccountBook } from "../account";
-import { BookEntry } from "../voucher";
+import { BookEntry } from "../voucher/_schema";
 import { PDFStackView, currencyPDF } from "./Common";
 
 Font.register({
@@ -353,11 +353,9 @@ export const PDFBookStatementsPages: React.FC<{
 
           <Text
             style={{ textAlign: "right" }}
-            render={({ subPageNumber, subPageTotalPages }) => (
-              <>
-                Page No.{subPageNumber} of {subPageTotalPages}
-              </>
-            )}
+            render={({ subPageNumber, subPageTotalPages }) =>
+              `Page No.${subPageNumber} of ${subPageTotalPages}`
+            }
           />
         </PDFStackView>
         <PDFStackView
@@ -375,7 +373,13 @@ export const PDFBookStatementsPages: React.FC<{
               &nbsp;Statement of:&nbsp;
             </Text>
             <Text style={{ fontWeight: "bold", fontSize: 11 }}>
-              {(book as AccountBook).name} ({(book as AccountBook).group})
+              {(book as AccountBook).name}
+              {(() => {
+                const groupName = fy.groups.find(
+                  (group) => group.id === (book as AccountBook).group
+                )?.name;
+                return groupName ? ` (${groupName})` : "";
+              })()}
             </Text>
           </PDFStackView>
           {logicalRender(
@@ -383,8 +387,10 @@ export const PDFBookStatementsPages: React.FC<{
             <Text>Description: {book.description}</Text>
           )}
           {logicalRender(
-            (book as AccountBook).group !== "Other Account" &&
-              (book as AccountBook).group !== "Fixed Deposit",
+            Boolean(
+              (book as AccountBook).accountNumber ||
+                (book as AccountBook).ifscCode
+            ),
             <PDFStackView p={0} style={{ alignItems: "flex-end" }} g={10}>
               <PDFStackView g={2} p={0}>
                 <Text>A/c No.:</Text>
@@ -411,11 +417,9 @@ export const PDFBookStatementsPages: React.FC<{
             >
               Rs. {currencyPDF(book.balance, true)}
             </Text>
-            {logicalRender(
-              !!book.lastTransactionDate,
-              //@ts-ignore
+            {book.lastTransactionDate ? (
               <Text>As on {fireDateString(book.lastTransactionDate)}</Text>
-            )}
+            ) : null}
           </PDFStackView>
         </PDFStackView>
       </PDFStackView>

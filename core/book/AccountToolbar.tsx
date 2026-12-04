@@ -1,34 +1,13 @@
 "use client";
 import { ShortcutIconButton } from "@/components";
 import { Delete, Edit, Lock, LockOpen, NoteAdd } from "@mui/icons-material";
-import { Document } from "@react-pdf/renderer";
 import { useAccountAPI } from "../account/_api";
 import { AccountBook } from "../account/_schema";
 import { useUpdateAccountModal } from "../account/components/UpdateAccountModal";
 import { ConfirmPasswordModal } from "../auth";
-import { Company } from "../company";
-import { FY } from "../fy";
-import { PDFBookStatementsPages, useReportData } from "../report-pdf";
 import { useFYWatch } from "../state";
-import { Book, TransactionModal, useVoucherAPI } from "../voucher";
-
-const PDFStatement: React.FC<{ fy: FY & { company: Company }; book: Book }> = ({
-  fy,
-  book,
-}) => {
-  const { company, getBookData } = useReportData(fy);
-
-  return (
-    <Document>
-      <PDFBookStatementsPages
-        getBookData={getBookData}
-        book={book}
-        company={company}
-        fy={fy}
-      />
-    </Document>
-  );
-};
+import { TransactionModal, useVoucherAPI } from "../voucher";
+import { ConvertBookButton } from "./ConvertBookDialog";
 
 export const AccountToolbar: React.FC<{
   account: AccountBook;
@@ -41,31 +20,12 @@ export const AccountToolbar: React.FC<{
   const { open: updateModalOpen, content: updateModalContent } =
     useUpdateAccountModal(account);
 
-  // const [instance, updateInstance] = usePDF({
-  //   document: <PDFStatement fy={fy} book={account} />,
-  // });
+  if (fy.locked) {
+    return null;
+  }
 
   return (
     <>
-      <div style={{ flexGrow: 1 }} />
-      {/* {logicalRender(
-        !!instance.blob && !!page,
-        <ShortcutIconButton
-          size="small"
-          title="Download Statement"
-          color="primary"
-          shortcut={shortcut ? "SHIFT+P" : undefined}
-          onClick={() => {
-            FileSaver.saveAs(
-              //@ts-expect-error
-              instance.blob,
-              fy.company.name + "-" + account.name + "-statement-" + fy.name
-            );
-          }}
-        >
-          <Download fontSize="inherit" />
-        </ShortcutIconButton>
-      )} */}
       <TransactionModal book={account}>
         {(open) => (
           <ShortcutIconButton
@@ -93,6 +53,7 @@ export const AccountToolbar: React.FC<{
           <LockOpen fontSize="inherit" />
         )}
       </ShortcutIconButton>
+      <ConvertBookButton book={account} />
       <ShortcutIconButton
         title="Edit Account Data"
         color="info"

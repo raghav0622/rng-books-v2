@@ -3,19 +3,20 @@ import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
 import { fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
+import { useAccountGroupsList } from "../../group";
 import { useFYWatch } from "../../state";
 import { useVoucherAPI } from "../../voucher";
 import { useAccountAPI } from "../_api";
-import { NewAccountBookSchema, accountGroupOptions } from "../_schema";
+import { NewAccountBookSchema } from "../_schema";
 
 export const useCreateAccountModal = (): {
   open: () => void;
   content: React.ReactNode;
 } => {
   const { createAccount } = useAccountAPI();
-  // const { createDepriciationLedger } = useLedgerAPI();
   const fy = useFYWatch();
   const { createSpecialVoucher } = useVoucherAPI();
+  const groupOptions = useAccountGroupsList();
 
   const formProps = useCreateRNGForm(NewAccountBookSchema, {
     name: "create-new-account-modal",
@@ -23,69 +24,68 @@ export const useCreateAccountModal = (): {
     meta: { formTitle: "Create New Account" },
 
     initialValues: {
-      group: undefined,
+      group: "",
 
-      name: undefined,
-      description: undefined,
+      name: "",
+      description: "",
 
-      accountNumber: undefined,
-      ifscCode: undefined,
+      accountNumber: "",
+      ifscCode: "",
 
       openDate: fireDate(fy.fyStart),
 
       openBalance: undefined,
-      openParticular: undefined,
+      openParticular: "",
     },
     onSubmit: (values) => {
-      const book = createAccount(values);
+      const openDate = values.openDate || fireDate(fy.fyStart);
+      const book = createAccount({ ...values, openDate });
 
-      if (values.openBalance && values.openParticular) {
-        const t = createSpecialVoucher({
+      if (values.openBalance) {
+        createSpecialVoucher({
           primaryBook: book.id,
           primaryBookType: book.recordType,
           transacionCategory: "open",
           type: values.openBalance > 0 ? "CR" : "DR",
           amount:
             values.openBalance > 0 ? values.openBalance : -values.openBalance,
-          date: values.openDate,
-          particular: values.openParticular,
+          date: openDate,
+          particular: values.openParticular || "Opening balance",
         });
-
-        console.log(t);
       }
     },
     uiSchema: [
       {
         name: "group",
         type: "select",
-        label: "Account Type",
+        label: "Group",
         autoFocus: true,
-        ...createSelectProps(accountGroupOptions, {
-          getOptionLabel: (option) => option,
-          optionModifier: (option) => option,
-          isOptionEqualToValue: (o, v) => o == v,
+        ...createSelectProps(groupOptions, {
+          getOptionLabel: (option) => option.name,
+          optionModifier: (option) => option.id,
+          isOptionEqualToValue: (o, v) => o.id === v.id,
         }),
       },
       { name: "name", type: "text", label: "Name" },
-      { name: "description", type: "text", label: "Description" },
+      {
+        name: "description",
+        type: "text",
+        label: "Description (optional)",
+      },
       {
         name: "accountNumber",
         type: "text",
-        label: "Account Number",
-        renderLogic: async (val) =>
-          Boolean(val.group !== "Other Account" && val.group !== "Fixed Asset"),
+        label: "Account Number (optional)",
       },
       {
         name: "ifscCode",
         type: "text",
-        label: "IFSC Code",
-        renderLogic: async (val) =>
-          Boolean(val.group !== "Other Account" && val.group !== "Fixed Asset"),
+        label: "IFSC Code (optional)",
       },
       {
         name: "openDate",
         type: "date",
-        label: "Book Opening Date",
+        label: "Opening Date (optional)",
         minDate: dayjs(fireDate(fy.fyStart)),
         maxDate: dayjs(fireDate(fy.fyEnd)),
         gridProps: { xs: 6 },
@@ -93,13 +93,13 @@ export const useCreateAccountModal = (): {
       {
         name: "openBalance",
         type: "number",
-        label: "Opening Balance",
+        label: "Opening Balance (optional)",
         gridProps: { xs: 6 },
       },
       {
         name: "openParticular",
         type: "text",
-        label: "Opening Balance Particular",
+        label: "Opening Particular (optional)",
       },
     ],
     ui: { submitButtonProps: { fullWidth: true } },

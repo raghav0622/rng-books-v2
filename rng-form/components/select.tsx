@@ -92,8 +92,8 @@ export function Select<
   useEffect(() => {
     let selectedOption;
     if (typeof value === "object" && !Array.isArray(value) && value !== null) {
-      //@ts-ignore
-      selectedOption = options.filter((option) => value.id === option.id)[0];
+      const selectedId = (value as { id?: string }).id;
+      selectedOption = options.filter((option) => selectedId === option.id)[0];
     } else {
       selectedOption = options.filter(
         (option) => value === (optionModifier ? optionModifier(option) : option)
@@ -115,7 +115,6 @@ export function Select<
   }, []);
 
   useEffect(() => {
-    console.log(option);
     if (!!option) {
       onChange(optionModifier ? optionModifier(option) : option);
       setInputValue(getOptionLabel(option));

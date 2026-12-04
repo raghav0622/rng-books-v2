@@ -1,6 +1,6 @@
 "use client";
 
-import { date, string } from "@/schema-utils";
+import { boolean, date, string } from "@/schema-utils";
 import z from "zod";
 import { FY } from "../fy";
 
@@ -10,6 +10,7 @@ export const FYLink = z.object({
   fyStart: date,
   name: string,
   companyId: string,
+  locked: boolean.optional(),
 });
 
 export type FYLink = z.infer<typeof FYLink>;
@@ -20,11 +21,19 @@ export const createFYLinkData = ({
   fyStart,
   name,
   companyId,
-}: FY | FYLink) =>
-  ({
+  locked,
+}: FY | FYLink) => {
+  const link = {
     id,
     fyEnd,
     fyStart,
     name,
     companyId,
-  } as FYLink);
+  } as FYLink;
+
+  if (typeof locked === "boolean") {
+    link.locked = locked;
+  }
+
+  return link;
+};

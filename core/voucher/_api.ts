@@ -1,3 +1,4 @@
+import "@/core/recoil-react-compat";
 import { cleanEmpty } from "@/schema-utils";
 import { atom, atomFamily, selector, useRecoilValue, waitForAll } from "recoil";
 import { v4 as uuidv4 } from "uuid";
@@ -6,6 +7,7 @@ import { FY } from "../fy";
 import { useLedgerAPI } from "../ledger";
 import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
 import { Book, useBookEntryAPI } from "./_book-api";
+import { isCapitalVoucher } from "./capital";
 import {
   BookEntry,
   NewSimpleVoucerPayload,
@@ -76,15 +78,16 @@ export const useValidateNewSimpleVoucher = () => {
       primaryBookType === "ledger-book" &&
       secondaryBookType === "account-book"
     ) {
-      const newPayload = {
+      return {
         ...payload,
         primaryBook: secondaryBook,
         secondaryBook: primaryBook,
+        primaryBookType: secondaryBookType,
+        secondaryBookType: primaryBookType,
       };
-      return newPayload;
-    } else {
-      return payload;
     }
+
+    return payload;
   };
 };
 
@@ -140,39 +143,53 @@ export const useVoucherAPI = () => {
   const createSimpleVoucher = (payload: NewSimpleVoucerPayload) => {
     const voucher = validateNewVoucher(payload);
     const primarybook =
-      payload.primaryBookType === "account-book"
-        ? getAccountState(payload.primaryBook)
-        : getLedgerState(payload.primaryBook);
+      voucher.primaryBookType === "account-book"
+        ? getAccountState(voucher.primaryBook)
+        : getLedgerState(voucher.primaryBook);
     const secondarybook =
-      payload.secondaryBookType === "account-book"
-        ? getAccountState(payload.secondaryBook)
-        : getLedgerState(payload.secondaryBook);
+      voucher.secondaryBookType === "account-book"
+        ? getAccountState(voucher.secondaryBook)
+        : getLedgerState(voucher.secondaryBook);
     addVoucherState(voucher);
     addEntryInBook(primarybook, voucher);
     addEntryInBook(
       secondarybook,
       createSecondaryBookEntry(voucher, primarybook, secondarybook)
     );
-    // return voucher;
+    return voucher;
   };
 
   const createSpecialVoucher = (payload: NewSpecialVoucerPayload): Voucher => {
-    const voucher = cleanEmpty({ id: uuidv4(), ...payload });
-    const primarybook =
-      payload.primaryBookType === "account-book"
-        ? getAccountState(payload.primaryBook)
-        : getLedgerState(payload.primaryBook);
+    const voucher = cleanEmpty({ id: uuidv4(), ...payload }) as Voucher;
     addVoucherState(voucher);
-    addEntryInBook(primarybook, voucher);
+
+    if (!isCapitalVoucher(voucher)) {
+      const primarybook =
+        payload.primaryBookType === "account-book"
+          ? getAccountState(payload.primaryBook)
+          : getLedgerState(payload.primaryBook);
+      addEntryInBook(primarybook, voucher);
+    }
 
     return voucher;
   };
 
   const deleteVoucher = (data: Voucher | BookEntry) => {
-    removeEntryInBook(data.primaryBook, data.primaryBookType, data.id);
+    if (!isCapitalVoucher(data)) {
+      if (
+        data.primaryBookType === "account-book" ||
+        data.primaryBookType === "ledger-book"
+      ) {
+        removeEntryInBook(data.primaryBook, data.primaryBookType, data.id);
+      }
 
-    if (!!data.secondaryBook && !!data.secondaryBookType) {
-      removeEntryInBook(data.secondaryBook, data.secondaryBookType, data.id);
+      if (
+        !!data.secondaryBook &&
+        (data.secondaryBookType === "account-book" ||
+          data.secondaryBookType === "ledger-book")
+      ) {
+        removeEntryInBook(data.secondaryBook, data.secondaryBookType, data.id);
+      }
     }
 
     resetAtom(data.id);
@@ -243,11 +260,21 @@ export const useVoucherAPI = () => {
     } as SpecialVoucher;
 
     updateAtom(updatedVoucher.id, () => updatedVoucher);
-    updateSpecialVoucherInBook(
-      previous.primaryBook,
-      previous.primaryBookType,
-      updatedVoucher
-    );
+
+    if (isCapitalVoucher(previous)) {
+      return;
+    }
+
+    if (
+      previous.primaryBookType === "account-book" ||
+      previous.primaryBookType === "ledger-book"
+    ) {
+      updateSpecialVoucherInBook(
+        previous.primaryBook,
+        previous.primaryBookType,
+        updatedVoucher
+      );
+    }
   };
 
   return {

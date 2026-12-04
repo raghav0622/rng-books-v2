@@ -19,6 +19,9 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
       meta: { formTitle: `Account Data - ${account.name}` },
       initialValues: {
         ...account,
+        accountNumber: account.accountNumber ?? "",
+        ifscCode: account.ifscCode ?? "",
+        description: account.description ?? "",
       },
       onSubmit: async (values) => {
         const data = await APIFormErrorHandler(async () => {
@@ -40,25 +43,17 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
         {
           name: "description",
           type: "text",
-          label: "Description",
+          label: "Description (optional)",
         },
         {
           name: "accountNumber",
-          type:
-            account.group === "Other Account" ||
-            account.group === "Fixed Deposit"
-              ? "hidden"
-              : "text",
-          label: "Account Number",
+          type: "text",
+          label: "Account Number (optional)",
         },
         {
           name: "ifscCode",
-          type:
-            account.group === "Other Account" ||
-            account.group === "Fixed Deposit"
-              ? "hidden"
-              : "text",
-          label: "IFSC Code",
+          type: "text",
+          label: "IFSC Code (optional)",
         },
       ],
       ui: { submitButtonProps: { fullWidth: true } },

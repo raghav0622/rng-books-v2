@@ -6,6 +6,7 @@ import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogContent,
   DialogContentText,
@@ -162,9 +163,8 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                       );
 
                       if (result.errors !== false) {
-                        result.errors.map((item, index) => {
-                          //@ts-expect-error safasd
-                          return setError(item.path || `custom-${index}`, {
+                        result.errors.forEach((item, index) => {
+                          setError((item.path || `custom-${index}`) as never, {
                             type: "string",
                             message: item.message,
                           });
@@ -197,16 +197,23 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                         <Stack>
                           {Object.keys(errors)
                             .filter((item) => item.startsWith("custom"))
-                            .map((item, i) => (
-                              <Typography
-                                variant="body1"
-                                key={name + "error" + item}
-                              >
-                                {/**
-                        @ts-expect-error asfdsafsa*/}
-                                {errors[item].message}
-                              </Typography>
-                            ))}
+                            .map((item) => {
+                              const fieldError = (
+                                errors as Record<
+                                  string,
+                                  { message?: string } | undefined
+                                >
+                              )[item];
+
+                              return (
+                                <Typography
+                                  variant="body1"
+                                  key={name + "error" + item}
+                                >
+                                  {fieldError?.message}
+                                </Typography>
+                              );
+                            })}
                         </Stack>
                       </Alert>
                     )}
@@ -230,14 +237,34 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                               <Button
                                 {...ui?.resetsButtonProps}
                                 type="reset"
+                                disabled={
+                                  ctx.formState.isSubmitting ||
+                                  ui?.resetsButtonProps?.disabled
+                                }
                                 onClick={() => reset(initialValues)}
                               >
                                 {ui?.resetText || "Reset"}
                               </Button>
                             </>
                           ) : null}
-                          <Button {...ui?.submitButtonProps} type="submit">
-                            {ui?.submitText || "Submit"}
+                          <Button
+                            {...ui?.submitButtonProps}
+                            type="submit"
+                            disabled={
+                              ctx.formState.isSubmitting ||
+                              ui?.submitButtonProps?.disabled
+                            }
+                            startIcon={
+                              ctx.formState.isSubmitting ? (
+                                <CircularProgress color="inherit" size={18} />
+                              ) : (
+                                ui?.submitButtonProps?.startIcon
+                              )
+                            }
+                          >
+                            {ctx.formState.isSubmitting
+                              ? "In progress…"
+                              : ui?.submitText || "Submit"}
                           </Button>
                         </Stack>
                       </Grid>

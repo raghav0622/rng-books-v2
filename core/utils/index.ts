@@ -1,3 +1,4 @@
+import "@/core/recoil-react-compat";
 import { cleanEmpty } from "@/schema-utils";
 import {
   RecoilState,
@@ -13,8 +14,7 @@ export function useAtomFamilyStateAPI<T, P extends SerializableParam>(
   const execute = useStateOperation();
 
   const setAtom = useRecoilCallback(({ set }) => (id: P, data: T) => {
-    //@ts-ignore
-    set(atomFamily(id), cleanEmpty(data));
+    set(atomFamily(id), cleanEmpty(data as Record<string, any>) as T);
     execute();
   });
 
@@ -80,7 +80,11 @@ export const useIdsStateAPI = (atom: RecoilState<string[]>) => {
   const removeID = (id: string) => {
     set((ids) => {
       const payload = [...ids];
-      const index = payload.indexOf(id, 0);
+      const index = payload.indexOf(id);
+
+      if (index < 0) {
+        return payload;
+      }
 
       payload.splice(index, 1);
 

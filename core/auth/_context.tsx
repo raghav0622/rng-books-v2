@@ -3,8 +3,7 @@
 import React, { useContext } from "react";
 import { User } from "./_schema";
 
-//@ts-expect-error
-export const UserContext = React.createContext<User>();
+export const UserContext = React.createContext<User | undefined>(undefined);
 
 export const useCurrentUserStrict = () => {
   const user = useContext(UserContext);

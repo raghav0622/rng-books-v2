@@ -50,14 +50,18 @@ const NoSSRWrapper = dynamic(
   }
 );
 
+/**
+ * Each website points at its own Firebase project through NEXT_PUBLIC_FIREBASE_*
+ * variables (see .env.example). Without them it uses the test project below.
+ */
 const firebaseConfig = {
-  apiKey: "AIzaSyA3ZdxorCtBNLaDQYzjJmICjqEnSyVOUz8",
-  authDomain: "rng-books-test.firebaseapp.com",
-  projectId: "rng-books-test",
-  storageBucket: "rng-books-test.firebasestorage.app",
-  messagingSenderId: "981024339411",
-  appId: "1:981024339411:web:8f29cc5dc237c33d396b26",
-  measurementId: "G-RX2JNG0CP4",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyA3ZdxorCtBNLaDQYzjJmICjqEnSyVOUz8",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "rng-books-test.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "rng-books-test",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "rng-books-test.firebasestorage.app",
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "981024339411",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:981024339411:web:8f29cc5dc237c33d396b26",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-RX2JNG0CP4",
 };
 
 let firestoreInstance: Firestore | null = null;

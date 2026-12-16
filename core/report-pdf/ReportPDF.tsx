@@ -109,7 +109,7 @@ function Cover({ fy, config }: { fy: FullFY; config: ReportConfig }) {
           {fy.company.panCard ? `  ·  PAN ${fy.company.panCard}` : ""}
         </Text>
         <Text style={{ fontSize: 7, color: C.muted, marginTop: 10 }}>
-          Prepared {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} with RNG Books
+          Generated on {generatedStamp()} with RNG Books
         </Text>
       </View>
       <View style={{ flexDirection: "row", gap: 6, marginTop: 8 }}>
@@ -132,7 +132,10 @@ function Contents({ sections }: { sections: { title: string; entries: IndexEntry
   return (
     <View style={{ marginBottom: 8 }}>
       <Text style={{ fontSize: 11, fontWeight: "bold", color: C.ink, marginBottom: 2 }}>Contents</Text>
-      <Text style={{ fontSize: 7, color: C.muted, marginBottom: 6 }}>Click any line to jump to it.</Text>
+      <View style={{ flexDirection: "row", marginBottom: 6 }}>
+        <Text style={{ fontSize: 7, color: C.muted, flexGrow: 1 }}>Click any line to jump to it.</Text>
+        <Text style={{ fontSize: 6.5, color: C.muted, letterSpacing: 0.8, textTransform: "uppercase" }}>Page</Text>
+      </View>
       {visible.map((section) => (
         <View key={section.title} style={{ marginBottom: 6 }}>
           <Text style={{ fontSize: 6.5, color: C.muted, letterSpacing: 1, textTransform: "uppercase", marginBottom: 2 }}>{section.title}</Text>
@@ -144,7 +147,8 @@ function Contents({ sections }: { sections: { title: string; entries: IndexEntry
                   {entry.note ? <Text style={{ color: C.muted }}>{"   " + entry.note}</Text> : null}
                 </Text>
                 <View style={{ flexGrow: 1, borderBottomWidth: 0.6, borderBottomStyle: "dotted", borderBottomColor: C.faint, marginHorizontal: 4, marginBottom: 2 }} />
-                <Text style={{ width: 18, textAlign: "right", fontWeight: "bold" }} render={() => pdfIndexPageLabel(entry.id)} />
+                {/* Filled from the first render pass (the worker renders twice). */}
+                <Text style={{ width: 18, textAlign: "right", fontWeight: "bold" }}>{pdfIndexPageLabel(entry.id)}</Text>
               </View>
             </Link>
           ))}
@@ -373,7 +377,18 @@ function BalanceList({ id, title, books, groupName }: { id: string; title: strin
 /* Document                                                           */
 /* ------------------------------------------------------------------ */
 
+const generatedStamp = () =>
+  new Date().toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+
 export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfig }) {
+  const generated = generatedStamp();
   const names = new Map<string, string>();
   [...fy.accounts, ...fy.ledgers].forEach((b) => names.set(b.id, b.name));
   const groups = new Map(fy.groups.map((g) => [g.id, g]));
@@ -414,7 +429,7 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
           <Text style={{ flexGrow: 1 }} render={({ pageNumber }) => (pageNumber > 1 ? `${fy.company.name}  ·  FY ${fy.name}  ·  ${config.title}` : "")} />
         </View>
         <View fixed style={{ position: "absolute", top: 812, left: 32, right: 32, flexDirection: "row", fontSize: 6.5, color: C.faint, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 5 }}>
-          <Text style={{ flexGrow: 1 }}>Dr / Cr shown the Indian way · amounts in ₹</Text>
+          <Text style={{ flexGrow: 1 }}>Generated {generated} · Dr / Cr shown the Indian way · amounts in ₹</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
 

@@ -51,6 +51,8 @@ ctx.onmessage = async (event: MessageEvent<{ fyJson: string; fileName: string; c
       postProgress(pulse, "Rendering PDF...");
     }, 250);
 
+    // Pass 1 notes the page of every section; pass 2 prints those numbers in Contents.
+    await pdf(document as Parameters<typeof pdf>[0]).toBlob();
     const blob = await pdf(document as Parameters<typeof pdf>[0]).toBlob();
     ctx.clearInterval(timer);
     postProgress(0.96, "Packaging download...");

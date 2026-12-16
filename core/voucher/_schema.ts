@@ -7,8 +7,8 @@ import {
 } from "@/schema-utils";
 
 import z from "zod";
-import { AccountBookSchema } from "../account";
-import { LedgerBookSchema } from "../ledger";
+import { AccountBookSchema } from "../account/_schema";
+import { LedgerBookSchema } from "../ledger/_schema";
 
 export const bookType = z.enum(["account-book", "ledger-book"]);
 export const specialBookType = z.enum(["account-book", "ledger-book", "capital"]);
@@ -83,7 +83,10 @@ export const UpdateSimpleVoucherSchema = SimpeVoucherSchema.pick({
   secondaryBook: true,
   type: true,
   secondaryBookType: true,
-});
+}).merge(
+  // Optional: move the entry to another primary book as well.
+  SimpeVoucherSchema.pick({ primaryBook: true, primaryBookType: true }).partial()
+);
 
 export type UpdateSimpleVoucher = z.infer<typeof UpdateSimpleVoucherSchema>;
 

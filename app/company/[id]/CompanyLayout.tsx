@@ -1,300 +1,353 @@
 "use client";
 
-import {
-  DownloadReport,
-  ShortcutButton,
-  ShortcutLinkButton,
-} from "@/components/";
+import { DownloadReport, ShortcutLinkButton } from "@/components/";
 import {
   DashboardLayout,
-  useCompanyStateAPI,
+  DashboardNavItem,
+  useCompanyWatch,
   useCreateAccountModal,
   useCreateGroupModal,
   useCreateLedgerModal,
   useFYWatch,
-  usePopulateAndDepopulateState,
-  useSyncAPI,
-  useSyncStateAPI,
 } from "@/core";
-import { Add, Save } from "@mui/icons-material";
-import { LoadingScreen } from "@/components/LoadingScreen";
-import { Button, Chip, Divider, Stack, Typography } from "@mui/material";
+import { YearProvider, useYearContext } from "@/core/year";
+import { SearchPalette } from "@/core/search/SearchPalette";
+import { useCompanySearchItems } from "@/core/search/companySearch";
+import {
+  AccountBalanceWalletOutlined,
+  AccountTreeOutlined,
+  Add,
+  ArrowBack,
+  InsightsOutlined,
+  KeyboardArrowDown,
+  LockOutlined,
+  MenuBookOutlined,
+  ReceiptLongOutlined,
+  SwapHoriz,
+} from "@mui/icons-material";
+import { PageSkeleton } from "@/components/Skeletons";
+import {
+  Box,
+  Button,
+  ButtonBase,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Skeleton,
+  Stack,
+  Typography,
+} from "@mui/material";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 
-const Sync = () => {
-  const fy = useFYWatch();
-  const { synced } = useSyncStateAPI();
-  const sync = useSyncAPI();
+type Section = "statements" | "accounts" | "ledgers" | "groups" | "transactions";
 
-  return synced || fy.locked ? null : (
-    <ShortcutButton
-      title="Save changes"
-      shortcut="shift+s"
-      onClick={async () => await sync()}
-      variant="contained"
-      color="warning"
-      size="small"
-      startIcon={<Save />}
-    >
-      Save
-    </ShortcutButton>
-  );
-};
+function useSection(base: string): Section {
+  const pathname = usePathname();
+  return pathname.startsWith(base + "/account")
+    ? "accounts"
+    : pathname.startsWith(base + "/ledger")
+      ? "ledgers"
+      : pathname.startsWith(base + "/groups")
+        ? "groups"
+        : pathname.startsWith(base + "/transactions")
+          ? "transactions"
+          : "statements";
+}
 
-function SectionLink({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
+function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <Button
-      component={Link}
-      href={href}
-      prefetch
-      size="small"
-      variant={active ? "contained" : "text"}
-      color={active ? "primary" : "inherit"}
+    <Box
+      component="span"
       sx={{
-        px: 1.25,
-        minWidth: 0,
-        flexShrink: 0,
-        color: active ? "primary.contrastText" : "text.secondary",
+        ml: 2,
+        fontSize: 11,
+        fontWeight: 700,
+        color: "text.secondary",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        px: 0.75,
+        py: 0.1,
+        bgcolor: "background.default",
       }}
     >
       {children}
-    </Button>
+    </Box>
+  );
+}
+
+/** One "New" button for accounts, ledgers and groups; keeps their shortcuts. */
+function NewMenu({
+  openAccount,
+  openLedger,
+  openGroup,
+}: {
+  openAccount: () => void;
+  openLedger: () => void;
+  openGroup: () => void;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  useHotkeys("shift+a", (e) => (e.preventDefault(), openAccount()));
+  useHotkeys("shift+l", (e) => (e.preventDefault(), openLedger()));
+  useHotkeys("shift+g", (e) => (e.preventDefault(), openGroup()));
+
+  const items = [
+    { label: "Account", hint: "Cash, bank, FD", icon: <AccountBalanceWalletOutlined />, kbd: "Shift + A", run: openAccount },
+    { label: "Ledger", hint: "Party, expense, income", icon: <MenuBookOutlined />, kbd: "Shift + L", run: openLedger },
+    { label: "Group", hint: "Organise books", icon: <AccountTreeOutlined />, kbd: "Shift + G", run: openGroup },
+  ];
+
+  return (
+    <>
+      <Button
+        variant="contained"
+        size="small"
+        startIcon={<Add />}
+        endIcon={<KeyboardArrowDown sx={{ display: { xs: "none", sm: "block" } }} />}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{ height: 36, px: { xs: 1.5, sm: 2 } }}
+      >
+        New
+      </Button>
+      <Menu
+        anchorEl={anchor}
+        open={!!anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { minWidth: 260, py: 0.5 } } }}
+      >
+        {items.map((item) => (
+          <MenuItem
+            key={item.label}
+            onClick={() => {
+              setAnchor(null);
+              item.run();
+            }}
+            sx={{ py: 1 }}
+          >
+            <ListItemIcon
+              sx={{
+                minWidth: 0,
+                mr: 1.5,
+                width: 34,
+                height: 34,
+                borderRadius: 2,
+                display: "grid",
+                placeItems: "center",
+                bgcolor: "action.selected",
+                color: "primary.main",
+                "& svg": { fontSize: 19 },
+              }}
+            >
+              {item.icon}
+            </ListItemIcon>
+            <ListItemText
+              primary={item.label}
+              secondary={item.hint}
+              primaryTypographyProps={{ fontWeight: 700, fontSize: 14 }}
+              secondaryTypographyProps={{ fontSize: 12 }}
+            />
+            <Kbd>{item.kbd}</Kbd>
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
+function CompanyCardDark() {
+  const fy = useFYWatch();
+  const company = useCompanyWatch();
+  return (
+    <ButtonBase
+      component={Link}
+      href="/"
+      sx={{
+        width: "100%",
+        display: "block",
+        textAlign: "left",
+        p: 1.5,
+        borderRadius: 3,
+        bgcolor: "#fff",
+        border: "1px solid #E4E4E7",
+        transition: "background-color .15s",
+        "&:hover": { bgcolor: "#F4F4F5" },
+        "&:hover .switch": { opacity: 1 },
+      }}
+    >
+      <Stack direction="row" alignItems="center" spacing={1.25}>
+        <Box
+          sx={{
+            width: 38,
+            height: 38,
+            borderRadius: 2.5,
+            display: "grid",
+            placeItems: "center",
+            fontWeight: 800,
+            fontSize: 16,
+            color: "#27272A",
+            bgcolor: "#F4F4F5",
+            flexShrink: 0,
+          }}
+        >
+          {company?.name?.[0]?.toUpperCase()}
+        </Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography noWrap sx={{ color: "#27272A", fontWeight: 700, fontSize: 14 }}>
+            {company?.name}
+          </Typography>
+          <Stack direction="row" spacing={0.75} alignItems="center">
+            <Typography sx={{ color: "#A1A1AA", fontWeight: 700, fontSize: 12 }}>
+              FY {fy?.name}
+            </Typography>
+            {fy.locked ? (
+              <LockOutlined sx={{ fontSize: 13, color: "#FCD34D" }} />
+            ) : null}
+          </Stack>
+        </Box>
+        <SwapHoriz
+          className="switch"
+          sx={{ color: "#71717A", fontSize: 18, opacity: 0.5, transition: "opacity .15s" }}
+        />
+      </Stack>
+    </ButtonBase>
+  );
+}
+
+function MobileCompanyTitle() {
+  const fy = useFYWatch();
+  const company = useCompanyWatch();
+  return (
+    <Box sx={{ minWidth: 0, lineHeight: 1.15 }}>
+      <Typography noWrap sx={{ fontWeight: 800, fontSize: 14.5, letterSpacing: -0.2, maxWidth: 170 }}>
+        {company?.name}
+      </Typography>
+      <Typography noWrap sx={{ fontSize: 11.5, fontWeight: 600, color: "text.secondary" }}>
+        FY {fy?.name}
+        {fy.locked ? " · Locked" : ""}
+      </Typography>
+    </Box>
   );
 }
 
 export const CompanyToolbar: React.FC = () => {
   const fy = useFYWatch();
-  const pathname = usePathname();
-  const router = useRouter();
-  const { getAtom } = useCompanyStateAPI();
-  const company = getAtom(fy.companyId);
-  const { open: openCreateAccount, content: contentCreateAccount } =
-    useCreateAccountModal();
-  const { open: openCreateLegder, content: contentCreateLedger } =
-    useCreateLedgerModal();
-  const { open: openCreateGroup, content: contentCreateGroup } =
-    useCreateGroupModal();
-  const base = "/company/" + fy.id;
-  const section = pathname.startsWith(base + "/account")
-    ? "accounts"
-    : pathname.startsWith(base + "/ledger")
-    ? "ledgers"
-    : pathname.startsWith(base + "/groups")
-    ? "groups"
-    : pathname.startsWith(base + "/transactions")
-    ? "transactions"
-    : "statements";
-
-  useEffect(() => {
-    [
-      base,
-      base + "/accounts",
-      base + "/ledgers",
-      base + "/groups",
-      base + "/transactions",
-    ].forEach((href) => router.prefetch(href));
-  }, [base, router]);
-
+  const { open: openAccount, content: accountModal } = useCreateAccountModal();
+  const { open: openLedger, content: ledgerModal } = useCreateLedgerModal();
+  const { open: openGroup, content: groupModal } = useCreateGroupModal();
+  const { requestVouchers } = useYearContext();
+  const getItems = useCompanySearchItems({
+    newAccount: openAccount,
+    newLedger: openLedger,
+    newGroup: openGroup,
+  });
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={1}
-      sx={{ width: "100%", minWidth: 0 }}
-    >
-      {contentCreateGroup}
-      {contentCreateLedger}
-      {contentCreateAccount}
-
-      <ShortcutLinkButton href={"/"} shortcut={"ctrl+q"} size="small">
+    <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+      {accountModal}
+      {ledgerModal}
+      {groupModal}
+      <SearchPalette getItems={getItems} onOpen={requestVouchers} />
+      <ShortcutLinkButton
+        href="/"
+        shortcut="ctrl+q"
+        size="small"
+        startIcon={<ArrowBack />}
+        sx={{ display: { xs: "none", lg: "inline-flex" }, color: "text.secondary" }}
+      >
         Companies
       </ShortcutLinkButton>
-
-      <Stack
-        direction="row"
-        spacing={0.75}
-        alignItems="center"
-        sx={{ minWidth: 0, flexShrink: 1, display: { xs: "none", sm: "flex" } }}
-      >
-        <Typography fontWeight={700} noWrap sx={{ maxWidth: 160 }}>
-          {company?.name}
-        </Typography>
-        <Chip label={fy?.name} color="primary" size="small" variant="outlined" />
-        {fy.locked ? <Chip label="Locked" size="small" color="warning" /> : null}
-      </Stack>
-
-      <Stack
-        direction="row"
-        spacing={0.25}
-        alignItems="center"
-        sx={{
-          minWidth: 0,
-          overflowX: "auto",
-          flexShrink: 1,
-          p: 0.35,
-          borderRadius: 2,
-          bgcolor: "action.hover",
-          WebkitOverflowScrolling: "touch",
-          scrollbarWidth: "none",
-          "&::-webkit-scrollbar": { display: "none" },
-        }}
-      >
-        <ShortcutLinkButton
-          href={base}
-          shortcut="shift+1"
-          size="small"
-          variant={section === "statements" ? "contained" : "text"}
-          color={section === "statements" ? "primary" : "inherit"}
-          sx={{
-            px: 1.25,
-            minWidth: 0,
-            flexShrink: 0,
-            color:
-              section === "statements"
-                ? "primary.contrastText"
-                : "text.secondary",
-          }}
-        >
-          Statements
-        </ShortcutLinkButton>
-        <SectionLink href={base + "/accounts"} active={section === "accounts"}>
-          Accounts
-        </SectionLink>
-        <SectionLink href={base + "/ledgers"} active={section === "ledgers"}>
-          Ledgers
-        </SectionLink>
-        <SectionLink href={base + "/groups"} active={section === "groups"}>
-          Groups
-        </SectionLink>
-        <SectionLink
-          href={base + "/transactions"}
-          active={section === "transactions"}
-        >
-          Transactions
-        </SectionLink>
-      </Stack>
-
-      <Stack
-        direction="row"
-        spacing={0.75}
-        alignItems="center"
-        sx={{
-          ml: "auto",
-          flexShrink: 0,
-          overflowX: "auto",
-          WebkitOverflowScrolling: "touch",
-          scrollbarWidth: "none",
-          "&::-webkit-scrollbar": { display: "none" },
-          "& > *": { flexShrink: 0 },
-        }}
-      >
-        <Sync />
-        {fy.locked ? null : (
-          <>
-            <Divider
-              orientation="vertical"
-              flexItem
-              sx={{ mx: 0.25, display: { xs: "none", md: "block" } }}
-            />
-            <ShortcutButton
-              title="New account"
-              shortcut="Shift + A"
-              onClick={openCreateAccount}
-              variant="contained"
-              size="small"
-              startIcon={<Add />}
-            >
-              New account
-            </ShortcutButton>
-            <ShortcutButton
-              title="New ledger"
-              shortcut="Shift + L"
-              onClick={openCreateLegder}
-              variant="outlined"
-              size="small"
-              startIcon={<Add />}
-            >
-              New ledger
-            </ShortcutButton>
-            <ShortcutButton
-              title="New group"
-              shortcut="Shift + G"
-              onClick={openCreateGroup}
-              variant="outlined"
-              size="small"
-              startIcon={<Add />}
-            >
-              New group
-            </ShortcutButton>
-          </>
-        )}
-        <DownloadReport />
-      </Stack>
+      <DownloadReport />
+      {fy.locked ? null : (
+        <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} />
+      )}
     </Stack>
   );
 };
 
-export default function CompanyLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const id = usePathname().split("/")[2];
-  const [status, setStatus] = useState<"loading" | "ready" | "missing">(
-    "loading"
-  );
-
-  const { populate, dePopulate } = usePopulateAndDepopulateState(id);
+function useCompanyNav(fyId: string): DashboardNavItem[] {
+  const router = useRouter();
+  const base = "/company/" + fyId;
+  const section = useSection(base);
 
   useEffect(() => {
-    let cancelled = false;
-    setStatus("loading");
+    [base, base + "/accounts", base + "/ledgers", base + "/groups", base + "/transactions"].forEach(
+      (href) => router.prefetch(href)
+    );
+  }, [base, router]);
 
-    populate(() => !cancelled)
-      .then((loaded) => {
-        if (!cancelled) {
-          setStatus(loaded ? "ready" : "missing");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStatus("missing");
-        }
-      });
+  return [
+    { label: "Statements", href: base, icon: <InsightsOutlined />, active: section === "statements", shortcut: "shift+1" },
+    { label: "Accounts", href: base + "/accounts", icon: <AccountBalanceWalletOutlined />, active: section === "accounts", shortcut: "shift+2" },
+    { label: "Ledgers", href: base + "/ledgers", icon: <MenuBookOutlined />, active: section === "ledgers", shortcut: "shift+3" },
+    { label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined />, active: section === "groups", shortcut: "shift+4" },
+    { label: "Entries", href: base + "/transactions", icon: <ReceiptLongOutlined />, active: section === "transactions", shortcut: "shift+5" },
+  ];
+}
 
-    return () => {
-      cancelled = true;
-      dePopulate();
-    };
-  }, [id]);
+function ReadyCompanyLayout({ children }: { children: React.ReactNode }) {
+  const fy = useFYWatch();
+  const nav = useCompanyNav(fy.id);
+  return (
+    <DashboardLayout
+      nav={nav}
+      sidebarHeader={<CompanyCardDark />}
+      mobileTitle={<MobileCompanyTitle />}
+      primaryToolbar={<CompanyToolbar />}
+    >
+      {children}
+    </DashboardLayout>
+  );
+}
+
+/** Same shell as a ready year, so opening books never flashes a blank page. */
+function LoadingCompanyLayout({ fyId }: { fyId: string }) {
+  const nav = useCompanyNav(fyId);
+  return (
+    <DashboardLayout
+      nav={nav}
+      sidebarHeader={
+        <Box sx={{ p: 1.5, borderRadius: 3, bgcolor: "#fff" }}>
+          <Stack direction="row" spacing={1.25} alignItems="center">
+            <Skeleton variant="rounded" width={38} height={38} sx={{ bgcolor: "#F4F4F5", borderRadius: 2.5 }} />
+            <Box sx={{ flex: 1 }}>
+              <Skeleton width="70%" height={14} sx={{ bgcolor: "#F4F4F5" }} />
+              <Skeleton width="40%" height={11} sx={{ bgcolor: "#F4F4F5" }} />
+            </Box>
+          </Stack>
+        </Box>
+      }
+      mobileTitle={<Skeleton width={120} height={18} sx={{ bgcolor: "#EBEBED" }} />}
+    >
+      <PageSkeleton />
+    </DashboardLayout>
+  );
+}
+
+function CompanyLayoutBody({ children, fyId }: { children: React.ReactNode; fyId: string }) {
+  const { status } = useYearContext();
+
+  if (status === "ready") {
+    return <ReadyCompanyLayout>{children}</ReadyCompanyLayout>;
+  }
+  if (status === "loading") {
+    return <LoadingCompanyLayout fyId={fyId} />;
+  }
 
   return (
     <DashboardLayout
       primaryToolbar={
-        status === "ready" ? (
-          <CompanyToolbar />
-        ) : (
-          <ShortcutLinkButton href={"/"} shortcut={"ctrl+q"} size="small">
-            Companies
-          </ShortcutLinkButton>
-        )
+        <ShortcutLinkButton href={"/"} shortcut={"ctrl+q"} size="small" startIcon={<ArrowBack />}>
+          Companies
+        </ShortcutLinkButton>
       }
     >
-      {status === "ready" ? (
-        <>{children}</>
-      ) : status === "loading" ? (
-        <LoadingScreen label="Opening the books..." />
-      ) : (
+      {(
         <Stack
           alignItems="center"
           justifyContent="center"
@@ -311,5 +364,19 @@ export default function CompanyLayout({
         </Stack>
       )}
     </DashboardLayout>
+  );
+}
+
+export default function CompanyLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const id = usePathname().split("/")[2];
+
+  return (
+    <YearProvider fyId={id}>
+      <CompanyLayoutBody fyId={id}>{children}</CompanyLayoutBody>
+    </YearProvider>
   );
 }

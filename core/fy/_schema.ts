@@ -4,9 +4,9 @@ import z from "zod";
 
 import { boolean, date, number, string } from "@/schema-utils";
 import { AccountBookSchema } from "../account/_schema";
-import { GroupSchema } from "../group";
-import { LedgerBookSchema } from "../ledger";
-import { VoucherSchema } from "../voucher";
+import { GroupSchema } from "../group/_schema";
+import { LedgerBookSchema } from "../ledger/_schema";
+import { VoucherSchema } from "../voucher/_schema";
 // import { AccountSchema, LedgerSchema } from "../book";
 // import { GroupSchema } from "../group";
 

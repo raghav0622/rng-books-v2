@@ -1,12 +1,12 @@
 "use client";
 
-import {
-  DisplayGroups,
-  countBooks,
-  rootGroups,
-  useFYWatch,
-} from "@/core";
-import { Box, Container, Stack, Typography } from "@mui/material";
+import { StatementPreviewProvider } from "@/core/report/StatementPreview";
+import { EmptyState, PageHeader } from "@/components";
+import { useFYWatch } from "@/core/state";
+import { countBooks, rootGroups } from "@/core/group/_schema";
+import { DisplayGroups } from "@/core/report/DisplayGroups";
+import { AccountBalanceWalletOutlined } from "@mui/icons-material";
+import { Container } from "@mui/material";
 
 export default function AccountsPage() {
   const fy = useFYWatch();
@@ -14,33 +14,21 @@ export default function AccountsPage() {
   const hasBooks = groups.some((group) => countBooks(group) > 0);
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Stack spacing={0.5} sx={{ mb: 3 }}>
-        <Typography variant="h4">Accounts</Typography>
-        <Typography color="text.secondary">
-          Cash, bank, and other account books for {fy.name}.
-        </Typography>
-      </Stack>
+    <StatementPreviewProvider>
+    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <PageHeader
+        eyebrow={"FY " + fy.name}
+        title="Accounts"
+        subtitle={`${fy.accounts.length} cash, bank and asset books`}
+      />
       {hasBooks ? (
-        <DisplayGroups watch={groups} />
+        <DisplayGroups watch={groups} split={{ left: "Liabilities · Cr", right: "Assets · Dr", kind: "account" }} />
       ) : (
-        <Box
-          sx={{
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 3,
-            bgcolor: "background.paper",
-            px: 3,
-            py: 6,
-            textAlign: "center",
-          }}
-        >
-          <Typography variant="h6">No accounts yet</Typography>
-          <Typography color="text.secondary">
-            Add a custom group under Balance Sheet, then an account (Shift + A).
-          </Typography>
-        </Box>
+        <EmptyState icon={<AccountBalanceWalletOutlined />} title="No accounts yet">
+          Add a custom group under Balance Sheet, then an account (Shift + A).
+        </EmptyState>
       )}
     </Container>
+    </StatementPreviewProvider>
   );
 }

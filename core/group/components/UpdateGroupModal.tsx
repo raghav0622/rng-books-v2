@@ -65,8 +65,13 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
       {
         name: "summarize",
         type: "switch",
-        label: "Summarize Group",
-        labelOnFalse: "Do Not Summarize Group",
+        label: "Show as one total line in statements",
+        labelOnFalse: "Show every book in statements",
+        // The switch passes its own on/off value here.
+        description: ((on: unknown) =>
+          on
+            ? "Balance Sheet / Capital A/c shows only this group's total, and the group gets its own small statement below."
+            : "Each book of this group gets its own line in Balance Sheet / Capital A/c. No separate statement.") as never,
       },
       {
         name: "group",

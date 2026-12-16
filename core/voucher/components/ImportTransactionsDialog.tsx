@@ -4,6 +4,8 @@ import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
 import { UploadFile } from "@mui/icons-material";
 import {
+  Box,
+  Tooltip,
   Alert,
   Button,
   Dialog,
@@ -14,15 +16,15 @@ import {
   Typography,
 } from "@mui/material";
 import { useRef, useState } from "react";
-import { useAccountAPI, useAccountsList } from "../../account";
+import { useAccountsList } from "../../account";
 import {
   builtinGroupIdForType,
-  useGroupAPI,
   useGroupsList,
 } from "../../group";
-import { useLedgerAPI, useLedgersList } from "../../ledger";
+import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
-import { useVoucherAPI } from "../_api";
+import { useYearContext } from "../../year/context";
+import { YearDraft } from "../../year/draft";
 import { BookType } from "../_schema";
 import {
   TransactionImportIssue,
@@ -34,13 +36,7 @@ import {
 function ensureGroupId(
   bookType: BookType,
   groups: { id: string; name: string; type: "Account" | "Ledger" }[],
-  createGroup: (payload: {
-    name: string;
-    type: "Account" | "Ledger";
-    group: string;
-    summarize: boolean;
-    description?: string;
-  }) => { id: string },
+  draft: YearDraft,
   cache: Map<string, string>
 ) {
   const kind = bookType === "account-book" ? "Account" : "Ledger";
@@ -58,7 +54,7 @@ function ensureGroupId(
     cache.set(kind, existing.id);
     return existing.id;
   }
-  const created = createGroup({
+  const created = draft.createGroup({
     name,
     type: kind,
     group: builtinGroupIdForType(kind),
@@ -69,16 +65,60 @@ function ensureGroupId(
   return created.id;
 }
 
-export function ImportTransactionsButton() {
+function ensureNamedGroup(
+  bookType: BookType,
+  groupName: string,
+  groups: { id: string; name: string; type: "Account" | "Ledger" }[],
+  draft: YearDraft,
+  cache: Map<string, string>
+) {
+  const kind = bookType === "account-book" ? "Account" : "Ledger";
+  const key = `${kind}:${groupName.toLowerCase()}`;
+  const cached = cache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const existing = groups.find(
+    (group) => group.name.toLowerCase() === groupName.toLowerCase()
+  );
+  if (existing) {
+    if (existing.type !== kind) {
+      throw new APIError(
+        `Group "${groupName}" is for ${
+          existing.type === "Account" ? "accounts" : "ledgers"
+        }.`
+      );
+    }
+    cache.set(key, existing.id);
+    return existing.id;
+  }
+  const created = draft.createGroup({
+    name: groupName,
+    type: kind,
+    group: builtinGroupIdForType(kind),
+    summarize: false,
+    description: "Created during transaction import",
+  });
+  cache.set(key, created.id);
+  return created.id;
+}
+
+export function ImportTransactionsButton({
+  fixedBook,
+}: {
+  fixedBook?: {
+    id: string;
+    name: string;
+    recordType: BookType;
+    locked?: boolean;
+  };
+} = {}) {
   const fy = useFYWatch();
   const inputRef = useRef<HTMLInputElement>(null);
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
   const { groups } = useGroupsList();
-  const { createAccount } = useAccountAPI();
-  const { createLedger } = useLedgerAPI();
-  const { createGroup } = useGroupAPI();
-  const { createSimpleVoucher } = useVoucherAPI();
+  const { mutate } = useYearContext();
 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,7 +126,7 @@ export function ImportTransactionsButton() {
   const [issues, setIssues] = useState<TransactionImportIssue[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
-  if (fy.locked) {
+  if (fy.locked || fixedBook?.locked) {
     return null;
   }
 
@@ -122,7 +162,8 @@ export function ImportTransactionsButton() {
       const parsed = await parseTransactionImportFile(
         file,
         fireDate(fy.fyStart),
-        fireDate(fy.fyEnd)
+        fireDate(fy.fyEnd),
+        fixedBook
       );
       setRows(parsed.rows);
       setIssues(parsed.issues);
@@ -145,10 +186,12 @@ export function ImportTransactionsButton() {
   };
 
   const resolveBook = (
+    draft: YearDraft,
     name: string,
     bookType: BookType,
     live: { id: string; name: string; recordType: BookType }[],
-    groupCache: Map<string, string>
+    groupCache: Map<string, string>,
+    choice: { create: boolean; groupName?: string; rowNumber: number }
   ) => {
     const existing = live.find(
       (book) =>
@@ -164,15 +207,29 @@ export function ImportTransactionsButton() {
     );
     if (sameName) {
       throw new APIError(
-        `"${name}" already exists as ${
+        `Row ${choice.rowNumber}: "${name}" already exists as ${
           sameName.recordType === "account-book" ? "an account" : "a ledger"
         }.`
       );
     }
 
-    const groupId = ensureGroupId(bookType, groups, createGroup, groupCache);
+    if (!choice.create) {
+      throw new APIError(
+        `Row ${choice.rowNumber}: "${name}" does not exist. Set If missing to Create to add it.`
+      );
+    }
+
+    const groupId = choice.groupName
+      ? ensureNamedGroup(
+          bookType,
+          choice.groupName,
+          groups,
+          draft,
+          groupCache
+        )
+      : ensureGroupId(bookType, groups, draft, groupCache);
     if (bookType === "account-book") {
-      const created = createAccount({
+      const created = draft.createAccount({
         name,
         group: groupId,
         openDate: fireDate(fy.fyStart),
@@ -187,7 +244,7 @@ export function ImportTransactionsButton() {
       return next;
     }
 
-    const created = createLedger({
+    const created = draft.createLedger({
       name,
       group: groupId,
       description: "Created during transaction import",
@@ -201,39 +258,58 @@ export function ImportTransactionsButton() {
     return next;
   };
 
-  const importRows = () => {
+  const importRows = async () => {
     setBusy(true);
     setMessage(null);
     try {
-      const live = [...existingBooks];
-      const groupCache = new Map<string, string>();
       let created = 0;
+      await mutate((draft) => {
+        const live = [...existingBooks];
+        const groupCache = new Map<string, string>();
+        rows.forEach((row) => {
+          const primary = fixedBook
+            ? {
+                id: fixedBook.id,
+                name: fixedBook.name,
+                recordType: fixedBook.recordType,
+              }
+            : resolveBook(
+                draft,
+                row.bookName,
+                row.bookType,
+                live,
+                groupCache,
+                {
+                  create: row.createBook,
+                  groupName: row.bookGroupName,
+                  rowNumber: row.rowNumber,
+                }
+              );
+          const secondary = resolveBook(
+            draft,
+            row.linkBookName,
+            row.linkBookType,
+            live,
+            groupCache,
+            {
+              create: row.createLinkBook,
+              groupName: row.linkGroupName,
+              rowNumber: row.rowNumber,
+            }
+          );
 
-      rows.forEach((row) => {
-        const primary = resolveBook(
-          row.bookName,
-          row.bookType,
-          live,
-          groupCache
-        );
-        const secondary = resolveBook(
-          row.linkBookName,
-          row.linkBookType,
-          live,
-          groupCache
-        );
-
-        createSimpleVoucher({
-          primaryBook: primary.id,
-          primaryBookType: primary.recordType,
-          secondaryBook: secondary.id,
-          secondaryBookType: secondary.recordType,
-          type: row.type,
-          amount: row.amount,
-          date: row.date,
-          particular: row.particular,
+          draft.createSimpleVoucher({
+            primaryBook: primary.id,
+            primaryBookType: primary.recordType,
+            secondaryBook: secondary.id,
+            secondaryBookType: secondary.recordType,
+            type: row.type,
+            amount: row.amount,
+            date: row.date,
+            particular: row.particular,
+          });
+          created += 1;
         });
-        created += 1;
       });
 
       setMessage(
@@ -260,28 +336,43 @@ export function ImportTransactionsButton() {
         hidden
         onChange={(event) => onPick(event.target.files?.[0] ?? null)}
       />
+      <Tooltip title="Import entries from an Excel file">
       <Button
         size="small"
         variant="outlined"
         startIcon={<UploadFile />}
         disabled={busy}
         onClick={() => inputRef.current?.click()}
+        sx={{
+          height: 34,
+          minWidth: 0,
+          px: { xs: 1, sm: 1.5 },
+          "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.75 }, ml: { xs: 0, sm: -0.5 } },
+        }}
       >
-        Import Excel
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+          Import Excel
+        </Box>
       </Button>
+      </Tooltip>
+      <Tooltip title="Download a blank Excel template with your books">
       <Button
         size="small"
         variant="text"
         disabled={busy}
+        sx={{ height: 34, minWidth: 0, px: 1, whiteSpace: "nowrap" }}
         onClick={() =>
           downloadTransactionImportTemplate(
             fireDate(fy.fyStart),
-            existingBooks
+            existingBooks,
+            groups.map((group) => ({ name: group.name, type: group.type })),
+            fixedBook
           )
         }
       >
         Template
       </Button>
+      </Tooltip>
 
       <Dialog
         open={open}
@@ -298,9 +389,9 @@ export function ImportTransactionsButton() {
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography color="text.secondary">
-              Each Excel row becomes a transaction between two books. Book
-              names match without caring about capital letters. Missing books
-              are created from Book Type. Use Save after import.
+              {fixedBook
+                ? `Each row is posted on ${fixedBook.name}. Link Book is the other side. Create adds a missing link book. Import saves immediately.`
+                : "Each Excel row becomes a transaction between two books. If a name is new, set If Book Missing or If Link Missing to Create and pick a group. Require existing leaves unknown names alone. Import saves immediately."}
             </Typography>
             {rows.length ? (
               <Alert severity="info">

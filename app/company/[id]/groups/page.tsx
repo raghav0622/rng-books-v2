@@ -1,7 +1,16 @@
 "use client";
 
+import { money } from "@/core/utils/drcr";
 import { GroupToolbar, countBooks, isBuiltinGroupId, useFYWatch } from "@/core";
 import { currency } from "@/schema-utils";
+import { PageHeader } from "@/components";
+import { CreateGroupPayload } from "@/core/group/_schema";
+import { missingDefaultGroups } from "@/core/group/defaults";
+import { useYearContext } from "@/core/year";
+import { PlaylistAdd } from "@mui/icons-material";
+import { Box, Button, Snackbar, Tooltip } from "@mui/material";
+import { useState } from "react";
+import { byName } from "@/core/utils/sortOrder";
 import {
   Chip,
   Container,
@@ -16,6 +25,63 @@ import {
   Typography,
 } from "@mui/material";
 
+function AddStandardGroupsButton() {
+  const fy = useFYWatch();
+  const { mutate } = useYearContext();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const missing = missingDefaultGroups(fy.groups);
+
+  if (fy.locked || missing.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      <Tooltip title={"Adds " + missing.map((g) => g.name).join(", ")}>
+        <span>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<PlaylistAdd />}
+            disabled={busy}
+            sx={{ height: 34 }}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await mutate((draft) => {
+                  missing.forEach((item) =>
+                    draft.createGroup({
+                      name: item.name,
+                      type: item.type,
+                      description: item.description,
+                      summarize: false,
+                      group: "",
+                    } as CreateGroupPayload)
+                  );
+                });
+                setMessage(`${missing.length} standard groups added.`);
+              } catch {
+                setMessage("The standard groups could not be added.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Add standard groups ({missing.length})
+          </Button>
+        </span>
+      </Tooltip>
+      <Snackbar
+        open={!!message}
+        autoHideDuration={3000}
+        onClose={() => setMessage(null)}
+        message={message}
+      />
+    </>
+  );
+}
+
 export default function GroupsPage() {
   const fy = useFYWatch();
   const groups = [...fy.groups].sort((left, right) => {
@@ -25,7 +91,7 @@ export default function GroupsPage() {
     if (isBuiltinGroupId(left.id) !== isBuiltinGroupId(right.id)) {
       return isBuiltinGroupId(left.id) ? -1 : 1;
     }
-    return left.name.localeCompare(right.name);
+    return byName(left, right);
   });
 
   const parentName = (parentId: string) => {
@@ -37,74 +103,100 @@ export default function GroupsPage() {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Stack spacing={0.5} sx={{ mb: 3 }}>
-        <Typography variant="h4">Groups</Typography>
-        <Typography color="text.secondary">
-          Balance Sheet and Capital A/c are built-in. Everything else you add
-          under them is yours. Shift + G adds one.
-        </Typography>
-      </Stack>
-      <TableContainer
-        component={Paper}
-        variant="outlined"
-        sx={{ borderRadius: 2, borderColor: "divider" }}
-      >
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Name</TableCell>
-              <TableCell>Statement</TableCell>
-              <TableCell>Inside</TableCell>
-              <TableCell>Books</TableCell>
-              <TableCell align="right">Balance</TableCell>
-              <TableCell align="right">Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {groups.map((group) => {
-              const books = countBooks(group);
-              return (
-                <TableRow key={group.id} hover>
-                  <TableCell>
-                    <Stack spacing={0.25}>
-                      <Typography fontWeight={700}>{group.name}</Typography>
-                      {group.description ? (
-                        <Typography variant="body2" color="text.secondary">
-                          {group.description}
-                        </Typography>
-                      ) : null}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    {group.type === "Account" ? "Balance Sheet" : "Capital A/c"}
-                  </TableCell>
-                  <TableCell>{parentName(group.group)}</TableCell>
-                  <TableCell>{books}</TableCell>
-                  <TableCell
-                    align="right"
+    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <PageHeader
+        eyebrow={"FY " + fy.name}
+        title="Groups"
+        subtitle="Balance Sheet and Capital A/c are built-in. Shift + G adds your own."
+        actions={!fy.locked && missingDefaultGroups(fy.groups).length ? <AddStandardGroupsButton /> : undefined}
+      />
+      {(["Account", "Ledger"] as const).map((type) => {
+        const list = groups.filter((group) => group.type === type);
+        if (!list.length) return null;
+        return (
+          <Box key={type} sx={{ mb: { xs: 1.5, md: 2.5 } }}>
+            <Typography sx={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary", mb: 0.75, px: 0.25 }}>
+              {type === "Account" ? "Balance Sheet groups" : "Capital A/c groups"} · {list.length}
+            </Typography>
+            <Box
+              sx={{
+                display: "grid",
+                gap: { xs: 0.75, sm: 1 },
+                gridTemplateColumns: {
+                  xs: "repeat(2, minmax(0, 1fr))",
+                  md: "repeat(3, minmax(0, 1fr))",
+                  xl: "repeat(4, minmax(0, 1fr))",
+                },
+              }}
+            >
+              {list.map((group) => {
+                const books = countBooks(group);
+                const inside = parentName(group.group);
+                return (
+                  <Box
+                    key={group.id}
                     sx={{
-                      fontWeight: 700,
-                      color: group.balance >= 0 ? "success.main" : "error.main",
+                      display: "flex",
+                      flexDirection: "column",
+                      minWidth: 0,
+                      borderRadius: 2.5,
+                      border: 1,
+                      borderColor: "divider",
+                      bgcolor: "background.paper",
+                      px: { xs: 1, sm: 1.25 },
+                      pt: { xs: 0.75, sm: 1 },
+                      pb: { xs: 0.75, sm: 0.9 },
                     }}
                   >
-                    {currency(group.balance, true)}
-                  </TableCell>
-                  <TableCell align="right">
-                    {fy.locked ? (
-                      <Chip size="small" label="Locked" color="warning" />
-                    ) : group.editable ? (
-                      <GroupToolbar group={group} />
-                    ) : (
-                      <Chip size="small" label="Built-in" variant="outlined" />
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
+                    <Stack direction="row" alignItems="flex-start" spacing={0.5}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Tooltip title={group.description || ""} disableHoverListener={!group.description}>
+                          <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 12.5, sm: 13.5 } }}>
+                            {group.name}
+                          </Typography>
+                        </Tooltip>
+                        <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                          {inside === "—" ? "Top level" : "in " + inside} · {books} {books === 1 ? "book" : "books"}
+                        </Typography>
+                        {group.summarize ? (
+                          <Tooltip title="Statements show this group as one total line, with its own statement below.">
+                            <Typography noWrap sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", mt: 0.25 }}>
+                              ∑ One total line
+                            </Typography>
+                          </Tooltip>
+                        ) : null}
+                      </Box>
+                      <Box sx={{ flexShrink: 0, mt: -0.5, mr: -0.5, "& .MuiIconButton-root": { p: 0.5 }, "& svg": { fontSize: 17 } }}>
+                        {fy.locked ? (
+                          <Chip size="small" label="Locked" color="warning" sx={{ height: 20, fontSize: 11 }} />
+                        ) : group.editable ? (
+                          <GroupToolbar group={group} />
+                        ) : (
+                          <Chip size="small" label="Built-in" variant="outlined" sx={{ height: 20, fontSize: 11 }} />
+                        )}
+                      </Box>
+                    </Stack>
+                    <Typography
+                      sx={{
+                        mt: 0.75,
+                        pt: 0.5,
+                        borderTop: "1px dashed #E4E4E7",
+                        fontWeight: 750,
+                        fontSize: { xs: 12.5, sm: 13.5 },
+                        whiteSpace: "nowrap",
+                        fontVariantNumeric: "tabular-nums",
+                        color: group.balance >= 0 ? "success.main" : "error.main",
+                      }}
+                    >
+                      {money(group.balance, group.type === "Account" ? "account" : "ledger")}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+          </Box>
+        );
+      })}
     </Container>
   );
 }

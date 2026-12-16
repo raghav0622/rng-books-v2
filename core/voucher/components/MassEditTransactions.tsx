@@ -233,7 +233,7 @@ export function MassEditTransactions({
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography variant="body2" color="text.secondary">
               Turn on a field to replace it on every selected entry. Other
-              fields stay as they are. Use Save to keep the change.
+              fields stay as they are. Changes save immediately.
             </Typography>
             {error ? <Alert severity="warning">{error}</Alert> : null}
             <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -251,6 +251,9 @@ export function MassEditTransactions({
                   disabled={!changeDate}
                   value={date}
                   onChange={setDate}
+                  format="DD-MM-YY"
+                  minDate={dayjs(fireDate(fyStart))}
+                  maxDate={dayjs(fireDate(fyEnd))}
                   slotProps={{ textField: { size: "small", fullWidth: true } }}
                 />
               </Stack>

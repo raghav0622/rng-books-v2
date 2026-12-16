@@ -78,7 +78,7 @@ export function MergeLedgersButton({ ledger }: { ledger: LedgerBook }) {
             <Typography color="text.secondary">
               Move every entry from <strong>{ledger.name}</strong> into another
               ledger. Transfers between the two are removed.{" "}
-              {ledger.name} is deleted after the merge. Use Save to keep it.
+              {ledger.name} is deleted after the merge. This saves immediately.
             </Typography>
             {error ? <Alert severity="warning">{error}</Alert> : null}
             <Autocomplete

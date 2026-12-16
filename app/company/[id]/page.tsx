@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components";
 import {
   BALANCE_SHEET_GROUP_ID,
   CAPITAL_ACCOUNT_GROUP_ID,
@@ -7,152 +8,120 @@ import {
   useFYWatch,
 } from "@/core";
 import { ReportTable } from "@/core/report/ReportTableOld";
+import { StatementPreviewProvider } from "@/core/report/StatementPreview";
+import { Box, Container, Stack, Typography } from "@mui/material";
+import { ReactNode } from "react";
 import { CapitalOpeningEditor } from "./CapitalOpening";
-import { Container, Stack, Typography } from "@mui/material";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
 
-import TabContext from "@mui/lab/TabContext";
-import TabPanel from "@mui/lab/TabPanel";
-import { useState } from "react";
+function SectionTitle({ title, hint }: { title: string; hint: string }) {
+  return (
+    <Stack direction="row" alignItems="baseline" spacing={1.25} sx={{ mt: 1, px: 0.25 }}>
+      <Typography sx={{ fontWeight: 800, fontSize: { xs: 17, md: 19 }, letterSpacing: -0.4 }}>
+        {title}
+      </Typography>
+      <Typography variant="body2" color="text.secondary" noWrap>
+        {hint}
+      </Typography>
+    </Stack>
+  );
+}
+
+/** Small group statements sit two to a row on wide screens. */
+const gridSx = {
+  display: "grid",
+  gap: { xs: 1.5, md: 2 },
+  gridTemplateColumns: { xs: "1fr", lg: "repeat(2, minmax(0, 1fr))" },
+  alignItems: "start",
+} as const;
 
 export default function DashboardPage() {
   const fy = useFYWatch();
 
-  const [value, setValue] = useState("1");
-
-  const handleChange = (_event: React.SyntheticEvent, newValue: string) => {
-    setValue(newValue);
-  };
+  const balanceSheetGroups = fy.groups.filter(
+    (g) => g.type === "Account" && !!g.summarize && g.id !== BALANCE_SHEET_GROUP_ID
+  );
+  const capitalGroups = fy.groups.filter(
+    (g) => g.type === "Ledger" && !!g.summarize && g.id !== CAPITAL_ACCOUNT_GROUP_ID
+  );
 
   return (
-    <Container
-      maxWidth="lg"
-      sx={{
-        py: { xs: 2, sm: 3, md: 4 },
-        px: { xs: 1.5, sm: 2, md: 3 },
-      }}
-    >
-      <Stack spacing={0.5} sx={{ mb: { xs: 1.5, sm: 2 } }}>
-        <Typography
-          variant="h4"
-          sx={{ fontSize: { xs: "1.5rem", sm: "2rem", md: "2.125rem" } }}
-        >
-          Statements
-        </Typography>
-        <Typography color="text.secondary" variant="body2">
-          {fy.name} · balance sheet and capital account
-        </Typography>
-      </Stack>
-      <TabContext value={value}>
-        <Tabs
-          value={value}
-          onChange={handleChange}
-          variant="scrollable"
-          scrollButtons={false}
-          allowScrollButtonsMobile
-          sx={{
-            mb: { xs: 1.5, sm: 2 },
-            borderBottom: 1,
-            borderColor: "divider",
-            minHeight: 40,
-            "& .MuiTab-root": {
-              minHeight: 40,
-              px: { xs: 1.5, sm: 2 },
-              fontSize: { xs: "0.875rem", sm: "0.95rem" },
-            },
-          }}
-        >
-          <Tab label="Balance Sheet" value="1" />
-          <Tab label="Capital A/c" value="2" />
-        </Tabs>
-        <TabPanel value="1" sx={{ p: 0 }}>
-          <Stack gap={{ xs: 2, sm: 3, md: 4 }}>
-            <ReportTable
-              crForwardLabel="Surplus"
-              drForwardLabel="Short"
-              fy={fy}
-              id="balance-sheet"
-              title="Balance Sheet"
-              watch={statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID)}
-              additionalTransactions={[
-                {
-                  name: "Capital A/c",
-                  balance: -fy.capitalCarryFoward,
-                  bold: true,
-                },
-              ]}
-              totals
-            />
-            {fy.groups
-              .filter(
-                (g) =>
-                  g.type === "Account" &&
-                  !!g.summarize &&
-                  g.id !== BALANCE_SHEET_GROUP_ID
-              )
-              .map((group) => {
-                return (
-                  <ReportTable
-                    key={"balancesheet-group-" + group.id}
-                    crForwardLabel="Trf. To Balance Sheet"
-                    drForwardLabel="Trf. To Balance Sheet"
-                    fy={fy}
-                    id={"balance-sheet-group-" + group.id}
-                    title={group.name}
-                    watch={[group]}
-                    forceGroupsToBooks
-                    totals
-                  />
-                );
-              })}
-          </Stack>
-        </TabPanel>
+    <StatementPreviewProvider>
+    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <PageHeader eyebrow={"FY " + fy.name} title="Statements" subtitle="Balance sheet and capital account" />
 
-        <TabPanel value="2" sx={{ p: 0 }}>
-          <Stack gap={{ xs: 2, sm: 3, md: 4 }}>
-            <CapitalOpeningEditor />
-            <ReportTable
-              crForwardLabel="Trf. To Balance Sheet"
-              drForwardLabel="Error!"
-              fy={fy}
-              id="capital-account"
-              title="Capital A/c"
-              watch={statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID)}
-              additionalTransactions={[
-                {
-                  name: "Opening capital",
-                  balance: fy.capitalBackForward,
-                  bold: true,
-                },
-              ]}
-              totals
-            />
-            {fy.groups
-              .filter(
-                (g) =>
-                  g.type === "Ledger" &&
-                  !!g.summarize &&
-                  g.id !== CAPITAL_ACCOUNT_GROUP_ID
-              )
-              .map((group) => {
-                return (
-                  <ReportTable
-                    key={"capital-group-" + group.id}
-                    crForwardLabel="Trf. To Capital Account"
-                    drForwardLabel="Trf. To Capital Account"
-                    fy={fy}
-                    id={"capital-group-" + group.id}
-                    title={group.name}
-                    forceGroupsToBooks
-                    watch={[group]}
-                    totals
-                  />
-                );
-              })}
-          </Stack>
-        </TabPanel>
-      </TabContext>
+      <Stack gap={{ xs: 1, md: 2 }}>
+        <SectionTitle title="Balance Sheet" hint="Assets and liabilities" />
+        <ReportTable
+          drDescription="Liabilities · Cr"
+          crDescription="Assets · Dr"
+          crForwardLabel="Surplus"
+          drForwardLabel="Short"
+          fy={fy}
+          id="balance-sheet"
+          title="Balance Sheet"
+          hideTitle
+          watch={statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID)}
+          additionalTransactions={[
+            { name: "Capital A/c", balance: -fy.capitalCarryFoward, bold: true },
+          ]}
+          totals
+        />
+        <Box sx={gridSx}>
+        {balanceSheetGroups.map((group) => (
+          <ReportTable
+            key={"balancesheet-group-" + group.id}
+            drDescription="Liabilities · Cr"
+            crDescription="Assets · Dr"
+            crForwardLabel="Trf. To Balance Sheet"
+            drForwardLabel="Trf. To Balance Sheet"
+            netFooter="account"
+            fy={fy}
+            id={"balance-sheet-group-" + group.id}
+            title={group.name}
+            watch={[group]}
+            forceGroupsToBooks
+            totals
+          />
+        ))}
+        </Box>
+
+        <SectionTitle title="Capital A/c" hint="Opening, drawings and transfers" />
+        <CapitalOpeningEditor />
+        <ReportTable
+          drDescription="Dr · Drawings & losses"
+          crDescription="Cr · Capital & income"
+          crForwardLabel="Trf. To Balance Sheet"
+          drForwardLabel="Trf. To Balance Sheet (deficit)"
+          fy={fy}
+          id="capital-account"
+          title="Capital A/c"
+          hideTitle
+          watch={statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID)}
+          additionalTransactions={[
+            { name: "Opening capital", balance: fy.capitalBackForward, bold: true },
+          ]}
+          totals
+        />
+        <Box sx={gridSx}>
+        {capitalGroups.map((group) => (
+          <ReportTable
+            key={"capital-group-" + group.id}
+            drDescription="Dr · Drawings & losses"
+            crDescription="Cr · Capital & income"
+            crForwardLabel="Trf. To Capital Account"
+            drForwardLabel="Trf. To Capital Account"
+            netFooter="ledger"
+            fy={fy}
+            id={"capital-group-" + group.id}
+            title={group.name}
+            forceGroupsToBooks
+            watch={[group]}
+            totals
+          />
+        ))}
+        </Box>
+      </Stack>
     </Container>
+    </StatementPreviewProvider>
   );
 }

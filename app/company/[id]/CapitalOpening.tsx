@@ -47,7 +47,7 @@ export function CapitalOpeningEditor() {
       sx={{
         px: { xs: 1.5, sm: 2 },
         py: { xs: 1.5, sm: 1.75 },
-        borderRadius: { xs: 2, sm: 2 },
+        borderRadius: 4,
       }}
     >
       <Stack
@@ -68,9 +68,7 @@ export function CapitalOpeningEditor() {
             }}
           >
             Opening capital is stored as a transaction for {fy.name}.
-            {fy.locked
-              ? " This year is locked."
-              : " Use Save to keep the change."}
+            {fy.locked ? " This year is locked." : " Changes save immediately."}
           </Typography>
           <Typography
             variant="caption"

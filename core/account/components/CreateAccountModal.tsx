@@ -37,9 +37,9 @@ export const useCreateAccountModal = (): {
       openBalance: undefined,
       openParticular: "",
     },
-    onSubmit: (values) => {
+    onSubmit: async (values) => {
       const openDate = values.openDate || fireDate(fy.fyStart);
-      const book = createAccount({ ...values, openDate });
+      const book = await createAccount({ ...values, openDate });
 
       if (values.openBalance) {
         createSpecialVoucher({

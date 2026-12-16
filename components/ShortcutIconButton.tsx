@@ -2,6 +2,7 @@
 
 import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
+import { formatShortcut } from "./formatShortcut";
 
 export type ShortcutIconButtonProps = {
   onClick?: () => Promise<void> | void;
@@ -27,7 +28,7 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
   });
 
   return (
-    <Tooltip title={shortcut ? `${title} (${shortcut})` : title}>
+    <Tooltip title={shortcut ? `${title} (${formatShortcut(shortcut)})` : title}>
       <IconButton {...rest} onClick={onClick}>
         {children}
       </IconButton>

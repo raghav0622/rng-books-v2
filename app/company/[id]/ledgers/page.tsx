@@ -1,7 +1,10 @@
 "use client";
 
+import { StatementPreviewProvider } from "@/core/report/StatementPreview";
+import { EmptyState, PageHeader } from "@/components";
 import { DisplayGroups, countBooks, rootGroups, useFYWatch } from "@/core";
-import { Box, Container, Stack, Typography } from "@mui/material";
+import { MenuBookOutlined } from "@mui/icons-material";
+import { Container } from "@mui/material";
 
 export default function LedgersPage() {
   const fy = useFYWatch();
@@ -9,33 +12,21 @@ export default function LedgersPage() {
   const hasBooks = groups.some((group) => countBooks(group) > 0);
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Stack spacing={0.5} sx={{ mb: 3 }}>
-        <Typography variant="h4">Ledgers</Typography>
-        <Typography color="text.secondary">
-          Capital and party ledgers for {fy.name}.
-        </Typography>
-      </Stack>
+    <StatementPreviewProvider>
+    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <PageHeader
+        eyebrow={"FY " + fy.name}
+        title="Ledgers"
+        subtitle={`${fy.ledgers.length} capital and party ledgers`}
+      />
       {hasBooks ? (
-        <DisplayGroups watch={groups} />
+        <DisplayGroups watch={groups} split={{ left: "Dr · Drawings & expenses", right: "Cr · Capital & income", kind: "ledger" }} />
       ) : (
-        <Box
-          sx={{
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 3,
-            bgcolor: "background.paper",
-            px: 3,
-            py: 6,
-            textAlign: "center",
-          }}
-        >
-          <Typography variant="h6">No ledgers yet</Typography>
-          <Typography color="text.secondary">
-            Add a custom group under Capital A/c, then a ledger (Shift + L).
-          </Typography>
-        </Box>
+        <EmptyState icon={<MenuBookOutlined />} title="No ledgers yet">
+          Add a custom group under Capital A/c, then a ledger (Shift + L).
+        </EmptyState>
       )}
     </Container>
+    </StatementPreviewProvider>
   );
 }

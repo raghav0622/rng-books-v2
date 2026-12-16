@@ -1,147 +1,363 @@
+"use client";
+import { alphabetical } from "../utils/sortOrder";
+
+import { drCr, money } from "../utils/drcr";
+import { BookQuickMenu } from "../book/BookQuickMenu";
+import { useStatementPreview } from "./StatementPreview";
 import { currency, fireDateString } from "@/schema-utils";
-import {
-  Card,
-  CardActionArea,
-  CardActions,
-  CardHeader,
-  Divider,
-  Grid,
-  Stack,
-  Typography,
-} from "@mui/material";
-import { sortBy } from "lodash";
+import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import React from "react";
-import { AccountBook, useAccountAPI } from "../account";
-import { AccountToolbar, LedgerToolbar } from "../book";
+import { AccountBook } from "../account/_schema";
 import { Group, GroupsWatch } from "../group";
-import { LedgerBook, useLedgerAPI } from "../ledger";
 import { useFYWatch } from "../state";
 
-const BookCard: React.FC<{ entry: GroupsWatch }> = ({ entry: payload }) => {
-  const { getAccountState } = useAccountAPI();
-  const { getLedgerState } = useLedgerAPI();
-  const fy = useFYWatch();
-  const middle =
-    payload.recordType === "account-book"
-      ? "/account/"
-      : payload.recordType === "group"
-      ? "/group/"
-      : "/ledger/";
-  const href = "/company/" + fy.id + middle + payload.id;
-
-  const entry =
-    payload.recordType === "account-book"
-      ? getAccountState(payload.id)
-      : getLedgerState(payload.id);
+function BookFace({
+  fyId,
+  kind,
+  id,
+  name,
+  balance,
+  lastTransactionDate,
+}: {
+  fyId: string;
+  kind: "account" | "ledger";
+  id: string;
+  name: string;
+  balance: number;
+  lastTransactionDate?: AccountBook["lastTransactionDate"];
+}) {
+  const href = `/company/${fyId}/${kind}/${id}`;
+  const positive = balance >= 0;
+  const openPreview = useStatementPreview();
 
   return (
-    <Card
+    <Box
       sx={{
+        position: "relative",
         height: "100%",
-        borderLeft: 4,
-        borderLeftColor: entry.balance >= 0 ? "success.main" : "error.main",
+        display: "flex",
+        alignItems: "center",
+        borderRadius: 2.5,
+        bgcolor: "background.paper",
+        border: 1,
+        borderColor: "divider",
+        transition: "border-color .15s, box-shadow .15s",
+        "&:hover": { borderColor: "#A1A1AA", boxShadow: "0 6px 18px -10px rgba(0,0,0,.25)" },
       }}
     >
-      <CardActionArea LinkComponent={Link} href={href}>
-        <CardHeader
-          title={entry.name}
-          titleTypographyProps={{
-            variant: "h6",
+    <ButtonBase
+      onClick={(event) => {
+        if (openPreview) {
+          event.preventDefault();
+          openPreview({ type: "book", id, recordType: kind === "account" ? "account-book" : "ledger-book" });
+        }
+      }}
+      LinkComponent={Link}
+      href={href}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        height: "100%",
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        alignItems: { xs: "stretch", sm: "center" },
+        justifyContent: "flex-start",
+        gap: { xs: 0.25, sm: 1.25 },
+        px: { xs: 1, sm: 1.25 },
+        py: { xs: 0.75, sm: 1 },
+        textAlign: "left",
+        borderRadius: 2.5,
+        pr: 0.5,
+      }}
+    >
+      <Box
+        sx={{
+          width: 34,
+          height: 34,
+          flexShrink: 0,
+          borderRadius: 2,
+          display: { xs: "none", sm: "grid" },
+          placeItems: "center",
+          fontWeight: 800,
+          fontSize: 14,
+          color: positive ? "success.main" : "error.main",
+          bgcolor: positive ? "success.light" : "error.light",
+        }}
+      >
+        {name?.[0]?.toUpperCase()}
+      </Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography noWrap sx={{ fontWeight: 650, fontSize: { xs: 12.5, sm: 13.5 }, lineHeight: 1.3 }}>
+          {name}
+        </Typography>
+        <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary", display: { xs: "none", sm: "block" } }}>
+          {lastTransactionDate !== undefined
+            ? fireDateString(lastTransactionDate)
+            : "No entries"}
+        </Typography>
+      </Box>
+      <Box sx={{ textAlign: { xs: "left", sm: "right" }, flexShrink: 0, display: { xs: "flex", sm: "block" }, alignItems: "baseline", gap: 0.5, pt: { xs: 0.25, sm: 0 }, borderTop: { xs: "1px dashed #E4E4E7", sm: "none" } }}>
+        <Typography
+          sx={{
+            fontWeight: 750,
+            fontSize: { xs: 12.5, sm: 13.5 },
+            lineHeight: 1.3,
+            color: positive ? "success.main" : "error.main",
+            whiteSpace: "nowrap",
           }}
-          subheader={
-            <>
-              <div>{currency(entry.balance, true)}</div>
-              {entry.lastTransactionDate !== undefined ? (
-                <Typography variant="caption" noWrap color="text.secondary">
-                  As on {fireDateString(entry.lastTransactionDate)}
-                </Typography>
-              ) : (
-                <Typography variant="caption" color="text.secondary">
-                  No entries yet
-                </Typography>
-              )}
-            </>
-          }
-          subheaderTypographyProps={{
-            color: entry.balance >= 0 ? "success.main" : "error.main",
-          }}
-        />
-      </CardActionArea>
-      <CardActions>
-        {payload.recordType === "account-book" ? (
-          <AccountToolbar account={entry as AccountBook} />
-        ) : null}
-        {payload.recordType === "ledger-book" ? (
-          <LedgerToolbar ledger={entry as LedgerBook} />
-        ) : null}
-      </CardActions>
-    </Card>
+        >
+          {currency(balance).trim()}
+        </Typography>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 700, color: "text.secondary", letterSpacing: 0.6 }}>
+          {drCr(balance, kind)}
+        </Typography>
+      </Box>
+    </ButtonBase>
+      <Box sx={{ pr: { xs: 0, sm: 0.5 }, alignSelf: { xs: "flex-start", sm: "center" } }}>
+        <BookQuickMenu kind={kind} id={id} />
+      </Box>
+    </Box>
   );
-};
+}
+
+const AccountCard = React.memo(function AccountCard({
+  entry,
+  fyId,
+}: {
+  entry: GroupsWatch;
+  fyId: string;
+}) {
+  const fy = useFYWatch();
+  const stored = fy.accounts.find((account) => account.id === entry.id);
+  return (
+    <BookFace
+      fyId={fyId}
+      kind="account"
+      id={entry.id}
+      name={stored?.name || entry.name}
+      balance={stored?.balance ?? entry.balance}
+      lastTransactionDate={stored?.lastTransactionDate}
+    />
+  );
+});
+
+const LedgerCard = React.memo(function LedgerCard({
+  entry,
+  fyId,
+}: {
+  entry: GroupsWatch;
+  fyId: string;
+}) {
+  const fy = useFYWatch();
+  const stored = fy.ledgers.find((ledger) => ledger.id === entry.id);
+  return (
+    <BookFace
+      fyId={fyId}
+      kind="ledger"
+      id={entry.id}
+      name={stored?.name || entry.name}
+      balance={stored?.balance ?? entry.balance}
+      lastTransactionDate={stored?.lastTransactionDate}
+    />
+  );
+});
+
+const BookCard: React.FC<{ entry: GroupsWatch; fyId: string }> = ({
+  entry,
+  fyId,
+}) =>
+  entry.recordType === "account-book" ? (
+    <AccountCard entry={entry} fyId={fyId} />
+  ) : (
+    <LedgerCard entry={entry} fyId={fyId} />
+  );
+
+/** "pos" keeps books with a balance >= 0, "neg" the rest (display only). */
+export type BookSide = "pos" | "neg";
+
+const onSide = (balance: number, side?: BookSide) =>
+  !side || (side === "pos" ? balance >= 0 : balance < 0);
+
+/** Sum of the books on one side, through nested groups. */
+function sideTotal(group: Group, side?: BookSide): number {
+  if (!side) return group.balance;
+  return (group.watch ?? []).reduce((sum, entry) => {
+    if (entry.recordType === "group") return sum + sideTotal(entry as Group, side);
+    return onSide(entry.balance, side) ? sum + entry.balance : sum;
+  }, 0);
+}
+
+function hasBooksOnSide(group: Group, side?: BookSide): boolean {
+  return (group.watch ?? []).some((entry) =>
+    entry.recordType === "group" ? hasBooksOnSide(entry as Group, side) : onSide(entry.balance, side)
+  );
+}
 
 export const DisplayGroup: React.FC<{
   group: Group;
-}> = ({ group }) => {
-  const books = sortBy(
-    group.watch.filter((entry) => entry.recordType !== "group"),
-    "name"
+  fyId: string;
+  depth?: number;
+  parentName?: string;
+  side?: BookSide;
+}> = ({ group, fyId, depth = 0, parentName, side }) => {
+  const books = alphabetical(
+    group.watch.filter((entry) => entry.recordType !== "group" && onSide(entry.balance, side))
   );
-  const children = sortBy(
-    group.watch.filter((entry) => entry.recordType === "group"),
-    "name"
+  const children = alphabetical(
+    group.watch.filter((entry) => entry.recordType === "group" && hasBooksOnSide(entry as Group, side))
   ) as Group[];
 
   if (books.length === 0 && children.length === 0) {
     return null;
   }
 
+  const total = sideTotal(group, side);
+  const positive = total >= 0;
+  // A sub-group named like its parent (e.g. Capital A/c inside Capital A/c)
+  // would only repeat the same heading and total, so it gets none.
+  const repeatsParent =
+    depth > 0 && !!parentName && parentName.trim().toLowerCase() === group.name.trim().toLowerCase();
+
   return (
-    <Stack
-      sx={{
-        height: "100%",
-        gap: 1.5,
-      }}
+    <Box
+      sx={
+        depth === 0
+          ? {
+              bgcolor: "background.paper",
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 4,
+              p: { xs: side ? 0.75 : 1.25, sm: 1.5 },
+              boxShadow: "0 1px 2px rgba(16,24,64,.04)",
+            }
+          : { pt: repeatsParent ? 0 : 1.25 }
+      }
     >
-      <Stack direction="row" alignItems="baseline" justifyContent="space-between">
-        <Typography variant="h6">{group.name}</Typography>
-        <Typography variant="body2" color="text.secondary">
-          {currency(group.balance, true)}
+      <Stack
+        direction={{ xs: side ? "column" : "row", sm: "row" }}
+        alignItems={{ xs: side ? "flex-start" : "center", sm: "center" }}
+        gap={{ xs: side ? 0.25 : 1, sm: 1 }}
+        sx={{ mb: 1, px: 0.25, display: repeatsParent ? "none" : "flex" }}
+      >
+        {depth > 0 ? (
+          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "primary.main", flexShrink: 0, display: { xs: side ? "none" : "block", sm: "block" } }} />
+        ) : null}
+        <Typography
+          noWrap
+          sx={{
+            fontWeight: depth === 0 ? 800 : 700,
+            fontSize: depth === 0 ? 15 : 13,
+            color: depth === 0 ? "text.primary" : "text.secondary",
+            textTransform: depth === 0 ? "none" : "uppercase",
+            letterSpacing: depth === 0 ? -0.2 : 0.6,
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          {group.name}
+          <Box component="span" sx={{ ml: 1, color: "text.disabled", fontWeight: 600, fontSize: 12 }}>
+            {books.length || ""}
+          </Box>
         </Typography>
+        <Box
+          sx={{
+            px: 1,
+            py: 0.25,
+            borderRadius: 1.5,
+            fontSize: 12.5,
+            fontWeight: 750,
+            whiteSpace: "nowrap",
+            color: positive ? "success.main" : "error.main",
+            bgcolor: positive ? "success.light" : "error.light",
+          }}
+        >
+          {money(total, group.type === "Account" ? "account" : "ledger")}
+        </Box>
       </Stack>
-      <Divider flexItem />
-      {books.length > 0 ? (
-        <Grid container spacing={2}>
-          {books.map((watch) => {
-            return (
-              <Grid key={watch.id} item xs={6} md={4} lg={3}>
-                <BookCard entry={watch} />
-              </Grid>
-            );
-          })}
-        </Grid>
-      ) : null}
       {children.map((child) => (
-        <Stack key={child.id} sx={{ pl: { xs: 0, sm: 2 } }}>
-          <DisplayGroup group={child} />
-        </Stack>
+        <DisplayGroup
+          key={child.id}
+          group={child}
+          fyId={fyId}
+          depth={depth + 1}
+          parentName={group.name}
+          side={side}
+        />
       ))}
-    </Stack>
+      {books.length > 0 ? (
+        <Box
+          sx={{
+            pt: children.length ? 1.25 : 0,
+            display: "grid",
+            gap: { xs: 0.75, sm: 1 },
+            gridTemplateColumns: {
+              xs: side ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+              sm: side ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+              lg: side ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))",
+              xl: side ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
+            },
+          }}
+        >
+          {books.map((watch) => (
+            <BookCard key={watch.id} entry={watch} fyId={fyId} />
+          ))}
+        </Box>
+      ) : null}
+    </Box>
   );
 };
 
 export const DisplayGroups: React.FC<{
   watch: Group[];
-}> = ({ watch: payload }) => {
+  /** Statement-style split: left column (negative) and right column (positive). */
+  split?: { left: string; right: string; kind: "account" | "ledger" };
+}> = ({ watch: payload, split }) => {
+  const fyId = useParams<{ id: string }>().id;
+
+  if (split) {
+    const columns: { label: string; side: BookSide }[] = [
+      { label: split.left, side: "neg" },
+      { label: split.right, side: "pos" },
+    ];
+    return (
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 0.75, md: 2 }, alignItems: "start" }}>
+        {columns.map((column) => {
+          const total = payload.reduce((sum, group) => sum + sideTotal(group, column.side), 0);
+          const groups = payload.filter((group) => hasBooksOnSide(group, column.side));
+          return (
+            <Stack key={column.side} spacing={{ xs: 0.75, md: 1.5 }} sx={{ minWidth: 0 }}>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                alignItems={{ sm: "baseline" }}
+                justifyContent="space-between"
+                sx={{ px: 0.5 }}
+              >
+                <Typography sx={{ fontSize: { xs: 10.5, sm: 11.5 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+                  {column.label}
+                </Typography>
+                <Typography sx={{ fontSize: { xs: 12.5, sm: 14 }, fontWeight: 800, whiteSpace: "nowrap", color: total >= 0 ? "success.main" : "error.main" }}>
+                  {money(total, split.kind)}
+                </Typography>
+              </Stack>
+              {groups.length ? (
+                groups.map((group) => <DisplayGroup key={group.id} group={group} fyId={fyId} side={column.side} />)
+              ) : (
+                <Typography sx={{ fontSize: 13, color: "text.secondary", px: 0.5, py: 2 }}>Nothing on this side.</Typography>
+              )}
+            </Stack>
+          );
+        })}
+      </Box>
+    );
+  }
+
   return (
-    <Grid container spacing={6}>
-      {payload.map((group) => {
-        return (
-          <Grid item xs={12} key={group.id}>
-            <DisplayGroup group={group} />
-          </Grid>
-        );
-      })}
-    </Grid>
+    <Stack spacing={1.5}>
+      {payload.map((group) => (
+        <DisplayGroup key={group.id} group={group} fyId={fyId} />
+      ))}
+    </Stack>
   );
 };

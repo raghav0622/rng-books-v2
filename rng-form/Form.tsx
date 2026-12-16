@@ -12,6 +12,7 @@ import {
   DialogContentText,
   DialogTitle,
   IconButton,
+  Tooltip,
   LinearProgress,
   Stack,
   Theme,
@@ -44,7 +45,8 @@ const DialogWrapper: React.FC<
         <DialogTitle position={"relative"}>
           {meta?.formTitle}
 
-          <IconButton
+          <Tooltip title="Close">
+          <IconButton aria-label="Close"
             sx={(theme: Theme) => ({
               right: theme.spacing(2),
               position: "absolute",
@@ -53,6 +55,7 @@ const DialogWrapper: React.FC<
           >
             <CloseIcon />
           </IconButton>
+          </Tooltip>
         </DialogTitle>
       )}
 

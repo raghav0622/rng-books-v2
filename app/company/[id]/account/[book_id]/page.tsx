@@ -1,30 +1,47 @@
 "use client";
+import { BookSkeleton } from "@/components/Skeletons";
+import { EmptyState } from "@/components/PageHeader";
 import {
   AccountToolbar,
   BookPageHeader,
+  ImportTransactionsButton,
   TransactionReport,
-  useAccountAPI,
-  useFYWatch,
 } from "@/core";
+import { useAccountBookEntries } from "@/core/year/hooks";
 import { Container } from "@mui/material";
 import { useParams } from "next/navigation";
 
 export default function DashboardBookPage() {
   const { book_id } = useParams<{ book_id: string }>();
-  const { getAccountState } = useAccountAPI();
-  const fy = useFYWatch();
-  const book = getAccountState(book_id);
-  if (!!book) {
+  const { book, fy, loading } = useAccountBookEntries(book_id);
+
+  if (loading) {
+    return <BookSkeleton />;
+  }
+  if (!book || !fy) {
     return (
-      <>
-        <BookPageHeader kind="Account" name={book.name} balance={book.balance}>
-          <AccountToolbar pushOnDelete shortcut account={book} />
-        </BookPageHeader>
-        <Container maxWidth="xl" sx={{ my: 2 }}>
-          <TransactionReport fy={fy} book={book} />
-        </Container>
-      </>
+      <EmptyState title="Book not found">
+        This book was deleted or is not part of this year.
+      </EmptyState>
     );
   }
-  return null;
+
+  return (
+    <>
+      <BookPageHeader kind="Account" name={book.name} balance={book.balance}>
+        <AccountToolbar pushOnDelete shortcut account={book} />
+        <ImportTransactionsButton
+          fixedBook={{
+            id: book.id,
+            name: book.name,
+            recordType: book.recordType,
+            locked: book.locked,
+          }}
+        />
+      </BookPageHeader>
+      <Container maxWidth="xl" sx={{ my: 2 }}>
+        <TransactionReport fy={fy} book={book} />
+      </Container>
+    </>
+  );
 }

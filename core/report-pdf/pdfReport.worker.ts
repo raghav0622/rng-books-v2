@@ -2,7 +2,7 @@
 
 import { Font, pdf } from "@react-pdf/renderer";
 import { createElement, type ReactElement } from "react";
-import { BalanceSheetPDFDocument } from "./BalanceSheetPDF";
+import { ReportConfig, ReportDocument } from "./ReportPDF";
 import { resetPdfIndexPages } from "./pdfIndex";
 import { reviveFyFromWorker } from "./serializeFy";
 
@@ -29,7 +29,7 @@ function registerFonts() {
   });
 }
 
-ctx.onmessage = async (event: MessageEvent<{ fyJson: string; fileName: string }>) => {
+ctx.onmessage = async (event: MessageEvent<{ fyJson: string; fileName: string; config: ReportConfig }>) => {
   try {
     postProgress(0.08, "Opening books...");
     registerFonts();
@@ -39,8 +39,9 @@ ctx.onmessage = async (event: MessageEvent<{ fyJson: string; fileName: string }>
     postProgress(0.32, "Laying out statements...");
 
     resetPdfIndexPages();
-    const document = createElement(BalanceSheetPDFDocument, {
+    const document = createElement(ReportDocument, {
       fy,
+      config: event.data.config,
     }) as ReactElement;
     postProgress(0.48, "Rendering PDF...");
 

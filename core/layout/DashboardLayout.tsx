@@ -1,247 +1,494 @@
 "use client";
 
-import {
-  Content,
-  EdgeSidebar,
-  EdgeTrigger,
-  Header,
-  Root,
-  SidebarContent,
-} from "@mui-treasury/layout";
-import MenuIcon from "@mui/icons-material/Menu";
+import { useCurrentUserStrict, useLogout } from "@/core";
+import { tokens } from "@/core/theme/theme";
+import { BrandMark } from "./BrandMark";
+import { HeaderTitle, HeaderTitleContext } from "./headerTitle";
+import { formatShortcut } from "@/components/formatShortcut";
+export { HeaderTitleContext };
+export { BrandMark };
+import { HelpOutline, Logout } from "@mui/icons-material";
 import {
   Avatar,
   Box,
+  ButtonBase,
   Divider,
   IconButton,
+  ListItemIcon,
+  Menu,
+  MenuItem,
   Stack,
-  Theme,
   Tooltip,
   Typography,
-  useMediaQuery,
 } from "@mui/material";
-import { PropsWithChildren, ReactNode, useEffect } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
-import { useLayoutCtx } from "./LayoutContext";
-
-import { useCurrentUserStrict, useLogout } from "@/core";
-import { Logout, MenuBookOutlined } from "@mui/icons-material";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { useTransition } from "react";
+import { ReactNode, useState, useTransition } from "react";
+import { Keys, useHotkeys } from "react-hotkeys-hook";
 
-const DashboardSidebar: React.FC<PropsWithChildren> = ({ children }) => {
+import { HEADER_HEIGHT } from "./constants";
+export { HEADER_HEIGHT };
+const SIDEBAR_WIDTH = 256;
+
+function HeaderTitleView({ value }: { value: HeaderTitle }) {
+  if (!value) return null;
   return (
-    <EdgeSidebar anchor="left">
-      <SidebarContent>{children}</SidebarContent>
-    </EdgeSidebar>
+    <Box sx={{ minWidth: 0, lineHeight: 1.2 }}>
+      <Stack direction="row" alignItems="baseline" spacing={1}>
+        <Typography noWrap sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.4 }}>
+          {value.title}
+        </Typography>
+        {value.eyebrow ? (
+          <Typography
+            noWrap
+            sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "text.secondary" }}
+          >
+            {value.eyebrow}
+          </Typography>
+        ) : null}
+      </Stack>
+      {value.subtitle ? (
+        <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
+          {value.subtitle}
+        </Typography>
+      ) : null}
+    </Box>
   );
+}
+
+export type DashboardNavItem = {
+  label: string;
+  href: string;
+  icon: ReactNode;
+  active: boolean;
+  shortcut?: Keys;
 };
 
-const SidebarEdgeTrigger = EdgeTrigger as unknown as React.FC<{
-  target: {
-    anchor: "left";
-    field: "open" | "collapsed";
-  };
-  tabIndex?: number;
-  children: (
-    open: boolean,
-    setOpen: (next: boolean) => void
-  ) => React.ReactNode;
-}>;
-
-const MenuTrigger: React.FC<{
-  open: boolean;
-  setOpen: (bo: boolean) => void;
-}> = ({ open, setOpen }) => {
-  useHotkeys("shift+`", () => {
-    setOpen(!open);
-  });
+function Brand({ dark = false }: { dark?: boolean }) {
   return (
-    <IconButton
-      tabIndex={-1}
-      edge="start"
-      onClick={() => setOpen(!open)}
-      color="inherit"
+    <Stack
+      component={Link}
+      href="/"
+      direction="row"
+      spacing={1.25}
+      alignItems="center"
+      sx={{ textDecoration: "none", color: "text.primary", flexShrink: 0 }}
     >
-      <MenuIcon />
-    </IconButton>
+      <BrandMark />
+      <Box sx={{ lineHeight: 1 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: -0.4, lineHeight: 1.1 }}>
+          RNG Books
+        </Typography>
+        <Typography
+          sx={{
+            fontSize: 10.5,
+            fontWeight: 600,
+            letterSpacing: 1.4,
+            textTransform: "uppercase",
+            color: "text.secondary",
+          }}
+        >
+          Hisaab, sorted
+        </Typography>
+      </Box>
+    </Stack>
   );
-};
+}
+
+function useSignOut() {
+  const logout = useLogout();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  return async () => {
+    await logout();
+    startTransition(() => router.refresh());
+  };
+}
+
+function UserMenu() {
+  const user = useCurrentUserStrict();
+  const signOut = useSignOut();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  return (
+    <>
+      <Tooltip title={user.name || "Account"}>
+        <IconButton onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
+          <Avatar
+            sx={{
+              width: 36,
+              height: 36,
+              fontSize: 15,
+              fontWeight: 700,
+              background: tokens.brandGradient,
+            }}
+          >
+            {user.name?.[0]?.toUpperCase() || "?"}
+          </Avatar>
+        </IconButton>
+      </Tooltip>
+      <Menu
+        anchorEl={anchor}
+        open={!!anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { minWidth: 240 } } }}
+      >
+        <Box sx={{ px: 2, py: 1.25 }}>
+          <Typography fontWeight={700}>{user.name}</Typography>
+          <Typography variant="body2" color="text.secondary" noWrap>
+            {user.email}
+          </Typography>
+        </Box>
+        <Divider sx={{ my: 0.5 }} />
+        <MenuItem component={Link} href="/docs" onClick={() => setAnchor(null)}>
+          <ListItemIcon>
+            <HelpOutline fontSize="small" />
+          </ListItemIcon>
+          Help & docs
+        </MenuItem>
+        <MenuItem
+          onClick={async () => {
+            setAnchor(null);
+            await signOut();
+          }}
+          sx={{ color: "error.main" }}
+        >
+          <ListItemIcon sx={{ color: "inherit" }}>
+            <Logout fontSize="small" />
+          </ListItemIcon>
+          Log out
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+function SidebarNavLink({ item }: { item: DashboardNavItem }) {
+  const router = useRouter();
+  useHotkeys(item.shortcut || "", (e) => {
+    if (item.shortcut) {
+      e.preventDefault();
+      router.push(item.href);
+    }
+  });
+
+  return (
+    <ButtonBase
+      component={Link}
+      href={item.href}
+      prefetch
+      sx={{
+        width: "100%",
+        justifyContent: "flex-start",
+        gap: 1.5,
+        px: 1.5,
+        py: 1.1,
+        borderRadius: 2.5,
+        fontSize: 14.5,
+        fontWeight: 600,
+        color: item.active ? "#18181B" : "#71717A",
+        position: "relative",
+        transition: "background-color .15s, color .15s",
+        bgcolor: item.active ? "#fff" : "transparent",
+        boxShadow: item.active ? "0 1px 2px rgba(0,0,0,.06), 0 0 0 1px #E4E4E7" : "none",
+        "&:hover": { bgcolor: "#F4F4F5", color: "#27272A" },
+        "& svg": {
+          fontSize: 20,
+          color: "inherit",
+        },
+        "&::before": item.active
+          ? {
+              content: '""',
+              position: "absolute",
+              left: -12,
+              top: 10,
+              bottom: 10,
+              width: 4,
+              borderRadius: "0 4px 4px 0",
+              background: "#FAFAFA",
+            }
+          : undefined,
+      }}
+    >
+      {item.icon}
+      <Box component="span" sx={{ flex: 1, textAlign: "left" }}>
+        {item.label}
+      </Box>
+      {item.shortcut ? (
+        <Box
+          component="span"
+          sx={{
+            fontSize: 10.5,
+            fontWeight: 600,
+            color: "#A1A1AA",
+            border: "1px solid #E4E4E7",
+            borderRadius: 1,
+            px: 0.6,
+            py: 0.1,
+            textTransform: "uppercase",
+          }}
+        >
+          {formatShortcut(item.shortcut)}
+        </Box>
+      ) : null}
+    </ButtonBase>
+  );
+}
+
+function SidebarUser() {
+  const user = useCurrentUserStrict();
+  const signOut = useSignOut();
+  return (
+    <Stack
+      direction="row"
+      alignItems="center"
+      spacing={1.25}
+      sx={{
+        p: 1.25,
+        borderRadius: 3,
+        bgcolor: "#fff",
+        border: "1px solid #E4E4E7",
+      }}
+    >
+      <Avatar sx={{ width: 34, height: 34, fontSize: 14, fontWeight: 700, background: tokens.brandGradient }}>
+        {user.name?.[0]?.toUpperCase() || "?"}
+      </Avatar>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography noWrap sx={{ color: "#27272A", fontWeight: 700, fontSize: 13.5 }}>
+          {user.name}
+        </Typography>
+        <Typography noWrap sx={{ color: "#71717A", fontSize: 12 }}>
+          {user.email}
+        </Typography>
+      </Box>
+      <Tooltip title="Log out">
+        <IconButton size="small" onClick={signOut} sx={{ color: "#71717A", "&:hover": { color: "#27272A" } }}>
+          <Logout fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    </Stack>
+  );
+}
+
+function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
+  return (
+    <Box
+      component="nav"
+      sx={{
+        display: { xs: "flex", md: "none" },
+        position: "fixed",
+        left: 12,
+        right: 12,
+        bottom: "calc(12px + env(safe-area-inset-bottom))",
+        zIndex: 1100,
+        p: 0.75,
+        gap: 0.5,
+        borderRadius: 5,
+        background: "rgba(255,255,255,.94)",
+        border: "1px solid #E4E4E7",
+        backdropFilter: "blur(14px)",
+        boxShadow: "0 12px 32px -12px rgba(0,0,0,.18)",
+      }}
+    >
+      {nav.map((item) => (
+        <ButtonBase
+          key={item.href}
+          component={Link}
+          href={item.href}
+          prefetch
+          sx={{
+            flex: 1,
+            flexDirection: "column",
+            gap: 0.25,
+            py: 0.9,
+            borderRadius: 3.5,
+            fontSize: 10.5,
+            fontWeight: 700,
+            color: item.active ? "#18181B" : "#71717A",
+            background: item.active ? "#F4F4F5" : "transparent",
+            "& svg": { fontSize: 21 },
+          }}
+        >
+          {item.icon}
+          {item.label}
+        </ButtonBase>
+      ))}
+    </Box>
+  );
+}
 
 export function DashboardLayout({
   children,
-  sidebar,
-  sidebarView = false,
   primaryToolbar,
+  nav,
+  sidebarHeader,
+  mobileTitle,
+  pageTitle,
 }: {
+  /** Replaces the full brand in the phone top bar when there is a nav. */
+  mobileTitle?: ReactNode;
+  /** Left side of the desktop top bar. */
+  pageTitle?: ReactNode;
   children: ReactNode;
-  sidebar?: React.ReactNode;
-  primaryToolbar?: React.ReactNode | undefined;
+  /** Page actions shown in the top bar. */
+  primaryToolbar?: ReactNode;
+  /** Section links: a sidebar on desktop and a bottom bar on phones. */
+  nav?: DashboardNavItem[];
+  /** Context card shown at the top of the sidebar (e.g. company and year). */
+  sidebarHeader?: ReactNode;
   /** @deprecated unused — kept optional so old call sites compile */
-  secondaryToolbar?: React.ReactNode;
+  sidebar?: ReactNode;
+  /** @deprecated unused */
+  secondaryToolbar?: ReactNode;
+  /** @deprecated unused */
   sidebarView?: boolean;
 }) {
-  const { sidebar: sidebarValue, setSidebar } = useLayoutCtx();
-
-  const user = useCurrentUserStrict();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
-  const logout = useLogout();
-  useEffect(() => {
-    if (sidebarView !== undefined) {
-      setSidebar(sidebarView);
-    }
-  }, [sidebarView]);
-
-  const isMobile = useMediaQuery(
-    (theme: Theme) => theme.breakpoints.down("md"),
-    {
-      defaultMatches: false,
-    }
-  );
+  const hasNav = !!nav && nav.length > 0;
+  const [headerTitle, setHeaderTitle] = useState<HeaderTitle>(null);
 
   return (
-    <Root
-      scheme={{
-        header: {
-          config: {
-            xs: {
-              position: "sticky",
-              height: 56,
-            },
-            md: {
-              position: "sticky",
-              height: 56,
-            },
-          },
-        },
-        leftEdgeSidebar: {
-          hidden: !sidebar,
-          config: {
-            xs: {
-              variant: "temporary",
-              width: "250px",
-            },
-            md: {
-              variant: "permanent",
-              headerMagnetEnabled: true,
-              width: "min(25%,300px)",
-              collapsible: true,
-              collapsedWidth: 0,
-            },
-          },
-        },
-      }}
-    >
-      <Header
-        sx={{
-          bgcolor: "background.paper",
-          color: "text.primary",
-          boxShadow: "none",
-          borderBottom: 1,
-          borderColor: "divider",
-          height: "56px !important",
-          minHeight: 56,
-        }}
-      >
+    <HeaderTitleContext.Provider value={setHeaderTitle}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
+      {hasNav ? (
         <Box
+          component="aside"
           sx={{
-            flex: 1,
-            display: "flex",
-            alignItems: "center",
-            px: { xs: 1.5, md: 2 },
-            gap: 1,
-            boxSizing: "border-box",
-            height: 56,
-            width: "100%",
-            minWidth: 0,
+            display: { xs: "none", md: "flex" },
+            flexDirection: "column",
+            position: "fixed",
+            inset: "0 auto 0 0",
+            width: SIDEBAR_WIDTH,
+            background: "#FAFAFA",
+            borderRight: "1px solid #E4E4E7",
+            px: 1.5,
+            py: 2.25,
+            zIndex: 1200,
+            overflow: "hidden",
+            "&::after": {
+              content: '""',
+              position: "absolute",
+              width: 260,
+              height: 260,
+              borderRadius: "50%",
+              right: -140,
+              top: -110,
+              background: "none",
+              pointerEvents: "none",
+            },
           }}
         >
-          {sidebar ? (
-            <SidebarEdgeTrigger
-              target={{
-                anchor: "left",
-                field: isMobile ? "open" : "collapsed",
-              }}
-              tabIndex={-1}
-            >
-              {(open, setOpen) => (
-                <MenuTrigger open={open} setOpen={setOpen} />
-              )}
-            </SidebarEdgeTrigger>
-          ) : null}
-          <Stack
-            direction="row"
-            spacing={0.75}
-            alignItems="center"
-            sx={{ flexShrink: 0 }}
+          <Box sx={{ px: 1, mb: 3 }}>
+            <Brand dark />
+          </Box>
+          {sidebarHeader ? <Box sx={{ mb: 2.5 }}>{sidebarHeader}</Box> : null}
+          <Typography
+            sx={{
+              px: 1.5,
+              mb: 1,
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: 1.3,
+              textTransform: "uppercase",
+              color: "#A1A1AA",
+            }}
           >
-            <MenuBookOutlined color="primary" fontSize="small" />
-            <Typography
-              variant="subtitle1"
-              fontWeight={700}
-              sx={{ display: { xs: "none", sm: "block" }, whiteSpace: "nowrap" }}
-            >
-              RNG Books
-            </Typography>
+            Books
+          </Typography>
+          <Stack spacing={0.5}>
+            {nav!.map((item) => (
+              <SidebarNavLink key={item.href} item={item} />
+            ))}
           </Stack>
-          <Divider
-            flexItem
-            orientation="vertical"
-            sx={{ height: 24, alignSelf: "center", display: { xs: "none", sm: "block" } }}
-          />
+          <Box sx={{ flex: 1 }} />
+          <ButtonBase
+            component={Link}
+            href="/docs"
+            sx={{
+              justifyContent: "flex-start",
+              gap: 1.25,
+              px: 1.5,
+              py: 1,
+              mb: 1,
+              borderRadius: 2,
+              fontSize: 14,
+              fontWeight: 600,
+              color: "#71717A",
+              "&:hover": { color: "#27272A", bgcolor: "#F4F4F5" },
+            }}
+          >
+            <HelpOutline sx={{ fontSize: 19 }} />
+            Help & docs
+          </ButtonBase>
+          <SidebarUser />
+        </Box>
+      ) : null}
+
+      <Box sx={{ pl: hasNav ? { md: `${SIDEBAR_WIDTH}px` } : 0 }}>
+        <Box
+          component="header"
+          sx={{
+            position: "sticky",
+            top: 0,
+            zIndex: 1100,
+            height: HEADER_HEIGHT,
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            px: { xs: 1.5, sm: 2.5, md: 3 },
+            bgcolor: "rgba(246,246,247,.8)",
+            backdropFilter: "saturate(180%) blur(14px)",
+            borderBottom: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          {hasNav && mobileTitle ? (
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={1.25}
+              sx={{ display: { xs: "flex", md: "none" }, minWidth: 0, flexShrink: 1 }}
+            >
+              <Box component={Link} href="/" sx={{ display: "flex" }}>
+                <BrandMark size={32} />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>{mobileTitle}</Box>
+            </Stack>
+          ) : (
+            <Box sx={{ display: hasNav ? { xs: "flex", md: "none" } : "flex" }}>
+              <Brand />
+            </Box>
+          )}
+          {pageTitle || headerTitle ? (
+            <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, flexShrink: 1 }}>
+              {pageTitle ?? <HeaderTitleView value={headerTitle} />}
+            </Box>
+          ) : null}
           <Box
             sx={{
               flex: 1,
               minWidth: 0,
               display: "flex",
               alignItems: "center",
-              overflow: "hidden",
+              justifyContent: "flex-end",
+              gap: 1,
             }}
           >
-            {!!primaryToolbar ? primaryToolbar : null}
+            {primaryToolbar}
           </Box>
-          <Stack direction="row" gap={1} alignItems="center" sx={{ flexShrink: 0 }}>
-            <Avatar
-              sx={{
-                width: 32,
-                height: 32,
-                bgcolor: "primary.main",
-                fontSize: 14,
-              }}
-            >
-              {user.name?.[0] || "?"}
-            </Avatar>
-            <Stack sx={{ display: { xs: "none", lg: "flex" }, lineHeight: 1.1 }}>
-              <Typography variant="body2" fontWeight={700}>
-                {user?.name}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {user?.email}
-              </Typography>
-            </Stack>
-          </Stack>
-
-          <Tooltip title="Log out">
-            <IconButton
-              onClick={async () => {
-                await logout();
-                startTransition(() => {
-                  router.refresh();
-                });
-              }}
-              color="inherit"
-              size="small"
-              aria-label="Log out"
-            >
-              <Logout fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          <Box sx={{ display: hasNav ? { xs: "block", md: "none" } : "block" }}>
+            <UserMenu />
+          </Box>
         </Box>
-      </Header>
-      {sidebarValue ? <DashboardSidebar>{sidebar}</DashboardSidebar> : null}
-      <Content sx={{ bgcolor: "background.default" }}>{children}</Content>
-    </Root>
+        <Box component="main" sx={{ pb: hasNav ? { xs: 12, md: 4 } : 4 }}>
+          {children}
+        </Box>
+      </Box>
+
+      {hasNav ? <MobileBottomNav nav={nav!} /> : null}
+    </Box>
+    </HeaderTitleContext.Provider>
   );
 }

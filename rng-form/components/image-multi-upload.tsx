@@ -135,7 +135,8 @@ const ImagePreview: React.FC<{
           gap={2}
           justifyContent={"flex-end"}
         >
-          <IconButton
+          <Tooltip title="Remove file">
+          <IconButton aria-label="Remove file"
             onClick={() => {
               removeFile();
             }}
@@ -143,6 +144,7 @@ const ImagePreview: React.FC<{
           >
             <RemoveCircle color="error" fontSize="inherit" />
           </IconButton>
+          </Tooltip>
 
           <Modal open={open} onClose={handleClose}>
             <Paper

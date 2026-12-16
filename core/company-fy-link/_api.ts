@@ -8,16 +8,31 @@ import {
   getDoc,
   updateDoc,
 } from "firebase/firestore";
+import { useCurrentUserStrict } from "../auth";
 import { Company, useComapanyData } from "../company";
 import { FY } from "../fy";
+import { assertDocOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
 import { FYLink, createFYLinkData } from "./_schema";
+import { useFirestore } from "reactfire";
+import { deleteYearData } from "../year/io";
 
 export const useLinkFYToCompany = () => {
   const { getRef: getRefByID } = useCompanyResource();
+  const { id: userId } = useCurrentUserStrict();
 
   return async (payload: FY) => {
+    assertDocOwnedByUser(payload.userId, userId);
     const companyRef = getRefByID(payload.companyId);
+    const snap = await getDoc(companyRef);
+    if (!snap.exists()) {
+      throw new APIError("The company could not be read.");
+    }
+    const company = snap.data() as Company;
+    assertDocOwnedByUser(company.userId, userId);
+    if (company.id !== payload.companyId) {
+      throw new APIError("The company could not be read.");
+    }
 
     await updateDoc(companyRef, {
       fy: arrayUnion(createFYLinkData(payload)),
@@ -49,6 +64,8 @@ export const useUpdateLinkData = () => {
 export const useDeleteFYLink = (fy: FYLink | FY) => {
   const { getRef: getRefByID } = useCompanyResource();
   const { getRef: getFYRef } = useFYResource();
+  const { id: userId } = useCurrentUserStrict();
+  const db = useFirestore();
 
   return async () => {
     const companySnap = await getDoc(getRefByID(fy.companyId));
@@ -56,6 +73,13 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
       throw new APIError("The company could not be read.");
     }
     const company = companySnap.data() as Company;
+    assertDocOwnedByUser(company.userId, userId);
+    const fySnap = await getDoc(getFYRef(fy.id));
+    if (fySnap.exists()) {
+      assertDocOwnedByUser((fySnap.data() as FY).userId, userId);
+    } else if ("userId" in fy) {
+      assertDocOwnedByUser(fy.userId, userId);
+    }
     const years = [...(company.fy ?? [])].sort(
       (left, right) =>
         fireDate(left.fyEnd).getTime() - fireDate(right.fyEnd).getTime()
@@ -69,6 +93,12 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
           ? { ...year, locked: false }
           : year
       );
+
+    // Books, entries and vouchers first: if this stops halfway, the year is
+    // still listed and deleting it again finishes the job.
+    if (fySnap.exists()) {
+      await deleteYearData(db, fy.id, userId);
+    }
 
     if (isLatest && previous) {
       await updateDoc(getFYRef(previous.id), { locked: false });

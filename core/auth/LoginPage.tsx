@@ -2,7 +2,8 @@
 
 import { useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler } from "@/schema-utils";
-import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+import { BrandMark } from "@/core/layout/BrandMark";
+import { tokens } from "@/core/theme/theme";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { useLogin, useSignUp } from "./_api";
@@ -125,18 +126,50 @@ export function LoginPage() {
           flexDirection: "column",
           justifyContent: "space-between",
           p: 6,
-          color: "primary.contrastText",
-          background:
-            "linear-gradient(165deg, #1f3a5f 0%, #16304f 55%, #0f766e 140%)",
+          color: "#27272A",
+          background: tokens.inkGradient,
+          position: "relative",
+          overflow: "hidden",
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            width: 520,
+            height: 520,
+            right: -160,
+            top: -140,
+            borderRadius: "50%",
+            background: "radial-gradient(circle, rgba(255,255,255,.7), transparent 65%)",
+          },
+          "&::after": {
+            content: '""',
+            position: "absolute",
+            width: 420,
+            height: 420,
+            left: -140,
+            bottom: -160,
+            borderRadius: "50%",
+            background: "radial-gradient(circle, rgba(255,255,255,.5), transparent 65%)",
+          },
+          "& > *": { position: "relative", zIndex: 1 },
         }}
       >
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <MenuBookOutlinedIcon />
-          <Typography variant="h6">RNG Books</Typography>
+          <BrandMark size={40} />
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>RNG Books</Typography>
         </Stack>
         <Stack spacing={2} maxWidth={440}>
-          <Typography variant="h3" sx={{ fontWeight: 700, letterSpacing: -1 }}>
-            Books that stay in balance.
+          <Typography variant="h3" sx={{ fontWeight: 800, letterSpacing: -1.5, lineHeight: 1.05 }}>
+            Books that stay{" "}
+            <Box
+              component="span"
+              sx={{
+                background: "linear-gradient(90deg, #52525B, #A1A1AA)",
+                WebkitBackgroundClip: "text",
+                color: "transparent",
+              }}
+            >
+              in balance.
+            </Box>
           </Typography>
           <Typography sx={{ opacity: 0.86, fontSize: 18 }}>
             Companies, financial years, accounts, and ledgers in one quiet
@@ -144,7 +177,10 @@ export function LoginPage() {
           </Typography>
         </Stack>
         <Typography variant="body2" sx={{ opacity: 0.7 }}>
-          Credit increases a balance. Debit reduces it.
+          Dr and Cr the Indian way.{" "}
+          <Box component="a" href="/docs" sx={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>
+            Read how it works
+          </Box>
         </Typography>
       </Box>
 
@@ -164,10 +200,10 @@ export function LoginPage() {
             alignItems="center"
             sx={{ mb: 4, display: { md: "none" } }}
           >
-            <MenuBookOutlinedIcon color="primary" />
-            <Typography variant="h6">RNG Books</Typography>
+            <BrandMark size={36} />
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>RNG Books</Typography>
           </Stack>
-          <Typography variant="h4" gutterBottom>
+          <Typography variant="h4" gutterBottom sx={{ fontSize: { xs: "1.75rem", md: "2.1rem" } }}>
             {signingUp ? "Create an account" : "Welcome back"}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>

@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownerId() {
+      return request.auth.uid;
+    }
+
+    function ownsExisting() {
+      return signedIn() && resource.data.userId == ownerId();
+    }
+
+    function ownsIncoming() {
+      return signedIn() && request.resource.data.userId == ownerId();
+    }
+
+    match /user/{userId} {
+      allow read, write: if signedIn() && userId == ownerId();
+    }
+
+    match /company/{companyId} {
+      allow read, delete: if ownsExisting();
+      allow create: if ownsIncoming();
+      allow update: if ownsExisting()
+        && request.resource.data.userId == resource.data.userId
+        && ownsIncoming();
+    }
+
+    match /fy/{fyId} {
+      allow read, delete: if ownsExisting();
+      allow create: if ownsIncoming();
+      allow update: if ownsExisting()
+        && request.resource.data.userId == resource.data.userId
+        && ownsIncoming();
+
+      match /accounts/{docId} {
+        allow read, delete: if ownsExisting();
+        allow create, update: if ownsIncoming();
+      }
+
+      match /ledgers/{docId} {
+        allow read, delete: if ownsExisting();
+        allow create, update: if ownsIncoming();
+      }
+
+      match /groups/{docId} {
+        allow read, delete: if ownsExisting();
+        allow create, update: if ownsIncoming();
+      }
+
+      match /vouchers/{docId} {
+        allow read, delete: if ownsExisting();
+        allow create, update: if ownsIncoming();
+      }
+
+      match /entries/{docId} {
+        allow read, delete: if ownsExisting();
+        allow create, update: if ownsIncoming();
+      }
+    }
+  }
+}

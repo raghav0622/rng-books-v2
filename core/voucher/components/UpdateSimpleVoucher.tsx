@@ -8,8 +8,9 @@ import {
   fireDate,
   isWithinDays,
 } from "@/schema-utils";
+import dayjs from "dayjs";
 import { Edit } from "@mui/icons-material";
-import { IconButton } from "@mui/material";
+import { IconButton, Tooltip } from "@mui/material";
 import { useAccountAPI, useAccountsList } from "../../account";
 import { WatchSchema, createWatch } from "../../group";
 import { useLedgerAPI, useLedgersList } from "../../ledger";
@@ -80,15 +81,15 @@ function EditSimpleTransactionButton({
 
   return (
     <>
-      <IconButton
+      <Tooltip title="Edit entry">
+      <IconButton aria-label="Edit entry"
         onClick={open}
         size="small"
         color="primary"
-        title="Edit transaction"
-        aria-label="Edit transaction"
       >
         <Edit fontSize="inherit" />
       </IconButton>
+      </Tooltip>
       {content}
     </>
   );
@@ -103,15 +104,15 @@ function EditSpecialTransactionButton({
 
   return (
     <>
-      <IconButton
+      <Tooltip title="Edit entry">
+      <IconButton aria-label="Edit entry"
         onClick={open}
         size="small"
         color="primary"
-        title="Edit transaction"
-        aria-label="Edit transaction"
       >
         <Edit fontSize="inherit" />
       </IconButton>
+      </Tooltip>
       {content}
     </>
   );
@@ -124,27 +125,32 @@ export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
 
+  // Both sides of the entry can be changed; locked books cannot be picked.
   const options = [...accounts, ...ledgers]
-    .filter((i) => i.id !== entry.primaryBook)
+    .filter((i) => !i.locked || i.id === entry.primaryBook || i.id === entry.secondaryBook)
     .map((w) => createWatch(w))
     .filter((i) => i.recordType !== "group");
 
   const formProps = useCreateRNGForm(
     UpdateSimpleVoucherSchema.omit({
+      primaryBook: true,
+      primaryBookType: true,
       secondaryBook: true,
       secondaryBookType: true,
     }).extend({
+      primaryBook: WatchSchema,
       secondaryBook: WatchSchema,
     }),
     {
       name: "update-transaction-form",
-      meta: { formTitle: "Edit Transaction" },
+      meta: { formTitle: "Edit entry" },
       modal: true,
       initialValues: {
         amount: entry.amount,
         type: entry.type,
         date: fireDate(entry.date),
         particular: entry.particular,
+        primaryBook: options.filter((i) => i.id === entry.primaryBook)[0],
         secondaryBook: options.filter((i) => i.id === entry.secondaryBook)[0],
       },
       onSubmit: async (values) =>
@@ -154,8 +160,18 @@ export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
               errors: [{ message: "Invalid Date", path: "date" }],
             };
           }
+          if (values.primaryBook.id === values.secondaryBook.id) {
+            return {
+              errors: [{ message: "Pick two different books.", path: "secondaryBook" }],
+            };
+          }
           updateSimpleVoucher(entry, {
-            ...values,
+            amount: values.amount,
+            type: values.type,
+            date: values.date,
+            particular: values.particular,
+            primaryBook: values.primaryBook.id,
+            primaryBookType: values.primaryBook.recordType as BookType,
             secondaryBookType: values.secondaryBook.recordType as BookType,
             secondaryBook: values.secondaryBook.id,
           });
@@ -165,22 +181,44 @@ export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
         }),
       uiSchema: [
         {
+          name: "primaryBook",
+          type: "select",
+          label: "Book (primary)",
+          gridProps: { xs: 12, sm: 6 },
+          ...createSelectProps(options, {
+            getOptionLabel: (option) => option.name,
+            isOptionEqualToValue: (t, v) => t.id === v.id,
+          }),
+        },
+        {
+          name: "secondaryBook",
+          type: "select",
+          label: "Linked book (secondary)",
+          gridProps: { xs: 12, sm: 6 },
+          ...createSelectProps(options, {
+            getOptionLabel: (option) => option.name,
+            isOptionEqualToValue: (t, v) => t.id === v.id,
+          }),
+        },
+        {
           name: "date",
           type: "date",
-          label: "Transaction Date",
-          autoFocus: true,
+          label: "Date",
+          minDate: dayjs(fireDate(fyStart)),
+          maxDate: dayjs(fireDate(fyEnd)),
+          gridProps: { xs: 12, sm: 4 },
         },
         {
           name: "amount",
           type: "number",
           label: "Amount",
-          gridProps: { xs: 8 },
+          gridProps: { xs: 8, sm: 5 },
         },
         {
           name: "type",
           type: "select",
-          label: "Transaction Type",
-          gridProps: { xs: 4 },
+          label: "Type",
+          gridProps: { xs: 4, sm: 3 },
           ...createSelectProps(["CR", "DR"], {
             getOptionLabel: (option) => option,
             optionModifier: (option) => option,
@@ -190,22 +228,13 @@ export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
           }),
         },
         {
-          name: "secondaryBook",
-          type: "select",
-          label: "Link Book",
-          ...createSelectProps(options, {
-            getOptionLabel: (option) => option.name,
-            isOptionEqualToValue: (t, v) => t.id === v.id,
-          }),
-        },
-        {
           name: "particular",
           type: "text",
-          label: "Particular if Any",
+          label: "Narration (optional)",
         },
       ],
       ui: {
-        submitText: "Update Transaction",
+        submitText: "Save entry",
         submitButtonProps: { color: "primary", variant: "contained" },
       },
     }
@@ -262,6 +291,8 @@ export function useUpdateSpecialTransactionModal(
         type: "date",
         label: "Transaction Date",
         autoFocus: true,
+        minDate: dayjs(fireDate(fyStart)),
+        maxDate: dayjs(fireDate(fyEnd)),
       },
       {
         name: "amount",

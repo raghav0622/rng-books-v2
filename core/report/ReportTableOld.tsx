@@ -1,6 +1,5 @@
 import { currency, logicalRender } from "@/schema-utils";
-import { ButtonBase, Card, Grid, Stack, Typography } from "@mui/material";
-import { orderBy } from "lodash";
+import { Box, ButtonBase, Card, Grid, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import React from "react";
 import { AccountBook } from "../account";
@@ -9,6 +8,9 @@ import { Group } from "../group";
 import { LedgerBook } from "../ledger";
 import { WatchBookOrGroup } from "../report-pdf";
 import { useFYWatch } from "../state";
+import { useStatementPreview } from "./StatementPreview";
+import { groupsThenBooks } from "../utils/sortOrder";
+import { BookKind, balanceColor, money } from "../utils/drcr";
 import { Book } from "../voucher";
 
 export const watchToBooks = (
@@ -57,111 +59,138 @@ export const CreateViewTransactions = (
   });
 };
 
+/** Desktop: a statement row. Phone: a small card, name on top and balance in the footer. */
+const rowSx = (bold: boolean, clickable: boolean) => ({
+  display: "flex",
+  flexDirection: { xs: "column" as const, sm: "row" as const },
+  alignItems: { xs: "stretch", sm: "baseline" },
+  justifyContent: "space-between",
+  gap: { xs: 0.25, sm: 1 },
+  width: "100%",
+  minWidth: 0,
+  textAlign: "left" as const,
+  px: { xs: 0.75, sm: 0.75 },
+  py: { xs: 0.6, sm: 0.7 },
+  borderRadius: { xs: 2, sm: 1 },
+  border: { xs: "1px solid #E4E4E7", sm: "none" },
+  borderBottom: { xs: "1px solid #E4E4E7", sm: "1px solid #F0F0F2" },
+  bgcolor: { xs: bold ? "#FAFAFA" : "#fff", sm: "transparent" },
+  transition: "background-color .12s",
+  cursor: clickable ? "pointer" : "default",
+  "&:hover": clickable ? { bgcolor: "#F4F4F5" } : undefined,
+  "&:hover .row-name": clickable ? { textDecoration: { sm: "underline" }, textUnderlineOffset: "3px" } : undefined,
+  ...(bold ? { "& .row-name": { fontWeight: 700 } } : {}),
+});
+
+const EntryBody: React.FC<{ name: string; balance: number; bold: boolean }> = ({
+  name,
+  balance,
+  bold,
+}) => (
+  <>
+    <Typography
+      className="row-name"
+      sx={{
+        flexGrow: 1,
+        minWidth: 0,
+        pr: { xs: 0, sm: 1 },
+        fontSize: { xs: 12, sm: 13.5 },
+        color: "text.primary",
+        overflowWrap: "anywhere",
+        lineHeight: 1.35,
+        textDecorationColor: "#A1A1AA",
+        display: { xs: "-webkit-box", sm: "block" },
+        WebkitLineClamp: { xs: 2, sm: "unset" },
+        WebkitBoxOrient: "vertical",
+        overflow: { xs: "hidden", sm: "visible" },
+      }}
+      fontWeight={500}
+    >
+      {name}
+    </Typography>
+    <Typography
+      sx={{
+        flexShrink: 0,
+        whiteSpace: "nowrap",
+        textAlign: { xs: "left", sm: "right" },
+        fontSize: { xs: 12, sm: 13.5 },
+        fontWeight: bold ? 700 : 600,
+        color: balance >= 0 ? "success.main" : "error.main",
+        fontVariantNumeric: "tabular-nums",
+        pt: { xs: 0.3, sm: 0 },
+        borderTop: { xs: "1px dashed #E4E4E7", sm: "none" },
+      }}
+    >
+      {currency(balance)}
+    </Typography>
+  </>
+);
+
+const TotalRow: React.FC<{ balance: number }> = ({ balance }) => (
+  <Box
+    sx={{
+      display: "flex",
+      alignItems: "baseline",
+      gap: 1,
+      px: { xs: 0.25, sm: 0.75 },
+      pt: { xs: 0.75, sm: 1 },
+      pb: { xs: 0.6, sm: 0.9 },
+      mt: 0.5,
+      borderTop: "1.5px solid #A1A1AA",
+      borderBottom: "3px double #A1A1AA",
+    }}
+  >
+    <Typography sx={{ flex: 1, fontSize: { xs: 10.5, sm: 12 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+      Total
+    </Typography>
+    <Typography sx={{ fontSize: { xs: 12.5, sm: 14.5 }, fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: balance >= 0 ? "success.main" : "error.main" }}>
+      {currency(balance)}
+    </Typography>
+  </Box>
+);
+
 const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
   entry,
 }) => {
   const fy = useFYWatch();
-  let link = "#";
-  if (
-    (entry as WatchBookOrGroup).recordType === "account-book" ||
-    (entry as WatchBookOrGroup).recordType === "ledger-book"
-  ) {
-    if ((entry as WatchBookOrGroup).recordType === "account-book")
-      link = "/company/" + fy.id + "/account/" + (entry as AccountBook).id;
+  const openPreview = useStatementPreview();
+  const bold = "bold" in entry && !!entry.bold;
+  const recordType = (entry as WatchBookOrGroup).recordType;
+  const id = (entry as WatchBookOrGroup).id;
 
-    if ((entry as WatchBookOrGroup).recordType === "ledger-book")
-      link = "/company/" + fy.id + "/ledger/" + (entry as LedgerBook).id;
-
-    return (
-      <ButtonBase
-        LinkComponent={Link}
-        href={link}
-        sx={{
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 1,
-          width: "100%",
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 1.5,
-          textAlign: "left",
-          px: { xs: 1.25, sm: 1.5 },
-          py: { xs: 0.875, sm: 1 },
-          bgcolor: "background.paper",
-          "&:hover": { bgcolor: "action.hover" },
-        }}
-      >
-        <Typography
-          sx={{
-            flexGrow: 1,
-            minWidth: 0,
-            pr: 1,
-            fontSize: { xs: "0.875rem", sm: "1rem" },
-            overflowWrap: "anywhere",
-          }}
-          fontWeight={"bold" in entry && entry.bold ? 700 : 500}
+  if (recordType === "account-book" || recordType === "ledger-book" || recordType === "group") {
+    if (openPreview) {
+      return (
+        <ButtonBase
+          onClick={() =>
+            openPreview(
+              recordType === "group"
+                ? { type: "group", id }
+                : { type: "book", id, recordType }
+            )
+          }
+          sx={rowSx(bold, true)}
         >
-          {entry.name}
-        </Typography>
-        <Typography
-          textAlign="right"
-          fontWeight={700}
-          color={entry.balance >= 0 ? "success.main" : "error.main"}
-          sx={{
-            flexShrink: 0,
-            whiteSpace: "nowrap",
-            fontSize: { xs: "0.875rem", sm: "1rem" },
-          }}
-        >
-          {currency(entry.balance)}
-        </Typography>
-      </ButtonBase>
-    );
+          <EntryBody name={entry.name} balance={entry.balance} bold={bold} />
+        </ButtonBase>
+      );
+    }
+    if (recordType !== "group") {
+      const link =
+        recordType === "account-book"
+          ? "/company/" + fy.id + "/account/" + (entry as AccountBook).id
+          : "/company/" + fy.id + "/ledger/" + (entry as LedgerBook).id;
+      return (
+        <ButtonBase LinkComponent={Link} href={link} sx={rowSx(bold, true)}>
+          <EntryBody name={entry.name} balance={entry.balance} bold={bold} />
+        </ButtonBase>
+      );
+    }
   }
   return (
-    <ButtonBase
-      sx={{
-        display: "flex",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 1,
-        width: "100%",
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1.5,
-        textAlign: "left",
-        px: { xs: 1.25, sm: 1.5 },
-        py: { xs: 0.875, sm: 1 },
-        bgcolor:
-          "bold" in entry && entry.bold ? "action.hover" : "background.paper",
-      }}
-    >
-      <Typography
-        sx={{
-          flexGrow: 1,
-          minWidth: 0,
-          pr: 1,
-          fontSize: { xs: "0.875rem", sm: "1rem" },
-          overflowWrap: "anywhere",
-        }}
-        fontWeight={"bold" in entry && entry.bold ? 700 : 500}
-      >
-        {entry.name}
-      </Typography>
-      <Typography
-        textAlign="right"
-        fontWeight={700}
-        color={entry.balance >= 0 ? "success.main" : "error.main"}
-        sx={{
-          flexShrink: 0,
-          whiteSpace: "nowrap",
-          fontSize: { xs: "0.875rem", sm: "1rem" },
-        }}
-      >
-        {currency(entry.balance)}
-      </Typography>
-    </ButtonBase>
+    <Box sx={rowSx(bold, false)}>
+      <EntryBody name={entry.name} balance={entry.balance} bold={bold} />
+    </Box>
   );
 };
 
@@ -179,9 +208,16 @@ const TitleOrDescription: React.FC<{
       )}
       {logicalRender(
         !!description,
-        <Typography variant="caption" color="text.secondary" fontWeight={700}>
-          {description}
-        </Typography>
+        <Stack
+          direction="row"
+          alignItems="center"
+          spacing={1}
+          sx={{ px: { xs: 0.5, sm: 0.75 }, pb: 0.75, borderBottom: "1px solid #E4E4E7" }}
+        >
+          <Typography sx={{ fontSize: { xs: 10, sm: 11.5 }, fontWeight: 700, letterSpacing: { xs: 0.4, sm: 0.8 }, textTransform: "uppercase", color: "text.secondary" }}>
+            {description}
+          </Typography>
+        </Stack>
       )}
     </>
   );
@@ -219,30 +255,35 @@ export const ReportTableOneSide: React.FC<{
     <Stack
       sx={{
         height: "100%",
-        gap: 1,
+        gap: 0,
       }}
     >
       <TitleOrDescription description={description} />
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          flexGrow: 1,
+          gap: { xs: 0.5, sm: 0 },
+          py: { xs: 0.75, sm: 0 },
+        }}
+      >
       {addTransactions.map((row) => (
         <Entry entry={row} key={id + row.name} />
       ))}
       {watch.map((watch) => {
         return <Entry key={id + watch.id} entry={watch} />;
       })}
-      {logicalRender(renderGrowth, <div style={{ flexGrow: 1 }} />)}
+      {logicalRender(renderGrowth, <Box sx={{ flexGrow: 1, display: { xs: "none", sm: "block" } }} />)}
 
       {lastTransaction ? (
         <Entry key={id + "last-transaction"} entry={lastTransaction} />
       ) : null}
+      </Box>
 
       {logicalRender(
         !!totals,
-        <Entry
-          entry={{
-            name: "Total",
-            balance: total,
-          }}
-        />
+        <TotalRow balance={total} />
       )}
     </Stack>
   );
@@ -260,17 +301,23 @@ export const ReportTable: React.FC<{
   totals?: boolean;
   title: string;
   forceGroupsToBooks?: boolean;
+  /** Group statements: no balancing transfer line; the net balance shows in the footer. */
+  netFooter?: BookKind;
+  /** The page already shows this title above the card. */
+  hideTitle?: boolean;
 }> = ({
   id,
+  hideTitle,
   forceGroupsToBooks,
+  netFooter,
   watch: payload,
   additionalTransactions,
   crForwardLabel,
   drForwardLabel,
   title,
-  crDescription = "Particulars - CR",
+  crDescription = "Credit",
   fy,
-  drDescription = "Particulars - DR",
+  drDescription = "Debit",
 }) => {
   const getGroupData = (id: string) => {
     const group = fy.groups.filter((g) => g.id === id);
@@ -291,17 +338,9 @@ export const ReportTable: React.FC<{
     ? additionalTransactions.filter((w) => w.balance && w.balance < 0)
     : [];
 
-  const creditWatch = orderBy(
-    watchPayload.filter((w) => w.balance >= 0),
-    ["recordType"],
-    "desc"
-  );
+  const creditWatch = groupsThenBooks(watchPayload.filter((w) => w.balance >= 0));
 
-  const debitWatch = orderBy(
-    watchPayload.filter((w) => w.balance < 0),
-    ["recordType"],
-    "desc"
-  );
+  const debitWatch = groupsThenBooks(watchPayload.filter((w) => w.balance < 0));
 
   const crTotal =
     creditWatch.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
@@ -320,7 +359,7 @@ export const ReportTable: React.FC<{
   const total = crTotal + drTotal;
 
   const drLastTransaction: ViewTransaction | undefined =
-    total > 0
+    !netFooter && total > 0
       ? {
           name: crForwardLabel,
           balance: -total,
@@ -329,7 +368,7 @@ export const ReportTable: React.FC<{
       : undefined;
 
   const crLastTransaction: ViewTransaction | undefined =
-    total < 0
+    !netFooter && total < 0
       ? {
           name: drForwardLabel,
           balance: -total,
@@ -349,25 +388,23 @@ export const ReportTable: React.FC<{
     <Card
       sx={{
         overflow: "hidden",
-        borderRadius: { xs: 2, sm: 2 },
+        borderRadius: 4,
       }}
     >
       <Grid
         container
-        spacing={{ xs: 1.5, sm: 2 }}
+        columnSpacing={{ xs: 1, md: 3 }}
+        rowSpacing={{ xs: 0.75, md: 1 }}
         sx={{
-          p: { xs: 1.5, sm: 2 },
+          p: { xs: 1, sm: 1.75 },
         }}
       >
-        <Grid item xs={12}>
-          <Typography
-            variant="h6"
-            sx={{ fontSize: { xs: "1.05rem", sm: "1.25rem" } }}
-          >
+        <Grid item xs={12} sx={{ display: hideTitle ? "none" : undefined }}>
+          <Typography sx={{ fontWeight: 800, fontSize: { xs: 14, sm: 15.5 }, letterSpacing: -0.2, px: 0.5 }}>
             {title}
           </Typography>
         </Grid>
-        <Grid item xs={12} md={6}>
+        <Grid item xs={6}>
           <ReportTableOneSide
             id={id + "dr-table"}
             watch={debitWatch}
@@ -379,7 +416,11 @@ export const ReportTable: React.FC<{
           />
         </Grid>
 
-        <Grid item xs={12} md={6}>
+        <Grid
+          item
+          xs={6}
+          sx={{ borderLeft: "1px solid #E4E4E7", pl: { xs: "8px !important", md: "24px !important" } }}
+        >
           <ReportTableOneSide
             id={id + "cr-table"}
             renderGrowth={drtTransCount > crTransCount}
@@ -390,6 +431,22 @@ export const ReportTable: React.FC<{
             totals
           />
         </Grid>
+        {netFooter ? (
+          <Grid item xs={12}>
+            <Stack
+              direction="row"
+              alignItems="baseline"
+              sx={{ px: { xs: 1.25, sm: 1.5 }, py: 1, borderRadius: 2.5, bgcolor: "#F4F4F5" }}
+            >
+              <Typography sx={{ flex: 1, fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+                Net balance
+              </Typography>
+              <Typography sx={{ fontSize: 15, fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: balanceColor(total) }}>
+                {money(total, netFooter)}
+              </Typography>
+            </Stack>
+          </Grid>
+        ) : null}
       </Grid>
     </Card>
   );

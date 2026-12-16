@@ -1,144 +1,44 @@
-import "@/core/recoil-react-compat";
-import { APIError } from "@/rng-resource";
-import { atom, atomFamily, selector, useRecoilValue, waitForAll } from "recoil";
-import { v4 } from "uuid";
-import { FY } from "../fy";
-import { useAtomFamilyStateAPI, useIdsStateAPI } from "../utils";
+"use client";
+
+import { useYearContext } from "../year/context";
+import { useAccountsWatch } from "../year/hooks";
 import { AccountBook, NewAccountBookPayload } from "./_schema";
 
-export const AccountsIdAtom = atom<string[]>({
-  key: "accounts",
-  default: [],
-});
-
-export const AccountBookAtomFamily = atomFamily<AccountBook, string>({
-  key: "account",
-  default: undefined,
-});
-
-export const AccountsWatchSelector = selector<
-  Pick<FY, "accountsIds" | "accounts">
->({
-  key: "fy-accounts-data",
-  get({ get }) {
-    const ids = get(AccountsIdAtom);
-    const accounts = get(
-      waitForAll(ids.map((id) => AccountBookAtomFamily(id)))
-    );
-
-    return {
-      accountsIds: ids,
-      accounts,
-    };
-  },
-});
-
-export const useAccountsList = () => {
-  const data = useRecoilValue(AccountsWatchSelector);
-
-  return data;
-};
-
-export const useValidateNewAccount = () => {
-  const { accounts } = useAccountsList();
-
-  const isAccountNameUnique = (name: string) => {
-    return Boolean(accounts.filter((val) => val.name === name).length === 0);
-  };
-  const isAccountNumberUnique = (accountNumber: string) => {
-    return Boolean(
-      accounts.filter((val) => val.accountNumber === accountNumber).length === 0
-    );
-  };
-
-  return (payload: NewAccountBookPayload) => {
-    if (!payload.group?.trim()) {
-      throw new APIError("Pick a group for this account.");
-    }
-
-    if (!isAccountNameUnique(payload.name)) {
-      throw new APIError("Account Name already in use!");
-    }
-
-    if (
-      !!payload.accountNumber &&
-      !isAccountNumberUnique(payload.accountNumber)
-    ) {
-      throw new APIError("Account Number must be unique.");
-    }
-
-    const openDate = payload.openDate ?? new Date();
-
-    const newAccount = {
-      balance: 0,
-      group: payload.group,
-      id: v4(),
-      locked: false,
-      name: payload.name,
-      open: true,
-      openDate,
-      recordType: "account-book",
-      transactionCount: 0,
-      transactions: [],
-      accountNumber: payload.accountNumber,
-      closeDate: undefined,
-      ifscCode: payload.ifscCode,
-      lastTransactionDate: openDate,
-      description: payload.description,
-    } as AccountBook;
-
-    return newAccount;
-  };
-};
+export const useAccountsList = () => useAccountsWatch();
 
 export const useAccountAPI = () => {
-  const { addID, removeID, populateIds, depopulateIds } =
-    useIdsStateAPI(AccountsIdAtom);
-  const {
-    getAtom,
-    depopulateAtom: resetAtom,
-    setAtom,
-    populateAtom,
-    updateAtom,
-  } = useAtomFamilyStateAPI(AccountBookAtomFamily);
+  const { mutate, fy } = useYearContext();
 
-  // const { addOpeningTransaction } = useBookTransactionAPI();
-  const validateNewAccount = useValidateNewAccount();
-
-  const addAccountState = (account: AccountBook) => {
-    addID(account.id);
-    setAtom(account.id, account);
-  };
-
-  const createAccount = (payload: NewAccountBookPayload): AccountBook => {
-    const account = validateNewAccount(payload);
-    addAccountState(account);
-
-    return account;
-  };
-
-  const deleteAccount = (id: string) => {
-    const data = getAtom(id);
-    if (data !== undefined) {
-      if (data.transactions.length > 0) {
-        data.transactions.forEach((t) => {
-          // deleteTransaction(t);
-        });
-      }
-      resetAtom(id);
-      removeID(id);
-    }
-  };
+  const getAccountState = (id: string): AccountBook | undefined =>
+    fy?.accounts.find((account) => account.id === id);
 
   return {
-    createAccount,
-    deleteAccount,
-    getAccountState: getAtom,
-    depopulateAccountState: resetAtom,
-    setAccountState: setAtom,
-    populateAccountState: populateAtom,
-    updateAccountState: updateAtom,
-    populateAccountIds: populateIds,
-    depopulateAccountIds: depopulateIds,
+    getAccountState,
+    createAccount: async (payload: NewAccountBookPayload) => {
+      let created!: AccountBook;
+      await mutate((draft) => {
+        created = draft.createAccount(payload);
+      });
+      return created;
+    },
+    deleteAccount: (id: string) => {
+      void mutate((draft) => draft.deleteAccount(id));
+    },
+    updateAccountState: (
+      id: string,
+      updater: (prev: AccountBook) => Partial<AccountBook>
+    ) => {
+      void mutate(
+        (draft) => {
+          if (draft.accountView(id)) {
+            draft.updateAccount(id, updater);
+          }
+        },
+        { books: [id] }
+      );
+    },
+    setAccountState: (account: AccountBook) => {
+      void mutate((draft) => draft.setAccount(account));
+    },
   };
 };

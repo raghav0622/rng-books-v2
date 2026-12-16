@@ -61,7 +61,7 @@ export function DateField<Schema extends z.ZodTypeAny>({
           disabled={isSubmitting || rest.disabled}
           value={dayjs(value) || undefined}
           label={label}
-          format="MM/DD/YY"
+          format="DD-MM-YY"
           {...rest}
         />
       </Grid>

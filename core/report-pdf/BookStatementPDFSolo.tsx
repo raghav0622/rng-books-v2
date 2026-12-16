@@ -6,7 +6,6 @@ import { Book } from "../voucher/_schema";
 
 import { fireDateString, logicalRender } from "@/schema-utils";
 
-import { Dictionary, groupBy, sortBy } from "lodash";
 import { AccountBook } from "../account";
 import { BookEntry } from "../voucher/_schema";
 import { PDFStackView, currencyPDF } from "./Common";
@@ -250,76 +249,12 @@ const TransactionView: React.FC<{
   );
 };
 
-export const TransactionSummary: React.FC<{
-  transactions: BookEntry[];
-  viewer: Book;
-  getBookData: (id: string) => Book;
-}> = ({ transactions, getBookData }) => {
-  const transactionsGrouped = groupBy(
-    transactions.filter((i) => i.transacionCategory === "simple"),
-    "secondaryBook"
-  );
-
-  return null;
-};
-
-const useBookSummary = (
-  transactions: BookEntry[],
-  getBookData: (id: string) => Book
-) => {
-  const ledgerTransactionsGrouped = groupBy(
-    transactions.filter(
-      (i) =>
-        i.transacionCategory === "simple" &&
-        i.secondaryBookType === "ledger-book"
-    ),
-    "secondaryBook"
-  );
-
-  const accountTransactionsGrouped = groupBy(
-    transactions.filter(
-      (i) =>
-        i.transacionCategory === "simple" &&
-        i.secondaryBookType === "account-book"
-    ),
-    "secondaryBook"
-  );
-
-  const getBalance = (obj: Dictionary<BookEntry[]>) => {
-    return Object.keys(obj).map((i) => {
-      const balance = obj[i].reduce((partialSum, elem) => {
-        return elem.type === "CR"
-          ? partialSum + elem.amount
-          : partialSum - elem.amount;
-      }, 0);
-      const book = getBookData(i);
-      return {
-        name: book.name,
-        balance: balance,
-        type: book.recordType,
-        id: book.id,
-        group: book.group,
-      };
-    });
-  };
-
-  return {
-    accounts: sortBy(
-      getBalance(accountTransactionsGrouped),
-      "balance"
-    ).reverse(),
-    ledgers: sortBy(getBalance(ledgerTransactionsGrouped), "balance").reverse(),
-  };
-};
-
 export const PDFBookStatementsPages: React.FC<{
   fy: FY;
   company: Company;
   book: Book;
   getBookData: (id: string) => Book;
 }> = ({ fy, company, getBookData, book }) => {
-  const summary = useBookSummary(book.transactions, getBookData);
-
   return (
     <Page
       wrap
@@ -425,52 +360,6 @@ export const PDFBookStatementsPages: React.FC<{
       </PDFStackView>
 
       <PDFStackView g={8} direction="column">
-        <PDFStackView g={2} direction="column">
-          <Text style={{ fontWeight: "bold" }}>Summary for Accounts:</Text>
-          <PDFStackView direction="row" flexWrap g={4}>
-            {summary.accounts.map((account) => {
-              return (
-                <PDFStackView
-                  p={4}
-                  g={2}
-                  key={account.id + book.id + "summary"}
-                  direction="column"
-                  style={{
-                    border: "1px solid #d3d3d3",
-                    color: account.balance > 0 ? "darkgreen" : "red",
-                  }}
-                >
-                  <Text>{account.name}</Text>
-                  <Text>Rs. {currencyPDF(account.balance, true)}</Text>
-                </PDFStackView>
-              );
-            })}
-          </PDFStackView>
-        </PDFStackView>
-
-        <PDFStackView g={2} direction="column">
-          <Text style={{ fontWeight: "bold" }}>Summary for Ledgers:</Text>
-          <PDFStackView direction="row" flexWrap g={4}>
-            {summary.ledgers.map((ledgers) => {
-              return (
-                <PDFStackView
-                  p={4}
-                  g={2}
-                  key={ledgers.id + book.id + "summary"}
-                  direction="column"
-                  style={{
-                    border: "1px solid #d3d3d3",
-                    color: ledgers.balance > 0 ? "darkgreen" : "red",
-                  }}
-                >
-                  <Text>{ledgers.name}</Text>
-                  <Text>Rs. {currencyPDF(ledgers.balance, true)}</Text>
-                </PDFStackView>
-              );
-            })}
-          </PDFStackView>
-        </PDFStackView>
-
         <PDFStackView g={2} direction="column">
           <Text style={{ fontWeight: "bold" }}>Transaction Details:</Text>
           <PDFStackView direction="column" g={0}>

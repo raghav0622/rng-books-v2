@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
+import { formatShortcut } from "./formatShortcut";
 
 export type ShortcutLinkProps = {
   href: string;
@@ -30,7 +31,7 @@ export const ShortcutLinkButton: React.FC<ShortcutLinkProps> = ({
   });
 
   return (
-    <Tooltip title={shortcut ? `${shortcut}` : undefined}>
+    <Tooltip title={shortcut ? formatShortcut(shortcut) : ""}>
       <Button component={Link} href={href} prefetch {...rest}>
         {children}
       </Button>

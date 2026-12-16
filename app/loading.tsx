@@ -1,7 +1,7 @@
 "use client";
 
-import { LoadingScreen } from "@/components/LoadingScreen";
+import { AppShellSkeleton } from "@/components/Skeletons";
 
-export default function RootLoader() {
-  return <LoadingScreen fullPage label="Opening RNG Books..." />;
+export default function Loading() {
+  return <AppShellSkeleton />;
 }

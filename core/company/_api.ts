@@ -1,13 +1,22 @@
 "use client";
 
-import { deleteDoc, query, setDoc, updateDoc, where } from "firebase/firestore";
-import { useFirestoreCollectionData } from "reactfire";
+import {
+  deleteDoc,
+  getDoc,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from "firebase/firestore";
+import { useFirestore, useFirestoreCollectionData } from "reactfire";
+import { deleteYearData } from "../year/io";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIError } from "@/rng-resource";
 import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
 import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth";
+import { assertDocOwnedByUser } from "../ownership";
 import { CreateFYSchema, FY, useCreateFY } from "../fy";
 import { useCompanyResource, useFYResource } from "../resources";
 import {
@@ -81,11 +90,17 @@ export const useCreateCompany = () => {
 export const useUpdateCompany = () => {
   const { getRef: getRefByID } = useCompanyResource();
   const validate = useValidateCreateOrUpdateCompany();
+  const { id: userId } = useCurrentUserStrict();
 
   return async (payload: CreateOrUpdateCompany, id: string): Promise<void> => {
     await validate(payload, id);
 
     const companyRef = getRefByID(id);
+    const snap = await getDoc(companyRef);
+    if (!snap.exists()) {
+      throw new APIError("The company could not be read.");
+    }
+    assertDocOwnedByUser((snap.data() as Company).userId, userId);
 
     await updateDoc(companyRef, {
       ...payload,
@@ -95,18 +110,44 @@ export const useUpdateCompany = () => {
 
 export const useDeleteCompany = () => {
   const { getRef: getRefByID } = useCompanyResource();
+  const { getRef: getFYRef } = useFYResource();
+  const { id: userId } = useCurrentUserStrict();
+  const db = useFirestore();
 
   return async (id: string): Promise<void> => {
     const companyRef = getRefByID(id);
+    const snap = await getDoc(companyRef);
+    if (!snap.exists()) {
+      throw new APIError("The company could not be read.");
+    }
+    const company = snap.data() as Company;
+    assertDocOwnedByUser(company.userId, userId);
+
+    // Its years go first (same as deleting a year), so none is left without a company.
+    for (const year of company.fy ?? []) {
+      const yearRef = getFYRef(year.id);
+      const yearSnap = await getDoc(yearRef);
+      if (!yearSnap.exists()) {
+        continue;
+      }
+      assertDocOwnedByUser((yearSnap.data() as FY).userId, userId);
+      await deleteYearData(db, year.id, userId);
+      await deleteDoc(yearRef);
+    }
 
     await deleteDoc(companyRef);
   };
 };
 
 export const useCompanyFYList = (id: string) => {
+  const user = useCurrentUserStrict();
   const { ref } = useFYResource();
 
-  const q = query(ref, where("companyId", "==", id));
+  const q = query(
+    ref,
+    where("companyId", "==", id),
+    where("userId", "==", user.id)
+  );
 
   const data = useFirestoreCollectionData(q).data as FY[];
 

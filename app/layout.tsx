@@ -1,14 +1,18 @@
 "use client";
 
-import "@/core/recoil-react-compat";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import {
+  Firestore,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 
-import { LoadingScreen } from "@/components/LoadingScreen";
+import { AppShellSkeleton } from "@/components/Skeletons";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import React, { PropsWithChildren, Suspense } from "react";
-import { RecoilRoot } from "recoil";
-
 import {
   AuthProvider,
   FirebaseAppProvider,
@@ -27,8 +31,12 @@ import {
 import { User } from "@/core/auth/_schema";
 import { useUserResource } from "@/core/resources";
 
+/** Draw the app frame at once instead of a full-screen splash. */
 function BootScreen() {
-  return <LoadingScreen fullPage label="Opening RNG Books..." />;
+  if (typeof window !== "undefined" && window.location.pathname.startsWith("/docs")) {
+    return null;
+  }
+  return <AppShellSkeleton />;
 }
 
 const NoSSRWrapper = dynamic(
@@ -52,10 +60,30 @@ const firebaseConfig = {
   measurementId: "G-RX2JNG0CP4",
 };
 
+let firestoreInstance: Firestore | null = null;
+
+/**
+ * Firestore with an on-device cache: data opened before shows at once (and works
+ * offline) while the server catches up, and resumed listeners read less.
+ */
+function getAppFirestore(app: Parameters<typeof getFirestore>[0]) {
+  if (!firestoreInstance) {
+    try {
+      firestoreInstance = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      });
+    } catch {
+      // Already initialised (hot reload) or no IndexedDB: use the plain instance.
+      firestoreInstance = getFirestore(app);
+    }
+  }
+  return firestoreInstance;
+}
+
 const FirebaseProviders: React.FC<PropsWithChildren> = ({ children }) => {
   const app = useFirebaseApp();
   const auth = getAuth(app);
-  const firestore = getFirestore(app);
+  const firestore = getAppFirestore(app);
   return (
     <AuthProvider sdk={auth}>
       <FirestoreProvider sdk={firestore}>{children}</FirestoreProvider>
@@ -95,6 +123,14 @@ const SignedInApp: React.FC<PropsWithChildren & { uid: string }> = ({
 };
 
 const Authenticate: React.FC<PropsWithChildren> = ({ children }) => {
+  // The docs are public: readable before signing in.
+  if (usePathname()?.startsWith("/docs")) {
+    return <>{children}</>;
+  }
+  return <AuthenticateInner>{children}</AuthenticateInner>;
+};
+
+const AuthenticateInner: React.FC<PropsWithChildren> = ({ children }) => {
   const { data } = useSigninCheck({ suspense: true });
 
   if (!data.signedIn || !data.user) {
@@ -113,17 +149,15 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <NoSSRWrapper>
-          <RecoilRoot>
-            <ThemeRegistry>
-              <Suspense fallback={<BootScreen />}>
-                <FirebaseWrapper>
-                  <Authenticate>
-                    <Suspense fallback={<BootScreen />}>{children}</Suspense>
-                  </Authenticate>
-                </FirebaseWrapper>
-              </Suspense>
-            </ThemeRegistry>
-          </RecoilRoot>
+          <ThemeRegistry>
+            <Suspense fallback={<BootScreen />}>
+              <FirebaseWrapper>
+                <Authenticate>
+                  <Suspense fallback={<BootScreen />}>{children}</Suspense>
+                </Authenticate>
+              </FirebaseWrapper>
+            </Suspense>
+          </ThemeRegistry>
         </NoSSRWrapper>
       </body>
     </html>

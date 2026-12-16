@@ -1,7 +1,6 @@
 import { Font, Text, View } from "@react-pdf/renderer";
 import React from "react";
 import { fireDateString, logicalRender } from "@/schema-utils";
-import { Dictionary, groupBy, sortBy } from "lodash";
 import { Company } from "../company/_schema";
 import { FY } from "../fy/_schema";
 import { Group } from "../group/_schema";
@@ -272,68 +271,6 @@ const TransactionView: React.FC<{
   );
 };
 
-const TransactionSummary: React.FC<{
-  transactions: BookEntry[];
-  viewer: Book;
-  getBookData: (id: string) => Book;
-}> = ({ transactions, getBookData }) => {
-  const transactionsGrouped = groupBy(
-    transactions.filter((i) => i.transacionCategory === "simple"),
-    "secondaryBook"
-  );
-
-  return null;
-};
-
-const useBookSummary = (
-  transactions: BookEntry[],
-  getBookData: (id: string) => Book
-) => {
-  const ledgerTransactionsGrouped = groupBy(
-    transactions.filter(
-      (i) =>
-        i.transacionCategory === "simple" &&
-        i.secondaryBookType === "ledger-book"
-    ),
-    "secondaryBook"
-  );
-
-  const accountTransactionsGrouped = groupBy(
-    transactions.filter(
-      (i) =>
-        i.transacionCategory === "simple" &&
-        i.secondaryBookType === "account-book"
-    ),
-    "secondaryBook"
-  );
-
-  const getBalance = (obj: Dictionary<BookEntry[]>) => {
-    return Object.keys(obj).map((i) => {
-      const balance = obj[i].reduce((partialSum, elem) => {
-        return elem.type === "CR"
-          ? partialSum + elem.amount
-          : partialSum - elem.amount;
-      }, 0);
-      const book = getBookData(i);
-      return {
-        name: book.name,
-        balance: balance,
-        type: book.recordType,
-        id: book.id,
-        group: book.group,
-      };
-    });
-  };
-
-  return {
-    accounts: sortBy(
-      getBalance(accountTransactionsGrouped),
-      "balance"
-    ).reverse(),
-    ledgers: sortBy(getBalance(ledgerTransactionsGrouped), "balance").reverse(),
-  };
-};
-
 export const BookStatementPDFShort: React.FC<{
   fy: FY;
   company: Company;
@@ -341,8 +278,6 @@ export const BookStatementPDFShort: React.FC<{
   getBookData: (id: string) => Book;
   getGroupData: (id: string) => Group;
 }> = ({ fy, company, getBookData, book, getGroupData }) => {
-  const summary = useBookSummary(book.transactions, getBookData);
-
   return (
     <PDFStackView
       direction="column"

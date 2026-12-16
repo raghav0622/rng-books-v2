@@ -1,18 +1,35 @@
 "use client";
 
 import { useFYWatch } from "@/core";
+import { useYearContext } from "@/core/year";
 import { serializeFyForWorker } from "@/core/report-pdf/serializeFy";
-import { Download } from "@mui/icons-material";
+import { alphabetical } from "@/core/utils/sortOrder";
 import {
-  Alert,
-  Backdrop,
+  Check,
+  CheckCircleOutline,
+  Download,
+  ErrorOutline,
+  PictureAsPdfOutlined,
+} from "@mui/icons-material";
+import {
+  Box,
+  Button,
+  Dialog,
   LinearProgress,
   Snackbar,
   Stack,
   Typography,
 } from "@mui/material";
 import FileSaver from "file-saver";
-import { useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CustomReport,
+  DEFAULT_CUSTOM,
+  ReportConfigPanel,
+  ReportPreset,
+  buildConfig,
+} from "./ReportConfigPanel";
 import { ShortcutButton } from "./ShortcutButton";
 
 type WorkerProgressMessage = {
@@ -55,14 +72,56 @@ function notifyReady(fileName: string) {
   }
 }
 
+const STEPS = [
+  { at: 0.08, label: "Open books" },
+  { at: 0.18, label: "Prepare data" },
+  { at: 0.32, label: "Lay out statements" },
+  { at: 0.48, label: "Render pages" },
+  { at: 0.96, label: "Package file" },
+];
+
+type Phase = "idle" | "configure" | "running" | "done" | "error";
+
+const CUSTOM_KEY = "rng-books:pdf-custom";
+
 export const DownloadReport = () => {
   const fy = useFYWatch();
+  const { ensureFullYear, ensureBookEntries, snapshotFy } = useYearContext();
+  const params = useParams<{ book_id?: string }>();
+  const books = useMemo(
+    () => [
+      ...alphabetical(fy.ledgers).map((b) => ({ id: b.id, name: b.name, kind: "Ledger" as const })),
+      ...alphabetical(fy.accounts).map((b) => ({ id: b.id, name: b.name, kind: "Account" as const })),
+    ],
+    [fy.ledgers, fy.accounts]
+  );
+  const currentBook = books.find((b) => b.id === params?.book_id) ?? null;
+  const [preset, setPreset] = useState<ReportPreset>("full");
+  const [custom, setCustomState] = useState<CustomReport>(DEFAULT_CUSTOM);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CUSTOM_KEY);
+      if (saved) setCustomState({ ...DEFAULT_CUSTOM, ...JSON.parse(saved) });
+    } catch {}
+  }, []);
+  const setCustom = (value: CustomReport) => {
+    setCustomState(value);
+    try {
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(value));
+    } catch {}
+  };
+  const openConfigure = () => {
+    if (phase === "running") return;
+    setPreset(currentBook ? "book" : "full");
+    setPhase("configure");
+  };
   const workerRef = useRef<Worker | null>(null);
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState(0);
   const [label, setLabel] = useState("Preparing the statement...");
-  const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -71,23 +130,68 @@ export const DownloadReport = () => {
     };
   }, []);
 
-  const startDownload = () => {
-    if (open) {
+  const stopWorker = () => {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+  };
+
+  const fail = (message: string) => {
+    stopWorker();
+    setError(message);
+    setPhase("error");
+  };
+
+  const startDownload = async () => {
+    if (phase === "running") {
+      return;
+    }
+    const config = buildConfig(preset, custom, books, currentBook);
+
+    setPhase("running");
+    setError(null);
+    setProgress(0.02);
+    setLabel("Loading every entry of the year...");
+
+    try {
+      // Read only what the PDF prints: balances need no extra reads.
+      if (config.entries && config.bookIds.length) {
+        if (config.bookIds.length >= books.length) {
+          await ensureFullYear();
+        } else {
+          for (const id of config.bookIds) {
+            await ensureBookEntries(id);
+          }
+        }
+      }
+    } catch {
+      fail("The year's entries could not be loaded. Check the connection and try again.");
+      return;
+    }
+    const snapshot = snapshotFy();
+    if (!snapshot) {
+      fail("The books are still opening. Try again in a moment.");
       return;
     }
 
-    setOpen(true);
-    setError(null);
     setProgress(0.04);
-    setLabel("Starting PDF worker...");
+    setLabel("Starting the PDF engine...");
 
-    workerRef.current?.terminate();
-    const worker = new Worker(
-      new URL("../core/report-pdf/pdfReport.worker.ts", import.meta.url)
-    );
+    stopWorker();
+    let worker: Worker;
+    try {
+      worker = new Worker(
+        new URL("../core/report-pdf/pdfReport.worker.ts", import.meta.url)
+      );
+    } catch {
+      fail("The PDF engine could not start in this browser.");
+      return;
+    }
     workerRef.current = worker;
 
-    const fileName = `Report ${fy.company.name} - ${fy.name} - as on ${new Date().toString()}.pdf`;
+    const subject = preset === "book" && currentBook ? ` - ${currentBook.name}` : "";
+    const stamp = new Date().toISOString().slice(0, 10);
+    const name = `${snapshot.company.name} - FY ${snapshot.name}${subject} - ${config.title} - ${stamp}.pdf`;
+    setFileName(`${config.title}${subject ? " ·" + subject.slice(2) : ""} · FY ${snapshot.name}`);
 
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;
@@ -100,94 +204,242 @@ export const DownloadReport = () => {
         const blob = new Blob([message.buffer], { type: "application/pdf" });
         FileSaver.saveAs(blob, message.fileName);
         setProgress(1);
-        setLabel("Download ready");
-        setOpen(false);
-        setToast("Report downloaded.");
+        setLabel("Saved to your downloads");
+        setPhase("done");
         notifyReady(message.fileName);
-        worker.terminate();
-        workerRef.current = null;
+        stopWorker();
         return;
       }
-      setError(message.message);
-      setOpen(false);
-      setToast(message.message);
-      worker.terminate();
-      workerRef.current = null;
+      fail(message.message);
     };
 
-    worker.onerror = () => {
-      setError("The PDF worker failed.");
-      setOpen(false);
-      setToast("The PDF worker failed.");
-      worker.terminate();
-      workerRef.current = null;
+    worker.onerror = (event) => {
+      console.error("PDF worker error", event.message, event.filename, event.lineno, event);
+      event.preventDefault();
+      fail(
+        "The PDF engine stopped unexpectedly. If the app was just updated, reload the page and try again."
+      );
     };
 
     worker.postMessage({
-      fyJson: serializeFyForWorker(fy),
-      fileName,
+      fyJson: serializeFyForWorker(snapshot),
+      fileName: name,
+      config,
     });
   };
+
+  const close = () => {
+    if (phase === "running") {
+      stopWorker();
+      setToast("PDF cancelled.");
+    }
+    setPhase("idle");
+  };
+
+  const pct = Math.round(progress * 100);
 
   return (
     <>
       <ShortcutButton
         size="small"
-        title="Download PDF report"
+        title="PDF report: full, this book or custom"
         color="primary"
         variant="outlined"
         shortcut={"SHIFT+P"}
-        onClick={startDownload}
+        onClick={openConfigure}
         startIcon={<Download />}
+        sx={{
+          height: 36,
+          minWidth: 0,
+          px: { xs: 1, sm: 1.5 },
+          "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.75 }, ml: { xs: 0, sm: -0.5 } },
+        }}
       >
-        Download PDF
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+          PDF report
+        </Box>
       </ShortcutButton>
 
-      <Backdrop
-        sx={{
-          zIndex: (theme) => theme.zIndex.drawer + 1,
-          color: "#fff",
-        }}
-        open={open}
+      <Dialog
+        open={phase !== "idle"}
+        onClose={phase === "running" ? undefined : close}
+        fullWidth
+        maxWidth={phase === "configure" ? "sm" : "xs"}
+        PaperProps={{ sx: { borderRadius: 4, mt: { xs: 4, sm: 10 } } }}
       >
-        <Stack
-          alignItems="stretch"
-          spacing={2}
-          sx={{
-            width: "min(420px, calc(100vw - 48px))",
-            bgcolor: "rgba(15, 23, 32, 0.92)",
-            borderRadius: 2,
-            px: 3,
-            py: 2.5,
-          }}
-        >
-          <Typography variant="h6">{label}</Typography>
-          <LinearProgress
-            variant="determinate"
-            value={Math.round(progress * 100)}
-            sx={{ height: 8, borderRadius: 999 }}
-          />
-          <Typography variant="body2" color="grey.300">
-            {Math.round(progress * 100)}% · running in a background worker
-          </Typography>
-        </Stack>
-      </Backdrop>
+        {phase === "configure" ? (
+          <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
+            <Typography sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>PDF report</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              {fy.company?.name} · FY {fy.name}
+            </Typography>
+            <ReportConfigPanel
+              preset={preset}
+              setPreset={setPreset}
+              custom={custom}
+              setCustom={setCustom}
+              books={books}
+              currentBook={currentBook}
+            />
+            <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 2.5 }}>
+              <Button onClick={close} color="inherit">
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={<Download />}
+                onClick={startDownload}
+                disabled={(() => {
+                  const c = buildConfig(preset, custom, books, currentBook);
+                  return !c.statements && !c.summaries && c.bookIds.length === 0;
+                })()}
+              >
+                Create PDF
+              </Button>
+            </Stack>
+          </Box>
+        ) : (
+        <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
+            <Box
+              sx={{
+                width: 44,
+                height: 44,
+                borderRadius: 3,
+                display: "grid",
+                placeItems: "center",
+                flexShrink: 0,
+                bgcolor: phase === "error" ? "error.light" : phase === "done" ? "success.light" : "#F4F4F5",
+                color: phase === "error" ? "error.main" : phase === "done" ? "success.main" : "text.primary",
+              }}
+            >
+              {phase === "error" ? (
+                <ErrorOutline />
+              ) : phase === "done" ? (
+                <CheckCircleOutline />
+              ) : (
+                <PictureAsPdfOutlined />
+              )}
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: -0.3 }}>
+                {phase === "error"
+                  ? "PDF could not be made"
+                  : phase === "done"
+                    ? "Report downloaded"
+                    : "Making your PDF report"}
+              </Typography>
+              <Typography noWrap variant="body2" color="text.secondary">
+                {fileName || fy.name}
+              </Typography>
+            </Box>
+          </Stack>
+
+          {phase === "error" ? (
+            <Typography
+              variant="body2"
+              sx={{ bgcolor: "#FAFAFA", border: 1, borderColor: "divider", borderRadius: 2, p: 1.5, mb: 2.5 }}
+            >
+              {error}
+            </Typography>
+          ) : (
+            <>
+              <Stack direction="row" alignItems="baseline" justifyContent="space-between" sx={{ mb: 0.75 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {label}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+                  {pct}%
+                </Typography>
+              </Stack>
+              <LinearProgress
+                variant="determinate"
+                value={pct}
+                sx={{
+                  height: 6,
+                  borderRadius: 99,
+                  bgcolor: "#F4F4F5",
+                  "& .MuiLinearProgress-bar": { borderRadius: 99, bgcolor: "#52525B" },
+                }}
+              />
+              <Stack spacing={0.75} sx={{ mt: 2, mb: 2.5 }}>
+                {STEPS.map((step, index) => {
+                  const next = STEPS[index + 1]?.at ?? 1.01;
+                  const done = progress >= next || phase === "done";
+                  const active = !done && progress >= step.at;
+                  return (
+                    <Stack key={step.label} direction="row" spacing={1.25} alignItems="center">
+                      <Box
+                        sx={{
+                          width: 18,
+                          height: 18,
+                          borderRadius: "50%",
+                          display: "grid",
+                          placeItems: "center",
+                          flexShrink: 0,
+                          border: done ? "none" : "1.5px solid",
+                          borderColor: active ? "#52525B" : "#D4D4D8",
+                          bgcolor: done ? "#52525B" : "transparent",
+                          color: "#fff",
+                          "& svg": { fontSize: 12 },
+                        }}
+                      >
+                        {done ? <Check /> : active ? (
+                          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "#52525B" }} />
+                        ) : null}
+                      </Box>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontWeight: active ? 700 : 500,
+                          color: done || active ? "text.primary" : "text.secondary",
+                        }}
+                      >
+                        {step.label}
+                      </Typography>
+                    </Stack>
+                  );
+                })}
+              </Stack>
+            </>
+          )}
+
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            {phase === "running" ? (
+              <>
+                <Typography variant="caption" color="text.secondary" sx={{ flex: 1, alignSelf: "center" }}>
+                  You can keep working; it runs in the background.
+                </Typography>
+                <Button onClick={close} color="inherit">
+                  Cancel
+                </Button>
+              </>
+            ) : phase === "error" ? (
+              <>
+                <Button onClick={close} color="inherit">
+                  Close
+                </Button>
+                <Button variant="contained" onClick={startDownload}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <Button variant="contained" onClick={close}>
+                Done
+              </Button>
+            )}
+          </Stack>
+        </Box>
+        )}
+      </Dialog>
 
       <Snackbar
         open={!!toast}
-        autoHideDuration={4000}
+        autoHideDuration={3000}
         onClose={() => setToast(null)}
+        message={toast}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <Alert
-          onClose={() => setToast(null)}
-          severity={error ? "error" : "success"}
-          variant="filled"
-          sx={{ width: "100%" }}
-        >
-          {toast}
-        </Alert>
-      </Snackbar>
+      />
     </>
   );
 };

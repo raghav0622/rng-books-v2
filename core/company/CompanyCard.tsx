@@ -2,19 +2,21 @@
 
 import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
+import { Add, ArrowForward, DeleteOutline, EditOutlined, LockOutlined } from "@mui/icons-material";
 import {
   Alert,
+  Box,
   Button,
+  ButtonBase,
   Card,
-  CardActionArea,
   CardContent,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Grid,
+  IconButton,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
 
@@ -26,40 +28,75 @@ import {
   useAddFYModal,
   useCarryForwardYear,
   useDeleteFYLink,
+  useDeleteCompany,
   useUpdateCompanyModal,
 } from "..";
 import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
 
 export const FYLinkCard: React.FC<{
   fyLink: FYLink;
-}> = ({ fyLink }) => {
+  latest?: boolean;
+}> = ({ fyLink, latest }) => {
   const deleteFy = useDeleteFYLink(fyLink);
   return (
-    <Card sx={{ height: "100%" }}>
-      <CardActionArea component={Link} href={"/company/" + fyLink.id} sx={{ p: 0.5 }}>
-        <CardContent>
-          <Typography variant="overline" color="text.secondary">
-            Financial year
-          </Typography>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography variant="h6">{fyLink.name}</Typography>
-            {fyLink.locked ? (
-              <Chip size="small" label="Locked" color="warning" />
-            ) : null}
-          </Stack>
-          <Typography variant="body2" color="primary" sx={{ mt: 1 }}>
-            Open books
-          </Typography>
-        </CardContent>
-      </CardActionArea>
+    <Box
+      sx={{
+        position: "relative",
+        borderRadius: 3,
+        border: 1,
+        borderColor: latest ? "transparent" : "divider",
+        color: "text.primary",
+        background: latest
+          ? "#F4F4F5"
+          : "#fff",
+        boxShadow: latest ? "0 10px 24px -12px rgba(0,0,0,.35)" : "none",
+        transition: "transform .15s, box-shadow .15s, border-color .15s",
+        "&:hover": {
+          transform: "translateY(-2px)",
+          borderColor: latest ? "transparent" : "primary.light",
+          boxShadow: "0 12px 26px -14px rgba(0,0,0,.2)",
+        },
+        "&:hover .fy-del": { opacity: 1 },
+      }}
+    >
+      <ButtonBase
+        component={Link}
+        href={"/company/" + fyLink.id}
+        sx={{ display: "block", width: "100%", textAlign: "left", borderRadius: 3, px: 1.5, py: 1.1 }}
+      >
+        <Typography sx={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", opacity: latest ? 0.75 : 0.6 }}>
+          {fyLink.locked ? "Closed year" : "Financial year"}
+        </Typography>
+        <Stack direction="row" alignItems="center" spacing={0.75}>
+          <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: -0.3 }}>{fyLink.name}</Typography>
+          {fyLink.locked ? <LockOutlined sx={{ fontSize: 15, opacity: 0.7 }} /> : null}
+          <Box sx={{ flex: 1 }} />
+          <ArrowForward sx={{ fontSize: 17, opacity: 0.7 }} />
+        </Stack>
+      </ButtonBase>
       <ConfirmPasswordModal onSuccess={async () => await deleteFy()}>
         {(open) => (
-          <Button size="small" color="error" onClick={open} sx={{ m: 1 }}>
-            Delete year
-          </Button>
+          <Tooltip title="Delete year">
+            <IconButton
+              className="fy-del"
+              size="small"
+              onClick={open}
+              sx={{
+                position: "absolute",
+                top: 4,
+                right: 4,
+                opacity: { xs: 0.6, md: 0 },
+                transition: "opacity .15s",
+                color: "error.main",
+                "& svg": { fontSize: 16 },
+              }}
+            >
+              <DeleteOutline />
+            </IconButton>
+          </Tooltip>
         )}
       </ConfirmPasswordModal>
-    </Card>
+    </Box>
   );
 };
 
@@ -69,6 +106,7 @@ export const CompanyCard: React.FC<{
   const { content, open } = useUpdateCompanyModal(company);
   const { content: fyModal, open: openFYModal } = useAddFYModal(company);
   const carryForward = useCarryForwardYear();
+  const deleteCompany = useDeleteCompany();
   const years = company.fy ?? [];
   const latest = [...years].sort(
     (left, right) =>
@@ -85,21 +123,35 @@ export const CompanyCard: React.FC<{
   const [carrying, setCarrying] = useState(false);
 
   return (
-    <Card>
-      <CardContent sx={{ p: 3 }}>
-        <Stack gap={2.5}>
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={2}
-            alignItems={{ sm: "flex-start" }}
-          >
-            <Stack spacing={1} sx={{ flex: 1 }}>
-              <Typography variant="h5">{company.name}</Typography>
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                <Chip size="small" label={`PAN ${company.panCard}`} />
-              </Stack>
-            </Stack>
-            <Stack direction="row" spacing={1}>
+    <Card sx={{ height: "100%" }}>
+      <CardContent sx={{ p: { xs: 1.5, sm: 2 }, "&:last-child": { pb: { xs: 1.5, sm: 2 } } }}>
+        <Stack gap={1.5}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Box
+              sx={{
+                width: 44,
+                height: 44,
+                flexShrink: 0,
+                borderRadius: 3,
+                display: "grid",
+                placeItems: "center",
+                fontWeight: 800,
+                fontSize: 18,
+                color: "primary.main",
+                bgcolor: "action.selected",
+              }}
+            >
+              {company.name?.[0]?.toUpperCase()}
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 16, sm: 18 }, letterSpacing: -0.3 }}>
+                {company.name}
+              </Typography>
+              <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary", fontWeight: 600 }}>
+                PAN {company.panCard} · {years.length} {years.length === 1 ? "year" : "years"}
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
               {years.length === 0 ? (
                 <Button variant="contained" size="small" onClick={openFYModal}>
                   Add year
@@ -108,6 +160,7 @@ export const CompanyCard: React.FC<{
                 <Button
                   variant="contained"
                   size="small"
+                  startIcon={<Add />}
                   onClick={() => {
                     setCarryError(null);
                     setCarryOpen(true);
@@ -116,9 +169,30 @@ export const CompanyCard: React.FC<{
                   New year
                 </Button>
               )}
-              <Button variant="outlined" size="small" onClick={open}>
-                Edit
-              </Button>
+              <Tooltip title="Edit company">
+                <IconButton size="small" onClick={open} sx={{ border: 1, borderColor: "divider" }}>
+                  <EditOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <ConfirmPasswordModal
+                description={`Delete ${company.name}${years.length ? ` and its ${years.length} ${years.length === 1 ? "year" : "years"}` : ""}? This cannot be undone.`}
+                onSuccess={async () => {
+                  await deleteCompany(company.id);
+                }}
+              >
+                {(openDelete) => (
+                  <Tooltip title="Delete company">
+                    <IconButton
+                      size="small"
+                      aria-label="Delete company"
+                      onClick={openDelete}
+                      sx={{ border: 1, borderColor: "divider", color: "error.main" }}
+                    >
+                      <DeleteOutline fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </ConfirmPasswordModal>
               {fyModal}
               {content}
               <Dialog open={carryOpen} onClose={() => setCarryOpen(false)} fullWidth>
@@ -167,17 +241,21 @@ export const CompanyCard: React.FC<{
             </Stack>
           </Stack>
           {years.length > 0 ? (
-            <Grid container spacing={2}>
-              {years.map((fy) => {
-                return (
-                  <Grid item xs={12} sm={6} md={4} lg={3} key={"fylink+" + fy.id}>
-                    <FYLinkCard fyLink={fy} />
-                  </Grid>
-                );
-              })}
-            </Grid>
+            <Box
+              sx={{
+                display: "grid",
+                gap: 1,
+                gridTemplateColumns: "repeat(auto-fill, minmax(132px, 1fr))",
+              }}
+            >
+              {[...years]
+                .sort((a, b) => fireDate(b.fyEnd).getTime() - fireDate(a.fyEnd).getTime())
+                .map((fy) => (
+                  <FYLinkCard key={"fylink+" + fy.id} fyLink={fy} latest={fy.id === latest?.id} />
+                ))}
+            </Box>
           ) : (
-            <Typography color="text.secondary">
+            <Typography color="text.secondary" variant="body2">
               No financial year yet. Add a year before posting entries.
             </Typography>
           )}

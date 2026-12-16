@@ -6,18 +6,27 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
 } from "firebase/auth";
-import { setDoc } from "firebase/firestore";
+import { clearIndexedDbPersistence, setDoc, terminate } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useAuth, useSigninCheck } from "reactfire";
+import { useAuth, useFirestore, useSigninCheck } from "reactfire";
 import { useUserResource } from "../resources";
 import { CreateUser, User, UserLogin } from "./_schema";
 
 export const useLogout = () => {
   const auth = useAuth();
+  const db = useFirestore();
 
   const mutate = async () => {
     await auth.signOut();
+    // Remove this account's books from the on-device cache, then reload clean.
+    try {
+      await terminate(db);
+      await clearIndexedDbPersistence(db);
+    } catch {
+      // Cache could not be cleared (e.g. another tab open); signing out still worked.
+    }
+    window.location.assign("/");
   };
 
   return mutate;

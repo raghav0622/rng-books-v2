@@ -238,7 +238,7 @@ export const fireDateString = (value?: FirestoreDate | null) => {
       : value;
 
   return dayjs(date ?? undefined)
-    .format("MMM-DD, YY")
+    .format("DD-MM-YY")
     .toString();
 };
 

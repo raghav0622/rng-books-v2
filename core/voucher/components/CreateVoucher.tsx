@@ -3,6 +3,7 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
 import { APIFormErrorHandler, fireDate, isWithinDays } from "@/schema-utils";
+import dayjs from "dayjs";
 import React, { memo, useState } from "react";
 import { useAccountsList } from "../../account";
 import { WatchSchema, createWatch } from "../../group";
@@ -89,6 +90,8 @@ export const CreateVoucherModal: React.FC<{
           type: "date",
           label: "Transaction Date",
           autoFocus: true,
+          minDate: dayjs(fireDate(fyStart)),
+          maxDate: dayjs(fireDate(fyEnd)),
         },
         {
           name: "secondaryBook",

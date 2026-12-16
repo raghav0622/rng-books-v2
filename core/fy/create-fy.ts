@@ -2,9 +2,10 @@
 
 import { APIError } from "@/rng-resource";
 import { fireDate, toFirestorePayload } from "@/schema-utils";
-import { getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { v4 as uuidv4 } from "uuid";
+import { getDoc, updateDoc } from "firebase/firestore";
+import { useFirestore } from "reactfire";
 import { AccountBook } from "../account";
+import { openingEntryForBook } from "./opening-entry";
 import { Company } from "../company";
 import { createFYLinkData, useLinkFYToCompany } from "../company-fy-link";
 import {
@@ -14,13 +15,18 @@ import {
   normalizeGroups,
 } from "../group";
 import { LedgerBook } from "../ledger";
+import { useCurrentUserStrict } from "../auth";
+import { assertDocOwnedByUser, docOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
 import { buildCapitalVoucher } from "../voucher/capital";
+import { syncFullYear } from "../year/io";
+import { ensureSplitYear, loadSplitYearAsFy } from "../year/migrate";
 import { CreateFYPayload, FY } from "./_schema";
+import { makeDefaultGroups } from "../group/defaults";
 
-/** Balance Sheet + Capital A/c only — all other groups are user-created. */
+/** Balance Sheet + Capital A/c, plus the standard Indian heads under them. */
 export const InitalGroups = (): Pick<FY, "groupIds" | "groups"> => {
-  const groups = makeBuiltinGroups();
+  const groups = [...makeBuiltinGroups(), ...makeDefaultGroups()];
   return {
     groups,
     groupIds: groups.map((group) => group.id),
@@ -30,8 +36,11 @@ export const InitalGroups = (): Pick<FY, "groupIds" | "groups"> => {
 export const useCreateFY = () => {
   const { getRef } = useFYResource();
   const link = useLinkFYToCompany();
+  const db = useFirestore();
+  const { id: userId } = useCurrentUserStrict();
 
   return async (payload: CreateFYPayload, company: Company): Promise<FY> => {
+    assertDocOwnedByUser(company.userId, userId);
     const { startYear, capitalBackForward } = payload;
 
     const id = `${company.name.replace(/ /g, "_")}_${startYear.toString()}_${(
@@ -82,7 +91,7 @@ export const useCreateFY = () => {
       transactions: openingCapital,
     } as FY;
 
-    await setDoc(ref, finalPayload);
+    await syncFullYear(db, finalPayload);
 
     await link(finalPayload);
 
@@ -103,7 +112,7 @@ function migrateBook<T extends AccountBook | LedgerBook>(
   book: T,
   fyStart: Date
 ): { book: T; voucher: Record<string, unknown> | null } {
-  const opening = openingEntry(book, fyStart);
+  const opening = openingEntryForBook(book, fyStart);
   const next = {
     ...book,
     locked: false,
@@ -121,56 +130,20 @@ function migrateBook<T extends AccountBook | LedgerBook>(
   return { book: next, voucher: opening ? opening.voucher : null };
 }
 
-function openingEntry(
-  book: AccountBook | LedgerBook,
-  date: Date
-): {
-  voucher: Record<string, unknown>;
-  entry: Record<string, unknown> & { nextBalance: number };
-} | null {
-  const rows = book.transactions || [];
-  const last = rows[rows.length - 1] as { nextBalance?: number } | undefined;
-  const balance =
-    last && typeof last.nextBalance === "number"
-      ? last.nextBalance
-      : book.balance || 0;
-  if (!balance) {
-    return null;
-  }
-
-  const type = balance > 0 ? "CR" : "DR";
-  const amount = Math.abs(balance);
-  const voucher = {
-    id: uuidv4(),
-    date,
-    amount,
-    particular: "Balance carried forward",
-    type,
-    primaryBook: book.id,
-    primaryBookType: book.recordType,
-    transacionCategory: "open",
-  };
-  return {
-    voucher,
-    entry: {
-      ...voucher,
-      serial: 1,
-      prevBalance: 0,
-      nextBalance: type === "CR" ? amount : -amount,
-    },
-  };
-}
-
 export const useCarryForwardYear = () => {
   const { getRef } = useFYResource();
   const { getRef: getCompanyRef } = useCompanyResource();
+  const db = useFirestore();
+  const { id: userId } = useCurrentUserStrict();
 
   return async (company: Company): Promise<FY> => {
+    assertDocOwnedByUser(company.userId, userId);
     const companySnap = await getDoc(getCompanyRef(company.id));
     if (!companySnap.exists()) {
       throw new APIError("The company could not be read.");
     }
     const storedCompany = companySnap.data() as Company;
+    assertDocOwnedByUser(storedCompany.userId, userId);
     const years = [...(storedCompany.fy ?? [])].sort(
       (left, right) =>
         fireDate(left.fyEnd).getTime() - fireDate(right.fyEnd).getTime()
@@ -180,11 +153,14 @@ export const useCarryForwardYear = () => {
       throw new APIError("Add a year before carrying balances forward.");
     }
 
-    const previousSnap = await getDoc(getRef(latest.id));
-    if (!previousSnap.exists()) {
+    const readable = await ensureSplitYear(db, latest.id, storedCompany.userId);
+    if (!readable) {
       throw new APIError("The previous year could not be read.");
     }
-    const previous = previousSnap.data() as FY;
+    const previous = await loadSplitYearAsFy(db, latest.id, storedCompany.userId);
+    if (!previous) {
+      throw new APIError("The previous year could not be read.");
+    }
     const startYear = fireDate(previous.fyStart).getFullYear() + 1;
     const id = `${storedCompany.name.replace(/ /g, "_")}_${startYear.toString()}_${(
       startYear + 1
@@ -197,11 +173,14 @@ export const useCarryForwardYear = () => {
     }
     const nextRef = getRef(id);
     const existingNext = await getDoc(nextRef);
-    if (
-      existingNext.exists() &&
-      (existingNext.data() as FY).companyId !== storedCompany.id
-    ) {
-      throw new APIError("The next year already exists.");
+    if (existingNext.exists()) {
+      const existing = existingNext.data() as FY;
+      if (
+        existing.companyId !== storedCompany.id ||
+        !docOwnedByUser(existing.userId, storedCompany.userId)
+      ) {
+        throw new APIError("The next year already exists.");
+      }
     }
 
     const fyStart = new Date(startYear, 3, 1);
@@ -282,6 +261,11 @@ export const useCarryForwardYear = () => {
       ...(capitalClose ? [capitalClose] : []),
     ];
 
+    const ledgerOpeningBalance = ledgers.reduce(
+      (sum, ledger) => sum + (ledger.balance || 0),
+      0
+    );
+
     const nextYear = {
       id,
       companyId: storedCompany.id,
@@ -291,7 +275,7 @@ export const useCarryForwardYear = () => {
       fyEnd,
       locked: false,
       capitalBackForward,
-      capitalCarryFoward: capitalBackForward,
+      capitalCarryFoward: capitalBackForward + ledgerOpeningBalance,
       accounts,
       accountsIds: accounts.map((account) => account.id),
       ledgers,
@@ -302,12 +286,14 @@ export const useCarryForwardYear = () => {
       transactionIds: vouchers.map((voucher) => voucher.id as string),
     } as FY;
 
-    await setDoc(nextRef, toFirestorePayload(nextYear));
-    await updateDoc(getRef(previous.id), {
+    await syncFullYear(db, nextYear);
+    await syncFullYear(db, {
+      ...previous,
       locked: true,
-      transactions: toFirestorePayload(previousTransactions),
-      transactionIds: previousTransactions.map((voucher) => voucher.id),
+      transactions: previousTransactions as FY["transactions"],
+      transactionIds: previousTransactions.map((voucher) => voucher.id as string),
     });
+    await updateDoc(getRef(previous.id), { locked: true });
     await updateDoc(getCompanyRef(storedCompany.id), {
       fy: [
         ...(storedCompany.fy ?? []).map((year) =>

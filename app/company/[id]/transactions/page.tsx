@@ -1,5 +1,6 @@
 "use client";
 
+import { useYearVouchers } from "@/core/year/hooks";
 import {
   EditTransactionButton,
   ImportTransactionsButton,
@@ -21,6 +22,8 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
+import { PageHeader } from "@/components";
+import { drCr, kindOfRecord } from "@/core/utils/drcr";
 
 const categoryLabel = {
   simple: "Entry",
@@ -30,6 +33,7 @@ const categoryLabel = {
 } as const;
 
 export default function TransactionsPage() {
+  useYearVouchers();
   const fy = useFYWatch();
 
   const bookName = (id?: string, type?: string) => {
@@ -64,34 +68,20 @@ export default function TransactionsPage() {
     <Container
       maxWidth="xl"
       sx={{
-        py: { xs: 2, sm: 3, md: 4 },
+        py: { xs: 2, md: 3 },
         px: { xs: 1.5, sm: 2, md: 3 },
       }}
     >
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={2}
-        alignItems={{ sm: "flex-start" }}
-        justifyContent="space-between"
-        sx={{ mb: { xs: 2, sm: 3 } }}
-      >
-        <Stack spacing={0.5}>
-          <Typography
-            variant="h4"
-            sx={{ fontSize: { xs: "1.5rem", sm: "2rem", md: "2.125rem" } }}
-          >
-            Transactions
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            {rows.length === 0
-              ? "No entries in " + fy.name + " yet. Import from Excel or post from a book."
-              : rows.length + " entries in " + fy.name + ", oldest first."}
-          </Typography>
-        </Stack>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <ImportTransactionsButton />
-        </Stack>
-      </Stack>
+      <PageHeader
+        eyebrow={"FY " + fy.name}
+        title="Entries"
+        subtitle={
+          rows.length === 0
+            ? "No entries yet. Import from Excel or post from a book."
+            : rows.length.toLocaleString("en-IN") + " entries, oldest first"
+        }
+        actions={<ImportTransactionsButton />}
+      />
       {rows.length === 0 ? (
         <Box
           sx={{
@@ -112,86 +102,52 @@ export default function TransactionsPage() {
       ) : (
         <>
           <Stack
-            spacing={1.25}
-            sx={{ display: { xs: "flex", md: "none" } }}
+            sx={{
+              display: { xs: "flex", md: "none" },
+              bgcolor: "background.paper",
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 3,
+              overflow: "hidden",
+            }}
           >
             {rows.map((row) => {
-              const debit =
-                row.type === "DR"
-                  ? { id: row.primaryBook, type: row.primaryBookType }
-                  : { id: row.secondaryBook, type: row.secondaryBookType };
-              const credit =
-                row.type === "CR"
-                  ? { id: row.primaryBook, type: row.primaryBookType }
-                  : { id: row.secondaryBook, type: row.secondaryBookType };
+              const { debit, credit } = indianSides(row);
 
               return (
-                <Paper
+                <Stack
                   key={row.id}
-                  variant="outlined"
-                  sx={{ p: 1.5, borderRadius: 2 }}
+                  direction="row"
+                  spacing={1}
+                  alignItems="center"
+                  sx={{
+                    px: 1.5,
+                    py: 1,
+                    "& + &": { borderTop: 1, borderColor: "divider" },
+                  }}
                 >
-                  <Stack spacing={1}>
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      spacing={1}
-                    >
-                      <Typography variant="body2" color="text.secondary">
-                        {fireDateString(row.date)} ·{" "}
-                        {categoryLabel[row.transacionCategory]}
-                      </Typography>
-                      <Typography fontWeight={700} whiteSpace="nowrap">
-                        {currency(row.amount)}
-                      </Typography>
-                    </Stack>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      justifyContent="space-between"
-                      sx={{ minWidth: 0 }}
-                    >
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Debit
-                        </Typography>
-                        <Box>
-                          <BookCell
-                            name={bookName(debit.id, debit.type)}
-                            href={bookHref(debit.id, debit.type)}
-                          />
-                        </Box>
-                      </Box>
-                      <Box sx={{ minWidth: 0, flex: 1, textAlign: "right" }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Credit
-                        </Typography>
-                        <Box>
-                          <BookCell
-                            name={bookName(credit.id, credit.type)}
-                            href={bookHref(credit.id, credit.type)}
-                          />
-                        </Box>
-                      </Box>
-                    </Stack>
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      spacing={1}
-                    >
-                      {row.particular ? (
-                        <Typography variant="body2" color="text.secondary">
-                          {row.particular}
-                        </Typography>
-                      ) : (
-                        <span />
-                      )}
-                      <EditTransactionButton transaction={row} />
-                    </Stack>
-                  </Stack>
-                </Paper>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                      {bookName(debit.id, debit.type) ? (
+                        <BookCell name={bookName(debit.id, debit.type)} href={bookHref(debit.id, debit.type)} />
+                      ) : null}
+                      {bookName(debit.id, debit.type) && bookName(credit.id, credit.type) ? (
+                        <Box component="span" sx={{ color: "text.disabled", mx: 0.5 }}>←</Box>
+                      ) : null}
+                      {bookName(credit.id, credit.type) ? (
+                        <BookCell name={bookName(credit.id, credit.type)} href={bookHref(credit.id, credit.type)} />
+                      ) : null}
+                    </Typography>
+                    <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                      {fireDateString(row.date)} · {categoryLabel[row.transacionCategory]}
+                      {row.particular ? " · " + row.particular : ""}
+                    </Typography>
+                  </Box>
+                  <Typography sx={{ fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap" }}>
+                    {currency(row.amount)}
+                  </Typography>
+                  <EditTransactionButton transaction={row} />
+                </Stack>
               );
             })}
           </Stack>
@@ -201,9 +157,11 @@ export default function TransactionsPage() {
             variant="outlined"
             sx={{
               display: { xs: "none", md: "block" },
-              borderRadius: 2,
+              borderRadius: 3,
               borderColor: "divider",
               overflowX: "auto",
+              "& .MuiTableCell-root": { py: 0.6, fontSize: 13.25 },
+              "& .MuiTableCell-head": { py: 0.9, fontSize: 11 },
             }}
           >
             <Table size="small">
@@ -211,9 +169,9 @@ export default function TransactionsPage() {
                 <TableRow>
                   <TableCell>Date</TableCell>
                   <TableCell>Kind</TableCell>
-                  <TableCell>Debit</TableCell>
-                  <TableCell>Credit</TableCell>
-                  <TableCell>Note</TableCell>
+                  <TableCell>Dr (To)</TableCell>
+                  <TableCell>Cr (By)</TableCell>
+                  <TableCell>Narration</TableCell>
                   <TableCell align="right">Amount</TableCell>
                   <TableCell align="right" width={56}>
                     Edit
@@ -222,46 +180,45 @@ export default function TransactionsPage() {
               </TableHead>
               <TableBody>
                 {rows.map((row) => {
-                  const debit =
-                    row.type === "DR"
-                      ? {
-                          id: row.primaryBook,
-                          type: row.primaryBookType,
-                        }
-                      : {
-                          id: row.secondaryBook,
-                          type: row.secondaryBookType,
-                        };
-                  const credit =
-                    row.type === "CR"
-                      ? {
-                          id: row.primaryBook,
-                          type: row.primaryBookType,
-                        }
-                      : {
-                          id: row.secondaryBook,
-                          type: row.secondaryBookType,
-                        };
+                  const { debit, credit } = indianSides(row);
 
                   return (
                     <TableRow key={row.id} hover>
-                      <TableCell>{fireDateString(row.date)}</TableCell>
-                      <TableCell>
-                        {categoryLabel[row.transacionCategory]}
+                      <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
+                        {fireDateString(row.date)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                        <Box
+                          component="span"
+                          sx={{ fontSize: 11.5, fontWeight: 700, px: 0.75, py: 0.25, borderRadius: 1, bgcolor: "#F4F4F5" }}
+                        >
+                          {categoryLabel[row.transacionCategory]}
+                        </Box>
+                      </TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>
                         <BookCell
                           name={bookName(debit.id, debit.type)}
                           href={bookHref(debit.id, debit.type)}
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>
                         <BookCell
                           name={bookName(credit.id, credit.type)}
                           href={bookHref(credit.id, credit.type)}
                         />
                       </TableCell>
-                      <TableCell>{row.particular || "—"}</TableCell>
+                      <TableCell
+                        title={row.particular || undefined}
+                        sx={{
+                          maxWidth: 260,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          color: "text.secondary",
+                        }}
+                      >
+                        {row.particular || "—"}
+                      </TableCell>
                       <TableCell
                         align="right"
                         sx={{ fontWeight: 700, whiteSpace: "nowrap" }}
@@ -281,6 +238,30 @@ export default function TransactionsPage() {
       )}
     </Container>
   );
+}
+
+/**
+ * Which book sits on the Indian Dr side and which on the Cr side.
+ * The primary book's side comes from the entry type and its kind
+ * (accounts read money-in as Dr, ledgers read it as Cr); the other book
+ * takes the opposite side.
+ */
+function indianSides(row: {
+  type: "CR" | "DR";
+  primaryBook?: string;
+  primaryBookType?: string;
+  secondaryBook?: string;
+  secondaryBookType?: string;
+}) {
+  const primary = { id: row.primaryBook, type: row.primaryBookType };
+  const secondary = { id: row.secondaryBook, type: row.secondaryBookType };
+  const primarySide =
+    row.primaryBookType === "capital"
+      ? row.type === "CR" ? "Cr" : "Dr"
+      : drCr(row.type === "CR" ? 1 : -1, kindOfRecord(row.primaryBookType));
+  return primarySide === "Dr"
+    ? { debit: primary, credit: secondary }
+    : { debit: secondary, credit: primary };
 }
 
 function BookCell({ name, href }: { name: string | null; href: string | null }) {

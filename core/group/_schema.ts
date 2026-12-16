@@ -1,7 +1,7 @@
 import { boolean, number, optionalString, string } from "@/schema-utils";
 import z from "zod";
-import { AccountBook } from "../account";
-import { LedgerBook } from "../ledger";
+import { AccountBook } from "../account/_schema";
+import { LedgerBook } from "../ledger/_schema";
 
 export const WatchSchema = z.object({
   id: string,

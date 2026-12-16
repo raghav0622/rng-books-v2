@@ -93,8 +93,8 @@ export function ConvertBookButton({
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography variant="body2" color="text.secondary">
               {book.name} keeps its entries, amounts, and debit or credit. It
-              moves to the {toAccount ? "account" : "ledger"} list. Use Save to
-              keep the change.
+              moves to the {toAccount ? "account" : "ledger"} list. This saves
+              immediately.
             </Typography>
             {error ? <Alert severity="warning">{error}</Alert> : null}
             <Autocomplete

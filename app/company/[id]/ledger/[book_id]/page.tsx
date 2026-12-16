@@ -1,6 +1,7 @@
 "use client";
 import { BookSkeleton } from "@/components/Skeletons";
 import { EmptyState } from "@/components/PageHeader";
+import { bookDetails } from "@/core/book/BookDetails";
 import { useParams } from "next/navigation";
 
 import {
@@ -28,7 +29,7 @@ export default function DashboardLedgerPage() {
 
   return (
     <>
-      <BookPageHeader kind="Ledger" name={book.name} balance={book.balance}>
+      <BookPageHeader kind="Ledger" name={book.name} balance={book.balance} details={bookDetails(book, fy.groups.find((g) => g.id === book.group)?.name)}>
         <LedgerToolbar pushOnDelete ledger={book} />
       </BookPageHeader>
       <Container maxWidth="xl" sx={{ my: 2 }}>

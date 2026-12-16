@@ -1,3 +1,4 @@
+import { ifscHint } from "@/core/utils/ifsc";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
 import { useAccountAPI } from "../_api";
@@ -54,6 +55,8 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
           name: "ifscCode",
           type: "text",
           label: "IFSC Code (optional)",
+        description: ((value: unknown) => ifscHint(value)) as never,
+        inputProps: { style: { textTransform: "uppercase" }, maxLength: 14 },
         },
       ],
       ui: { submitButtonProps: { fullWidth: true } },

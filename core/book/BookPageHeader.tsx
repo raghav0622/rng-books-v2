@@ -4,6 +4,7 @@ import { HEADER_HEIGHT } from "@/core/layout/constants";
 import { money } from "@/core/utils/drcr";
 import { Box, Stack, Typography } from "@mui/material";
 import { ReactNode } from "react";
+import { BookDetail, BookDetailsBar } from "./BookDetails";
 
 /**
  * Sticky book header: name and balance on the first line, the book's actions
@@ -13,11 +14,14 @@ export function BookPageHeader({
   kind,
   name,
   balance,
+  details,
   children,
 }: {
   kind: string;
   name: string;
   balance: number;
+  /** Book details with copy buttons, shown under the name. */
+  details?: BookDetail[];
   children: ReactNode;
 }) {
   const positive = balance >= 0;
@@ -127,6 +131,7 @@ export function BookPageHeader({
           {children}
         </Stack>
       </Stack>
+      {details ? <BookDetailsBar details={details} /> : null}
     </Box>
   );
 }

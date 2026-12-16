@@ -9,6 +9,7 @@ import {
   statementWatch,
 } from "../group/_schema";
 import { drCr, kindOfRecord } from "../utils/drcr";
+import { ifscLabel } from "../utils/ifsc";
 import { alphabetical, byName, groupsThenBooks } from "../utils/sortOrder";
 import { Book, BookEntry } from "../voucher/_schema";
 import { WatchBookOrGroup } from "./GroupSummaryPDF";
@@ -175,26 +176,51 @@ function flatten(payload: WatchBookOrGroup[]): WatchBookOrGroup[] {
 
 type Line = { name: string; balance: number; bold?: boolean };
 
-function SideColumn({ heading, lines, total, rows }: { heading: string; lines: Line[]; total: number; rows: number }) {
-  const padding = Math.max(0, rows - lines.length);
+const cellRow = { flexDirection: "row" as const, paddingVertical: 3, paddingHorizontal: 6 };
+const headText = { fontSize: 6.5, letterSpacing: 0.8, textTransform: "uppercase" as const, color: C.muted, fontWeight: "bold" as const };
+
+/** One cell of a T-table row. An empty line still takes the same height as its neighbour. */
+function TCell({ line }: { line?: Line }) {
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: "row", backgroundColor: C.soft, paddingVertical: 4, paddingHorizontal: 6 }}>
-        <Text style={{ flexGrow: 1, fontSize: 6.5, letterSpacing: 0.8, textTransform: "uppercase", color: C.muted, fontWeight: "bold" }}>{heading}</Text>
-        <Text style={{ fontSize: 6.5, letterSpacing: 0.8, textTransform: "uppercase", color: C.muted, fontWeight: "bold" }}>Amount ₹</Text>
+    <View style={{ ...cellRow, flex: 1 }}>
+      <Text style={{ flexGrow: 1, flexShrink: 1, paddingRight: 6, fontWeight: line?.bold ? "bold" : "normal", color: line?.bold ? C.ink : C.text }}>{line ? line.name : " "}</Text>
+      <Text style={{ fontWeight: line?.bold ? "bold" : "normal" }}>{line ? amount(line.balance) : ""}</Text>
+    </View>
+  );
+}
+
+const Divider = () => <View style={{ width: 1, backgroundColor: C.line }} />;
+
+/**
+ * Both sides are drawn row by row (left cell + right cell in one row), so the
+ * lines and the Total rows always line up, whatever the names wrap to.
+ */
+function TTable({ drHeading, crHeading, left, right, leftTotal, rightTotal }: { drHeading: string; crHeading: string; left: Line[]; right: Line[]; leftTotal: number; rightTotal: number }) {
+  const rows = Math.max(left.length, right.length);
+  const total = (value: number) => (
+    <View style={{ ...cellRow, flex: 1, paddingVertical: 4 }}>
+      <Text style={{ flexGrow: 1, fontWeight: "bold" }}>Total</Text>
+      <Text style={{ fontWeight: "bold" }}>{amount(value)}</Text>
+    </View>
+  );
+  return (
+    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 4 }}>
+      <View style={{ flexDirection: "row", backgroundColor: C.soft }} wrap={false}>
+        <View style={{ ...cellRow, flex: 1, paddingVertical: 4 }}><Text style={{ ...headText, flexGrow: 1 }}>{drHeading}</Text><Text style={headText}>Amount ₹</Text></View>
+        <Divider />
+        <View style={{ ...cellRow, flex: 1, paddingVertical: 4 }}><Text style={{ ...headText, flexGrow: 1 }}>{crHeading}</Text><Text style={headText}>Amount ₹</Text></View>
       </View>
-      {lines.map((line, index) => (
-        <View key={line.name + index} style={{ flexDirection: "row", paddingVertical: 3, paddingHorizontal: 6, borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
-          <Text style={{ flexGrow: 1, flexShrink: 1, paddingRight: 6, fontWeight: line.bold ? "bold" : "normal", color: line.bold ? C.ink : C.text }}>{line.name}</Text>
-          <Text style={{ fontWeight: line.bold ? "bold" : "normal" }}>{amount(line.balance)}</Text>
+      {Array.from({ length: rows }).map((_, index) => (
+        <View key={index} style={{ flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: C.line }} wrap={false}>
+          <TCell line={left[index]} />
+          <Divider />
+          <TCell line={right[index]} />
         </View>
       ))}
-      {Array.from({ length: padding }).map((_, index) => (
-        <View key={"pad" + index} style={{ height: 14.5, borderBottomWidth: 0.5, borderBottomColor: C.line }} />
-      ))}
-      <View style={{ flexDirection: "row", paddingVertical: 4, paddingHorizontal: 6, borderTopWidth: 0.8, borderTopColor: C.faint, borderBottomWidth: 1.6, borderBottomColor: C.faint, borderBottomStyle: "solid" }}>
-        <Text style={{ flexGrow: 1, fontWeight: "bold" }}>Total</Text>
-        <Text style={{ fontWeight: "bold" }}>{amount(total)}</Text>
+      <View style={{ flexDirection: "row", borderTopWidth: 0.8, borderTopColor: C.faint, borderBottomWidth: 1.6, borderBottomColor: C.faint }} wrap={false}>
+        {total(leftTotal)}
+        <Divider />
+        {total(rightTotal)}
       </View>
     </View>
   );
@@ -239,11 +265,7 @@ function TStatement({
   return (
     <View style={{ marginBottom: 14 }} wrap={rows > 30}>
       <SectionTitle id={id} eyebrow={eyebrow} title={title} />
-      <View style={{ flexDirection: "row", borderWidth: 1, borderColor: C.line, borderRadius: 4 }}>
-        <SideColumn heading={drHeading} lines={left} total={net ? leftTotal : total} rows={rows} />
-        <View style={{ width: 1, backgroundColor: C.line }} />
-        <SideColumn heading={crHeading} lines={right} total={net ? rightTotal : total} rows={rows} />
-      </View>
+      <TTable drHeading={drHeading} crHeading={crHeading} left={left} right={right} leftTotal={net ? leftTotal : total} rightTotal={net ? rightTotal : total} />
       {net ? (
         <View style={{ flexDirection: "row", marginTop: 4, paddingVertical: 5, paddingHorizontal: 6, backgroundColor: C.soft, borderRadius: 3 }} wrap={false}>
           <Text style={{ flexGrow: 1, fontSize: 6.5, letterSpacing: 0.8, textTransform: "uppercase", color: C.muted, fontWeight: "bold" }}>Net balance</Text>
@@ -307,6 +329,8 @@ function BookStatement({ book, names, groupName }: { book: Book; names: Map<stri
         <Text>Debits {amount(dr)}</Text>
         <Text>Credits {amount(cr)}</Text>
         <Text>{entries.length} entries</Text>
+        {"accountNumber" in book && book.accountNumber ? <Text>A/c no. {String(book.accountNumber)}</Text> : null}
+        {"ifscCode" in book && book.ifscCode ? <Text>IFSC {ifscLabel(String(book.ifscCode))}</Text> : null}
       </View>
       {entries.length === 0 ? (
         <Text style={{ color: C.muted, paddingVertical: 6 }}>No entries in this year.</Text>

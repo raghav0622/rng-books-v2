@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ContentCopyRounded,
   EditOutlined,
   LockOpenOutlined,
   LockOutlined,
@@ -26,6 +27,7 @@ import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useStatementPreview } from "../report/StatementPreview";
 import { useFYWatch } from "../state";
 import { TransactionModal } from "../voucher";
+import { bookDetails, bookDetailsText, useCopy } from "./BookDetails";
 
 type MenuProps = {
   href: string;
@@ -51,6 +53,12 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
     action?.();
   };
   const editsLocked = !!fy.locked;
+  const { copy, snackbar } = useCopy();
+  const copyDetails = () =>
+    copy(
+      bookDetailsText(bookDetails(bookForEntry, fy.groups?.find((g) => g.id === bookForEntry.group)?.name)),
+      "Book details"
+    );
 
   return (
     <>
@@ -109,12 +117,17 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
             <ListItemText>{locked ? "Unlock book" : "Lock book"}</ListItemText>
           </MenuItem>
         ) : null}
+        <MenuItem onClick={run(copyDetails)}>
+          <ListItemIcon><ContentCopyRounded fontSize="small" /></ListItemIcon>
+          <ListItemText>Copy details</ListItemText>
+        </MenuItem>
         <Divider sx={{ my: 0.5 }} />
         <MenuItem component={Link} href={href} onClick={close}>
           <ListItemIcon><OpenInNew fontSize="small" /></ListItemIcon>
           <ListItemText>Open full statement</ListItemText>
         </MenuItem>
       </Menu>
+      {snackbar}
     </>
   );
 }

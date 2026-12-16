@@ -1,3 +1,4 @@
+import { ifscHint } from "@/core/utils/ifsc";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 
 import { createSelectProps } from "@/rng-form/components";
@@ -81,6 +82,8 @@ export const useCreateAccountModal = (): {
         name: "ifscCode",
         type: "text",
         label: "IFSC Code (optional)",
+        description: ((value: unknown) => ifscHint(value)) as never,
+        inputProps: { style: { textTransform: "uppercase" }, maxLength: 14 },
       },
       {
         name: "openDate",

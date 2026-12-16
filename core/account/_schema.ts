@@ -8,6 +8,12 @@ import {
 } from "@/schema-utils";
 
 import z from "zod";
+import { IFSC_ERROR, IFSC_PATTERN, normalizeIfsc } from "../utils/ifsc";
+
+/** IFSC typed in a form: spaces dropped, upper-cased, and checked when filled in. */
+export const ifscInput = z
+  .preprocess(normalizeIfsc, optionalString)
+  .refine((value) => !value || IFSC_PATTERN.test(value), IFSC_ERROR);
 
 /** Parent group id — user-created groups only; no built-in account types. */
 export const AccountBookSchema = z.object({
@@ -39,7 +45,7 @@ export const NewAccountBookSchema = AccountBookSchema.pick({
   group: true,
 }).extend({
   accountNumber: optionalString,
-  ifscCode: optionalString,
+  ifscCode: ifscInput,
   description: optionalString,
   openDate: date.optional(),
   openParticular: optionalString,
@@ -54,6 +60,8 @@ export const UpdateAccountBookSchema = AccountBookSchema.pick({
 
   accountNumber: true,
   ifscCode: true,
-}).partial();
+})
+  .partial()
+  .extend({ ifscCode: ifscInput });
 
 export type UpdateAccountBookPayload = z.infer<typeof UpdateAccountBookSchema>;

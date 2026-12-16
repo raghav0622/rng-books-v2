@@ -1,4 +1,5 @@
 import { Font, Page, Text, View } from "@react-pdf/renderer";
+import { ifscLabel } from "../utils/ifsc";
 import React from "react";
 import { Company } from "../company/_schema";
 import { FY } from "../fy/_schema";
@@ -336,7 +337,7 @@ export const PDFBookStatementsPages: React.FC<{
               <PDFStackView g={2} p={0}>
                 <Text>IFSC Code:</Text>
                 <Text style={{ fontWeight: "bold" }}>
-                  {(book as AccountBook).ifscCode}
+                  {ifscLabel((book as AccountBook).ifscCode)}
                 </Text>
               </PDFStackView>
             </PDFStackView>

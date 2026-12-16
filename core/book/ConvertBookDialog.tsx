@@ -1,4 +1,5 @@
 "use client";
+import { IFSC_PATTERN, ifscHint, normalizeIfsc } from "@/core/utils/ifsc";
 
 import { APIError } from "@/rng-resource";
 import { SwapHoriz } from "@mui/icons-material";
@@ -44,7 +45,7 @@ export function ConvertBookButton({
   const [error, setError] = useState<string | null>(null);
 
   const bank = !!group && toAccount;
-  const ready = !!group;
+  const ready = (!!group) && (!bank || !ifscCode || IFSC_PATTERN.test(ifscCode));
 
   const close = () => {
     setOpen(false);
@@ -119,7 +120,10 @@ export function ConvertBookButton({
                   size="small"
                   label="IFSC code"
                   value={ifscCode}
-                  onChange={(event) => setIfscCode(event.target.value)}
+                  onChange={(event) => setIfscCode(normalizeIfsc(event.target.value) as string)}
+                  error={!!ifscCode && ifscCode.length >= 11 && !IFSC_PATTERN.test(ifscCode)}
+                  helperText={ifscHint(ifscCode)}
+                  inputProps={{ maxLength: 11 }}
                 />
               </>
             ) : null}

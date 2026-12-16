@@ -107,13 +107,13 @@ export const CreateVoucherModal: React.FC<{
           name: "amount",
           type: "number",
           label: "Amount",
-          gridProps: { xs: 8 },
+          gridProps: { xs: 7, sm: 8 },
         },
         {
           name: "type",
           type: "select",
           label: "Transaction Type",
-          gridProps: { xs: 4 },
+          gridProps: { xs: 5, sm: 4 },
           ...createSelectProps(["CR", "DR"], {
             getOptionLabel: (option) => option,
             optionModifier: (option) => option,

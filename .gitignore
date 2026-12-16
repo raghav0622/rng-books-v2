@@ -37,3 +37,6 @@ yarn-error.log*
 
 # local Claude Code settings
 .claude/
+
+# extra build output folders
+/.next-*/

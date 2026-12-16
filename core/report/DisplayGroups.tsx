@@ -82,8 +82,8 @@ function BookFace({
           placeItems: "center",
           fontWeight: 800,
           fontSize: 14,
-          color: positive ? "success.main" : "error.main",
-          bgcolor: positive ? "success.light" : "error.light",
+          color: "text.secondary",
+          bgcolor: "#F4F4F5",
         }}
       >
         {name?.[0]?.toUpperCase()}
@@ -98,7 +98,7 @@ function BookFace({
             : "No entries"}
         </Typography>
       </Box>
-      <Box sx={{ textAlign: { xs: "left", sm: "right" }, flexShrink: 0, display: { xs: "flex", sm: "block" }, alignItems: "baseline", gap: 0.5, pt: { xs: 0.25, sm: 0 }, borderTop: { xs: "1px dashed #E4E4E7", sm: "none" } }}>
+      <Box sx={{ flexShrink: 0, display: "flex", alignItems: "baseline", justifyContent: { xs: "flex-start", sm: "flex-end" }, gap: 0.5, pt: { xs: 0.25, sm: 0 }, borderTop: { xs: "1px dashed #E4E4E7", sm: "none" } }}>
         <Typography
           sx={{
             fontWeight: 750,
@@ -201,7 +201,11 @@ export const DisplayGroup: React.FC<{
   depth?: number;
   parentName?: string;
   side?: BookSide;
-}> = ({ group, fyId, depth = 0, parentName, side }) => {
+  /** Side filter, but laid out full width (the other side is empty). */
+  wide?: boolean;
+}> = ({ group, fyId, depth = 0, parentName, side, wide }) => {
+  // Narrow column layout only when sharing the row with the other side.
+  const narrow = !!side && !wide;
   const books = alphabetical(
     group.watch.filter((entry) => entry.recordType !== "group" && onSide(entry.balance, side))
   );
@@ -229,20 +233,20 @@ export const DisplayGroup: React.FC<{
               border: 1,
               borderColor: "divider",
               borderRadius: 4,
-              p: { xs: side ? 0.75 : 1.25, sm: 1.5 },
+              p: { xs: narrow ? 0.75 : 1.25, sm: 1.5 },
               boxShadow: "0 1px 2px rgba(16,24,64,.04)",
             }
           : { pt: repeatsParent ? 0 : 1.25 }
       }
     >
       <Stack
-        direction={{ xs: side ? "column" : "row", sm: "row" }}
-        alignItems={{ xs: side ? "flex-start" : "center", sm: "center" }}
-        gap={{ xs: side ? 0.25 : 1, sm: 1 }}
+        direction={{ xs: narrow ? "column" : "row", sm: "row" }}
+        alignItems={{ xs: narrow ? "flex-start" : "center", sm: "center" }}
+        gap={{ xs: narrow ? 0.25 : 1, sm: 1 }}
         sx={{ mb: 1, px: 0.25, display: repeatsParent ? "none" : "flex" }}
       >
         {depth > 0 ? (
-          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "primary.main", flexShrink: 0, display: { xs: side ? "none" : "block", sm: "block" } }} />
+          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "primary.main", flexShrink: 0, display: { xs: narrow ? "none" : "block", sm: "block" } }} />
         ) : null}
         <Typography
           noWrap
@@ -263,14 +267,11 @@ export const DisplayGroup: React.FC<{
         </Typography>
         <Box
           sx={{
-            px: 1,
-            py: 0.25,
-            borderRadius: 1.5,
-            fontSize: 12.5,
+            fontSize: { xs: 12.5, sm: 13.5 },
             fontWeight: 750,
             whiteSpace: "nowrap",
+            fontVariantNumeric: "tabular-nums",
             color: positive ? "success.main" : "error.main",
-            bgcolor: positive ? "success.light" : "error.light",
           }}
         >
           {money(total, group.type === "Account" ? "account" : "ledger")}
@@ -284,6 +285,7 @@ export const DisplayGroup: React.FC<{
           depth={depth + 1}
           parentName={group.name}
           side={side}
+          wide={wide}
         />
       ))}
       {books.length > 0 ? (
@@ -293,10 +295,10 @@ export const DisplayGroup: React.FC<{
             display: "grid",
             gap: { xs: 0.75, sm: 1 },
             gridTemplateColumns: {
-              xs: side ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
-              sm: side ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
-              lg: side ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))",
-              xl: side ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
+              xs: narrow ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+              sm: narrow ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+              lg: narrow ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))",
+              xl: narrow ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
             },
           }}
         >
@@ -321,28 +323,50 @@ export const DisplayGroups: React.FC<{
       { label: split.left, side: "neg" },
       { label: split.right, side: "pos" },
     ];
+    const filled = columns.filter((column) => payload.some((group) => hasBooksOnSide(group, column.side)));
+    // Only one side has books: give it the full width, and show the empty side as one slim line.
+    const oneSided = filled.length === 1;
+    const heading = (column: { label: string; side: BookSide }, total: number) => (
+      <Stack
+        direction={{ xs: oneSided ? "row" : "column", sm: "row" }}
+        alignItems={{ xs: oneSided ? "baseline" : "stretch", sm: "baseline" }}
+        justifyContent="space-between"
+        gap={1}
+        sx={{ px: 0.5 }}
+      >
+        <Typography sx={{ fontSize: { xs: 10.5, sm: 11.5 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+          {column.label}
+        </Typography>
+        <Typography sx={{ fontSize: { xs: 12.5, sm: 14 }, fontWeight: 800, whiteSpace: "nowrap", color: total >= 0 ? "success.main" : "error.main" }}>
+          {money(total, split.kind)}
+        </Typography>
+      </Stack>
+    );
     return (
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 0.75, md: 2 }, alignItems: "start" }}>
-        {columns.map((column) => {
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: oneSided ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+          gap: { xs: 0.75, md: 2 },
+          alignItems: "start",
+        }}
+      >
+        {(oneSided ? [...columns.filter((c) => !filled.includes(c)), ...filled] : columns).map((column) => {
           const total = payload.reduce((sum, group) => sum + sideTotal(group, column.side), 0);
           const groups = payload.filter((group) => hasBooksOnSide(group, column.side));
+          if (oneSided && !groups.length) {
+            return (
+              <Box key={column.side} sx={{ border: 1, borderColor: "divider", borderStyle: "dashed", borderRadius: 3, px: 1, py: 0.75 }}>
+                {heading(column, total)}
+                <Typography sx={{ fontSize: 12, color: "text.secondary", px: 0.5 }}>Nothing on this side.</Typography>
+              </Box>
+            );
+          }
           return (
             <Stack key={column.side} spacing={{ xs: 0.75, md: 1.5 }} sx={{ minWidth: 0 }}>
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                alignItems={{ sm: "baseline" }}
-                justifyContent="space-between"
-                sx={{ px: 0.5 }}
-              >
-                <Typography sx={{ fontSize: { xs: 10.5, sm: 11.5 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
-                  {column.label}
-                </Typography>
-                <Typography sx={{ fontSize: { xs: 12.5, sm: 14 }, fontWeight: 800, whiteSpace: "nowrap", color: total >= 0 ? "success.main" : "error.main" }}>
-                  {money(total, split.kind)}
-                </Typography>
-              </Stack>
+              {heading(column, total)}
               {groups.length ? (
-                groups.map((group) => <DisplayGroup key={group.id} group={group} fyId={fyId} side={column.side} />)
+                groups.map((group) => <DisplayGroup key={group.id} group={group} fyId={fyId} side={column.side} wide={oneSided} />)
               ) : (
                 <Typography sx={{ fontSize: 13, color: "text.secondary", px: 0.5, py: 2 }}>Nothing on this side.</Typography>
               )}

@@ -107,12 +107,21 @@ function NewMenu({
       <Button
         variant="contained"
         size="small"
+        aria-label="New"
         startIcon={<Add />}
         endIcon={<KeyboardArrowDown sx={{ display: { xs: "none", sm: "block" } }} />}
         onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ height: 36, px: { xs: 1.5, sm: 2 } }}
+        sx={{
+          height: 36,
+          minWidth: 36,
+          flexShrink: 0,
+          px: { xs: 0, sm: 2 },
+          "& .MuiButton-startIcon": { mx: { xs: 0, sm: undefined }, ml: { sm: -0.5 }, mr: { sm: 1 } },
+        }}
       >
-        New
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+          New
+        </Box>
       </Button>
       <Menu
         anchorEl={anchor}
@@ -225,7 +234,7 @@ function MobileCompanyTitle() {
   const company = useCompanyWatch();
   return (
     <Box sx={{ minWidth: 0, lineHeight: 1.15 }}>
-      <Typography noWrap sx={{ fontWeight: 800, fontSize: 14.5, letterSpacing: -0.2, maxWidth: 170 }}>
+      <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 14, sm: 14.5 }, letterSpacing: -0.2, maxWidth: { xs: 140, sm: 220 } }}>
         {company?.name}
       </Typography>
       <Typography noWrap sx={{ fontSize: 11.5, fontWeight: 600, color: "text.secondary" }}>

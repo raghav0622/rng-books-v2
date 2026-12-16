@@ -132,7 +132,31 @@ const defaultTheme = createTheme({
           borderRadius: 20,
           marginTop: 48,
           boxShadow: "0 30px 80px -20px rgba(11,16,32,.45)",
+          // Phones: use nearly the whole screen instead of a 32px gap on every side.
+          "@media (max-width: 599.95px)": {
+            margin: 10,
+            marginTop: 16,
+            width: "calc(100% - 20px)",
+            maxWidth: "calc(100% - 20px) !important",
+            maxHeight: "calc(100% - 26px)",
+            borderRadius: 16,
+          },
+          // Phone on its side: little height, so start at the top.
+          "@media (orientation: landscape) and (max-height: 500px)": {
+            marginTop: 8,
+            maxHeight: "calc(100% - 16px)",
+          },
         },
+      },
+    },
+    MuiDialogContent: {
+      styleOverrides: {
+        root: { "@media (max-width: 599.95px)": { paddingLeft: 14, paddingRight: 14 } },
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: {
+        root: { "@media (max-width: 599.95px)": { paddingLeft: 14, paddingRight: 14 } },
       },
     },
     MuiBackdrop: {
@@ -146,7 +170,15 @@ const defaultTheme = createTheme({
       },
     },
     MuiDialogTitle: {
-      styleOverrides: { root: { fontWeight: 800, fontSize: "1.2rem", letterSpacing: -0.3 } },
+      styleOverrides: {
+        root: {
+          fontWeight: 800,
+          fontSize: "1.2rem",
+          letterSpacing: -0.3,
+          // Room for the close button; smaller on phones.
+          "@media (max-width: 599.95px)": { fontSize: "1.05rem", paddingLeft: 14, paddingRight: 48 },
+        },
+      },
     },
     MuiOutlinedInput: {
       styleOverrides: {

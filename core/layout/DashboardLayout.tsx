@@ -117,8 +117,8 @@ function UserMenu() {
         <IconButton onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
           <Avatar
             sx={{
-              width: 36,
-              height: 36,
+              width: { xs: 32, sm: 36 },
+              height: { xs: 32, sm: 36 },
               fontSize: 15,
               fontWeight: 700,
               background: tokens.brandGradient,
@@ -284,9 +284,18 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
         right: 12,
         bottom: "calc(12px + env(safe-area-inset-bottom))",
         zIndex: 1100,
-        p: 0.75,
-        gap: 0.5,
+        p: { xs: 0.5, sm: 0.75 },
+        gap: { xs: 0.25, sm: 0.5 },
         borderRadius: 5,
+        maxWidth: 560,
+        mx: "auto",
+        // Phone on its side: little height, so icons only.
+        "@media (orientation: landscape) and (max-height: 500px)": {
+          bottom: "calc(6px + env(safe-area-inset-bottom))",
+          p: 0.25,
+          "& .nav-label": { display: "none" },
+          "& a": { py: 0.6 },
+        },
         background: "rgba(255,255,255,.94)",
         border: "1px solid #E4E4E7",
         backdropFilter: "blur(14px)",
@@ -304,8 +313,9 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
             flexDirection: "column",
             gap: 0.25,
             py: 0.9,
+            minWidth: 0,
             borderRadius: 3.5,
-            fontSize: 10.5,
+            fontSize: { xs: 10, sm: 10.5 },
             fontWeight: 700,
             color: item.active ? "#18181B" : "#71717A",
             background: item.active ? "#F4F4F5" : "transparent",
@@ -313,7 +323,9 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
           }}
         >
           {item.icon}
-          {item.label}
+          <Box component="span" className="nav-label" sx={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {item.label}
+          </Box>
         </ButtonBase>
       ))}
     </Box>
@@ -436,8 +448,8 @@ export function DashboardLayout({
             height: HEADER_HEIGHT,
             display: "flex",
             alignItems: "center",
-            gap: 1.5,
-            px: { xs: 1.5, sm: 2.5, md: 3 },
+            gap: { xs: 0.75, sm: 1.5 },
+            px: { xs: 1, sm: 2.5, md: 3 },
             bgcolor: "rgba(246,246,247,.8)",
             backdropFilter: "saturate(180%) blur(14px)",
             borderBottom: "1px solid",
@@ -448,10 +460,10 @@ export function DashboardLayout({
             <Stack
               direction="row"
               alignItems="center"
-              spacing={1.25}
+              spacing={{ xs: 0.75, sm: 1.25 }}
               sx={{ display: { xs: "flex", md: "none" }, minWidth: 0, flexShrink: 1 }}
             >
-              <Box component={Link} href="/" sx={{ display: "flex" }}>
+              <Box component={Link} href="/" aria-label="All companies" sx={{ display: "flex", flexShrink: 0, "& > *": { width: { xs: 28, sm: 32 }, height: { xs: 28, sm: 32 } } }}>
                 <BrandMark size={32} />
               </Box>
               <Box sx={{ minWidth: 0 }}>{mobileTitle}</Box>
@@ -473,16 +485,16 @@ export function DashboardLayout({
               display: "flex",
               alignItems: "center",
               justifyContent: "flex-end",
-              gap: 1,
+              gap: { xs: 0.5, sm: 1 },
             }}
           >
             {primaryToolbar}
           </Box>
-          <Box sx={{ display: hasNav ? { xs: "block", md: "none" } : "block" }}>
+          <Box sx={{ display: hasNav ? { xs: "block", md: "none" } : "block", flexShrink: 0 }}>
             <UserMenu />
           </Box>
         </Box>
-        <Box component="main" sx={{ pb: hasNav ? { xs: 12, md: 4 } : 4 }}>
+        <Box component="main" sx={{ pb: hasNav ? { xs: 12, md: 4 } : 4, overflowX: "clip" }}>
           {children}
         </Box>
       </Box>

@@ -126,7 +126,8 @@ export const CompanyCard: React.FC<{
     <Card sx={{ height: "100%" }}>
       <CardContent sx={{ p: { xs: 1.5, sm: 2 }, "&:last-child": { pb: { xs: 1.5, sm: 2 } } }}>
         <Stack gap={1.5}>
-          <Stack direction="row" spacing={1.5} alignItems="center">
+          {/* Buttons drop under the name when the card is narrow (phones). */}
+          <Stack direction="row" columnGap={1.5} rowGap={1} alignItems="center" sx={{ flexWrap: "wrap" }}>
             <Box
               sx={{
                 width: 44,
@@ -143,7 +144,7 @@ export const CompanyCard: React.FC<{
             >
               {company.name?.[0]?.toUpperCase()}
             </Box>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box sx={{ flex: "1 1 150px", minWidth: 0 }}>
               <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 16, sm: 18 }, letterSpacing: -0.3 }}>
                 {company.name}
               </Typography>
@@ -151,7 +152,7 @@ export const CompanyCard: React.FC<{
                 PAN {company.panCard} · {years.length} {years.length === 1 ? "year" : "years"}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, ml: "auto" }}>
               {years.length === 0 ? (
                 <Button variant="contained" size="small" onClick={openFYModal}>
                   Add year

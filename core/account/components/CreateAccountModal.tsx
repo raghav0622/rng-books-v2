@@ -91,13 +91,13 @@ export const useCreateAccountModal = (): {
         label: "Opening Date (optional)",
         minDate: dayjs(fireDate(fy.fyStart)),
         maxDate: dayjs(fireDate(fy.fyEnd)),
-        gridProps: { xs: 6 },
+        gridProps: { xs: 12, sm: 6 },
       },
       {
         name: "openBalance",
         type: "number",
         label: "Opening Balance (optional)",
-        gridProps: { xs: 6 },
+        gridProps: { xs: 12, sm: 6 },
       },
       {
         name: "openParticular",

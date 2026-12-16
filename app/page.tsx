@@ -70,9 +70,19 @@ export default function UserDashboardPage() {
             variant="contained"
             size="small"
             startIcon={<Add />}
-            sx={{ height: 36 }}
+            aria-label="New company"
+            sx={{
+              height: 36,
+              minWidth: 36,
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+              px: { xs: 0, sm: 2 },
+              "& .MuiButton-startIcon": { mx: { xs: 0, sm: undefined }, ml: { sm: -0.5 }, mr: { sm: 1 } },
+            }}
           >
-            New company
+            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+              New company
+            </Box>
           </ShortcutButton>
           {createCompanyModalContent}
         </>

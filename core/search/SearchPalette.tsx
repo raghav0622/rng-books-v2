@@ -93,8 +93,8 @@ export function SearchPalette({
         onClick={() => setOpen(true)}
         aria-label="Search"
         sx={{
-          height: 38,
-          width: { xs: 38, sm: 220, lg: 320 },
+          height: { xs: 36, sm: 38 },
+          width: { xs: 36, sm: 180, md: 220, lg: 320 },
           px: { xs: 0, sm: 1.5 },
           gap: 1,
           justifyContent: { xs: "center", sm: "flex-start" },
@@ -105,7 +105,7 @@ export function SearchPalette({
           color: "text.secondary",
           fontSize: 14,
           flexShrink: 1,
-          minWidth: 38,
+          minWidth: 36,
           transition: "border-color .15s",
           "&:hover": { borderColor: "#A1A1AA" },
         }}

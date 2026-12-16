@@ -148,48 +148,54 @@ export default function GroupsPage() {
                       pb: { xs: 0.75, sm: 0.9 },
                     }}
                   >
-                    <Stack direction="row" alignItems="flex-start" spacing={0.5}>
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Tooltip title={group.description || ""} disableHoverListener={!group.description}>
-                          <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 12.5, sm: 13.5 } }}>
-                            {group.name}
-                          </Typography>
-                        </Tooltip>
-                        <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                          {inside === "—" ? "Top level" : "in " + inside} · {books} {books === 1 ? "book" : "books"}
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Tooltip title={group.description || ""} disableHoverListener={!group.description}>
+                        <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 12.5, sm: 13.5 } }}>
+                          {group.name}
                         </Typography>
+                      </Tooltip>
+                      <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                        {inside === "—" ? "Top level" : "in " + inside}
+                      </Typography>
+                      <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                        {books} {books === 1 ? "book" : "books"}
                         {group.summarize ? (
                           <Tooltip title="Statements show this group as one total line, with its own statement below.">
-                            <Typography noWrap sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", mt: 0.25 }}>
-                              ∑ One total line
-                            </Typography>
+                            <Box component="span" sx={{ fontWeight: 700 }}> · ∑ One total line</Box>
                           </Tooltip>
                         ) : null}
-                      </Box>
-                      <Box sx={{ flexShrink: 0, mt: -0.5, mr: -0.5, "& .MuiIconButton-root": { p: 0.5 }, "& svg": { fontSize: 17 } }}>
+                      </Typography>
+                    </Box>
+                    {/* Balance and actions share the footer, so the name keeps the full width. */}
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      gap={0.5}
+                      sx={{ mt: 0.75, pt: 0.5, borderTop: "1px dashed #E4E4E7", minHeight: 28 }}
+                    >
+                      <Typography
+                        noWrap
+                        sx={{
+                          minWidth: 0,
+                          fontWeight: 750,
+                          fontSize: { xs: 12.5, sm: 13.5 },
+                          fontVariantNumeric: "tabular-nums",
+                          color: group.balance >= 0 ? "success.main" : "error.main",
+                        }}
+                      >
+                        {money(group.balance, group.type === "Account" ? "account" : "ledger")}
+                      </Typography>
+                      <Box sx={{ flexShrink: 0, mr: -0.5, display: "flex", "& .MuiIconButton-root": { p: 0.5 }, "& svg": { fontSize: 17 } }}>
                         {fy.locked ? (
                           <Chip size="small" label="Locked" color="warning" sx={{ height: 20, fontSize: 11 }} />
                         ) : group.editable ? (
                           <GroupToolbar group={group} />
                         ) : (
-                          <Chip size="small" label="Built-in" variant="outlined" sx={{ height: 20, fontSize: 11 }} />
+                          <Chip size="small" label="Built-in" variant="outlined" sx={{ height: 20, fontSize: 11, display: { xs: "none", sm: "inline-flex" } }} />
                         )}
                       </Box>
                     </Stack>
-                    <Typography
-                      sx={{
-                        mt: 0.75,
-                        pt: 0.5,
-                        borderTop: "1px dashed #E4E4E7",
-                        fontWeight: 750,
-                        fontSize: { xs: 12.5, sm: 13.5 },
-                        whiteSpace: "nowrap",
-                        fontVariantNumeric: "tabular-nums",
-                        color: group.balance >= 0 ? "success.main" : "error.main",
-                      }}
-                    >
-                      {money(group.balance, group.type === "Account" ? "account" : "ledger")}
-                    </Typography>
                   </Box>
                 );
               })}

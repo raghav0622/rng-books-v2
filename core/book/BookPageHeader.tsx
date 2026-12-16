@@ -31,6 +31,8 @@ export function BookPageHeader({
       sx={{
         position: "sticky",
         top: HEADER_HEIGHT,
+        // Phone on its side: too little height to keep two bars pinned.
+        "@media (orientation: landscape) and (max-height: 500px)": { position: "static" },
         zIndex: 10,
         bgcolor: "rgba(255,255,255,.9)",
         backdropFilter: "saturate(180%) blur(12px)",
@@ -46,17 +48,18 @@ export function BookPageHeader({
         alignItems={{ xs: "stretch", sm: "center" }}
         sx={{ maxWidth: 1536, mx: "auto" }}
       >
-        <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0, flex: 1 }}>
+        <Stack direction="row" alignItems="center" spacing={{ xs: 1, sm: 1.25 }} sx={{ minWidth: 0, flex: 1 }}>
           <Box
             sx={{
-              width: 40,
-              height: 40,
+              display: "grid",
+              "@media (max-width: 359px)": { display: "none" },
+              width: { xs: 34, sm: 40 },
+              height: { xs: 34, sm: 40 },
               flexShrink: 0,
               borderRadius: 2.5,
-              display: "grid",
               placeItems: "center",
               fontWeight: 800,
-              fontSize: 17,
+              fontSize: { xs: 15, sm: 17 },
               color: "#fff",
               background: "linear-gradient(135deg, #A1A1AA 0%, #71717A 100%)",
               boxShadow: "0 8px 18px -10px rgba(0,0,0,.35)",
@@ -77,7 +80,7 @@ export function BookPageHeader({
             >
               {kind}
             </Typography>
-            <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 16, md: 18 }, letterSpacing: -0.3 }}>
+            <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 15, sm: 16, md: 18 }, letterSpacing: -0.3 }}>
               {name}
             </Typography>
           </Box>
@@ -97,7 +100,7 @@ export function BookPageHeader({
             <Typography
               sx={{
                 fontWeight: 800,
-                fontSize: { xs: 16, md: 19 },
+                fontSize: { xs: 14.5, sm: 16, md: 19 },
                 letterSpacing: -0.4,
                 whiteSpace: "nowrap",
                 color: positive ? "success.main" : "error.main",

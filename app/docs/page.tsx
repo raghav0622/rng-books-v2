@@ -102,7 +102,7 @@ function Hierarchy() {
     { icon: <ReceiptLongOutlined />, title: "Entries", text: "Each voucher touches two books, Dr and Cr." },
   ];
   return (
-    <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(5, 1fr)" }, mt: 2.5 }}>
+    <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(5, minmax(0, 1fr))" }, mt: 2.5 }}>
       {steps.map((step, index) => (
         <Box key={step.title} sx={{ position: "relative" }}>
           <Card>
@@ -146,7 +146,7 @@ function GoldenRules() {
     },
   ];
   return (
-    <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, mt: 2.5 }}>
+    <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" }, mt: 2.5 }}>
       {rules.map((rule) => (
         <Card key={rule.type}>
           <Typography sx={{ fontWeight: 800, fontSize: 17 }}>{rule.type}</Typography>
@@ -181,7 +181,7 @@ function SampleLedger() {
         <Typography sx={{ fontWeight: 800, color: "#15803D" }}>₹41,800.00 Dr</Typography>
       </Stack>
       <Box sx={{ overflowX: "auto" }}>
-        <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5, "& th": { textAlign: "left", fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary", fontWeight: 700, px: 2, py: 1, bgcolor: "#FAFAFA" }, "& td": { px: 2, py: 1, borderTop: "1px solid #F0F0F2", whiteSpace: "nowrap" }, "& .num": { textAlign: "right" } }}>
+        <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5, "& th": { textAlign: "left", fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary", fontWeight: 700, px: { xs: 1, sm: 2 }, py: 1, bgcolor: "#FAFAFA" }, "& td": { px: { xs: 1, sm: 2 }, py: 1, borderTop: "1px solid #F0F0F2", whiteSpace: "nowrap" }, "& .num": { textAlign: "right" } }}>
           <thead>
             <tr><th>Date</th><th>Particulars</th><th className="num">Debit (Dr)</th><th className="num">Credit (Cr)</th><th className="num">Balance</th></tr>
           </thead>
@@ -223,7 +223,7 @@ function DefaultGroupsGrid() {
                 <Tag color={side.note.includes("Dr") ? "red" : "green"}>{side.note}</Tag>
               </Stack>
             </Stack>
-            <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" } }}>
+            <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
               {groups.map((group) => (
                 <Box key={group.slug} sx={{ p: 1.5, borderRadius: 3, bgcolor: "#FAFAFA", border: "1px solid #F0F0F2" }}>
                   <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>{group.name}</Typography>
@@ -259,7 +259,7 @@ function Shortcuts() {
     ["ctrl+q", "Back to companies"],
   ];
   return (
-    <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, mt: 2.5, maxWidth: 760 }}>
+    <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, mt: 2.5, maxWidth: 760 }}>
       {list.map(([keys, label]) => (
         <Stack key={keys + label} direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 1.75, py: 1.25, borderRadius: 3, bgcolor: "#fff", border: "1px solid #E4E4E7" }}>
           <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{label}</Typography>
@@ -349,7 +349,7 @@ export default function DocsPage() {
       </Box>
 
       <Container maxWidth="lg" sx={{ py: { xs: 4, md: 7 } }}>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "220px minmax(0, 1fr)" }, gap: { md: 6 } }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "220px minmax(0, 1fr)" }, gap: { md: 6 } }}>
           {/* Table of contents */}
           <Box component="nav" sx={{ display: { xs: "none", md: "block" } }}>
             <Box sx={{ position: "sticky", top: 24 }}>
@@ -393,7 +393,7 @@ export default function DocsPage() {
             </Section>
 
             <Section id="books" eyebrow="Two kinds of books" title="Accounts and ledgers">
-              <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
+              <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
                 <Card>
                   <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
                     <AccountBalanceWalletOutlined />
@@ -449,7 +449,7 @@ export default function DocsPage() {
             </Section>
 
             <Section id="statements" eyebrow="Reports" title="Statements">
-              <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
+              <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
                 <Card>
                   <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 1 }}>Balance Sheet</Typography>
                   <Typography sx={{ fontSize: 14.5, color: "#3F3F46", lineHeight: 1.7 }}>
@@ -498,7 +498,7 @@ export default function DocsPage() {
                 <Faq q="Why does my bank show Dr when it has money?">In Indian books a bank or cash account is a real (asset) account. Money held there is a debit balance, so a healthy bank account reads Dr.</Faq>
                 <Faq q="What is the difference between an account and a ledger here?">Accounts are Balance Sheet items you own or owe. Ledgers are the Capital A/c side: incomes, expenses and drawings that close into capital.</Faq>
                 <Faq q="What does “Show as one total line in statements” on a group do?">When it is on, the Balance Sheet or Capital A/c shows that group as a single line with its total, and the group gets its own small statement below with every book in it. When it is off, each book of the group appears on its own line in the main statement. Use it for groups with many small books, like Sundry Debtors or Indirect Expenses.</Faq>
-                <Faq q="Can I change a closed year?">No. Starting a new year locks the old one so its figures stay as filed. Its closing balances become the new year's opening balances.</Faq>
+                <Faq q="Can I change a closed year?">No. Starting a new year locks the old one so its figures stay as filed. Its closing balances become the new year&apos;s opening balances.</Faq>
                 <Faq q="Do the standard groups change my existing data?">No. They are only added to new years, or when you press Add standard groups. Names already in use are skipped.</Faq>
               </Box>
             </Section>

@@ -250,8 +250,9 @@ export const DownloadReport = () => {
         startIcon={<Download />}
         sx={{
           height: 36,
-          minWidth: 0,
-          px: { xs: 1, sm: 1.5 },
+          minWidth: 36,
+          flexShrink: 0,
+          px: { xs: 0, sm: 1.5 },
           "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.75 }, ml: { xs: 0, sm: -0.5 } },
         }}
       >

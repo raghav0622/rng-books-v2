@@ -203,7 +203,9 @@ export const DisplayGroup: React.FC<{
   side?: BookSide;
   /** Side filter, but laid out full width (the other side is empty). */
   wide?: boolean;
-}> = ({ group, fyId, depth = 0, parentName, side, wide }) => {
+  /** The total is already shown just above (same as the side total). */
+  hideTotal?: boolean;
+}> = ({ group, fyId, depth = 0, parentName, side, wide, hideTotal }) => {
   // Narrow column layout only when sharing the row with the other side.
   const narrow = !!side && !wide;
   const books = alphabetical(
@@ -265,13 +267,15 @@ export const DisplayGroup: React.FC<{
             {books.length || ""}
           </Box>
         </Typography>
+        {/* Group totals stay quiet (grey); colour is kept for side totals and books. */}
         <Box
           sx={{
-            fontSize: { xs: 12.5, sm: 13.5 },
-            fontWeight: 750,
+            display: hideTotal ? "none" : "block",
+            fontSize: depth === 0 ? { xs: 13, sm: 14 } : { xs: 12, sm: 12.5 },
+            fontWeight: depth === 0 ? 800 : 700,
             whiteSpace: "nowrap",
             fontVariantNumeric: "tabular-nums",
-            color: positive ? "success.main" : "error.main",
+            color: depth === 0 ? "text.primary" : "text.secondary",
           }}
         >
           {money(total, group.type === "Account" ? "account" : "ledger")}
@@ -337,8 +341,8 @@ export const DisplayGroups: React.FC<{
         <Typography sx={{ fontSize: { xs: 10.5, sm: 11.5 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
           {column.label}
         </Typography>
-        <Typography sx={{ fontSize: { xs: 12.5, sm: 14 }, fontWeight: 800, whiteSpace: "nowrap", color: total >= 0 ? "success.main" : "error.main" }}>
-          {money(total, split.kind)}
+        <Typography sx={{ fontSize: { xs: 12.5, sm: 14 }, fontWeight: 800, whiteSpace: "nowrap", color: total === 0 ? "text.disabled" : total >= 0 ? "success.main" : "error.main" }}>
+          {total === 0 ? "Nil" : money(total, split.kind)}
         </Typography>
       </Stack>
     );
@@ -366,7 +370,16 @@ export const DisplayGroups: React.FC<{
             <Stack key={column.side} spacing={{ xs: 0.75, md: 1.5 }} sx={{ minWidth: 0 }}>
               {heading(column, total)}
               {groups.length ? (
-                groups.map((group) => <DisplayGroup key={group.id} group={group} fyId={fyId} side={column.side} wide={oneSided} />)
+                groups.map((group) => (
+                  <DisplayGroup
+                    key={group.id}
+                    group={group}
+                    fyId={fyId}
+                    side={column.side}
+                    wide={oneSided}
+                    hideTotal={groups.length === 1}
+                  />
+                ))
               ) : (
                 <Typography sx={{ fontSize: 13, color: "text.secondary", px: 0.5, py: 2 }}>Nothing on this side.</Typography>
               )}

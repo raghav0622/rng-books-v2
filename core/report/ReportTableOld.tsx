@@ -82,10 +82,12 @@ const rowSx = (bold: boolean, clickable: boolean) => ({
   ...(bold ? { "& .row-name": { fontWeight: 700 } } : {}),
 });
 
-const EntryBody: React.FC<{ name: string; balance: number; bold: boolean }> = ({
+/** `muted`: a book inside a group heading; its amount is lighter so the group subtotal leads. */
+const EntryBody: React.FC<{ name: string; balance: number; bold: boolean; muted?: boolean }> = ({
   name,
   balance,
   bold,
+  muted,
 }) => (
   <>
     <Typography
@@ -116,6 +118,7 @@ const EntryBody: React.FC<{ name: string; balance: number; bold: boolean }> = ({
         fontSize: { xs: 12, sm: 13.5 },
         fontWeight: bold ? 700 : 600,
         color: balance >= 0 ? "success.main" : "error.main",
+        opacity: muted ? 0.55 : 1,
         fontVariantNumeric: "tabular-nums",
         pt: { xs: 0.3, sm: 0 },
         borderTop: { xs: "1px dashed #E4E4E7", sm: "none" },
@@ -135,9 +138,10 @@ const GroupHeading: React.FC<{ group: Group; total: number }> = ({ group, total 
       disabled={!openPreview}
       sx={{
         display: "flex",
-        alignItems: "baseline",
+        flexDirection: { xs: "column", sm: "row" },
+        alignItems: { xs: "flex-start", sm: "baseline" },
         justifyContent: "space-between",
-        gap: 1,
+        gap: { xs: 0, sm: 1 },
         width: "100%",
         minWidth: 0,
         textAlign: "left",
@@ -156,7 +160,7 @@ const GroupHeading: React.FC<{ group: Group; total: number }> = ({ group, total 
         {group.name}
       </Typography>
       <Typography
-        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 11, sm: 12.5 }, fontWeight: 700, color: "text.secondary", fontVariantNumeric: "tabular-nums", display: { xs: "none", sm: "block" } }}
+        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 11, sm: 13.5 }, fontWeight: 800, color: total >= 0 ? "success.main" : "error.main", fontVariantNumeric: "tabular-nums" }}
       >
         {currency(total)}
       </Typography>
@@ -187,8 +191,9 @@ const TotalRow: React.FC<{ balance: number }> = ({ balance }) => (
   </Box>
 );
 
-const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
+const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction; muted?: boolean }> = ({
   entry,
+  muted,
 }) => {
   const fy = useFYWatch();
   const openPreview = useStatementPreview();
@@ -209,7 +214,7 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
           }
           sx={rowSx(bold, true)}
         >
-          <EntryBody name={entry.name} balance={entry.balance} bold={bold} />
+          <EntryBody name={entry.name} balance={entry.balance} bold={bold} muted={muted} />
         </ButtonBase>
       );
     }
@@ -220,14 +225,14 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction }> = ({
           : "/company/" + fy.id + "/ledger/" + (entry as LedgerBook).id;
       return (
         <ButtonBase LinkComponent={Link} href={link} sx={rowSx(bold, true)}>
-          <EntryBody name={entry.name} balance={entry.balance} bold={bold} />
+          <EntryBody name={entry.name} balance={entry.balance} bold={bold} muted={muted} />
         </ButtonBase>
       );
     }
   }
   return (
     <Box sx={rowSx(bold, false)}>
-      <EntryBody name={entry.name} balance={entry.balance} bold={bold} />
+      <EntryBody name={entry.name} balance={entry.balance} bold={bold} muted={muted} />
     </Box>
   );
 };
@@ -321,7 +326,7 @@ export const ReportTableOneSide: React.FC<{
                 <GroupHeading group={section.group} total={section.total} />
                 <Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 0.5, sm: 0 }, pl: { xs: 0, sm: 1.5 }, pr: { xs: 0, sm: 4 } }}>
                   {section.items.map((item) => (
-                    <Entry key={id + item.id} entry={item} />
+                    <Entry key={id + item.id} entry={item} muted />
                   ))}
                 </Box>
               </Box>

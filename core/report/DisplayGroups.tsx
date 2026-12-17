@@ -2,6 +2,7 @@
 import { alphabetical } from "../utils/sortOrder";
 
 import { drCr, money } from "../utils/drcr";
+import { BookSide, hasBooksOnSide, onSide, sideTotal } from "./sides";
 import { BookQuickMenu } from "../book/BookQuickMenu";
 import { useStatementPreview } from "./StatementPreview";
 import { currency, fireDateString } from "@/schema-utils";
@@ -174,26 +175,7 @@ const BookCard: React.FC<{ entry: GroupsWatch; fyId: string }> = ({
     <LedgerCard entry={entry} fyId={fyId} />
   );
 
-/** "pos" keeps books with a balance >= 0, "neg" the rest (display only). */
-export type BookSide = "pos" | "neg";
-
-const onSide = (balance: number, side?: BookSide) =>
-  !side || (side === "pos" ? balance >= 0 : balance < 0);
-
-/** Sum of the books on one side, through nested groups. */
-function sideTotal(group: Group, side?: BookSide): number {
-  if (!side) return group.balance;
-  return (group.watch ?? []).reduce((sum, entry) => {
-    if (entry.recordType === "group") return sum + sideTotal(entry as Group, side);
-    return onSide(entry.balance, side) ? sum + entry.balance : sum;
-  }, 0);
-}
-
-function hasBooksOnSide(group: Group, side?: BookSide): boolean {
-  return (group.watch ?? []).some((entry) =>
-    entry.recordType === "group" ? hasBooksOnSide(entry as Group, side) : onSide(entry.balance, side)
-  );
-}
+export type { BookSide } from "./sides";
 
 export const DisplayGroup: React.FC<{
   group: Group;

@@ -1,5 +1,6 @@
 "use client";
 
+import { pickFirebaseConfig } from "@/core/firebaseConfig";
 import { getAuth } from "firebase/auth";
 import {
   Firestore,
@@ -50,37 +51,19 @@ const NoSSRWrapper = dynamic(
   }
 );
 
-/**
- * Each website points at its own Firebase project through NEXT_PUBLIC_FIREBASE_*
- * variables (see .env.example / .env.local).
- *
- * The test project below is ALSO the old app's data project, so it is only used
- * by `npm run dev` when the variables are empty. A live build without them shows
- * a setup message instead of quietly opening the old app's data.
- */
-const DEV_FALLBACK = {
-  apiKey: "AIzaSyA3ZdxorCtBNLaDQYzjJmICjqEnSyVOUz8",
-  authDomain: "rng-books-test.firebaseapp.com",
-  projectId: "rng-books-test",
-  storageBucket: "rng-books-test.firebasestorage.app",
-  messagingSenderId: "981024339411",
-  appId: "1:981024339411:web:8f29cc5dc237c33d396b26",
-  measurementId: "G-RX2JNG0CP4",
-};
-
-const envConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || undefined,
-};
-
-const envReady = !!(envConfig.apiKey && envConfig.authDomain && envConfig.projectId && envConfig.appId);
-const isDev = process.env.NODE_ENV === "development";
-const firebaseConfig = envReady ? envConfig : isDev ? DEV_FALLBACK : null;
+// NEXT_PUBLIC_* values are inlined at build time only when written out in full.
+const firebaseConfig = pickFirebaseConfig(
+  {
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
+  },
+  process.env.NODE_ENV
+);
 
 function FirebaseNotConfigured() {
   return (
@@ -133,7 +116,7 @@ const FirebaseWrapper: React.FC<PropsWithChildren> = ({ children }) => {
     return <FirebaseNotConfigured />;
   }
   return (
-    <FirebaseAppProvider firebaseConfig={firebaseConfig as typeof DEV_FALLBACK} suspense={true}>
+    <FirebaseAppProvider firebaseConfig={firebaseConfig} suspense={true}>
       <FirebaseProviders>
         <LayoutProvider>{children}</LayoutProvider>
       </FirebaseProviders>

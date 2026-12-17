@@ -14,6 +14,7 @@ import { alphabetical, byName, groupsThenBooks } from "../utils/sortOrder";
 import { Book, BookEntry } from "../voucher/_schema";
 import { WatchBookOrGroup } from "./GroupSummaryPDF";
 import { notePdfIndexPage, pdfIndexPageLabel } from "./pdfIndex";
+import { Line, flatten, statementSides } from "./statementLines";
 
 /** What goes into one PDF. Built by the download dialog. */
 export type ReportConfig = {
@@ -163,18 +164,6 @@ function Contents({ sections }: { sections: { title: string; entries: IndexEntry
 /* T-statements (Balance Sheet, Capital A/c, group summaries)         */
 /* ------------------------------------------------------------------ */
 
-/** Opens non-summarized groups into their books, like the on-screen statement. */
-function flatten(payload: WatchBookOrGroup[]): WatchBookOrGroup[] {
-  const out: WatchBookOrGroup[] = [];
-  (payload || []).forEach((w) => {
-    if (!w) return;
-    if (w.recordType !== "group" || w.summarize) out.push(w);
-    else out.push(...flatten((w.watch ?? []) as WatchBookOrGroup[]));
-  });
-  return out;
-}
-
-type Line = { name: string; balance: number; bold?: boolean };
 
 const cellRow = { flexDirection: "row" as const, paddingVertical: 3, paddingHorizontal: 6 };
 const headText = { fontSize: 6.5, letterSpacing: 0.8, textTransform: "uppercase" as const, color: C.muted, fontWeight: "bold" as const };
@@ -250,17 +239,12 @@ function TStatement({
   /** Group summaries: no transfer line, net balance below instead. */
   net?: "account" | "ledger";
 }) {
-  // Same arithmetic as the on-screen statement: negative balances left, positive right.
-  const books = flatten(watch);
-  const right: Line[] = [...extra.filter((l) => l.balance > 0), ...groupsThenBooks(books).filter((b) => b.balance >= 0).map((b) => ({ name: b.name, balance: b.balance, bold: b.recordType === "group" }))];
-  const left: Line[] = [...extra.filter((l) => l.balance < 0), ...groupsThenBooks(books).filter((b) => b.balance < 0).map((b) => ({ name: b.name, balance: b.balance, bold: b.recordType === "group" }))];
-    const difference = right.reduce((s, l) => s + l.balance, 0) + left.reduce((s, l) => s + l.balance, 0);
-  if (!net && difference > 0) left.push({ name: crForwardLabel, balance: -difference, bold: true });
-  if (!net && difference < 0) right.push({ name: drForwardLabel, balance: -difference, bold: true });
-  const leftTotal = Math.abs(left.reduce((s, l) => s + l.balance, 0));
-  const rightTotal = Math.abs(right.reduce((s, l) => s + l.balance, 0));
-  const total = Math.max(leftTotal, rightTotal);
-  const rows = Math.max(left.length, right.length);
+  const { left, right, difference, leftTotal, rightTotal, total, rows } = statementSides(watch, {
+    extra,
+    crForwardLabel,
+    drForwardLabel,
+    net: !!net,
+  });
 
   return (
     <View style={{ marginBottom: 14 }} wrap={rows > 30}>

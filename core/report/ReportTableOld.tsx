@@ -9,7 +9,7 @@ import { LedgerBook } from "../ledger";
 import { WatchBookOrGroup } from "../report-pdf";
 import { useFYWatch } from "../state";
 import { useStatementPreview } from "./StatementPreview";
-import { groupsThenBooks } from "../utils/sortOrder";
+import { StatementSection, groupedSide, sectionLines, sectionRowCount } from "./statementGroups";
 import { BookKind, balanceColor, money } from "../utils/drcr";
 import { Book } from "../voucher";
 
@@ -126,6 +126,44 @@ const EntryBody: React.FC<{ name: string; balance: number; bold: boolean }> = ({
   </>
 );
 
+/** Group heading inside a statement side: name and its subtotal, quiet grey; opens the group preview. */
+const GroupHeading: React.FC<{ group: Group; total: number }> = ({ group, total }) => {
+  const openPreview = useStatementPreview();
+  return (
+    <ButtonBase
+      onClick={openPreview ? () => openPreview({ type: "group", id: group.id }) : undefined}
+      disabled={!openPreview}
+      sx={{
+        display: "flex",
+        alignItems: "baseline",
+        justifyContent: "space-between",
+        gap: 1,
+        width: "100%",
+        minWidth: 0,
+        textAlign: "left",
+        px: 0.75,
+        pt: { xs: 0.75, sm: 1.1 },
+        pb: { xs: 0.25, sm: 0.4 },
+        borderRadius: 1,
+        "&:hover .group-name": { color: "text.primary" },
+      }}
+    >
+      <Typography
+        noWrap
+        className="group-name"
+        sx={{ minWidth: 0, fontSize: { xs: 10.5, sm: 11.5 }, fontWeight: 700, letterSpacing: { xs: 0.3, sm: 0.7 }, textTransform: "uppercase", color: "text.secondary" }}
+      >
+        {group.name}
+      </Typography>
+      <Typography
+        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 11, sm: 12.5 }, fontWeight: 700, color: "text.secondary", fontVariantNumeric: "tabular-nums", display: { xs: "none", sm: "block" } }}
+      >
+        {currency(total)}
+      </Typography>
+    </ButtonBase>
+  );
+};
+
 const TotalRow: React.FC<{ balance: number }> = ({ balance }) => (
   <Box
     sx={{
@@ -225,6 +263,8 @@ const TitleOrDescription: React.FC<{
 
 export const ReportTableOneSide: React.FC<{
   id: string;
+  /** Lines grouped under their groups; used instead of `watch` when given. */
+  sections?: StatementSection[];
   watch: WatchBookOrGroup[];
   additionalTransactions?: ViewTransaction[];
   lastTransaction?: ViewTransaction;
@@ -234,6 +274,7 @@ export const ReportTableOneSide: React.FC<{
 }> = ({
   id,
   additionalTransactions,
+  sections,
   watch,
   lastTransaction,
   renderGrowth,
@@ -271,9 +312,24 @@ export const ReportTableOneSide: React.FC<{
       {addTransactions.map((row) => (
         <Entry entry={row} key={id + row.name} />
       ))}
-      {watch.map((watch) => {
-        return <Entry key={id + watch.id} entry={watch} />;
-      })}
+      {sections
+        ? sections.map((section) =>
+            section.type === "line" ? (
+              <Entry key={id + section.item.id} entry={section.item} />
+            ) : (
+              <Box key={id + "g-" + section.group.id} sx={{ display: "flex", flexDirection: "column", gap: { xs: 0.5, sm: 0 } }}>
+                <GroupHeading group={section.group} total={section.total} />
+                <Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 0.5, sm: 0 }, pl: { xs: 0, sm: 1.5 } }}>
+                  {section.items.map((item) => (
+                    <Entry key={id + item.id} entry={item} />
+                  ))}
+                </Box>
+              </Box>
+            )
+          )
+        : watch.map((watch) => {
+            return <Entry key={id + watch.id} entry={watch} />;
+          })}
       {logicalRender(renderGrowth, <Box sx={{ flexGrow: 1, display: { xs: "none", sm: "block" } }} />)}
 
       {lastTransaction ? (
@@ -325,11 +381,9 @@ export const ReportTable: React.FC<{
     return group[0] as Group;
   };
 
-  const watchPayload: WatchBookOrGroup[] = watchToBooks(
-    payload,
-    getGroupData,
-    forceGroupsToBooks
-  );
+  // Each side lists books under their group (heading + subtotal), like a Tally statement.
+  const creditSections = groupedSide(payload as WatchBookOrGroup[], "cr", !!forceGroupsToBooks);
+  const debitSections = groupedSide(payload as WatchBookOrGroup[], "dr", !!forceGroupsToBooks);
 
   const additionalCRTransactions = additionalTransactions
     ? additionalTransactions.filter((w) => w.balance && w.balance > 0)
@@ -338,9 +392,9 @@ export const ReportTable: React.FC<{
     ? additionalTransactions.filter((w) => w.balance && w.balance < 0)
     : [];
 
-  const creditWatch = groupsThenBooks(watchPayload.filter((w) => w.balance >= 0));
+  const creditWatch = sectionLines(creditSections) as WatchBookOrGroup[];
 
-  const debitWatch = groupsThenBooks(watchPayload.filter((w) => w.balance < 0));
+  const debitWatch = sectionLines(debitSections) as WatchBookOrGroup[];
 
   const crTotal =
     creditWatch.reduce((prev, elem) => (elem.balance || 0) + prev, 0) +
@@ -380,9 +434,9 @@ export const ReportTable: React.FC<{
   const lastDrTransLen = drLastTransaction ? 1 : 0;
 
   const crTransCount =
-    lastCrTransLen + creditWatch.length + additionalCRTransactions.length;
+    lastCrTransLen + sectionRowCount(creditSections) + additionalCRTransactions.length;
   const drtTransCount =
-    lastDrTransLen + debitWatch.length + additionalDRTransactions.length;
+    lastDrTransLen + sectionRowCount(debitSections) + additionalDRTransactions.length;
 
   return (
     <Card
@@ -408,6 +462,7 @@ export const ReportTable: React.FC<{
           <ReportTableOneSide
             id={id + "dr-table"}
             watch={debitWatch}
+            sections={debitSections}
             renderGrowth={drtTransCount < crTransCount}
             additionalTransactions={additionalDRTransactions}
             lastTransaction={drLastTransaction}
@@ -425,6 +480,7 @@ export const ReportTable: React.FC<{
             id={id + "cr-table"}
             renderGrowth={drtTransCount > crTransCount}
             watch={creditWatch}
+            sections={creditSections}
             additionalTransactions={additionalCRTransactions}
             lastTransaction={crLastTransaction}
             description={crDescription}

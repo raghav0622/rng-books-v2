@@ -12,7 +12,7 @@ import { drCr, kindOfRecord } from "../utils/drcr";
 import { ifscLabel } from "../utils/ifsc";
 import { alphabetical, byName, groupsThenBooks } from "../utils/sortOrder";
 import { Book, BookEntry } from "../voucher/_schema";
-import { WatchBookOrGroup } from "./GroupSummaryPDF";
+import type { WatchBookOrGroup } from "./statementLines";
 import { notePdfIndexPage, pdfIndexPageLabel } from "./pdfIndex";
 import { Line, flatten, statementSides } from "./statementLines";
 

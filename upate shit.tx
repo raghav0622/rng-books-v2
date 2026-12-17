@@ -1,5 +1,0 @@
-npm install @emotion/cache@latest @emotion/react@latest @emotion/styled@latest @hookform/resolvers@latest @mui-treasury/layout@latest @mui/icons-material@latest @mui/lab@latest @mui/material@latest @mui/x-data-grid@latest @mui/x-date-pickers@latest @react-pdf/renderer dayjs@latest file-saver@latest firebase@latest lodash@latest next@latest react@latest react-advanced-cropper@latest react-dom@latest react-hook-form@latest react-hotkeys-hook@latest react-image-size@latest reactfire@latest recoil@latest uuid@latest zod@latest --legacy-peer-deps
-
-
-
-npm install --save-dev @types/file-saver@latest @types/lodash@latest @types/node@latest @types/react@latest @types/react-dom@latest @types/uuid@latest @welldone-software/why-did-you-render@latest encoding eslint eslint-config-next nodemon typescript

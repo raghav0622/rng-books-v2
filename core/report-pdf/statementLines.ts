@@ -3,6 +3,8 @@ import { groupsThenBooks } from "../utils/sortOrder";
 import type { Book } from "../voucher/_schema";
 
 export type StatementItem = Book | Group;
+/** Old name, still used by the on-screen statement. */
+export type WatchBookOrGroup = StatementItem;
 export type Line = { name: string; balance: number; bold?: boolean };
 
 /** Books of a statement: groups shown "as one total line" stay whole, others open up. */

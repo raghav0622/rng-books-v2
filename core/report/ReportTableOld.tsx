@@ -319,7 +319,7 @@ export const ReportTableOneSide: React.FC<{
             ) : (
               <Box key={id + "g-" + section.group.id} sx={{ display: "flex", flexDirection: "column", gap: { xs: 0.5, sm: 0 } }}>
                 <GroupHeading group={section.group} total={section.total} />
-                <Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 0.5, sm: 0 }, pl: { xs: 0, sm: 1.5 } }}>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 0.5, sm: 0 }, pl: { xs: 0, sm: 1.5 }, pr: { xs: 0, sm: 4 } }}>
                   {section.items.map((item) => (
                     <Entry key={id + item.id} entry={item} />
                   ))}

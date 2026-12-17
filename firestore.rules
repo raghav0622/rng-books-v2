@@ -1,65 +1,60 @@
 rules_version = '2';
 
+// RNG Books v2. Every document carries the owner's uid in `userId`.
+// Reads and writes are allowed only on your own documents, and `userId`
+// can never be changed. Anything not matched below is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
       return request.auth != null;
     }
 
-    function ownerId() {
+    function uid() {
       return request.auth.uid;
     }
 
+    // The document as it is stored now belongs to the caller.
     function ownsExisting() {
-      return signedIn() && resource.data.userId == ownerId();
+      return signedIn() && resource.data.userId == uid();
     }
 
+    // The document as it will be stored belongs to the caller.
     function ownsIncoming() {
-      return signedIn() && request.resource.data.userId == ownerId();
+      return signedIn() && request.resource.data.userId == uid();
     }
 
+    // Update: both before and after belong to the caller, so a document can
+    // neither be taken over nor handed to someone else.
+    function ownsBoth() {
+      return ownsExisting() && ownsIncoming();
+    }
+
+    // Profile: /user/{uid}, only your own.
     match /user/{userId} {
-      allow read, write: if signedIn() && userId == ownerId();
+      allow read, write: if signedIn() && userId == uid();
     }
 
     match /company/{companyId} {
       allow read, delete: if ownsExisting();
       allow create: if ownsIncoming();
-      allow update: if ownsExisting()
-        && request.resource.data.userId == resource.data.userId
-        && ownsIncoming();
+      allow update: if ownsBoth();
     }
 
     match /fy/{fyId} {
       allow read, delete: if ownsExisting();
       allow create: if ownsIncoming();
-      allow update: if ownsExisting()
-        && request.resource.data.userId == resource.data.userId
-        && ownsIncoming();
+      allow update: if ownsBoth();
 
-      match /accounts/{docId} {
-        allow read, delete: if ownsExisting();
-        allow create, update: if ownsIncoming();
-      }
-
-      match /ledgers/{docId} {
-        allow read, delete: if ownsExisting();
-        allow create, update: if ownsIncoming();
-      }
-
-      match /groups/{docId} {
-        allow read, delete: if ownsExisting();
-        allow create, update: if ownsIncoming();
-      }
-
-      match /vouchers/{docId} {
-        allow read, delete: if ownsExisting();
-        allow create, update: if ownsIncoming();
-      }
-
-      match /entries/{docId} {
-        allow read, delete: if ownsExisting();
-        allow create, update: if ownsIncoming();
+      // Year data: books, groups, entries and vouchers.
+      // Writing to an id that already exists is an update, so it needs the
+      // stored copy to be yours too (no overwriting another user's data).
+      match /{collection}/{docId} {
+        allow read, delete: if ownsExisting()
+          && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
+        allow create: if ownsIncoming()
+          && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
+        allow update: if ownsBoth()
+          && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
       }
     }
   }

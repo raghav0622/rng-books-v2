@@ -8,10 +8,12 @@ import {
   Tooltip,
   Alert,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   Stack,
   Typography,
 } from "@mui/material";
@@ -26,6 +28,7 @@ import { useFYWatch } from "../../state";
 import { useYearContext } from "../../year/context";
 import { YearDraft } from "../../year/draft";
 import { BookType } from "../_schema";
+import { duplicateKey } from "../duplicates";
 import {
   TransactionImportIssue,
   TransactionImportRow,
@@ -118,13 +121,16 @@ export function ImportTransactionsButton({
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
   const { groups } = useGroupsList();
-  const { mutate } = useYearContext();
+  const { mutate, ensureFullYear, snapshotFy } = useYearContext();
 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<TransactionImportRow[]>([]);
   const [issues, setIssues] = useState<TransactionImportIssue[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  /** Row numbers of entries that are already in the books. */
+  const [repeats, setRepeats] = useState<Set<number>>(new Set());
+  const [skipRepeats, setSkipRepeats] = useState(true);
 
   if (fy.locked || fixedBook?.locked) {
     return null;
@@ -147,9 +153,41 @@ export function ImportTransactionsButton({
     setRows([]);
     setIssues([]);
     setMessage(null);
+    setRepeats(new Set());
+    setSkipRepeats(true);
     if (inputRef.current) {
       inputRef.current.value = "";
     }
+  };
+
+  const findRepeats = async (parsed: TransactionImportRow[]) => {
+    // Importing needs the whole year anyway, so this adds no extra read.
+    await ensureFullYear();
+    const known = new Set((snapshotFy()?.transactions ?? []).map((entry) => duplicateKey(entry)));
+    const idOf = (name: string, type: BookType) =>
+      existingBooks.find(
+        (book) => book.recordType === type && book.name.toLowerCase() === name.toLowerCase()
+      )?.id;
+    return new Set(
+      parsed
+        .filter((row) => {
+          const primaryBook = fixedBook?.id ?? idOf(row.bookName, row.bookType);
+          const secondaryBook = idOf(row.linkBookName, row.linkBookType);
+          if (!primaryBook || !secondaryBook) {
+            return false;
+          }
+          return known.has(
+            duplicateKey({
+              ...row,
+              primaryBook,
+              primaryBookType: fixedBook?.recordType ?? row.bookType,
+              secondaryBook,
+              secondaryBookType: row.linkBookType,
+            })
+          );
+        })
+        .map((row) => row.rowNumber)
+    );
   };
 
   const onPick = async (file: File | null) => {
@@ -165,6 +203,7 @@ export function ImportTransactionsButton({
         fireDate(fy.fyEnd),
         fixedBook
       );
+      setRepeats(parsed.rows.length ? await findRepeats(parsed.rows) : new Set());
       setRows(parsed.rows);
       setIssues(parsed.issues);
       setOpen(true);
@@ -258,6 +297,8 @@ export function ImportTransactionsButton({
     return next;
   };
 
+  const toImport = skipRepeats ? rows.filter((row) => !repeats.has(row.rowNumber)) : rows;
+
   const importRows = async () => {
     setBusy(true);
     setMessage(null);
@@ -266,7 +307,7 @@ export function ImportTransactionsButton({
       await mutate((draft) => {
         const live = [...existingBooks];
         const groupCache = new Map<string, string>();
-        rows.forEach((row) => {
+        toImport.forEach((row) => {
           const primary = fixedBook
             ? {
                 id: fixedBook.id,
@@ -395,8 +436,28 @@ export function ImportTransactionsButton({
             </Typography>
             {rows.length ? (
               <Alert severity="info">
-                Ready to import {rows.length} transaction
-                {rows.length === 1 ? "" : "s"}.
+                Ready to import {toImport.length} transaction
+                {toImport.length === 1 ? "" : "s"}.
+              </Alert>
+            ) : null}
+            {rows.length && repeats.size ? (
+              <Alert severity="warning">
+                {repeats.size === 1
+                  ? "1 row is already in the books"
+                  : `${repeats.size} rows are already in the books`}{" "}
+                (same date, amount and books).
+                <Box>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={skipRepeats}
+                        onChange={(event) => setSkipRepeats(event.target.checked)}
+                      />
+                    }
+                    label={<Typography variant="body2">Skip them</Typography>}
+                  />
+                </Box>
               </Alert>
             ) : null}
             {issues.length ? (
@@ -439,7 +500,7 @@ export function ImportTransactionsButton({
           </Button>
           <Button
             variant="contained"
-            disabled={busy || rows.length === 0}
+            disabled={busy || toImport.length === 0}
             onClick={importRows}
           >
             Import

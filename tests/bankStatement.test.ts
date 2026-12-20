@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { looksMistyped, matchStatement } from "@/core/bank/matchStatement";
+import {
+  BankLine,
+  headingOf,
+  parseBankAmount,
+  parseBankDate,
+  parseStatementRows,
+  splitDelimited,
+} from "@/core/bank/parseStatement";
+
+const d = (day: number, month = 4) => new Date(2026, month - 1, day);
+
+describe("reading a bank statement", () => {
+  it("reads an HDFC-style CSV with a heading block and footer", () => {
+    const csv = [
+      "HDFC BANK Ltd.,,,,,,",
+      "Statement From : 01/04/2026,,,,,,",
+      "Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance",
+      "********,,,,,,",
+      '01/04/26,"UPI-SHARMA, STORES",0001,01/04/26,"1,250.50",,"48,749.50"',
+      "03/04/26,NEFT CR-ACME LTD,0002,03/04/26,,50000.00,98749.50",
+      "STATEMENT SUMMARY,,,,,,",
+      "Opening Balance,,,,50000,,",
+    ].join("\r\n");
+    const { lines, skipped } = parseStatementRows(splitDelimited(csv));
+    expect(skipped).toEqual([]);
+    expect(lines.map((l) => [l.date, l.type, l.amount, l.description, l.balance])).toEqual([
+      [d(1), "DR", 1250.5, "UPI-SHARMA, STORES", 48749.5],
+      [d(3), "CR", 50000, "NEFT CR-ACME LTD", 98749.5],
+    ]);
+  });
+
+  it("reads one Amount column with a Dr / Cr column", () => {
+    const { lines } = parseStatementRows([
+      ["Transaction Date", "Description", "Dr/Cr", "Amount(INR)", "Balance(INR)"],
+      ["05-Apr-2026", "ATM", "DR", "2,000.00", "1000"],
+      ["06-APR-2026 10:22:11", "SALARY", "CR", "90,000.00", "91000"],
+    ]);
+    expect(lines.map((l) => [l.date, l.type, l.amount])).toEqual([
+      [d(5), "DR", 2000],
+      [d(6), "CR", 90000],
+    ]);
+  });
+
+  it("reads Debit and Credit columns filled with zeros", () => {
+    const { lines } = parseStatementRows([
+      ["Txn Date", "Remarks", "Debit", "Credit", "Balance"],
+      ["7 Apr 2026", "A", "100.00", "0.00", "0"],
+      ["8 Apr 2026", "B", "0.00", "200.00", "0"],
+    ]);
+    expect(lines.map((l) => [l.type, l.amount])).toEqual([["DR", 100], ["CR", 200]]);
+  });
+
+  it("reports rows it cannot read and files without a table", () => {
+    const { lines, skipped } = parseStatementRows([
+      ["Date", "Narration", "Withdrawal", "Deposit"],
+      ["31/02/2026", "bad date", "100", ""],
+      ["01/04/2026", "bad amount", "abc", ""],
+    ]);
+    expect(lines).toEqual([]);
+    expect(skipped).toEqual([2, 3]);
+    expect(() => parseStatementRows([["hello"], ["world"]])).toThrow(/No statement table/);
+  });
+
+  it("understands headings, dates and amounts", () => {
+    expect(headingOf("Withdrawal Amount (INR )")).toBe("out");
+    expect(headingOf("Deposit Amt.")).toBe("in");
+    expect(headingOf("Debit/Credit")).toBe("side");
+    expect(headingOf("Closing Balance")).toBe("balance");
+    expect(headingOf("Chq./Ref.No.")).toBeNull();
+    expect(parseBankDate("04/05/2026")).toEqual(new Date(2026, 4, 4));
+    expect(parseBankDate("2026-04-09")).toEqual(d(9));
+    expect(parseBankDate("total")).toBeNull();
+    expect(parseBankAmount("₹ 1,00,000.00 Cr")).toEqual({ value: 100000, side: "CR" });
+    expect(parseBankAmount("(250.00)")?.value).toBe(-250);
+    expect(parseBankAmount("-")).toBeNull();
+  });
+});
+
+describe("matching with the books", () => {
+  const line = (id: string, day: number, type: "CR" | "DR", amount: number): BankLine => ({
+    id, date: d(day), type, amount, description: "",
+  });
+  const entry = (id: string, day: number, type: "CR" | "DR", amount: number, transacionCategory = "simple") => ({
+    id, date: d(day), type, amount, transacionCategory,
+  });
+
+  it("sorts lines into matched, missing, extra and mistyped", () => {
+    const result = matchStatement(
+      [line("a", 1, "DR", 100), line("b", 5, "CR", 5400), line("c", 9, "DR", 70), line("z", 20, "DR", 1)],
+      [entry("1", 2, "DR", 100), entry("2", 5, "CR", 4500), entry("3", 12, "DR", 999), entry("o", 1, "CR", 50, "open")]
+    );
+    expect(result.matched.map((p) => [p.line.id, p.entry.id])).toEqual([["a", "1"]]);
+    expect(result.amountDiffers.map((p) => [p.line.id, p.entry.id])).toEqual([["b", "2"]]);
+    expect(result.missing.map((l) => l.id)).toEqual(["c", "z"]);
+    expect(result.extra.map((e) => e.id)).toEqual(["3"]);
+  });
+
+  it("uses each entry once and prefers the closest date", () => {
+    const result = matchStatement(
+      [line("a", 3, "DR", 100), line("b", 4, "DR", 100), line("c", 5, "DR", 100)],
+      [entry("x", 4, "DR", 100), entry("y", 5, "DR", 100)]
+    );
+    expect(result.matched.map((p) => [p.line.id, p.entry.id])).toEqual([["b", "x"], ["c", "y"]]);
+    expect(result.missing.map((l) => l.id)).toEqual(["a"]);
+  });
+
+  it("never matches money in with money out or far dates", () => {
+    const result = matchStatement([line("a", 1, "DR", 100)], [entry("1", 1, "CR", 100), entry("2", 5, "DR", 100)]);
+    expect(result.matched).toEqual([]);
+    expect(result.missing).toHaveLength(1);
+  });
+
+  it("knows a typing mistake from a different payment", () => {
+    expect(looksMistyped(5400, 4500)).toBe(true);
+    expect(looksMistyped(500, 5000)).toBe(true);
+    expect(looksMistyped(1000, 1005)).toBe(true);
+    expect(looksMistyped(1000, 1500)).toBe(false);
+    expect(looksMistyped(100, 100)).toBe(false);
+  });
+});

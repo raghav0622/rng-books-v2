@@ -8,6 +8,7 @@ import {
   TransactionReport,
 } from "@/core";
 import { useAccountBookEntries } from "@/core/year/hooks";
+import { BankMatchButton } from "@/core/bank/BankMatchButton";
 import { Container } from "@mui/material";
 import { bookDetails } from "@/core/book/BookDetails";
 import { useParams } from "next/navigation";
@@ -31,6 +32,7 @@ export default function DashboardBookPage() {
     <>
       <BookPageHeader kind="Account" name={book.name} balance={book.balance} details={bookDetails(book, fy.groups.find((g) => g.id === book.group)?.name)}>
         <AccountToolbar pushOnDelete shortcut account={book} />
+        <BankMatchButton account={book} />
         <ImportTransactionsButton
           fixedBook={{
             id: book.id,

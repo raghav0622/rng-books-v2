@@ -485,7 +485,15 @@ export default function DocsPage() {
                 <Task n={3} title="Post an entry">Open a book (or its ⋮ menu on a card) and choose New entry. Pick the other book, amount, date and an optional narration.</Task>
                 <Task n={4} title="Fix an entry">Press the pencil on any entry. You can change both books, the date, the amount, the type and the narration.</Task>
                 <Task n={5} title="Import from Excel">Download the template from Entries, fill it in, then Import Excel. New books in the file are created for you.</Task>
-                <Task n={6} title="Get a PDF">Press PDF report. It is built in the background, so you can keep working.</Task>
+                <Task n={6} title="Get a PDF or Excel">Press Report, choose the full year, this book or your own mix, then PDF or Excel. The Excel file has the Balance Sheet, Trial Balance and every entry, ready for your CA.</Task>
+                <Task n={7} title="Send a party its statement">Open the party&apos;s ledger, press Report, make the PDF, then Share on WhatsApp. On a phone the file itself is shared; on a computer WhatsApp opens and you attach the file from downloads.</Task>
+                <Task n={8} title="Copy, delete and undo">The ⋮ menu of an entry has Copy entry, Repeat every month, Add bill and Delete. After a delete you have 8 seconds to press Undo. If you save an entry that is already in the books, the app asks once more.</Task>
+                <Task n={9} title="Post rent, salary or EMI every month">On Entries press Monthly entries and add each one once. Every month pick the month and press Add. A month that is already posted cannot be posted twice.</Task>
+                <Task n={10} title="Match with the bank">Open the bank account and press Match bank. Choose the Excel or CSV statement from your bank. You see what matches, what is missing in your books, and where the amount differs. Pick the other book for the missing lines and add them together. The file stays on your device.</Task>
+                <Task n={11} title="See months and compare years">Monthly shows money in and out for each month, for all accounts or one. Compare with last year lists the ledgers that changed the most.</Task>
+                <Task n={12} title="Keep a bill with an entry">Choose Add bill on an entry and take a photo or pick a PDF (up to 5 per entry).</Task>
+                <Task n={13} title="Take a backup">On Companies press Backup on a company to save all its years in one file. Restore adds that file as a new company and never overwrites anything. Bill photos are not part of the file.</Task>
+                <Task n={14} title="Install on your phone">Open your account menu (the round letter, top right) and choose Install app. RNG Books then opens full screen from your home screen.</Task>
               </Box>
             </Section>
 
@@ -498,6 +506,7 @@ export default function DocsPage() {
                 <Faq q="Why does my bank show Dr when it has money?">In Indian books a bank or cash account is a real (asset) account. Money held there is a debit balance, so a healthy bank account reads Dr.</Faq>
                 <Faq q="What is the difference between an account and a ledger here?">Accounts are Balance Sheet items you own or owe. Ledgers are the Capital A/c side: incomes, expenses and drawings that close into capital.</Faq>
                 <Faq q="What does “Show as one total line in statements” on a group do?">When it is on, the Balance Sheet or Capital A/c shows that group as a single line with its total, and the group gets its own small statement below with every book in it. When it is off, each book of the group appears on its own line in the main statement. Use it for groups with many small books, like Sundry Debtors or Indirect Expenses.</Faq>
+                <Faq q="I forgot my password. What now?">On the sign-in page press Forgot password and enter your email. You get a link to set a new one. Look in spam if it does not arrive.</Faq>
                 <Faq q="Can I change a closed year?">No. Starting a new year locks the old one so its figures stay as filed. Its closing balances become the new year&apos;s opening balances.</Faq>
                 <Faq q="Do the standard groups change my existing data?">No. They are only added to new years, or when you press Add standard groups. Names already in use are skipped.</Faq>
               </Box>

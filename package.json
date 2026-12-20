@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "rules:check": "node scripts/deploy-rules.mjs --check",
+    "rules:deploy": "node scripts/deploy-rules.mjs"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

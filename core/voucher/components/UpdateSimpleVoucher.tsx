@@ -9,11 +9,9 @@ import {
   isWithinDays,
 } from "@/schema-utils";
 import dayjs from "dayjs";
-import { Edit } from "@mui/icons-material";
-import { IconButton, Tooltip } from "@mui/material";
-import { useAccountAPI, useAccountsList } from "../../account";
+import { useAccountsList } from "../../account";
 import { WatchSchema, createWatch } from "../../group";
-import { useLedgerAPI, useLedgersList } from "../../ledger";
+import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
 import { useVoucherAPI } from "../_api";
 import {
@@ -22,101 +20,7 @@ import {
   SpecialVoucher,
   UpdateSimpleVoucherSchema,
   UpdateSpecialVoucherSchema,
-  Voucher,
 } from "../_schema";
-
-function useBookLocked(
-  id: string | undefined,
-  type: "account-book" | "ledger-book" | "capital" | undefined
-) {
-  const { getAccountState } = useAccountAPI();
-  const { getLedgerState } = useLedgerAPI();
-
-  if (!id || !type || type === "capital") {
-    return false;
-  }
-  if (type === "account-book") {
-    return Boolean(getAccountState(id)?.locked);
-  }
-  return Boolean(getLedgerState(id)?.locked);
-}
-
-/** Edit control for the transactions list (and anywhere a full voucher is shown). */
-export function EditTransactionButton({
-  transaction,
-}: {
-  transaction: Voucher;
-}) {
-  const fy = useFYWatch();
-  const primaryLocked = useBookLocked(
-    transaction.primaryBook,
-    transaction.primaryBookType
-  );
-  const secondaryLocked = useBookLocked(
-    transaction.transacionCategory === "simple"
-      ? transaction.secondaryBook
-      : undefined,
-    transaction.transacionCategory === "simple"
-      ? transaction.secondaryBookType
-      : undefined
-  );
-
-  if (fy.locked || primaryLocked || secondaryLocked) {
-    return null;
-  }
-
-  if (transaction.transacionCategory === "simple") {
-    return <EditSimpleTransactionButton transaction={transaction} />;
-  }
-
-  return <EditSpecialTransactionButton transaction={transaction} />;
-}
-
-function EditSimpleTransactionButton({
-  transaction,
-}: {
-  transaction: SimpleVoucher;
-}) {
-  const { open, content } = useUpdateTransactionModal(transaction);
-
-  return (
-    <>
-      <Tooltip title="Edit entry">
-      <IconButton aria-label="Edit entry"
-        onClick={open}
-        size="small"
-        color="primary"
-      >
-        <Edit fontSize="inherit" />
-      </IconButton>
-      </Tooltip>
-      {content}
-    </>
-  );
-}
-
-function EditSpecialTransactionButton({
-  transaction,
-}: {
-  transaction: SpecialVoucher;
-}) {
-  const { open, content } = useUpdateSpecialTransactionModal(transaction);
-
-  return (
-    <>
-      <Tooltip title="Edit entry">
-      <IconButton aria-label="Edit entry"
-        onClick={open}
-        size="small"
-        color="primary"
-      >
-        <Edit fontSize="inherit" />
-      </IconButton>
-      </Tooltip>
-      {content}
-    </>
-  );
-}
 
 export function useUpdateTransactionModal(entry: SimpleVoucher): UseModalForm {
   const { updateSimpleVoucher } = useVoucherAPI();

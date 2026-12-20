@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { useFirestore, useFirestoreCollectionData } from "reactfire";
+import { deleteYearBills, useBillStorage } from "../bills/_api";
 import { deleteYearData } from "../year/io";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
@@ -113,6 +114,7 @@ export const useDeleteCompany = () => {
   const { getRef: getFYRef } = useFYResource();
   const { id: userId } = useCurrentUserStrict();
   const db = useFirestore();
+  const storage = useBillStorage();
 
   return async (id: string): Promise<void> => {
     const companyRef = getRefByID(id);
@@ -131,6 +133,7 @@ export const useDeleteCompany = () => {
         continue;
       }
       assertDocOwnedByUser((yearSnap.data() as FY).userId, userId);
+      await deleteYearBills(storage, userId, year.id);
       await deleteYearData(db, year.id, userId);
       await deleteDoc(yearRef);
     }

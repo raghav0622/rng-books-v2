@@ -1,7 +1,7 @@
 "use client";
 
 import { currency, fireDate, fireDateString } from "@/schema-utils";
-import { ArrowDownward, ArrowUpward, Delete, Edit } from "@mui/icons-material";
+import { ArrowDownward, ArrowUpward } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -32,40 +32,17 @@ import {
   openingBeforePeriod,
   periodDebitCredit,
 } from "../../book";
-import { AccountBook, useAccountAPI } from "../../account";
+import { useAccountAPI } from "../../account";
 import { Company } from "../../company";
 import { FY } from "../../fy";
-import { LedgerBook, useLedgerAPI } from "../../ledger";
-import { useVoucherAPI } from "../_api";
+import { useLedgerAPI } from "../../ledger";
 import { drCr, kindOfRecord, money } from "../../utils/drcr";
 import { Book, useBookEntryAPI } from "../_book-api";
-import { BookEntry, SimpleVoucher, SpecialVoucher } from "../_schema";
-import {
-  useUpdateSpecialTransactionModal,
-  useUpdateTransactionModal,
-} from "./UpdateSimpleVoucher";
+import { BookEntry, SimpleVoucher } from "../_schema";
+import { EntryActions } from "./EntryActions";
 import { MassEditTransactions } from "./MassEditTransactions";
 
 type BasicTableProps = { book: Book; fy: FY & { company: Company } };
-const useBookState = () => {
-  const { getAccountState } = useAccountAPI();
-  const { getLedgerState } = useLedgerAPI();
-
-  const getBook = (
-    id: string,
-    type: "account-book" | "ledger-book" | "capital"
-  ): (AccountBook | LedgerBook | { locked?: boolean }) | undefined => {
-    if (type === "capital") {
-      return { locked: false };
-    }
-    if (type === "account-book") {
-      return getAccountState(id);
-    }
-    return getLedgerState(id);
-  };
-
-  return { getBook };
-};
 const MoveUpTransaction: React.FC<{
   book: Book;
   transaction: BookEntry;
@@ -126,115 +103,6 @@ const MoveDownTransaction: React.FC<{
   );
 };
 
-const DeleteTransactionBtn: React.FC<{
-  transaction: BookEntry;
-}> = ({ transaction }) => {
-  const { getBook } = useBookState();
-
-  const primaryLock =
-    getBook(transaction.primaryBook, transaction.primaryBookType)?.locked ||
-    false;
-
-  const secondaryLock = transaction.secondaryBook
-    ? getBook(transaction.secondaryBook, transaction.secondaryBookType)?.locked
-    : false;
-
-  const { deleteVoucher } = useVoucherAPI();
-
-  if (primaryLock || secondaryLock) {
-    return null;
-  }
-  return (
-    <Tooltip title="Delete entry">
-    <IconButton aria-label="Delete entry"
-      size="small"
-      onClick={async () => {
-        deleteVoucher(transaction);
-      }}
-    >
-      <Delete fontSize="inherit" />
-    </IconButton>
-    </Tooltip>
-  );
-};
-
-function MountedSimpleEdit({ transaction }: { transaction: SimpleVoucher }) {
-  const { open, content } = useUpdateTransactionModal(transaction);
-  const openRef = React.useRef(open);
-  openRef.current = open;
-  React.useEffect(() => {
-    openRef.current();
-  }, []);
-  return content;
-}
-
-function MountedSpecialEdit({ transaction }: { transaction: SpecialVoucher }) {
-  const { open, content } = useUpdateSpecialTransactionModal(transaction);
-  const openRef = React.useRef(open);
-  openRef.current = open;
-  React.useEffect(() => {
-    openRef.current();
-  }, []);
-  return content;
-}
-
-const UpdateSimpleVoucher: React.FC<{
-  transaction: SimpleVoucher;
-  active: boolean;
-  onOpen: () => void;
-}> = ({ transaction, active, onOpen }) => {
-  const { getBook } = useBookState();
-  const primaryLock =
-    getBook(transaction.primaryBook, transaction.primaryBookType)?.locked ||
-    false;
-  const secondaryLock = transaction.secondaryBook
-    ? getBook(transaction.secondaryBook, transaction.secondaryBookType)?.locked
-    : false;
-
-  if (primaryLock || secondaryLock) {
-    return null;
-  }
-
-  if (!active) {
-    return (
-      <Tooltip title="Edit entry">
-      <IconButton aria-label="Edit entry" onClick={onOpen} size="small">
-        <Edit fontSize="inherit" />
-      </IconButton>
-      </Tooltip>
-    );
-  }
-
-  return <MountedSimpleEdit transaction={transaction} />;
-};
-
-const UpdateSpecialVoucher: React.FC<{
-  transaction: SpecialVoucher;
-  active: boolean;
-  onOpen: () => void;
-}> = ({ transaction, active, onOpen }) => {
-  const { getBook } = useBookState();
-  const primaryLock =
-    getBook(transaction.primaryBook, transaction.primaryBookType)?.locked ||
-    false;
-
-  if (primaryLock) {
-    return null;
-  }
-
-  if (!active) {
-    return (
-      <Tooltip title="Edit entry">
-      <IconButton aria-label="Edit entry" onClick={onOpen} size="small">
-        <Edit fontSize="inherit" />
-      </IconButton>
-      </Tooltip>
-    );
-  }
-
-  return <MountedSpecialEdit transaction={transaction} />;
-};
-
 const StyledTableRow = styled(TableRow)(({ theme }) => ({
   "&:nth-of-type(even)": {
     backgroundColor: theme.palette.action.hover,
@@ -289,7 +157,6 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
     [allTransactions, period, fy.fyStart, fy.fyEnd]
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -502,23 +369,9 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                     Bal {money(row.nextBalance, kind)}
                   </Typography>
                 </Box>
-                {editsLocked ? null : (
-                  <Box onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0, ml: -0.5 }}>
-                    {row.transacionCategory === "simple" ? (
-                      <UpdateSimpleVoucher
-                        transaction={row}
-                        active={editingId === row.id}
-                        onOpen={() => setEditingId(row.id)}
-                      />
-                    ) : (
-                      <UpdateSpecialVoucher
-                        transaction={row}
-                        active={editingId === row.id}
-                        onOpen={() => setEditingId(row.id)}
-                      />
-                    )}
-                  </Box>
-                )}
+                <Box onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0, ml: -0.5 }}>
+                  <EntryActions entry={row} />
+                </Box>
               </Stack>
             );
           })}
@@ -621,32 +474,15 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   {money(row.nextBalance, kind)}
                 </TableCell>
                 <TableCell component="td" scope="row">
-                  {editsLocked ? null : (
-                    <>
-                      {row.transacionCategory === "simple" ? (
-                        <>
-                          <UpdateSimpleVoucher
-                            transaction={row}
-                            active={editingId === row.id}
-                            onOpen={() => setEditingId(row.id)}
-                          />
-                          <DeleteTransactionBtn transaction={row} />
-                          <MoveDownTransaction book={book} transaction={row} />
-                          <MoveUpTransaction book={book} transaction={row} />
-                        </>
-                      ) : (
-                        <UpdateSpecialVoucher
-                          transaction={row}
-                          active={editingId === row.id}
-                          onOpen={() => setEditingId(row.id)}
-                        />
-                      )}
-                    </>
-                  )}
-                  {/* <MoveUpTransaction book={book} transaction={row} />
-                <MoveDownTransaction book={book} transaction={row} />
-
-                <DeleteTransactionBtn transaction={row} /> */}
+                  <Stack direction="row" justifyContent="flex-end">
+                    <EntryActions entry={row} variant="icons" />
+                    {editsLocked || row.transacionCategory !== "simple" ? null : (
+                      <>
+                        <MoveDownTransaction book={book} transaction={row} />
+                        <MoveUpTransaction book={book} transaction={row} />
+                      </>
+                    )}
+                  </Stack>
                 </TableCell>
               </StyledTableRow>
             ))}

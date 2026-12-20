@@ -15,6 +15,7 @@ import { assertDocOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
 import { FYLink, createFYLinkData } from "./_schema";
 import { useFirestore } from "reactfire";
+import { deleteYearBills, useBillStorage } from "../bills/_api";
 import { deleteYearData } from "../year/io";
 
 export const useLinkFYToCompany = () => {
@@ -66,6 +67,7 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
   const { getRef: getFYRef } = useFYResource();
   const { id: userId } = useCurrentUserStrict();
   const db = useFirestore();
+  const storage = useBillStorage();
 
   return async () => {
     const companySnap = await getDoc(getRefByID(fy.companyId));
@@ -97,6 +99,7 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
     // Books, entries and vouchers first: if this stops halfway, the year is
     // still listed and deleting it again finishes the job.
     if (fySnap.exists()) {
+      await deleteYearBills(storage, userId, fy.id);
       await deleteYearData(db, fy.id, userId);
     }
 

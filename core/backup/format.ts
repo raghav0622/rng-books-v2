@@ -117,6 +117,16 @@ export function freeCompanyName(name: string, taken: string[]): string {
  * A backup as a brand-new company: new company and year ids and the signed-in
  * owner, so restoring can never overwrite books that are already there.
  */
+/** Bill files are not in a backup: keep no links to another company's files. */
+function withoutBills<T extends { bills?: unknown }>(rows: T[]): T[] {
+  return rows.map((row) => {
+    if (!row || !("bills" in row)) return row;
+    const copy = { ...row };
+    delete copy.bills;
+    return copy;
+  });
+}
+
 export function prepareRestore(
   backup: Backup,
   options: { userId: string; takenNames: string[]; newId: () => string }
@@ -129,6 +139,9 @@ export function prepareRestore(
     .replace(/^_+|_+$/g, "");
   const years = backup.years.map((year) => ({
     ...year,
+    transactions: withoutBills(year.transactions),
+    accounts: year.accounts.map((book) => ({ ...book, transactions: withoutBills(book.transactions ?? []) })),
+    ledgers: year.ledgers.map((book) => ({ ...book, transactions: withoutBills(book.transactions ?? []) })),
     id: `${slug || "year"}_${year.name.replace(/\W/g, "_")}_${options.newId().slice(0, 8)}`,
     companyId,
     userId: options.userId,

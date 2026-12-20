@@ -2,7 +2,7 @@
 
 import { useYearVouchers } from "@/core/year/hooks";
 import {
-  EditTransactionButton,
+  EntryActions,
   ImportTransactionsButton,
   useFYWatch,
 } from "@/core";
@@ -22,6 +22,7 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
+import { RecurringButton } from "@/core/recurring/RecurringDialog";
 import { PageHeader } from "@/components";
 import { drCr, kindOfRecord } from "@/core/utils/drcr";
 
@@ -80,7 +81,12 @@ export default function TransactionsPage() {
             ? "No entries yet. Import from Excel or post from a book."
             : rows.length.toLocaleString("en-IN") + " entries, oldest first"
         }
-        actions={<ImportTransactionsButton />}
+        actions={
+          <>
+            <RecurringButton />
+            <ImportTransactionsButton />
+          </>
+        }
       />
       {rows.length === 0 ? (
         <Box
@@ -146,7 +152,7 @@ export default function TransactionsPage() {
                   <Typography sx={{ fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap" }}>
                     {currency(row.amount)}
                   </Typography>
-                  <EditTransactionButton transaction={row} />
+                  <EntryActions entry={row} />
                 </Stack>
               );
             })}
@@ -173,8 +179,8 @@ export default function TransactionsPage() {
                   <TableCell>Cr (By)</TableCell>
                   <TableCell>Narration</TableCell>
                   <TableCell align="right">Amount</TableCell>
-                  <TableCell align="right" width={56}>
-                    Edit
+                  <TableCell align="right" width={84}>
+                    Actions
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -226,7 +232,7 @@ export default function TransactionsPage() {
                         {currency(row.amount)}
                       </TableCell>
                       <TableCell align="right">
-                        <EditTransactionButton transaction={row} />
+                        <EntryActions entry={row} />
                       </TableCell>
                     </TableRow>
                   );

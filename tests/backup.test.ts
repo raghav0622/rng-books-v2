@@ -52,6 +52,17 @@ describe("backup", () => {
     expect(out.company.fy.map((y) => y.id)).toEqual([out.years[0].id]);
   });
 
+  it("does not link a restored entry to the first company's bill files", () => {
+    const { company, fy } = sample();
+    const bills = [{ path: "bills/u/y/e/a.jpg", name: "a", size: 1, contentType: "image/jpeg" }];
+    fy.transactions.forEach((row) => (row.bills = bills));
+    fy.accounts.forEach((book) => book.transactions.forEach((row) => (row.bills = bills)));
+    const out = prepareRestore(parseBackup(serializeBackup(company, [fy])), {
+      userId: "u", takenNames: [], newId: () => "n",
+    });
+    expect(JSON.stringify(out)).not.toContain("a.jpg");
+  });
+
   it("finds a free name", () => {
     expect(freeCompanyName("A", ["B"])).toBe("A");
     expect(freeCompanyName("A", ["a", "A (restored)"])).toBe("A (restored 2)");

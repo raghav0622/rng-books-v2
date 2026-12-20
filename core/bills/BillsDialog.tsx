@@ -1,0 +1,195 @@
+"use client";
+
+import { APIError } from "@/rng-resource";
+import { currency, fireDateString } from "@/schema-utils";
+import { AddAPhotoOutlined, DeleteOutline, PictureAsPdfOutlined } from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+import { Bill, BookEntry, Voucher } from "../voucher/_schema";
+import { MAX_BILLS, useEntryBills } from "./_api";
+
+const messageOf = (error: unknown) =>
+  error instanceof APIError ? error.message : "That did not work. Try again.";
+
+function BillTile({
+  bill,
+  load,
+  onRemove,
+}: {
+  bill: Bill;
+  load: (bill: Bill) => Promise<string>;
+  onRemove?: () => void;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const billRef = useRef(bill);
+
+  useEffect(() => {
+    let live = true;
+    loadRef.current(billRef.current).then(
+      (value) => live && setUrl(value),
+      (err) => live && setError(messageOf(err))
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
+      <Box
+        component={url ? "a" : "div"}
+        {...(url ? { href: url, target: "_blank", rel: "noreferrer" } : {})}
+        sx={{
+          display: "grid",
+          placeItems: "center",
+          height: 150,
+          bgcolor: "#F4F4F5",
+          color: "text.secondary",
+          p: 1,
+        }}
+      >
+        {error ? (
+          <Typography variant="caption" align="center">
+            {error}
+          </Typography>
+        ) : !url ? (
+          <CircularProgress size={20} />
+        ) : bill.contentType === "application/pdf" ? (
+          <PictureAsPdfOutlined sx={{ fontSize: 44 }} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={url}
+            alt={bill.name}
+            style={{ maxWidth: "100%", maxHeight: 134, objectFit: "contain" }}
+          />
+        )}
+      </Box>
+      <Stack direction="row" alignItems="center" sx={{ px: 1, py: 0.5 }}>
+        <Typography noWrap variant="caption" sx={{ flex: 1, minWidth: 0 }}>
+          {bill.name}
+        </Typography>
+        {onRemove ? (
+          <Tooltip title="Remove">
+            <IconButton size="small" aria-label={`Remove ${bill.name}`} onClick={onRemove}>
+              <DeleteOutline fontSize="inherit" />
+            </IconButton>
+          </Tooltip>
+        ) : null}
+      </Stack>
+    </Box>
+  );
+}
+
+/** Photos and PDFs of one entry. */
+export function BillsDialog({
+  entry,
+  readOnly,
+  onClose,
+}: {
+  entry: Voucher | BookEntry;
+  readOnly?: boolean;
+  onClose: () => void;
+}) {
+  const { bills, add, remove, url } = useEntryBills(entry);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await job();
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+      <DialogTitle>
+        Bills
+        <Typography variant="body2" color="text.secondary">
+          {fireDateString(entry.date)} · {currency(entry.amount).trim()}
+          {entry.particular ? ` · ${entry.particular}` : ""}
+        </Typography>
+      </DialogTitle>
+      <DialogContent>
+        <Stack spacing={1.5}>
+          {error ? <Alert severity="error">{error}</Alert> : null}
+          {bills.length ? (
+            <Box
+              sx={{
+                display: "grid",
+                gap: 1,
+                gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+              }}
+            >
+              {bills.map((bill) => (
+                <BillTile
+                  key={bill.path}
+                  bill={bill}
+                  load={url}
+                  onRemove={readOnly || busy ? undefined : () => run(() => remove(bill))}
+                />
+              ))}
+            </Box>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              No bill yet. Add a photo or a PDF of it.
+            </Typography>
+          )}
+        </Stack>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*,application/pdf"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) {
+              void run(() => add(file));
+            }
+          }}
+        />
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose} disabled={busy}>
+          Close
+        </Button>
+        {readOnly ? null : (
+          <Button
+            variant="contained"
+            startIcon={
+              busy ? <CircularProgress size={16} color="inherit" /> : <AddAPhotoOutlined />
+            }
+            disabled={busy || bills.length >= MAX_BILLS}
+            onClick={() => inputRef.current?.click()}
+          >
+            {busy ? "Saving…" : "Add bill"}
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
+}

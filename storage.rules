@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Bill photos and PDFs: bills/{uid}/{year}/{entry}/{file}, only for their owner.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /bills/{userId}/{path=**} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.size < 6 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+    }
+  }
+}

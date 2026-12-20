@@ -30,6 +30,7 @@ import {
   UserProvider,
 } from "@/core";
 import { User } from "@/core/auth/_schema";
+import { INSTALL_SCRIPT } from "@/core/layout/InstallApp";
 import { useUserResource } from "@/core/resources";
 
 /** Draw the app frame at once instead of a full-screen splash. */
@@ -170,6 +171,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <title>RNG Books</title>
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <meta name="apple-mobile-web-app-title" content="RNG Books" />
+        <meta name="theme-color" content="#F6F6F7" />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
+      </head>
       <body suppressHydrationWarning>
         <NoSSRWrapper>
           <ThemeRegistry>

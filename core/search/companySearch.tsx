@@ -5,6 +5,7 @@ import {
   AccountBalanceWalletOutlined,
   AccountTreeOutlined,
   Add,
+  CalendarMonthOutlined,
   InsightsOutlined,
   MenuBookOutlined,
   MenuBookRounded,
@@ -37,6 +38,7 @@ export function useCompanySearchItems(actions: {
       { id: "ledgers", group: "Pages", label: "Ledgers", sublabel: "Capital, income and expense", href: base + "/ledgers", icon: <MenuBookOutlined /> },
       { id: "groups", group: "Pages", label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined /> },
       { id: "entries", group: "Pages", label: "Entries", sublabel: "All vouchers of the year", href: base + "/transactions", icon: <ReceiptLongOutlined /> },
+      { id: "monthly", group: "Pages", label: "Monthly", sublabel: "Money in and out, compare with last year", keywords: "month compare expense", href: base + "/monthly", icon: <CalendarMonthOutlined /> },
       { id: "docs", group: "Pages", label: "Help & docs", sublabel: "How the app and Indian accounts work", href: "/docs", icon: <MenuBookRounded /> },
     ];
 

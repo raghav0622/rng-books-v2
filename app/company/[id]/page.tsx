@@ -9,7 +9,9 @@ import {
 } from "@/core";
 import { ReportTable } from "@/core/report/ReportTableOld";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
-import { Box, Container, Stack, Typography } from "@mui/material";
+import { CalendarMonthOutlined } from "@mui/icons-material";
+import { Box, Button, Container, Stack, Typography } from "@mui/material";
+import Link from "next/link";
 import { ReactNode } from "react";
 import { CapitalOpeningEditor } from "./CapitalOpening";
 
@@ -48,6 +50,17 @@ export default function DashboardPage() {
     <StatementPreviewProvider>
     <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
       <PageHeader eyebrow={"FY " + fy.name} title="Statements" subtitle="Balance sheet and capital account" />
+      {/* Desktop has this in the sidebar. */}
+      <Button
+        component={Link}
+        href={`/company/${fy.id}/monthly`}
+        size="small"
+        variant="outlined"
+        startIcon={<CalendarMonthOutlined />}
+        sx={{ display: { md: "none" }, mb: 1 }}
+      >
+        Monthly figures
+      </Button>
 
       <Stack gap={{ xs: 1, md: 2 }}>
         <SectionTitle title="Balance Sheet" hint="Assets and liabilities" />

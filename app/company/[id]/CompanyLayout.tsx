@@ -19,6 +19,7 @@ import {
   AccountTreeOutlined,
   Add,
   ArrowBack,
+  CalendarMonthOutlined,
   InsightsOutlined,
   KeyboardArrowDown,
   LockOutlined,
@@ -44,7 +45,7 @@ import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
-type Section = "statements" | "accounts" | "ledgers" | "groups" | "transactions";
+type Section = "statements" | "accounts" | "ledgers" | "groups" | "transactions" | "monthly";
 
 function useSection(base: string): Section {
   const pathname = usePathname();
@@ -56,7 +57,9 @@ function useSection(base: string): Section {
         ? "groups"
         : pathname.startsWith(base + "/transactions")
           ? "transactions"
-          : "statements";
+          : pathname.startsWith(base + "/monthly")
+            ? "monthly"
+            : "statements";
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -297,6 +300,7 @@ function useCompanyNav(fyId: string): DashboardNavItem[] {
     { label: "Ledgers", href: base + "/ledgers", icon: <MenuBookOutlined />, active: section === "ledgers", shortcut: "shift+3" },
     { label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined />, active: section === "groups", shortcut: "shift+4" },
     { label: "Entries", href: base + "/transactions", icon: <ReceiptLongOutlined />, active: section === "transactions", shortcut: "shift+5" },
+    { label: "Monthly", href: base + "/monthly", icon: <CalendarMonthOutlined />, active: section === "monthly", shortcut: "shift+6", desktopOnly: true },
   ];
 }
 

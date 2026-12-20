@@ -4,6 +4,7 @@ import { useCurrentUserStrict, useLogout } from "@/core";
 import { tokens } from "@/core/theme/theme";
 import { BrandMark } from "./BrandMark";
 import { HeaderTitle, HeaderTitleContext } from "./headerTitle";
+import { InstallMenuItem } from "./InstallApp";
 import { formatShortcut } from "@/components/formatShortcut";
 export { HeaderTitleContext };
 export { BrandMark };
@@ -63,6 +64,8 @@ export type DashboardNavItem = {
   icon: ReactNode;
   active: boolean;
   shortcut?: Keys;
+  /** Sidebar only: the phone bar has room for five. */
+  desktopOnly?: boolean;
 };
 
 function Brand({ dark = false }: { dark?: boolean }) {
@@ -149,6 +152,7 @@ function UserMenu() {
           </ListItemIcon>
           Help & docs
         </MenuItem>
+        <InstallMenuItem onDone={() => setAnchor(null)} />
         <MenuItem
           onClick={async () => {
             setAnchor(null);
@@ -302,7 +306,7 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
         boxShadow: "0 12px 32px -12px rgba(0,0,0,.18)",
       }}
     >
-      {nav.map((item) => (
+      {nav.filter((item) => !item.desktopOnly).map((item) => (
         <ButtonBase
           key={item.href}
           component={Link}

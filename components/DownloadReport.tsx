@@ -10,6 +10,8 @@ import {
   Download,
   ErrorOutline,
   PictureAsPdfOutlined,
+  ShareOutlined,
+  TableViewOutlined,
 } from "@mui/icons-material";
 import {
   Box,
@@ -20,6 +22,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import dayjs from "dayjs";
 import FileSaver from "file-saver";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -82,6 +85,23 @@ const STEPS = [
 
 type Phase = "idle" | "configure" | "running" | "done" | "error";
 
+/** Phones share the file itself; elsewhere WhatsApp opens with a short note. */
+async function shareFile(file: File, text: string): Promise<"shared" | "opened"> {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+    } catch (error) {
+      // Closing the share sheet is not an error.
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        throw error;
+      }
+    }
+    return "shared";
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  return "opened";
+}
+
 const CUSTOM_KEY = "rng-books:pdf-custom";
 
 export const DownloadReport = () => {
@@ -122,6 +142,8 @@ export const DownloadReport = () => {
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [format, setFormat] = useState<"pdf" | "excel">("pdf");
+  const [made, setMade] = useState<File | null>(null);
 
   useEffect(() => {
     return () => {
@@ -141,10 +163,12 @@ export const DownloadReport = () => {
     setPhase("error");
   };
 
-  const startDownload = async () => {
+  const startDownload = async (as: "pdf" | "excel" = format) => {
     if (phase === "running") {
       return;
     }
+    setFormat(as);
+    setMade(null);
     const config = buildConfig(preset, custom, books, currentBook);
 
     setPhase("running");
@@ -153,7 +177,7 @@ export const DownloadReport = () => {
     setLabel("Loading every entry of the year...");
 
     try {
-      // Read only what the PDF prints: balances need no extra reads.
+      // Read only what the report prints: balances need no extra reads.
       if (config.entries && config.bookIds.length) {
         if (config.bookIds.length >= books.length) {
           await ensureFullYear();
@@ -173,6 +197,31 @@ export const DownloadReport = () => {
       return;
     }
 
+    const subject = preset === "book" && currentBook ? ` - ${currentBook.name}` : "";
+    const stamp = dayjs().format("YYYY-MM-DD");
+    // Slashes and the like are not allowed in file names.
+    const baseName = `${snapshot.company.name} - FY ${snapshot.name}${subject} - ${config.title} - ${stamp}`.replace(/[\\/:*?"<>|]/g, "-");
+    setFileName(`${config.title}${subject ? " ·" + subject.slice(2) : ""} · FY ${snapshot.name}`);
+
+    if (as === "excel") {
+      try {
+        setProgress(0.4);
+        setLabel("Writing the Excel sheets...");
+        const { reportExcelBlob } = await import("@/core/report-excel/buildWorkbook");
+        const blob = await reportExcelBlob(snapshot, config);
+        const file = new File([blob], `${baseName}.xlsx`, { type: blob.type });
+        FileSaver.saveAs(file, file.name);
+        setMade(file);
+        setProgress(1);
+        setLabel("Saved to your downloads");
+        setPhase("done");
+      } catch (err) {
+        console.error("Excel report error", err);
+        fail("The Excel file could not be made. Try again.");
+      }
+      return;
+    }
+
     setProgress(0.04);
     setLabel("Starting the PDF engine...");
 
@@ -188,10 +237,7 @@ export const DownloadReport = () => {
     }
     workerRef.current = worker;
 
-    const subject = preset === "book" && currentBook ? ` - ${currentBook.name}` : "";
-    const stamp = new Date().toISOString().slice(0, 10);
-    const name = `${snapshot.company.name} - FY ${snapshot.name}${subject} - ${config.title} - ${stamp}.pdf`;
-    setFileName(`${config.title}${subject ? " ·" + subject.slice(2) : ""} · FY ${snapshot.name}`);
+    const name = `${baseName}.pdf`;
 
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;
@@ -203,6 +249,7 @@ export const DownloadReport = () => {
       if (message.type === "done") {
         const blob = new Blob([message.buffer], { type: "application/pdf" });
         FileSaver.saveAs(blob, message.fileName);
+        setMade(new File([blob], message.fileName, { type: "application/pdf" }));
         setProgress(1);
         setLabel("Saved to your downloads");
         setPhase("done");
@@ -237,12 +284,27 @@ export const DownloadReport = () => {
   };
 
   const pct = Math.round(progress * 100);
+  const chosen = buildConfig(preset, custom, books, currentBook);
+  const nothingChosen = !chosen.statements && !chosen.summaries && chosen.bookIds.length === 0;
+  const kind = format === "excel" ? "Excel file" : "PDF";
+
+  const share = async () => {
+    if (!made) return;
+    try {
+      const how = await shareFile(made, `${fy.company?.name}: ${fileName}`);
+      if (how === "opened") {
+        setToast("Attach the file from your downloads in WhatsApp.");
+      }
+    } catch {
+      setToast("This device could not share the file. It is in your downloads.");
+    }
+  };
 
   return (
     <>
       <ShortcutButton
         size="small"
-        title="PDF report: full, this book or custom"
+        title="PDF or Excel report: full, this book or custom"
         color="primary"
         variant="outlined"
         shortcut={"SHIFT+P"}
@@ -257,7 +319,7 @@ export const DownloadReport = () => {
         }}
       >
         <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          PDF report
+          Report
         </Box>
       </ShortcutButton>
 
@@ -270,7 +332,7 @@ export const DownloadReport = () => {
       >
         {phase === "configure" ? (
           <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
-            <Typography sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>PDF report</Typography>
+            <Typography sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>Report</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {fy.company?.name} · FY {fy.name}
             </Typography>
@@ -282,18 +344,23 @@ export const DownloadReport = () => {
               books={books}
               currentBook={currentBook}
             />
-            <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 2.5 }}>
+            <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ mt: 2.5 }}>
               <Button onClick={close} color="inherit">
                 Cancel
               </Button>
               <Button
+                variant="outlined"
+                startIcon={<TableViewOutlined />}
+                onClick={() => startDownload("excel")}
+                disabled={nothingChosen}
+              >
+                Excel
+              </Button>
+              <Button
                 variant="contained"
                 startIcon={<Download />}
-                onClick={startDownload}
-                disabled={(() => {
-                  const c = buildConfig(preset, custom, books, currentBook);
-                  return !c.statements && !c.summaries && c.bookIds.length === 0;
-                })()}
+                onClick={() => startDownload("pdf")}
+                disabled={nothingChosen}
               >
                 Create PDF
               </Button>
@@ -325,10 +392,10 @@ export const DownloadReport = () => {
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: -0.3 }}>
                 {phase === "error"
-                  ? "PDF could not be made"
+                  ? `${kind} could not be made`
                   : phase === "done"
                     ? "Report downloaded"
-                    : "Making your PDF report"}
+                    : `Making your ${kind}`}
               </Typography>
               <Typography noWrap variant="body2" color="text.secondary">
                 {fileName || fy.name}
@@ -364,7 +431,7 @@ export const DownloadReport = () => {
                 }}
               />
               <Stack spacing={0.75} sx={{ mt: 2, mb: 2.5 }}>
-                {STEPS.map((step, index) => {
+                {(format === "excel" ? [] : STEPS).map((step, index) => {
                   const next = STEPS[index + 1]?.at ?? 1.01;
                   const done = progress >= next || phase === "done";
                   const active = !done && progress >= step.at;
@@ -420,14 +487,21 @@ export const DownloadReport = () => {
                 <Button onClick={close} color="inherit">
                   Close
                 </Button>
-                <Button variant="contained" onClick={startDownload}>
+                <Button variant="contained" onClick={() => startDownload()}>
                   Try again
                 </Button>
               </>
             ) : (
-              <Button variant="contained" onClick={close}>
-                Done
-              </Button>
+              <>
+                {made ? (
+                  <Button variant="outlined" startIcon={<ShareOutlined />} onClick={share}>
+                    Share on WhatsApp
+                  </Button>
+                ) : null}
+                <Button variant="contained" onClick={close}>
+                  Done
+                </Button>
+              </>
             )}
           </Stack>
         </Box>

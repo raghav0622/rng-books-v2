@@ -1,0 +1,253 @@
+import { fireDate } from "@/schema-utils";
+import type { Workbook, Worksheet } from "exceljs";
+import type { Company } from "../company/_schema";
+import type { FY } from "../fy/_schema";
+import {
+  BALANCE_SHEET_GROUP_ID,
+  CAPITAL_ACCOUNT_GROUP_ID,
+  statementWatch,
+} from "../group/_schema";
+import type { ReportConfig } from "../report-pdf/ReportPDF";
+import { Line, StatementItem, statementSides } from "../report-pdf/statementLines";
+import { BookKind, drCr, kindOfRecord } from "../utils/drcr";
+import { alphabetical } from "../utils/sortOrder";
+import type { Book, BookEntry } from "../voucher/_schema";
+
+type FullFY = FY & { company: Company };
+
+const MONEY = '#,##,##0.00;[Red]-#,##,##0.00';
+const DATE = "dd-mmm-yyyy";
+const GREY = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4F5" } } as const;
+
+/** Excel stores dates without a time zone; keep the calendar day as it is here. */
+export function excelDate(value: Date): Date {
+  const date = fireDate(value);
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+}
+
+const paise = (value: number) => Math.round(value * 100) / 100;
+
+/** Excel allows 31 characters and no []:*?/\ in a sheet name. */
+export function sheetName(name: string, used: Set<string>): string {
+  const base = name.replace(/[[\]:*?/\\]/g, " ").replace(/^'+|'+$/g, "").replace(/\s+/g, " ").trim().slice(0, 31) || "Sheet";
+  let next = base;
+  for (let n = 2; used.has(next.toLowerCase()); n += 1) {
+    const tail = ` ${n}`;
+    next = base.slice(0, 31 - tail.length) + tail;
+  }
+  used.add(next.toLowerCase());
+  return next;
+}
+
+/** Company, year and title on top, then the headings of the table. */
+function startSheet(
+  sheet: Worksheet,
+  fy: FullFY,
+  title: string,
+  columns: { head: string; width: number; money?: boolean; date?: boolean }[]
+) {
+  columns.forEach((column, index) => {
+    const col = sheet.getColumn(index + 1);
+    col.width = column.width;
+    if (column.money) col.numFmt = MONEY;
+    if (column.date) col.numFmt = DATE;
+  });
+  sheet.addRow([fy.company.name]).font = { bold: true, size: 14 };
+  sheet.addRow([`${title} · FY ${fy.name}`]).font = { color: { argb: "FF71717A" } };
+  sheet.addRow([]);
+  const head = sheet.addRow(columns.map((column) => column.head));
+  columns.forEach((column, index) => {
+    const cell = head.getCell(index + 1);
+    cell.font = { bold: true };
+    cell.fill = GREY;
+    cell.alignment = { horizontal: column.money ? "right" : "left" };
+  });
+  sheet.views = [{ state: "frozen", ySplit: 4 }];
+  sheet.pageSetup = { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+}
+
+function addStatement(
+  workbook: Workbook,
+  fy: FullFY,
+  used: Set<string>,
+  options: {
+    title: string;
+    watch: StatementItem[];
+    extra?: Line[];
+    left: string;
+    right: string;
+    crForwardLabel: string;
+    drForwardLabel: string;
+  }
+) {
+  const sheet = workbook.addWorksheet(sheetName(options.title, used));
+  startSheet(sheet, fy, options.title, [
+    { head: options.left, width: 38 },
+    { head: "Amount", width: 18, money: true },
+    { head: options.right, width: 38 },
+    { head: "Amount", width: 18, money: true },
+  ]);
+  const sides = statementSides(options.watch, options);
+  for (let i = 0; i < sides.rows; i += 1) {
+    const left = sides.left[i];
+    const right = sides.right[i];
+    const row = sheet.addRow([
+      left?.name ?? "",
+      left ? paise(Math.abs(left.balance)) : null,
+      right?.name ?? "",
+      right ? paise(Math.abs(right.balance)) : null,
+    ]);
+    if (left?.bold) [1, 2].forEach((at) => (row.getCell(at).font = { bold: true }));
+    if (right?.bold) [3, 4].forEach((at) => (row.getCell(at).font = { bold: true }));
+  }
+  sheet.addRow(["Total", paise(sides.leftTotal), "Total", paise(sides.rightTotal)]).font = { bold: true };
+}
+
+/** Debit and Credit columns for a signed balance, the Indian way. */
+function drCrColumns(value: number, kind: BookKind): [number | null, number | null] {
+  if (!paise(value)) return [null, null];
+  return drCr(value, kind) === "Dr" ? [paise(Math.abs(value)), null] : [null, paise(Math.abs(value))];
+}
+
+/** The same report as the PDF, as Excel sheets the CA can filter and total. */
+export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfig) {
+  const used = new Set<string>();
+  const books = [...fy.accounts, ...fy.ledgers] as Book[];
+  const bookById = new Map(books.map((book) => [book.id, book]));
+  const groupById = new Map(fy.groups.map((group) => [group.id, group]));
+  const groupName = (book: Book) => groupById.get(book.group)?.name ?? "";
+  const chosen = new Set(config.bookIds);
+  const ledgers = alphabetical(fy.ledgers.filter((book) => chosen.has(book.id))) as Book[];
+  const accounts = alphabetical(fy.accounts.filter((book) => chosen.has(book.id))) as Book[];
+  const printed = [...ledgers, ...accounts];
+
+  if (config.statements) {
+    addStatement(workbook, fy, used, {
+      title: "Balance Sheet",
+      watch: statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID) as StatementItem[],
+      extra: [{ name: "Capital A/c", balance: -fy.capitalCarryFoward, bold: true }],
+      left: "Liabilities",
+      right: "Assets",
+      crForwardLabel: "Surplus",
+      drForwardLabel: "Short",
+    });
+    addStatement(workbook, fy, used, {
+      title: "Capital Account",
+      watch: statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID) as StatementItem[],
+      extra: [{ name: "Opening capital", balance: fy.capitalBackForward, bold: true }],
+      left: "Dr · Drawings & losses",
+      right: "Cr · Capital & income",
+      crForwardLabel: "Trf. to Balance Sheet",
+      drForwardLabel: "Trf. to Balance Sheet (deficit)",
+    });
+  }
+
+  if (config.summaries) {
+    const sheet = workbook.addWorksheet(sheetName("Group totals", used));
+    startSheet(sheet, fy, "Group totals", [
+      { head: "Group", width: 32 },
+      { head: "Book", width: 36 },
+      { head: "Debit", width: 18, money: true },
+      { head: "Credit", width: 18, money: true },
+    ]);
+    alphabetical(fy.groups.filter((group) => group.summarize)).forEach((group) => {
+      const kind: BookKind = group.type === "Account" ? "account" : "ledger";
+      sheet.addRow([group.name, "Total", ...drCrColumns(group.balance, kind)]).font = { bold: true };
+      const inside = (group.watch ?? [])
+        .map((item) => (item.recordType === "group" ? groupById.get(item.id) : bookById.get(item.id)))
+        .filter((item): item is NonNullable<typeof item> => !!item);
+      inside.forEach((item) => sheet.addRow([group.name, item.name, ...drCrColumns(item.balance, kind)]));
+    });
+  }
+
+  if (printed.length > 1) {
+    const sheet = workbook.addWorksheet(sheetName("Trial Balance", used));
+    startSheet(sheet, fy, "Trial Balance", [
+      { head: "Book", width: 38 },
+      { head: "Group", width: 28 },
+      { head: "Type", width: 12 },
+      { head: "Debit", width: 18, money: true },
+      { head: "Credit", width: 18, money: true },
+    ]);
+    let dr = 0;
+    let cr = 0;
+    const add = (name: string, group: string, type: string, balance: number, kind: BookKind) => {
+      const [debit, credit] = drCrColumns(balance, kind);
+      dr += debit ?? 0;
+      cr += credit ?? 0;
+      sheet.addRow([name, group, type, debit, credit]);
+    };
+    // Every book in the list: the opening capital is what makes both sides agree.
+    if (printed.length === books.length) {
+      add("Opening capital", "", "Capital", fy.capitalBackForward, "ledger");
+    }
+    printed.forEach((book) => {
+      const kind = kindOfRecord(book.recordType);
+      add(book.name, groupName(book), kind === "account" ? "Account" : "Ledger", book.balance, kind);
+    });
+    const last = sheet.rowCount;
+    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: last, column: 5 } };
+    sheet.addRow(["Total", "", "", paise(dr), paise(cr)]).font = { bold: true };
+  }
+
+  if (config.entries && printed.length) {
+    const single = printed.length === 1;
+    const title = single ? printed[0].name : "Book statements";
+    const sheet = workbook.addWorksheet(sheetName(title, used));
+    startSheet(sheet, fy, title, [
+      { head: "Book", width: 30 },
+      { head: "Date", width: 13, date: true },
+      { head: "No.", width: 7 },
+      { head: "Linked book", width: 30 },
+      { head: "Narration", width: 40 },
+      { head: "Debit", width: 16, money: true },
+      { head: "Credit", width: 16, money: true },
+      { head: "Balance", width: 17, money: true },
+      { head: "Dr/Cr", width: 8 },
+    ]);
+    printed.forEach((book) => {
+      const kind = kindOfRecord(book.recordType);
+      (book.transactions as BookEntry[]).forEach((entry) => {
+        const other = entry.primaryBook === book.id ? entry.secondaryBook : entry.primaryBook;
+        const [debit, credit] = drCrColumns(entry.type === "CR" ? entry.amount : -entry.amount, kind);
+        sheet.addRow([
+          book.name,
+          excelDate(entry.date),
+          entry.serial,
+          (other && other !== book.id && bookById.get(other)?.name) ||
+            (entry.transacionCategory === "simple" ? "" : "Capital A/c"),
+          entry.particular ?? "",
+          debit,
+          credit,
+          paise(Math.abs(entry.nextBalance)),
+          drCr(entry.nextBalance, kind),
+        ]);
+      });
+    });
+    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 9 } };
+  }
+
+  if (!workbook.worksheets.length) {
+    const book = printed[0];
+    const sheet = workbook.addWorksheet(sheetName(book?.name ?? "Report", used));
+    startSheet(sheet, fy, config.title, [
+      { head: "Book", width: 38 },
+      { head: "Debit", width: 18, money: true },
+      { head: "Credit", width: 18, money: true },
+    ]);
+    if (book) {
+      sheet.addRow([book.name, ...drCrColumns(book.balance, kindOfRecord(book.recordType))]);
+    }
+  }
+  return workbook;
+}
+
+export async function reportExcelBlob(fy: FullFY, config: ReportConfig): Promise<Blob> {
+  const { default: ExcelJS } = await import("exceljs");
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "RNG Books";
+  fillWorkbook(workbook, fy, config);
+  return new Blob([await workbook.xlsx.writeBuffer()], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+}

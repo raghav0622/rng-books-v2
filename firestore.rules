@@ -18,6 +18,12 @@ service cloud.firestore {
       return signedIn() && resource.data.userId == uid();
     }
 
+    // One document by id: your own, or one that does not exist yet (the app
+    // checks if a year or a book's entries are there before creating them).
+    function canGet() {
+      return signedIn() && (resource == null || resource.data.userId == uid());
+    }
+
     // The document as it will be stored belongs to the caller.
     function ownsIncoming() {
       return signedIn() && request.resource.data.userId == uid();
@@ -35,13 +41,15 @@ service cloud.firestore {
     }
 
     match /company/{companyId} {
-      allow read, delete: if ownsExisting();
+      allow get: if canGet();
+      allow list, delete: if ownsExisting();
       allow create: if ownsIncoming();
       allow update: if ownsBoth();
     }
 
     match /fy/{fyId} {
-      allow read, delete: if ownsExisting();
+      allow get: if canGet();
+      allow list, delete: if ownsExisting();
       allow create: if ownsIncoming();
       allow update: if ownsBoth();
 
@@ -49,7 +57,9 @@ service cloud.firestore {
       // Writing to an id that already exists is an update, so it needs the
       // stored copy to be yours too (no overwriting another user's data).
       match /{collection}/{docId} {
-        allow read, delete: if ownsExisting()
+        allow get: if canGet()
+          && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
+        allow list, delete: if ownsExisting()
           && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
         allow create: if ownsIncoming()
           && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];

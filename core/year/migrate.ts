@@ -201,6 +201,29 @@ function cleanDoc<T>(value: Record<string, unknown>) {
   return out as T;
 }
 
+/**
+ * Read a whole year for a backup. Never writes: a year still in the old
+ * one-document shape is read as it is instead of being converted.
+ */
+export async function readYearForBackup(
+  db: Firestore,
+  fyId: string,
+  userId: string
+): Promise<FY | null> {
+  const snap = await getDoc(fyDoc(db, fyId));
+  if (!snap.exists()) {
+    return null;
+  }
+  const data = snap.data() as Record<string, unknown>;
+  if (!docOwnedByUser(data.userId as string | undefined, userId)) {
+    return null;
+  }
+  if (isSplitHeader(data)) {
+    return loadSplitYearAsFy(db, fyId, userId);
+  }
+  return toFirestorePayload({ ...data, id: snap.id }) as unknown as FY;
+}
+
 /** Load a split (or migrated) year with books, entries, and vouchers for server-side FY ops. */
 export async function loadSplitYearAsFy(
   db: Firestore,

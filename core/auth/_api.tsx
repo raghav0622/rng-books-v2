@@ -4,6 +4,7 @@ import { APIError } from "@/rng-resource";
 import {
   AuthErrorCodes,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import { clearIndexedDbPersistence, setDoc, terminate } from "firebase/firestore";
@@ -87,6 +88,32 @@ export const useLogin = () => {
   };
 
   return mutate;
+};
+
+const errorCode = (err: unknown) =>
+  err && typeof err === "object" && "code" in err ? String(err.code) : "";
+
+/** Email a reset link. An unknown email is not reported, so nobody can test who has an account. */
+export const usePasswordReset = () => {
+  const auth = useAuth();
+
+  return async (email: string): Promise<void> => {
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (err) {
+      const code = errorCode(err);
+      if (code === "auth/user-not-found") {
+        return;
+      }
+      if (code === "auth/invalid-email") {
+        throw new APIError("Enter a valid email", "email");
+      }
+      if (code === "auth/too-many-requests") {
+        throw new APIError("Too many tries. Wait a few minutes and try again.");
+      }
+      throw new APIError("The email could not be sent. Check the connection and try again.");
+    }
+  };
 };
 
 export const useSignUp = () => {

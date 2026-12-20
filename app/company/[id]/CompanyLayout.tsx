@@ -10,6 +10,7 @@ import {
   useCreateLedgerModal,
   useFYWatch,
 } from "@/core";
+import { UndoDeleteProvider } from "@/core/voucher/UndoDelete";
 import { YearProvider, useYearContext } from "@/core/year";
 import { SearchPalette } from "@/core/search/SearchPalette";
 import { useCompanySearchItems } from "@/core/search/companySearch";
@@ -342,7 +343,11 @@ function CompanyLayoutBody({ children, fyId }: { children: React.ReactNode; fyId
   const { status } = useYearContext();
 
   if (status === "ready") {
-    return <ReadyCompanyLayout>{children}</ReadyCompanyLayout>;
+    return (
+      <UndoDeleteProvider>
+        <ReadyCompanyLayout>{children}</ReadyCompanyLayout>
+      </UndoDeleteProvider>
+    );
   }
   if (status === "loading") {
     return <LoadingCompanyLayout fyId={fyId} />;

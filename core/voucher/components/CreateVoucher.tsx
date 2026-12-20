@@ -2,9 +2,10 @@
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
-import { APIFormErrorHandler, fireDate, isWithinDays } from "@/schema-utils";
+import { APIError } from "@/rng-resource";
+import { APIFormErrorHandler, currency, fireDate, isWithinDays } from "@/schema-utils";
 import dayjs from "dayjs";
-import React, { memo, useState } from "react";
+import React, { memo, useRef, useState } from "react";
 import { useAccountsList } from "../../account";
 import { WatchSchema, createWatch } from "../../group";
 import { useLedgersList } from "../../ledger";
@@ -12,13 +13,26 @@ import { useFYWatch } from "../../state";
 import { useVoucherAPI } from "../_api";
 import { Book } from "../_book-api";
 import { BookType, NewSimpleVoucherSchema } from "../_schema";
+import { duplicateKey } from "../duplicates";
+
+/** Values a new entry starts with when it is copied from another one. */
+export type EntryPrefill = {
+  date: Date;
+  secondaryBook?: string | null;
+  amount: number;
+  type: "CR" | "DR";
+  particular?: string | null;
+};
 
 export const CreateVoucherModal: React.FC<{
   book: Book;
+  prefill?: EntryPrefill;
   children: (open: () => void) => React.ReactNode;
-}> = ({ book, children }) => {
+}> = ({ book, prefill, children }) => {
   const { fyStart, fyEnd } = useFYWatch();
-  const { createSimpleVoucher: createVoucher } = useVoucherAPI();
+  const { createSimpleVoucher: createVoucher, findDuplicateEntry } = useVoucherAPI();
+  // The duplicate the user was already warned about; saving it again goes through.
+  const warnedKey = useRef<string | null>(null);
   const [lastDate, setLastDate] = useState(
     fireDate(book.lastTransactionDate || fyStart)
   );
@@ -42,15 +56,15 @@ export const CreateVoucherModal: React.FC<{
     }),
     {
       name: `create-voucher-form`,
-      meta: { formTitle: "Create Transaction Voucher for " + book.name },
+      meta: { formTitle: (prefill ? "Copy entry in " : "New entry in ") + book.name },
       modal: true,
       initialValues: {
         primaryBook: createWatch(book),
-        date: lastDate,
-        secondaryBook: undefined,
-        amount: undefined,
-        particular: undefined,
-        type: "CR",
+        date: prefill ? fireDate(prefill.date) : lastDate,
+        secondaryBook: options.find((i) => i.id === prefill?.secondaryBook),
+        amount: prefill?.amount,
+        particular: prefill?.particular ?? undefined,
+        type: prefill?.type ?? "CR",
       },
       onSubmit: async ({ primaryBook, secondaryBook, ...values }) => {
         const data = await APIFormErrorHandler(async () => {
@@ -66,15 +80,24 @@ export const CreateVoucherModal: React.FC<{
               ],
             };
           } else {
-            setLastDate(values.date);
-            createVoucher({
+            const payload = {
               ...values,
               primaryBook: primaryBook.id,
               secondaryBook: secondaryBook.id,
 
               primaryBookType: primaryBook.recordType as BookType,
               secondaryBookType: secondaryBook.recordType as BookType,
-            });
+            };
+            const key = duplicateKey(payload);
+            if (warnedKey.current !== key && (await findDuplicateEntry(payload))) {
+              warnedKey.current = key;
+              throw new APIError(
+                `${currency(values.amount).trim()} with ${secondaryBook.name} on ${dayjs(values.date).format("DD-MM-YY")} is already entered. Press Save again to add it anyway.`
+              );
+            }
+            warnedKey.current = null;
+            setLastDate(values.date);
+            createVoucher(payload);
             return {
               errors: false,
             };
@@ -88,7 +111,7 @@ export const CreateVoucherModal: React.FC<{
         {
           name: "date",
           type: "date",
-          label: "Transaction Date",
+          label: "Date",
           autoFocus: true,
           minDate: dayjs(fireDate(fyStart)),
           maxDate: dayjs(fireDate(fyEnd)),
@@ -96,7 +119,7 @@ export const CreateVoucherModal: React.FC<{
         {
           name: "secondaryBook",
           type: "select",
-          label: "Link Book",
+          label: "Linked book",
           ...createSelectProps(options, {
             getOptionLabel: (option) => option.name,
             optionModifier: (option) => option,
@@ -112,7 +135,7 @@ export const CreateVoucherModal: React.FC<{
         {
           name: "type",
           type: "select",
-          label: "Transaction Type",
+          label: "Type",
           gridProps: { xs: 5, sm: 4 },
           ...createSelectProps(["CR", "DR"], {
             getOptionLabel: (option) => option,
@@ -125,11 +148,11 @@ export const CreateVoucherModal: React.FC<{
         {
           name: "particular",
           type: "text",
-          label: "Particular if Any",
+          label: "Narration (optional)",
         },
       ],
       ui: {
-        submitText: "Create Transaction",
+        submitText: "Save entry",
         submitButtonProps: { color: "primary", variant: "contained" },
       },
     }

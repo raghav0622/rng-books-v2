@@ -160,8 +160,11 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                     if (onSubmit) {
                       const result: OnSubmitResult = await APIFormErrorHandler(
                         async () => {
-                          await onSubmit(values);
-                          return { errors: false };
+                          // Errors a form returns (not only ones it throws) must show.
+                          const outcome = await onSubmit(values);
+                          return outcome && outcome.errors
+                            ? outcome
+                            : { errors: false };
                         }
                       );
 

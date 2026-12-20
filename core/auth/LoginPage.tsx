@@ -1,16 +1,16 @@
 "use client";
 
 import { useRNGForm } from "@/rng-form";
-import { APIFormErrorHandler } from "@/schema-utils";
+import { APIFormErrorHandler, ForgotPassword } from "@/schema-utils";
 import { BrandMark } from "@/core/layout/BrandMark";
 import { tokens } from "@/core/theme/theme";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
-import { useLogin, useSignUp } from "./_api";
+import { useLogin, usePasswordReset, useSignUp } from "./_api";
 import { CreateUserSchema, UserLoginSchema } from "./_schema";
 
 const useTab = () => {
-  const [value, setValue] = useState<"Signin" | "Signup">("Signin");
+  const [value, setValue] = useState<"Signin" | "Signup" | "Forgot">("Signin");
   return { value, setValue };
 };
 
@@ -107,9 +107,46 @@ export const LoginTab = () => {
   return content;
 };
 
+export const ForgotTab = () => {
+  const sendReset = usePasswordReset();
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { content } = useRNGForm({
+    schema: ForgotPassword,
+    name: "forgot-password-form",
+    initialValues: { email: "" },
+    ui: {
+      submitText: "Send reset link",
+      submitButtonProps: {
+        fullWidth: true,
+        color: "primary",
+        variant: "contained",
+        size: "large",
+      },
+    },
+    onSubmit: async ({ email }) => {
+      setSentTo(null);
+      await sendReset(email);
+      setSentTo(email);
+    },
+    uiSchema: [{ name: "email", type: "text", label: "Email" }],
+  });
+
+  return (
+    <Stack spacing={2}>
+      {sentTo ? (
+        <Alert severity="success">
+          If {sentTo} has an account, a reset link is on its way. Check the spam folder too.
+        </Alert>
+      ) : null}
+      {content}
+    </Stack>
+  );
+};
+
 export function LoginPage() {
   const { value: tab, setValue: setTab } = useTab();
   const signingUp = tab === "Signup";
+  const forgot = tab === "Forgot";
 
   return (
     <Box
@@ -204,24 +241,35 @@ export function LoginPage() {
             <Typography variant="h6" sx={{ fontWeight: 800 }}>RNG Books</Typography>
           </Stack>
           <Typography variant="h4" gutterBottom sx={{ fontSize: { xs: "1.75rem", md: "2.1rem" } }}>
-            {signingUp ? "Create an account" : "Welcome back"}
+            {signingUp ? "Create an account" : forgot ? "Reset password" : "Welcome back"}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
             {signingUp
               ? "Use a password of at least 10 characters."
-              : "Sign in to open your companies."}
+              : forgot
+                ? "We will email you a link to set a new password."
+                : "Sign in to open your companies."}
           </Typography>
 
-          {signingUp ? <SignUpTab /> : <LoginTab />}
+          {signingUp ? <SignUpTab /> : forgot ? <ForgotTab /> : <LoginTab />}
 
-          <Button
-            onClick={() => setTab(signingUp ? "Signin" : "Signup")}
-            sx={{ mt: 2, px: 0 }}
-          >
-            {signingUp
-              ? "Already have an account? Sign in"
-              : "Need an account? Sign up"}
-          </Button>
+          <Stack direction="row" justifyContent="space-between" flexWrap="wrap" columnGap={2} sx={{ mt: 2 }}>
+            <Button
+              onClick={() => setTab(signingUp || forgot ? "Signin" : "Signup")}
+              sx={{ px: 0 }}
+            >
+              {signingUp
+                ? "Already have an account? Sign in"
+                : forgot
+                  ? "Back to sign in"
+                  : "Need an account? Sign up"}
+            </Button>
+            {tab === "Signin" ? (
+              <Button onClick={() => setTab("Forgot")} sx={{ px: 0 }}>
+                Forgot password?
+              </Button>
+            ) : null}
+          </Stack>
         </Box>
       </Box>
     </Box>

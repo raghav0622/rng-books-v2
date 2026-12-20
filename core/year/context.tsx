@@ -50,6 +50,8 @@ type YearContextValue = {
   ensureBookEntries: (bookId: string) => Promise<void>;
   ensureVouchers: () => Promise<void>;
   ensureFullYear: () => Promise<void>;
+  /** Every book's entry lines (one read per book, once), without the vouchers. */
+  ensureAllEntries: () => Promise<void>;
   /** Ask for the year's vouchers. They are read once, only by pages that list or edit entries. */
   requestVouchers: () => void;
   snapshotFy: () => (FY & { company: Company }) | null;
@@ -418,6 +420,16 @@ export function YearProvider({
     applyData(draft.data);
   }, [applyData, db]);
 
+  const ensureAllEntries = useCallback(async () => {
+    const { header, entriesLoaded } = dataRef.current;
+    if ([...header.accountsIds, ...header.ledgersIds].every((id) => entriesLoaded[id])) {
+      return;
+    }
+    const draft = new YearDraft(cloneYearData(dataRef.current), db);
+    await draft.ensureAllEntries();
+    applyData(draft.data);
+  }, [applyData, db]);
+
   useEffect(() => {
     if (status !== "ready") {
       return;
@@ -454,11 +466,13 @@ export function YearProvider({
       ensureBookEntries,
       ensureVouchers,
       ensureFullYear,
+      ensureAllEntries,
       requestVouchers,
       snapshotFy,
     }),
     [
       data.company,
+      ensureAllEntries,
       ensureBookEntries,
       ensureFullYear,
       ensureVouchers,

@@ -10,6 +10,7 @@ import {
   useCurrentUserStrict,
 } from "@/core";
 import { Add, MenuBookRounded } from "@mui/icons-material";
+import { RestoreButton } from "@/core/backup/BackupUI";
 import { SearchItem, SearchPalette } from "@/core/search/SearchPalette";
 import { useCallback } from "react";
 import AddBusinessOutlinedIcon from "@mui/icons-material/AddBusinessOutlined";
@@ -93,6 +94,7 @@ export default function UserDashboardPage() {
           eyebrow={greeting() + (user.name ? ", " + user.name.split(" ")[0] : "")}
           title="Your companies"
           subtitle={`${compaines.length} ${compaines.length === 1 ? "company" : "companies"} · ${yearCount} financial years. Pick a year to open its books.`}
+          actions={<RestoreButton />}
         />
         {compaines.length > 0 ? (
           <Box

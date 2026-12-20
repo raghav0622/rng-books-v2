@@ -14,6 +14,7 @@ import {
 import { LedgerBook, NewLedgerBookPayload } from "../ledger/_schema";
 import { isCapitalVoucher } from "../voucher/capital-pure";
 import {
+  Bill,
   Book,
   BookEntry,
   BookType,
@@ -98,6 +99,12 @@ export function cloneYearData(data: YearData): YearData {
     vouchersLoaded: data.vouchersLoaded,
   };
 }
+
+/** A deleted entry with its place in each book, so Undo can put it back exactly. */
+export type RemovedVoucher = {
+  voucher: Voucher;
+  positions: Record<string, number>;
+};
 
 export class YearDraft {
   dirty = {
@@ -638,9 +645,14 @@ export class YearDraft {
     return entry;
   }
 
-  createSimpleVoucher(payload: NewSimpleVoucerPayload) {
+  /** `id` is set only for recurring entries: one fixed id per month, so a month cannot be posted twice. */
+  createSimpleVoucher(payload: NewSimpleVoucerPayload, id?: string) {
     this.touch();
-    const voucher = this.validateSimple(payload);
+    if (id && this.data.header.transactionIds.includes(id)) {
+      throw new APIError("This entry is already posted.");
+    }
+    const draft = this.validateSimple(payload);
+    const voucher = id ? { ...draft, id } : draft;
     const primary = this.requireBook(voucher.primaryBook, voucher.primaryBookType);
     const secondary = this.requireBook(
       voucher.secondaryBook,
@@ -684,6 +696,95 @@ export class YearDraft {
       }
     }
     this.removeVoucher(data.id);
+  }
+
+  /** Delete an entry and return what Undo needs. Load its books' entries first. */
+  takeVoucher(data: Voucher | BookEntry): RemovedVoucher {
+    const voucher = this.getVoucher(data.id);
+    if (!voucher) {
+      throw new APIError("This entry was already deleted.");
+    }
+    const positions: Record<string, number> = {};
+    [voucher.primaryBook, voucher.secondaryBook].forEach((bookId) => {
+      const index = bookId
+        ? (this.data.entries[bookId] || []).findIndex((row) => row.id === voucher.id)
+        : -1;
+      if (bookId && index >= 0) {
+        positions[bookId] = index;
+      }
+    });
+    this.deleteVoucher(voucher);
+    return { voucher, positions };
+  }
+
+  restoreVoucher({ voucher, positions }: RemovedVoucher) {
+    this.touch();
+    if (this.data.header.transactionIds.includes(voucher.id)) {
+      return;
+    }
+    if (!isCapitalVoucher(voucher)) {
+      const primary = this.requireBook(voucher.primaryBook, voucher.primaryBookType);
+      this.addEntry(primary, voucher);
+      if (voucher.transacionCategory === "simple") {
+        const simple = voucher as SimpleVoucher;
+        const secondary = this.requireBook(
+          simple.secondaryBook,
+          simple.secondaryBookType
+        );
+        this.addEntry(secondary, this.secondaryEntry(simple, primary, secondary));
+      }
+    }
+    this.addVoucher(voucher);
+    Object.entries(positions).forEach(([bookId, index]) =>
+      this.placeEntry(bookId, voucher.id, index)
+    );
+  }
+
+  /** Put a row at `index` when the dates still allow it. */
+  private placeEntry(bookId: string, voucherId: string, index: number) {
+    const book = this.accountView(bookId) ?? this.ledgerView(bookId);
+    if (!book) {
+      return;
+    }
+    const rows = [...(book.transactions as BookEntry[])];
+    const at = rows.findIndex((row) => row.id === voucherId);
+    if (at < 0 || at === index || index > rows.length - 1) {
+      return;
+    }
+    const [row] = rows.splice(at, 1);
+    const time = fireDate(row.date).getTime();
+    const before = rows[index - 1];
+    const after = rows[index];
+    if (
+      (before && fireDate(before.date).getTime() > time) ||
+      (after && fireDate(after.date).getTime() < time)
+    ) {
+      return;
+    }
+    rows.splice(index, 0, row);
+    this.recalc(book, rows);
+  }
+
+  /** Bills are kept on the entry and on its row in both books. */
+  setVoucherBills(id: string, bills: Bill[]) {
+    this.touch();
+    const voucher = this.getVoucher(id);
+    if (!voucher) {
+      throw new APIError("This entry was deleted.");
+    }
+    this.addVoucher({ ...voucher, bills } as Voucher);
+    [voucher.primaryBook, voucher.secondaryBook].forEach((bookId) => {
+      const book = bookId ? this.accountView(bookId) ?? this.ledgerView(bookId) : undefined;
+      if (!book) {
+        return;
+      }
+      this.recalc(
+        book,
+        (book.transactions as BookEntry[]).map((row) =>
+          row.id === id ? ({ ...row, bills } as BookEntry) : row
+        )
+      );
+    });
   }
 
   updateSimpleVoucher(previous: SimpleVoucher, payload: UpdateSimpleVoucher) {

@@ -6,6 +6,7 @@ import {
   bookIdsForVoucher,
 } from "../year/mutate-preload";
 import { useVouchersWatch } from "../year/hooks";
+import { findDuplicate } from "./duplicates";
 import {
   NewSimpleVoucerPayload,
   NewSpecialVoucerPayload,
@@ -19,12 +20,24 @@ import {
 export const useVouchersList = () => useVouchersWatch();
 
 export const useVoucherAPI = () => {
-  const { mutate, getVoucher } = useYearContext();
+  const { mutate, getVoucher, ensureBookEntries, snapshotFy } = useYearContext();
 
   const getVoucherState = (id: string): Voucher | undefined => getVoucher(id);
 
+  /** An entry already in the books with the same day, amount, books and side. */
+  const findDuplicateEntry = async (payload: NewSimpleVoucerPayload) => {
+    // Saving needs this book's entries anyway, so this adds no extra read.
+    await ensureBookEntries(payload.primaryBook);
+    const fy = snapshotFy();
+    const book = [...(fy?.accounts ?? []), ...(fy?.ledgers ?? [])].find(
+      (row) => row.id === payload.primaryBook
+    );
+    return findDuplicate(payload, book?.transactions ?? []);
+  };
+
   return {
     getVoucherState,
+    findDuplicateEntry,
     createSimpleVoucher: (payload: NewSimpleVoucerPayload) => {
       void mutate(
         (draft) => {

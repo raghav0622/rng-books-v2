@@ -32,6 +32,7 @@ import {
   useUpdateCompanyModal,
 } from "..";
 import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
+import { BackupButton } from "../backup/BackupUI";
 
 export const FYLinkCard: React.FC<{
   fyLink: FYLink;
@@ -170,13 +171,14 @@ export const CompanyCard: React.FC<{
                   New year
                 </Button>
               )}
+              <BackupButton company={company} />
               <Tooltip title="Edit company">
                 <IconButton size="small" onClick={open} sx={{ border: 1, borderColor: "divider" }}>
                   <EditOutlined fontSize="small" />
                 </IconButton>
               </Tooltip>
               <ConfirmPasswordModal
-                description={`Delete ${company.name}${years.length ? ` and its ${years.length} ${years.length === 1 ? "year" : "years"}` : ""}? This cannot be undone.`}
+                description={`Delete ${company.name}${years.length ? ` and its ${years.length} ${years.length === 1 ? "year" : "years"}` : ""}? Download a backup first if you may need it: this cannot be undone.`}
                 onSuccess={async () => {
                   await deleteCompany(company.id);
                 }}

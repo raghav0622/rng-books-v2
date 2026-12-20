@@ -18,6 +18,16 @@ export const transacionCategory = z.enum(["open", "close", "carry", "simple"]);
 export type BookType = z.infer<typeof bookType>;
 export type SpecialBookType = z.infer<typeof specialBookType>;
 
+/** A bill or receipt kept in Firebase Storage; only its address lives on the entry. */
+export const BillSchema = z.object({
+  path: string,
+  name: string,
+  size: number,
+  contentType: string,
+});
+
+export type Bill = z.infer<typeof BillSchema>;
+
 const baseVoucher = z.object({
   id: string,
   date: date,
@@ -26,6 +36,7 @@ const baseVoucher = z.object({
   type: z.enum(["CR", "DR"]),
 
   primaryBook: string,
+  bills: z.array(BillSchema).nullable().optional(),
 });
 
 const SimpeVoucherSchema = baseVoucher.extend({
@@ -65,6 +76,7 @@ export type Book = z.infer<typeof BookSchema>;
 
 export const NewSimpleVoucherSchema = SimpeVoucherSchema.omit({
   id: true,
+  bills: true,
   transacionCategory: true,
 });
 

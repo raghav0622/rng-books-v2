@@ -383,11 +383,29 @@ export function EntryDialog({
                 inputRef={amountRef}
                 inputProps={{ inputMode: "decimal" }}
                 onChange={(event) => setAmountText(event.target.value)}
+                onKeyDown={(event) => {
+                  // + and − belong to sums here, so Shift + ↑ / ↓ sets CR / DR (Shift + Space flips it).
+                  if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+                  const next =
+                    event.key === "ArrowUp"
+                      ? "CR"
+                      : event.key === "ArrowDown"
+                        ? "DR"
+                        : event.key === " "
+                          ? type === "CR"
+                            ? "DR"
+                            : "CR"
+                          : null;
+                  if (next) {
+                    event.preventDefault();
+                    setType(next);
+                  }
+                }}
                 onBlur={() => amount !== null && isSum(amountText) && setAmountText(String(amount))}
                 error={!!show("amount")}
                 helperText={
                   show("amount") ??
-                  (amount !== null && isSum(amountText) ? `= ${currency(amount).trim()}` : "Sums work: 1250*12")
+                  (amount !== null && isSum(amountText) ? `= ${currency(amount).trim()}` : "Sums work: 1250*12 · Shift + ↑ ↓: CR / DR")
                 }
                 sx={{ flex: 1 }}
               />

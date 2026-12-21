@@ -187,7 +187,7 @@ function PartyList({
           <TableBody>
             {parties.map((party) => (
               <TableRow key={party.id} hover>
-                <TableCell sx={{ fontWeight: 600 }}>
+                <TableCell sx={{ fontWeight: 600, whiteSpace: "normal !important", minWidth: 160 }}>
                   <MuiLink component={Link} href={`${base}/account/${party.id}`} underline="hover" color="inherit">
                     {party.name}
                   </MuiLink>

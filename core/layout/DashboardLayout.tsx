@@ -1,5 +1,6 @@
 "use client";
 
+import { OfflineNote } from "./OfflineNote";
 import { useCurrentUserStrict, useLogout } from "@/core";
 import { tokens } from "@/core/theme/theme";
 import { BrandMark } from "./BrandMark";
@@ -503,6 +504,7 @@ export function DashboardLayout({
         </Box>
       </Box>
 
+      <OfflineNote />
       {hasNav ? <MobileBottomNav nav={nav!} /> : null}
     </Box>
     </HeaderTitleContext.Provider>

@@ -58,6 +58,29 @@ export async function commitOps(db: Firestore, ops: Op[]) {
   }
 }
 
+/**
+ * Offline: hand every batch to Firestore at once. Each lands in the device's
+ * write queue straight away and is sent when the connection is back, even if
+ * the app is closed in between. The promise settles only once they are sent.
+ */
+export function queueOps(db: Firestore, ops: Op[]): Promise<void> {
+  const commits: Promise<void>[] = [];
+  for (let index = 0; index < ops.length; index += CHUNK) {
+    const batch = writeBatch(db);
+    ops.slice(index, index + CHUNK).forEach((op) => {
+      if (op.kind === "delete") {
+        batch.delete(op.ref);
+      } else if (op.kind === "merge") {
+        batch.set(op.ref, op.data, { merge: true });
+      } else {
+        batch.set(op.ref, op.data);
+      }
+    });
+    commits.push(batch.commit());
+  }
+  return Promise.all(commits).then(() => undefined);
+}
+
 function withoutLines<T extends { transactions?: unknown }>(book: T) {
   const { transactions: _transactions, ...summary } = book;
   return summary;

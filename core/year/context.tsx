@@ -28,7 +28,7 @@ import { Group } from "../group/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { Voucher } from "../voucher/_schema";
 import { YearDraft, cloneYearData } from "./draft";
-import { commitOps, yearCollection } from "./io";
+import { commitOps, queueOps, yearCollection } from "./io";
 import {
   ensureSplitYear,
   loadSummaryMaps,
@@ -367,6 +367,16 @@ export function YearProvider({
           }
           await fn(draft);
           if (!draft.isDirty()) {
+            return;
+          }
+          if (typeof navigator !== "undefined" && !navigator.onLine) {
+            // No connection: keep the change on this device and show it now;
+            // Firestore sends it when the connection is back.
+            draft.applyRevisionForCommit(baseRevision + 1);
+            void queueOps(db, draft.operations()).catch(() =>
+              window.dispatchEvent(new Event("rng:offline-save-failed"))
+            );
+            applyData(draft.data);
             return;
           }
           const remote = await readSplitHeader(db, fyId, user.id);

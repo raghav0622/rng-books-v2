@@ -28,6 +28,7 @@ declare global {
 export const INSTALL_SCRIPT = `
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__rngInstall=e;window.dispatchEvent(new Event("rng-install"))});
 window.addEventListener("appinstalled",function(){window.__rngInstall=null;window.dispatchEvent(new Event("rng-install"))});
+if("serviceWorker" in navigator&&location.hostname!=="localhost"){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}
 `;
 
 const isInstalled = () =>

@@ -1,0 +1,183 @@
+import dayjs from "dayjs";
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+const startOfDay = (date: Date) => dayjs(date).startOf("day");
+
+/**
+ * A date typed the short way, read inside the financial year:
+ * "t" today, "5" the 5th of `base`'s month, "5/4" or "5 apr" 5 April in the
+ * year, "5/4/26" or "05.04.2026" in full. Separators: / . - or a space.
+ * Returns null when it is not a date.
+ */
+export function parseSmartDate(
+  text: string,
+  options: { fyStart: Date; fyEnd: Date; base?: Date; today?: Date }
+): Date | null {
+  const raw = text.trim().toLowerCase();
+  if (!raw) return null;
+  const today = startOfDay(options.today ?? new Date());
+  if (raw === "t" || raw === "today") return today.toDate();
+  if (raw === "y" || raw === "yesterday") return today.subtract(1, "day").toDate();
+
+  const parts = raw.split(/[\s/.\-,]+/).filter(Boolean);
+  if (parts.length < 1 || parts.length > 3) return null;
+  const day = Number(parts[0]);
+  if (!/^\d{1,2}$/.test(parts[0]) || day < 1 || day > 31) return null;
+
+  let month: number | null = null;
+  if (parts.length > 1) {
+    const word = parts[1];
+    if (/^\d{1,2}$/.test(word)) {
+      month = Number(word) - 1;
+    } else {
+      const found = MONTHS.findIndex((name) => word.startsWith(name));
+      month = found >= 0 ? found : null;
+    }
+    if (month === null || month < 0 || month > 11) return null;
+  }
+
+  const build = (year: number, monthIndex: number) => {
+    const first = dayjs(new Date(year, monthIndex, 1));
+    // No 31 June: a day the month does not have is not a date.
+    if (day > first.daysInMonth()) return null;
+    return first.date(day);
+  };
+
+  if (parts.length === 3) {
+    if (!/^\d{2}(\d{2})?$/.test(parts[2])) return null;
+    const year = parts[2].length === 2 ? 2000 + Number(parts[2]) : Number(parts[2]);
+    return build(year, month!)?.toDate() ?? null;
+  }
+
+  const start = startOfDay(options.fyStart);
+  const end = startOfDay(options.fyEnd);
+  const inYear = (date: dayjs.Dayjs | null) =>
+    !!date && !date.isBefore(start) && !date.isAfter(end);
+
+  if (month === null) {
+    // Only a day: the month of the last date used, else this month.
+    const base = dayjs(options.base ?? today.toDate());
+    return build(base.year(), base.month())?.toDate() ?? null;
+  }
+  // Day and month: whichever year puts it inside the financial year.
+  for (const year of [start.year(), end.year()]) {
+    const date = build(year, month);
+    if (inYear(date)) return date!.toDate();
+  }
+  return build(start.year(), month)?.toDate() ?? null;
+}
+
+/**
+ * Amount written as a sum: "1250*12", "45,000 + 1800", "(500+250)/2", "10%"
+ * is not supported. Returns the value to paise, or null when it is not a sum.
+ */
+export function evaluateAmount(text: string): number | null {
+  const source = text.replace(/[,₹\s]/g, "").replace(/[x×]/gi, "*").replace(/÷/g, "/");
+  if (!source || !/^[\d.+\-*/()]+$/.test(source)) return null;
+  let at = 0;
+
+  const number = (): number | null => {
+    const match = /^\d*\.?\d+|^\d+\./.exec(source.slice(at));
+    if (!match) return null;
+    at += match[0].length;
+    return Number(match[0]);
+  };
+  const factor = (): number | null => {
+    if (source[at] === "-") {
+      at += 1;
+      const value = factor();
+      return value === null ? null : -value;
+    }
+    if (source[at] === "+") {
+      at += 1;
+      return factor();
+    }
+    if (source[at] === "(") {
+      at += 1;
+      const value = sum();
+      if (value === null || source[at] !== ")") return null;
+      at += 1;
+      return value;
+    }
+    return number();
+  };
+  const product = (): number | null => {
+    let value = factor();
+    while (value !== null && (source[at] === "*" || source[at] === "/")) {
+      const op = source[at];
+      at += 1;
+      const next = factor();
+      if (next === null || (op === "/" && next === 0)) return null;
+      value = op === "*" ? value * next : value / next;
+    }
+    return value;
+  };
+  const sum = (): number | null => {
+    let value = product();
+    while (value !== null && (source[at] === "+" || source[at] === "-")) {
+      const op = source[at];
+      at += 1;
+      const next = product();
+      if (next === null) return null;
+      value = op === "+" ? value + next : value - next;
+    }
+    return value;
+  };
+
+  const value = sum();
+  if (value === null || at !== source.length || !Number.isFinite(value)) return null;
+  return Math.round(value * 100) / 100;
+}
+
+/** True when the text is a sum to work out, not a plain number. */
+export const isSum = (text: string) => /\d\s*[+\-*/x×÷]\s*[\d(]/i.test(text.replace(/,/g, ""));
+
+/** A typed key for the Type field: D is DR, C is CR. */
+export function typeFromKey(key: string): "CR" | "DR" | null {
+  const k = key.toLowerCase();
+  return k === "d" ? "DR" : k === "c" ? "CR" : null;
+}
+
+export type QuickEntry = { words: string; amount: number };
+
+/**
+ * "rent 45000" or "45,000 rent" typed in search: the words, and the amount
+ * (a sum like "1250*12" works too). Null when there is no amount.
+ */
+export function parseQuickEntry(query: string): QuickEntry | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const amountAt = tokens.findIndex((token) => /\d/.test(token) && evaluateAmount(token) !== null);
+  if (amountAt < 0) return null;
+  const amount = evaluateAmount(tokens[amountAt])!;
+  const words = tokens.filter((_, index) => index !== amountAt).join(" ");
+  if (amount <= 0 || !/[a-z]/i.test(words)) return null;
+  return { words, amount };
+}
+
+const MONEY_IN = /\b(received|receipt|recd|sale|sales|sold|from|income|refund|deposit)\b/i;
+
+/**
+ * Likely type for a quick entry: paying rent or salary is DR (an account
+ * goes down, an expense ledger gets its Dr); words such as "received" or
+ * "sale" make it CR (money in, an income ledger gets its Cr). Accounts and
+ * ledgers agree on this, so the book does not change the guess.
+ */
+export function guessEntryType(words: string): "CR" | "DR" {
+  return MONEY_IN.test(words) ? "CR" : "DR";
+}
+
+/**
+ * Books whose name has a word starting with each typed word ("rent" finds
+ * Office Rent, not Current), best (shortest name) first.
+ */
+export function matchBooks<T extends { name: string }>(books: T[], words: string, limit = 3): T[] {
+  const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const starts = (book: T, part: string) =>
+    book.name.toLowerCase().split(/[^a-z0-9]+/).some((word) => word.startsWith(part));
+  let found = books.filter((book) => parts.every((part) => starts(book, part)));
+  // "shop rent" may name a book called "Rent": fall back to any one word.
+  if (!found.length) found = books.filter((book) => parts.some((part) => part.length > 2 && starts(book, part)));
+  return [...found].sort((a, b) => a.name.length - b.name.length).slice(0, limit);
+}

@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import {
+  evaluateAmount,
+  isSum,
+  parseQuickEntry,
+  parseSmartDate,
+  typeFromKey,
+} from "@/core/voucher/keyboardEntry";
+
+const year = { fyStart: new Date(2026, 3, 1), fyEnd: new Date(2027, 2, 31) };
+const today = new Date(2026, 11, 21, 15, 30);
+const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
+
+describe("short dates", () => {
+  const read = (text: string, base?: Date) => parseSmartDate(text, { ...year, today, base });
+
+  it("reads today, yesterday and a day of the month", () => {
+    expect(read("t")).toEqual(d(2026, 12, 21));
+    expect(read("y")).toEqual(d(2026, 12, 20));
+    expect(read("5")).toEqual(d(2026, 12, 5));
+    expect(read("5", d(2026, 6, 30))).toEqual(d(2026, 6, 5));
+  });
+
+  it("puts day and month in the right year of the FY", () => {
+    expect(read("5/4")).toEqual(d(2026, 4, 5));
+    expect(read("5/2")).toEqual(d(2027, 2, 5));
+    expect(read("15 jan")).toEqual(d(2027, 1, 15));
+    expect(read("1.10")).toEqual(d(2026, 10, 1));
+  });
+
+  it("reads a full date, two or four digit year", () => {
+    expect(read("05-04-26")).toEqual(d(2026, 4, 5));
+    expect(read("5/4/2027")).toEqual(d(2027, 4, 5));
+  });
+
+  it("refuses what is not a date", () => {
+    for (const text of ["", "0", "32", "31/6", "5/13", "abc", "5/4/123", "30 feb"]) {
+      expect(read(text)).toBeNull();
+    }
+  });
+});
+
+describe("amounts as sums", () => {
+  it("works out sums", () => {
+    expect(evaluateAmount("1250*12")).toBe(15000);
+    expect(evaluateAmount("45,000 + 1,800")).toBe(46800);
+    expect(evaluateAmount("(500+250)/2")).toBe(375);
+    expect(evaluateAmount("100/3")).toBe(33.33);
+    expect(evaluateAmount("2 x 300")).toBe(600);
+    expect(evaluateAmount("₹ 1,00,000")).toBe(100000);
+    expect(evaluateAmount("-50+100")).toBe(50);
+  });
+
+  it("refuses what is not a sum", () => {
+    for (const text of ["", "abc", "1+", "5/0", "(1+2", "2**3", "1e5", "alert(1)"]) {
+      expect(evaluateAmount(text)).toBeNull();
+    }
+  });
+
+  it("tells a sum from a plain number", () => {
+    expect(isSum("1250*12")).toBe(true);
+    expect(isSum("45,000")).toBe(false);
+    expect(isSum("-500")).toBe(false);
+  });
+});
+
+describe("keys and quick entry", () => {
+  it("maps D and C to the type", () => {
+    expect(typeFromKey("d")).toBe("DR");
+    expect(typeFromKey("C")).toBe("CR");
+    expect(typeFromKey("x")).toBeNull();
+  });
+
+  it("reads 'rent 45000' typed in search", () => {
+    expect(parseQuickEntry("rent 45000")).toEqual({ words: "rent", amount: 45000 });
+    expect(parseQuickEntry("1250*12 office rent")).toEqual({ words: "office rent", amount: 15000 });
+    expect(parseQuickEntry("rent")).toBeNull();
+    expect(parseQuickEntry("45000 0")).toBeNull();
+  });
+});
+
+describe("quick entry books and type", () => {
+  it("finds the book by its words", async () => {
+    const { matchBooks } = await import("@/core/voucher/keyboardEntry");
+    const books = [{ name: "Office Rent" }, { name: "Rent" }, { name: "Salary" }, { name: "HDFC Bank Current" }];
+    expect(matchBooks(books, "rent").map((b) => b.name)).toEqual(["Rent", "Office Rent"]);
+    expect(matchBooks(books, "shop rent").map((b) => b.name)).toEqual(["Rent", "Office Rent"]);
+    expect(matchBooks(books, "xyz")).toEqual([]);
+  });
+
+  it("guesses money out from an account, money in on 'received'", async () => {
+    const { guessEntryType } = await import("@/core/voucher/keyboardEntry");
+    expect(guessEntryType("rent")).toBe("DR");
+    expect(guessEntryType("sale received")).toBe("CR");
+    expect(guessEntryType("fees from client")).toBe("CR");
+  });
+});

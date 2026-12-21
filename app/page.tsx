@@ -10,7 +10,7 @@ import {
   useCurrentUserStrict,
 } from "@/core";
 import { Add, MenuBookRounded } from "@mui/icons-material";
-import { RestoreButton } from "@/core/backup/BackupUI";
+import { AutoBackupRunner, RestoreButton } from "@/core/backup/BackupUI";
 import { SearchItem, SearchPalette } from "@/core/search/SearchPalette";
 import { useCallback } from "react";
 import AddBusinessOutlinedIcon from "@mui/icons-material/AddBusinessOutlined";
@@ -96,6 +96,7 @@ export default function UserDashboardPage() {
           subtitle={`${compaines.length} ${compaines.length === 1 ? "company" : "companies"} · ${yearCount} financial years. Pick a year to open its books.`}
           actions={<RestoreButton />}
         />
+        <AutoBackupRunner companies={compaines} />
         {compaines.length > 0 ? (
           <Box
             sx={{

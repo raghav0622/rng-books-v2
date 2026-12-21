@@ -10,5 +10,14 @@ service firebase.storage {
         && (request.resource.contentType.matches('image/.*')
             || request.resource.contentType == 'application/pdf');
     }
+
+    // Weekly company backups: backups/{uid}/{company}/{date}.json, only for their owner.
+    match /backups/{userId}/{companyId}/{file} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.size < 30 * 1024 * 1024
+        && request.resource.contentType == 'application/json'
+        && file.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}[.]json');
+    }
   }
 }

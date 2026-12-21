@@ -1,7 +1,7 @@
 "use client";
 
 import { APIError } from "@/rng-resource";
-import { CloudDownloadOutlined, SettingsBackupRestore } from "@mui/icons-material";
+import { CloudDownloadOutlined, History, SettingsBackupRestore } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -19,9 +19,10 @@ import {
 } from "@mui/material";
 import dayjs from "dayjs";
 import FileSaver from "file-saver";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Company } from "../company/_schema";
 import { useCompanyBackup, useRestoreBackup } from "./_api";
+import { AUTO_BACKUP_KEEP, CloudBackup, useAutoBackup } from "./autoBackup";
 import { Backup, backupCounts, parseBackup } from "./format";
 
 const message = (error: unknown, fallback: string) =>
@@ -184,6 +185,132 @@ export function RestoreButton() {
               Restore
             </Button>
           ) : null}
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}
+
+/** Weekly copies in the cloud: runs quietly on the companies page, one company at a time. */
+export function AutoBackupRunner({ companies }: { companies: Company[] }) {
+  const { runIfDue } = useAutoBackup();
+  // The backup function is new on every render; the timer should not restart for that.
+  const run = useRef(runIfDue);
+  run.current = runIfDue;
+  const ids = companies.filter((company) => company.fy?.length).map((company) => company.id).join(",");
+  useEffect(() => {
+    if (!ids || typeof navigator === "undefined" || !navigator.onLine) return;
+    let live = true;
+    // Wait until the page has settled so the backup reads do not slow it down.
+    const timer = window.setTimeout(async () => {
+      for (const id of ids.split(",")) {
+        if (!live) return;
+        await run.current(id).catch(() => undefined);
+      }
+    }, 5000);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [ids]);
+  return null;
+}
+
+/** The weekly cloud copies of one company, to download or make one now. */
+export function CloudBackupsButton({ company }: { company: Company }) {
+  const { list, runIfDue } = useAutoBackup();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<CloudBackup[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    setError(null);
+    try {
+      setItems(await list(company.id));
+    } catch {
+      setItems([]);
+      setError("The saved copies could not be read.");
+    }
+  };
+
+  const openOne = async (item: CloudBackup) => {
+    try {
+      window.open(await item.url(), "_blank", "noopener");
+    } catch {
+      setError("This copy could not be opened.");
+    }
+  };
+
+  return (
+    <>
+      <Tooltip title="Weekly cloud backups">
+        <span>
+          <IconButton
+            size="small"
+            aria-label="Weekly cloud backups"
+            disabled={!company.fy?.length}
+            onClick={() => {
+              setOpen(true);
+              void load();
+            }}
+            sx={{ border: 1, borderColor: "divider" }}
+          >
+            <History fontSize="small" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Weekly backups · {company.name}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            A copy of every year is saved once a week when you open the app, and the last {AUTO_BACKUP_KEEP} are kept.
+            Restore one with Restore backup on the companies page.
+          </Typography>
+          {items === null ? (
+            <LinearProgress />
+          ) : items.length ? (
+            <Stack>
+              {items.map((item) => (
+                <Stack key={item.name} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}>
+                  <Typography sx={{ fontWeight: 600 }}>{dayjs(item.name.replace(".json", "")).format("DD MMM YYYY")}</Typography>
+                  <Button size="small" onClick={() => openOne(item)}>
+                    Open file
+                  </Button>
+                </Stack>
+              ))}
+            </Stack>
+          ) : (
+            <Typography variant="body2">No cloud copy yet.</Typography>
+          )}
+          {error ? (
+            <Alert severity="error" sx={{ mt: 1 }}>
+              {error}
+            </Alert>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+          <Button
+            variant="contained"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                await runIfDue(company.id, true);
+                await load();
+              } catch {
+                setError("The backup could not be saved. Check the connection and try again.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Saving…" : "Back up now"}
+          </Button>
         </DialogActions>
       </Dialog>
     </>

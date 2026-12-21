@@ -32,7 +32,7 @@ import {
   useUpdateCompanyModal,
 } from "..";
 import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
-import { BackupButton } from "../backup/BackupUI";
+import { BackupButton, CloudBackupsButton } from "../backup/BackupUI";
 
 export const FYLinkCard: React.FC<{
   fyLink: FYLink;
@@ -172,6 +172,7 @@ export const CompanyCard: React.FC<{
                 </Button>
               )}
               <BackupButton company={company} />
+              <CloudBackupsButton company={company} />
               <Tooltip title="Edit company">
                 <IconButton size="small" onClick={open} sx={{ border: 1, borderColor: "divider" }}>
                   <EditOutlined fontSize="small" />

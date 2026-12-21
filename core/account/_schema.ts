@@ -35,6 +35,8 @@ export const AccountBookSchema = z.object({
   recordType: z.literal("account-book"),
   accountNumber: optionalString,
   ifscCode: optionalString,
+  /** Party's mobile, for WhatsApp reminders. */
+  phone: optionalString,
   group: string,
 });
 
@@ -60,6 +62,7 @@ export const UpdateAccountBookSchema = AccountBookSchema.pick({
 
   accountNumber: true,
   ifscCode: true,
+  phone: true,
 })
   .partial()
   .extend({ ifscCode: ifscInput });

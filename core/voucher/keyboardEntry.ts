@@ -135,8 +135,11 @@ export const isSum = (text: string) => /\d\s*[+\-*/x×÷]\s*[\d(]/i.test(text.re
 
 /** A typed key for the Type field: D is DR, C is CR. */
 export function typeFromKey(key: string): "CR" | "DR" | null {
+  // + (or =, the same key without Shift) is CR: the book goes up. − is DR.
   const k = key.toLowerCase();
-  return k === "d" ? "DR" : k === "c" ? "CR" : null;
+  if (k === "c" || k === "+" || k === "=") return "CR";
+  if (k === "d" || k === "-") return "DR";
+  return null;
 }
 
 export type QuickEntry = { words: string; amount: number };

@@ -424,7 +424,7 @@ export function EntryDialog({
                   </ToggleButton>
                 </ToggleButtonGroup>
                 <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, ml: 0.25 }}>
-                  D or C to switch
+                  + / − or D / C
                 </Typography>
               </Box>
             </Stack>

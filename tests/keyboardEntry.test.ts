@@ -68,6 +68,9 @@ describe("keys and quick entry", () => {
   it("maps D and C to the type", () => {
     expect(typeFromKey("d")).toBe("DR");
     expect(typeFromKey("C")).toBe("CR");
+    expect(typeFromKey("+")).toBe("CR");
+    expect(typeFromKey("=")).toBe("CR");
+    expect(typeFromKey("-")).toBe("DR");
     expect(typeFromKey("x")).toBeNull();
   });
 

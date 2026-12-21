@@ -24,6 +24,9 @@ import { alphabetical } from "../utils/sortOrder";
 import type { BookEntry, BookType } from "../voucher/_schema";
 import { useYearContext } from "../year/context";
 import { matchStatement } from "./matchStatement";
+import { buildBrs } from "./brs";
+import { BrsView } from "./BrsView";
+import { useCompanyWatch } from "../state";
 import type { ParsedStatement } from "./parseStatement";
 import { readStatementFile } from "./readStatementFile";
 
@@ -113,6 +116,20 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
   const result = useMemo(
     () => matchStatement(lines, account.transactions as BookEntry[]),
     [lines, account.transactions]
+  );
+
+  const company = useCompanyWatch();
+  const nameOf = (id?: string | null) =>
+    [...fy.ledgers, ...fy.accounts].find((b) => b.id === id)?.name;
+  const brs = useMemo(
+    () =>
+      buildBrs(lines, account.transactions as BookEntry[], result, (entry) =>
+        [nameOf(entry.primaryBook === account.id ? entry.secondaryBook : entry.primaryBook), entry.particular, entry.reference ? "Ref " + entry.reference : null]
+          .filter(Boolean)
+          .join(" · ") || "Entry"
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lines, account.transactions, result]
   );
 
   const linkOf = (id: string) => links[id] ?? common;
@@ -334,6 +351,8 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
               {lines.length && !result.missing.length && !result.extra.length && !result.amountDiffers.length ? (
                 <Alert severity="success">Everything on this statement matches your books.</Alert>
               ) : null}
+
+              {brs ? <BrsView brs={brs} account={account.name} company={company.name} /> : null}
             </>
           )}
         </Stack>

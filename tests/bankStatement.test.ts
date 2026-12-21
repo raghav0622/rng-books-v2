@@ -144,3 +144,45 @@ describe("matching by cheque or UPI number", () => {
     expect(refKey("UPI/4512-x")).toBe("UPI4512X");
   });
 });
+
+describe("bank reconciliation statement", () => {
+  const at = (day: number) => new Date(2026, 3, day);
+  it("explains the gap between books and bank", async () => {
+    const { buildBrs } = await import("@/core/bank/brs");
+    // Books: opening 10,000; rent 1,000; cheque 3,000 issued on 12th; deposit 2,000 on 29th.
+    const entries = [
+      { id: "o", date: at(1), type: "CR" as const, amount: 10000, nextBalance: 10000, transacionCategory: "open" },
+      { id: "r", date: at(10), type: "DR" as const, amount: 1000, nextBalance: 9000, transacionCategory: "simple" },
+      { id: "c", date: at(12), type: "DR" as const, amount: 3000, nextBalance: 6000, transacionCategory: "simple", particular: "Chq to Sharma" },
+      { id: "d", date: at(29), type: "CR" as const, amount: 2000, nextBalance: 8000, transacionCategory: "simple" },
+      { id: "late", date: at(30), type: "DR" as const, amount: 500, nextBalance: 7500, transacionCategory: "simple" },
+    ];
+    // Bank: rent paid as 1,000 on 10th, interest 50 credited, charges 20; cheque and deposit not yet through.
+    const lines: BankLine[] = [
+      { id: "1", date: at(10), type: "DR", amount: 1000, description: "RENT", balance: 9000 },
+      { id: "2", date: at(28), type: "CR", amount: 50, description: "INTEREST", balance: 9050 },
+      { id: "3", date: at(29), type: "DR", amount: 20, description: "SMS CHARGES", balance: 9030 },
+    ];
+    const result = matchStatement(lines, entries);
+    const brs = buildBrs(lines, entries, result, (entry) => entry.particular ?? "Entry")!;
+    expect(brs.bookBalance).toBe(8000);
+    expect(brs.notPresented.map((i) => i.amount)).toEqual([3000]);
+    expect(brs.notCredited.map((i) => i.amount)).toEqual([2000]);
+    expect(brs.bankCredits.map((i) => i.amount)).toEqual([50]);
+    expect(brs.bankDebits.map((i) => i.amount)).toEqual([20]);
+    expect(brs.workedOut).toBe(9030);
+    expect(brs.bankBalance).toBe(9030);
+    expect(brs.unexplained).toBe(0);
+  });
+
+  it("reads the closing balance from a newest-first statement", async () => {
+    const { statementClosing } = await import("@/core/bank/brs");
+    expect(
+      statementClosing([
+        { id: "b", date: at(9), type: "DR", amount: 1, description: "", balance: 99 },
+        { id: "a", date: at(2), type: "CR", amount: 100, description: "", balance: 100 },
+      ])
+    ).toBe(99);
+    expect(statementClosing([{ id: "a", date: at(2), type: "CR", amount: 1, description: "" }])).toBeNull();
+  });
+});

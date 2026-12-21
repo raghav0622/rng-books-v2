@@ -34,10 +34,13 @@ function matches(item: SearchItem, words: string[]) {
  */
 export function SearchPalette({
   getItems,
+  getQueryItems,
   placeholder = "Search books, groups, entries…",
   onOpen,
 }: {
   getItems: () => SearchItem[];
+  /** Items made from what is typed (e.g. "rent 45000" posts an entry); shown first. */
+  getQueryItems?: (query: string) => SearchItem[];
   placeholder?: string;
   /** Called when the palette opens, e.g. to load entries on demand. */
   onOpen?: () => void;
@@ -49,25 +52,47 @@ export function SearchPalette({
   const listRef = useRef<HTMLDivElement>(null);
 
   useHotkeys(
-    "ctrl+k, meta+k, /",
+    "ctrl+k, meta+k",
     (event) => {
       event.preventDefault();
       setOpen(true);
     },
     { enableOnFormTags: false }
   );
+  // "/" goes to the filter box of the list on the page; without one it searches.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
+      if (document.querySelector("[role=dialog]")) return;
+      event.preventDefault();
+      const filter = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-list-filter]")).find(
+        (input) => input.offsetParent !== null
+      );
+      if (filter) {
+        filter.focus();
+        filter.select();
+      } else {
+        setOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   const items = useMemo(() => (open ? getItems() : []), [open, getItems]);
   const results = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const filtered = words.length ? items.filter((item) => matches(item, words)) : items.filter((item) => item.group === "Pages" || item.group === "Actions" || item.group === "Companies");
     const counts = new Map<string, number>();
-    return filtered.filter((item) => {
+    const fromQuery = words.length && getQueryItems ? getQueryItems(query) : [];
+    return [...fromQuery, ...filtered].filter((item) => {
       const count = counts.get(item.group) ?? 0;
       counts.set(item.group, count + 1);
       return count < MAX_PER_GROUP;
     });
-  }, [items, query]);
+  }, [items, query, getQueryItems]);
 
   useEffect(() => setActive(0), [query, open]);
   useEffect(() => {
@@ -238,7 +263,8 @@ export function SearchPalette({
         <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA", fontSize: 12, color: "text.secondary" }}>
           <span>↑ ↓ to move</span>
           <span>Enter to open</span>
-          <span>{formatShortcut("ctrl+k")} or / to search</span>
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Try “rent 45000” to post</Box>
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: "auto !important" }}>? all shortcuts</Box>
         </Stack>
       </Dialog>
     </>

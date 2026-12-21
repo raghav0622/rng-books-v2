@@ -59,6 +59,24 @@ const defaultTheme = createTheme({
           WebkitFontSmoothing: "antialiased",
         },
         "::selection": { background: alpha(tokens.iris, 0.18) },
+        // A clear ring for keyboard users only (mouse clicks show none).
+        ":focus-visible": { outline: "2px solid #3F3F46", outlineOffset: 2 },
+        "[data-entry-row]": { outline: "none", scrollMarginBlock: 72 },
+        "[data-entry-row]:focus-visible": {
+          outline: "2px solid #3F3F46",
+          outlineOffset: -2,
+          backgroundColor: alpha(tokens.iris, 0.08),
+        },
+        ".MuiInputBase-input:focus-visible, .MuiInputBase-root:focus-visible": {
+          outline: "none",
+        },
+        ".MuiButtonBase-root.Mui-focusVisible": {
+          outline: "2px solid #3F3F46",
+          outlineOffset: 2,
+        },
+        ".MuiMenuItem-root.Mui-focusVisible, .MuiListItemButton-root.Mui-focusVisible, .MuiTableRow-root.Mui-focusVisible": {
+          outlineOffset: -2,
+        },
         "*::-webkit-scrollbar": { width: 10, height: 10 },
         "*::-webkit-scrollbar-thumb": {
           background: "#D4D4D8",

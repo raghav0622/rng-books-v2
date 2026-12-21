@@ -25,6 +25,8 @@ import Link from "next/link";
 import { RecurringButton } from "@/core/recurring/RecurringDialog";
 import { PageHeader } from "@/components";
 import { drCr, kindOfRecord } from "@/core/utils/drcr";
+import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
+import { useState } from "react";
 
 const categoryLabel = {
   simple: "Entry",
@@ -59,11 +61,25 @@ export default function TransactionsPage() {
     return "/company/" + fy.id + "/" + section + "/" + id;
   };
 
-  const rows = [...fy.transactions].sort((left, right) => {
+  const [filter, setFilter] = useState("");
+  const allRows = [...fy.transactions].sort((left, right) => {
     const leftTime = fireDate(left.date).getTime();
     const rightTime = fireDate(right.date).getTime();
     return leftTime - rightTime;
   });
+  const rows = filter
+    ? allRows.filter((row) =>
+        rowMatches(
+          filter,
+          row.particular,
+          row.amount,
+          fireDateString(row.date),
+          bookName(row.primaryBook, row.primaryBookType),
+          "secondaryBook" in row ? bookName(row.secondaryBook, row.secondaryBookType) : null,
+          categoryLabel[row.transacionCategory]
+        )
+      )
+    : allRows;
 
   return (
     <Container
@@ -77,9 +93,9 @@ export default function TransactionsPage() {
         eyebrow={"FY " + fy.name}
         title="Entries"
         subtitle={
-          rows.length === 0
+          allRows.length === 0
             ? "No entries yet. Import from Excel or post from a book."
-            : rows.length.toLocaleString("en-IN") + " entries, oldest first"
+            : allRows.length.toLocaleString("en-IN") + " entries, oldest first"
         }
         actions={
           <>
@@ -88,7 +104,16 @@ export default function TransactionsPage() {
           </>
         }
       />
-      {rows.length === 0 ? (
+      {allRows.length > 0 ? (
+        <Box sx={{ mb: 1.5 }}>
+          <ListFilter value={filter} onChange={setFilter} placeholder="Filter: book, narration, amount, date" count={rows.length} />
+        </Box>
+      ) : null}
+      {filter && rows.length === 0 ? (
+        <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
+          No entry matches “{filter}”.
+        </Typography>
+      ) : allRows.length === 0 ? (
         <Box
           sx={{
             border: 1,
@@ -123,6 +148,9 @@ export default function TransactionsPage() {
               return (
                 <Stack
                   key={row.id}
+                  data-entry-row
+                  tabIndex={0}
+                  aria-label={`Entry on ${fireDateString(row.date)}, ${currency(row.amount).trim()}`}
                   direction="row"
                   spacing={1}
                   alignItems="center"
@@ -189,7 +217,13 @@ export default function TransactionsPage() {
                   const { debit, credit } = indianSides(row);
 
                   return (
-                    <TableRow key={row.id} hover>
+                    <TableRow
+                      key={row.id}
+                      hover
+                      data-entry-row
+                      tabIndex={0}
+                      aria-label={`Entry on ${fireDateString(row.date)}, ${currency(row.amount).trim()}`}
+                    >
                       <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
                         {fireDateString(row.date)}
                       </TableCell>

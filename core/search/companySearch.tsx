@@ -6,12 +6,19 @@ import {
   AccountTreeOutlined,
   Add,
   CalendarMonthOutlined,
+  EventRepeatOutlined,
+  FileDownloadOutlined,
+  KeyboardOutlined,
+  PostAddOutlined,
   InsightsOutlined,
   MenuBookOutlined,
   MenuBookRounded,
   ReceiptLongOutlined,
 } from "@mui/icons-material";
 import { useCallback } from "react";
+import { useKeyboard } from "../keyboard/KeyboardProvider";
+import { lastEntryBookId } from "../voucher/components/CreateVoucher";
+import { guessEntryType, matchBooks, parseQuickEntry } from "../voucher/keyboardEntry";
 import { useFYWatch } from "../state";
 import { balanceColor, money } from "../utils/drcr";
 import { alphabetical } from "../utils/sortOrder";
@@ -24,6 +31,7 @@ export function useCompanySearchItems(actions: {
   newGroup?: () => void;
 }) {
   const fy = useFYWatch();
+  const keys = useKeyboard();
 
   return useCallback((): SearchItem[] => {
     const base = "/company/" + fy.id;
@@ -48,7 +56,16 @@ export function useCompanySearchItems(actions: {
           actions.newAccount && { id: "new-account", group: "Actions", label: "New account", sublabel: "Shift + A", keywords: "create add", onSelect: actions.newAccount, icon: <Add /> },
           actions.newLedger && { id: "new-ledger", group: "Actions", label: "New ledger", sublabel: "Shift + L", keywords: "create add", onSelect: actions.newLedger, icon: <Add /> },
           actions.newGroup && { id: "new-group", group: "Actions", label: "New group", sublabel: "Shift + G", keywords: "create add", onSelect: actions.newGroup, icon: <Add /> },
+          keys && { id: "new-entry", group: "Actions", label: "New entry", sublabel: "N · or type “rent 45000”", keywords: "create add voucher post payment receipt", onSelect: () => keys.openEntry(), icon: <PostAddOutlined /> },
+          keys && { id: "monthly-entries", group: "Actions", label: "Monthly entries", sublabel: "Rent, salary, EMI every month", keywords: "recurring repeat emi salary rent", onSelect: keys.openRecurring, icon: <EventRepeatOutlined /> },
         ].filter(Boolean) as SearchItem[];
+    const reportItems: SearchItem[] = keys
+      ? [
+          { id: "report-pdf", group: "Actions", label: "Report as PDF", sublabel: "Shift + P", keywords: "download print statement balance sheet", onSelect: () => keys.openReport("pdf"), icon: <FileDownloadOutlined /> },
+          { id: "report-excel", group: "Actions", label: "Report as Excel", sublabel: "For your CA", keywords: "download xlsx sheet statement", onSelect: () => keys.openReport("excel"), icon: <FileDownloadOutlined /> },
+          { id: "shortcuts", group: "Actions", label: "Keyboard shortcuts", sublabel: "?", keywords: "keys help hotkeys", onSelect: keys.openShortcuts, icon: <KeyboardOutlined /> },
+        ]
+      : [];
 
     const accounts: SearchItem[] = alphabetical(fy.accounts).map((book) => ({
       id: book.id,
@@ -97,6 +114,48 @@ export function useCompanySearchItems(actions: {
       };
     });
 
-    return [...actionItems, ...pages, ...groups, ...accounts, ...ledgers, ...entries];
-  }, [fy, actions.newAccount, actions.newLedger, actions.newGroup]);
+    return [...actionItems, ...reportItems, ...pages, ...groups, ...accounts, ...ledgers, ...entries];
+  }, [fy, actions.newAccount, actions.newLedger, actions.newGroup, keys]);
+}
+
+/**
+ * "rent 45000" typed in search: one item per matching book that opens the
+ * entry form filled in. The entry goes in the open book, else the last one
+ * used; the form asks when neither is known.
+ */
+export function useQuickEntryItems() {
+  const fy = useFYWatch();
+  const keys = useKeyboard();
+
+  return useCallback(
+    (query: string): SearchItem[] => {
+      if (!keys || fy.locked) return [];
+      const quick = parseQuickEntry(query);
+      if (!quick) return [];
+      const books = [...fy.accounts, ...fy.ledgers].filter((book) => !book.locked);
+      const primaryId = keys.currentBookId ?? lastEntryBookId() ?? null;
+      const primary = books.find((book) => book.id === primaryId);
+      const amount = currency(quick.amount).trim();
+      return matchBooks(books, quick.words).map((linked) => {
+        const inBook = primary && primary.id !== linked.id ? primary : undefined;
+        const type = guessEntryType(quick.words);
+        return {
+          id: "quick-" + linked.id,
+          group: "Post an entry",
+          label: `${amount} with ${linked.name}`,
+          sublabel: inBook
+            ? `In ${inBook.name} · ${type} · opens the form to check`
+            : "Opens the form: pick the book",
+          keywords: query,
+          icon: <PostAddOutlined />,
+          onSelect: () =>
+            keys.openEntry({
+              bookId: inBook?.id ?? null,
+              prefill: { secondaryBook: linked.id, amount: quick.amount, type },
+            }),
+        };
+      });
+    },
+    [fy, keys]
+  );
 }

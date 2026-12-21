@@ -13,7 +13,8 @@ import {
 import { UndoDeleteProvider } from "@/core/voucher/UndoDelete";
 import { YearProvider, useYearContext } from "@/core/year";
 import { SearchPalette } from "@/core/search/SearchPalette";
-import { useCompanySearchItems } from "@/core/search/companySearch";
+import { KeyboardProvider } from "@/core/keyboard/KeyboardProvider";
+import { useCompanySearchItems, useQuickEntryItems } from "@/core/search/companySearch";
 import {
   AccountBalanceWalletOutlined,
   AccountTreeOutlined,
@@ -255,6 +256,7 @@ export const CompanyToolbar: React.FC = () => {
   const { open: openLedger, content: ledgerModal } = useCreateLedgerModal();
   const { open: openGroup, content: groupModal } = useCreateGroupModal();
   const { requestVouchers } = useYearContext();
+  const getQueryItems = useQuickEntryItems();
   const getItems = useCompanySearchItems({
     newAccount: openAccount,
     newLedger: openLedger,
@@ -265,7 +267,7 @@ export const CompanyToolbar: React.FC = () => {
       {accountModal}
       {ledgerModal}
       {groupModal}
-      <SearchPalette getItems={getItems} onOpen={requestVouchers} />
+      <SearchPalette getItems={getItems} getQueryItems={getQueryItems} onOpen={requestVouchers} />
       <ShortcutLinkButton
         href="/"
         shortcut="ctrl+q"
@@ -349,7 +351,9 @@ function CompanyLayoutBody({ children, fyId }: { children: React.ReactNode; fyId
   if (status === "ready") {
     return (
       <UndoDeleteProvider>
-        <ReadyCompanyLayout>{children}</ReadyCompanyLayout>
+        <KeyboardProvider>
+          <ReadyCompanyLayout>{children}</ReadyCompanyLayout>
+        </KeyboardProvider>
       </UndoDeleteProvider>
     );
   }

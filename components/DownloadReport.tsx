@@ -157,6 +157,19 @@ export const DownloadReport = () => {
     workerRef.current = null;
   };
 
+  // Search (Ctrl + K) can ask for the report: open the same choices.
+  const openRef = useRef(openConfigure);
+  openRef.current = openConfigure;
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const as = (event as CustomEvent<"pdf" | "excel" | undefined>).detail;
+      if (as) setFormat(as);
+      openRef.current();
+    };
+    window.addEventListener("rng:open-report", listener);
+    return () => window.removeEventListener("rng:open-report", listener);
+  }, []);
+
   const fail = (message: string) => {
     stopWorker();
     setError(message);

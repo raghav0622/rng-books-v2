@@ -102,6 +102,50 @@ export function EntryActions({
   };
   const close = () => setActive(null);
 
+  // Keys on the entry's row (it has data-entry-row): Enter edit, Delete,
+  // C copy, B bills, R repeat, M menu. Read through a ref so the listener
+  // always sees this render's entry.
+  const marker = useRef<HTMLSpanElement>(null);
+  const onRowKey = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  onRowKey.current = (event) => {
+    if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const row = event.currentTarget as HTMLElement;
+    let run: (() => void) | null = null;
+    if (key === "b") run = () => start("bills");
+    else if (!locked && key === "enter") run = () => start("edit");
+    else if (!locked && simple && primary && key === "c") run = () => start("copy");
+    else if (!locked && simple && key === "r") run = () => start("repeat");
+    else if (key === "m") {
+      const button = row.querySelector<HTMLElement>("[aria-label='More actions']");
+      run = button ? () => setAnchor(button) : null;
+    } else if (!locked && simple && (key === "delete" || key === "backspace")) {
+      run = () => {
+        // Keep the keyboard place: the next entry (or the one before) takes focus.
+        const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-entry-row]")).filter(
+          (r) => r.offsetParent !== null
+        );
+        const at = rows.indexOf(row);
+        const next = rows[at + 1] ?? rows[at - 1];
+        void deleteEntry(entry);
+        setTimeout(() => next?.isConnected && next.focus(), 0);
+      };
+    }
+    if (run) {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    }
+  };
+  useEffect(() => {
+    const row = marker.current?.closest<HTMLElement>("[data-entry-row]");
+    if (!row) return;
+    const listener = (event: KeyboardEvent) => onRowKey.current(event);
+    row.addEventListener("keydown", listener);
+    return () => row.removeEventListener("keydown", listener);
+  }, []);
+  const rowMarker = <span ref={marker} hidden />;
+
   const billsIcon = bills ? (
     <Tooltip title={bills === 1 ? "See the bill" : `See ${bills} bills`}>
       <IconButton size="small" aria-label="See bills" onClick={() => start("bills")}>
@@ -162,6 +206,7 @@ export function EntryActions({
   if (locked) {
     return (
       <>
+        {rowMarker}
         {billsIcon}
         {dialog}
       </>
@@ -170,6 +215,7 @@ export function EntryActions({
 
   return (
     <>
+      {rowMarker}
       {billsIcon}
       {variant === "icons" ? (
         <>

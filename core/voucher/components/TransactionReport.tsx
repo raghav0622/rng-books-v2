@@ -41,6 +41,8 @@ import { Book, useBookEntryAPI } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { EntryActions } from "./EntryActions";
 import { MassEditTransactions } from "./MassEditTransactions";
+import { ListFilter, rowMatches } from "../../keyboard/ListFilter";
+import { useFYWatch } from "../../state";
 
 type BasicTableProps = { book: Book; fy: FY & { company: Company } };
 const MoveUpTransaction: React.FC<{
@@ -147,11 +149,29 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
     () => fyPeriodChips(fy.name, fy.fyStart, fy.fyEnd),
     [fy.name, fy.fyStart, fy.fyEnd]
   );
-  const transactions = useMemo(
+  const periodRows = useMemo(
     () => filterBookEntries(allTransactions, period, fy.fyStart, fy.fyEnd),
     [allTransactions, period, fy.fyStart, fy.fyEnd]
   );
-  const totals = useMemo(() => periodDebitCredit(transactions), [transactions]);
+  const totals = useMemo(() => periodDebitCredit(periodRows), [periodRows]);
+  const year = useFYWatch();
+  const [filter, setFilter] = useState("");
+  const transactions = useMemo(() => {
+    if (!filter.trim()) return periodRows;
+    const names = new Map<string, string>();
+    year.accounts.forEach((b) => names.set(b.id, b.name));
+    year.ledgers.forEach((b) => names.set(b.id, b.name));
+    return periodRows.filter((row) =>
+      rowMatches(
+        filter,
+        row.particular,
+        row.amount,
+        "#" + row.serial,
+        fireDateString(row.date),
+        row.secondaryBook ? names.get(row.primaryBook === book.id ? row.secondaryBook : row.primaryBook) : null
+      )
+    );
+  }, [filter, periodRows, year.accounts, year.ledgers, book.id]);
   const opening = useMemo(
     () => openingBeforePeriod(allTransactions, period, fy.fyStart, fy.fyEnd),
     [allTransactions, period, fy.fyStart, fy.fyEnd]
@@ -163,6 +183,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
     setSelectedIds([]);
     setNotice(null);
     setPeriod({ kind: "fy", id: "fy" });
+    setFilter("");
   }, [book.id]);
   const selected = transactions.filter((row) => selectedIds.includes(row.id));
   const allSelected =
@@ -171,8 +192,8 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
   const editsLocked = book.locked || !!fy.locked;
 
   const closingBalance =
-    transactions.length > 0
-      ? transactions[transactions.length - 1].nextBalance
+    periodRows.length > 0
+      ? periodRows[periodRows.length - 1].nextBalance
       : opening;
 
   // Indian columns: Dr first, then Cr. For an account a CR entry (money in)
@@ -187,6 +208,9 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
   return (
     <Stack gap={1.5}>
       <PeriodChips chips={chips} value={period} onChange={setPeriod} />
+      {allTransactions.length > 0 ? (
+        <ListFilter value={filter} onChange={setFilter} placeholder="Filter: narration, book, amount" count={transactions.length} />
+      ) : null}
 
       <Box
         sx={{
@@ -219,7 +243,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               {stat.label}
               {stat.label === "Debit" || stat.label === "Credit" ? (
                 <Box component="span" sx={{ ml: 0.5, color: "text.disabled" }}>
-                  · {transactions.length}
+                  · {periodRows.length}
                 </Box>
               ) : null}
             </Typography>
@@ -232,7 +256,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
 
       {transactions.length === 0 ? (
         <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
-          No entries in this period.
+          {filter ? `No entry matches “${filter}”.` : "No entries in this period."}
         </Typography>
       ) : null}
       {selected.length > 0 && !editsLocked ? (
@@ -305,6 +329,9 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
             return (
               <Stack
                 key={row.id}
+                data-entry-row
+                tabIndex={0}
+                aria-label={`Entry ${row.serial}, ${currency(row.amount).trim()}`}
                 direction="row"
                 alignItems="center"
                 spacing={1}
@@ -417,7 +444,12 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
           </TableHead>
           <TableBody>
             {transactions.map((row: BookEntry) => (
-              <StyledTableRow key={row.id}>
+              <StyledTableRow
+                key={row.id}
+                data-entry-row
+                tabIndex={0}
+                aria-label={`Entry ${row.serial}, ${currency(row.amount).trim()}`}
+              >
                 {editsLocked ? null : (
                   <TableCell padding="checkbox">
                     <Checkbox

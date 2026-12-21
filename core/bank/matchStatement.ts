@@ -8,7 +8,14 @@ export type BookLine = {
   type: "CR" | "DR";
   amount: number;
   particular?: string | null;
+  reference?: string | null;
   transacionCategory?: string;
+};
+
+/** Cheque or UPI number as letters and digits only; short ones match too much. */
+export const refKey = (text?: string | null) => {
+  const key = (text ?? "").replace(/[^0-9a-z]/gi, "").toUpperCase();
+  return key.length >= 4 ? key : null;
 };
 
 export type Pair<T> = { line: BankLine; entry: T };
@@ -82,16 +89,34 @@ export function matchStatement<T extends BookLine>(
   const from = dayjs(Math.min(...times)).startOf("day");
   const to = dayjs(Math.max(...times)).endOf("day");
   // Opening and closing lines are not bank movements.
-  const usable = entries.filter((entry) => {
+  const simple = entries.filter((entry) => (entry.transacionCategory ?? "simple") === "simple");
+
+  // A cheque or UPI number on the bank line settles it, even weeks apart.
+  const byRef = pairUp(lines, simple.filter((entry) => refKey(entry.reference)), 45, (line, entry) => {
+    const key = refKey(entry.reference)!;
+    return paise(line.amount) === paise(entry.amount) && line.description.replace(/[^0-9a-z]/gi, "").toUpperCase().includes(key);
+  });
+  const refLines = new Set(byRef.map((pair) => pair.line.id));
+  const refEntries = new Set(byRef.map((pair) => pair.entry.id));
+
+  const usable = simple.filter((entry) => {
     const date = dayjs(fireDate(entry.date));
     return (
-      (entry.transacionCategory ?? "simple") === "simple" &&
+      !refEntries.has(entry.id) &&
       !date.isBefore(from.subtract(days, "day")) &&
       !date.isAfter(to.add(days, "day"))
     );
   });
 
-  const matched = pairUp(lines, usable, days, (line, entry) => paise(line.amount) === paise(entry.amount));
+  const matched = [
+    ...byRef,
+    ...pairUp(
+      lines.filter((line) => !refLines.has(line.id)),
+      usable,
+      days,
+      (line, entry) => paise(line.amount) === paise(entry.amount)
+    ),
+  ];
   const doneLines = new Set(matched.map((pair) => pair.line.id));
   const doneEntries = new Set(matched.map((pair) => pair.entry.id));
   const restLines = lines.filter((line) => !doneLines.has(line.id));

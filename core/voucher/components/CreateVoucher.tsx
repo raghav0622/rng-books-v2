@@ -33,7 +33,7 @@ import { useVoucherAPI } from "../_api";
 import { Book } from "../_book-api";
 import { BookType } from "../_schema";
 import { duplicateKey } from "../duplicates";
-import { evaluateAmount, isSum, parseSmartDate, typeFromKey } from "../keyboardEntry";
+import { evaluateAmount, isSum, parseSmartDate, pastNarrations, typeFromKey } from "../keyboardEntry";
 
 /** Values a new entry starts with (a copy, a quick entry from search). */
 export type EntryPrefill = {
@@ -42,6 +42,7 @@ export type EntryPrefill = {
   amount?: number;
   type?: "CR" | "DR";
   particular?: string | null;
+  reference?: string | null;
 };
 
 const KEEP_OPEN_KEY = "rng-books:entry-next";
@@ -141,6 +142,7 @@ export function EntryDialog({
   const [amountText, setAmountText] = useState(prefill?.amount ? String(prefill.amount) : "");
   const [type, setType] = useState<"CR" | "DR">(prefill?.type ?? "CR");
   const [particular, setParticular] = useState(prefill?.particular ?? "");
+  const [reference, setReference] = useState(prefill?.reference ?? "");
   const [keepOpen, setKeepOpen] = useState(readKeepOpen);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ count: number; text: string } | null>(null);
@@ -155,7 +157,8 @@ export function EntryDialog({
   const amountRef = useRef<HTMLInputElement>(null);
   const typeRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
-  const order = [fixedBook ? null : bookRef, dateRef, linkedRef, amountRef, typeRef, noteRef].filter(
+  const referenceRef = useRef<HTMLInputElement>(null);
+  const order = [fixedBook ? null : bookRef, dateRef, linkedRef, amountRef, typeRef, noteRef, referenceRef].filter(
     Boolean
   ) as React.RefObject<HTMLElement>[];
 
@@ -163,6 +166,19 @@ export function EntryDialog({
   const dateInYear = !!date && isWithinDays(date, fyStart, fyEnd);
   const amount = evaluateAmount(amountText);
   const bookOptions = books.filter((option) => !option.locked);
+
+  // Narrations used before with the linked book, newest first: one pick fills it.
+  const pastNotes = useMemo(() => {
+    if (!linked) return [] as string[];
+    const linesOf = (id?: string) =>
+      ([...accounts, ...ledgers].find((b) => b.id === id)?.transactions ?? []) as Parameters<typeof pastNarrations>[0];
+    const rows = [
+      ...(fy.transactions as Parameters<typeof pastNarrations>[0]),
+      ...linesOf(book?.id),
+      ...linesOf(linked.id),
+    ];
+    return pastNarrations(rows, linked.id);
+  }, [linked, book?.id, fy.transactions, accounts, ledgers]);
   const linkedOptions = books.filter((option) => option.id !== book?.id);
 
   const focus = (ref: React.RefObject<HTMLElement> | undefined) => {
@@ -211,6 +227,7 @@ export function EntryDialog({
       amount: amount!,
       type,
       particular: particular.trim() || undefined,
+      reference: reference.trim() || undefined,
       primaryBook: book!.id,
       primaryBookType: book!.recordType as BookType,
       secondaryBook: linked!.id,
@@ -241,6 +258,7 @@ export function EntryDialog({
       setLinked(null);
       setAmountText("");
       setParticular("");
+      setReference("");
       setTouched(false);
       setTimeout(() => focus(linkedRef), 30);
     } catch (err) {
@@ -262,7 +280,7 @@ export function EntryDialog({
     const target = event.target as HTMLElement;
     if (target.closest("button") && !target.closest("[data-entry-type]")) return;
     event.preventDefault();
-    if (target === noteRef.current) void save();
+    if (target === noteRef.current || target === referenceRef.current) void save();
     else focusNext(target);
   };
 
@@ -416,12 +434,36 @@ export function EntryDialog({
                 {linked ? ` · ${linked.name} on the other side` : ""}
               </Typography>
             ) : null}
-            <TextField
-              label="Narration (optional)"
-              value={particular}
-              inputRef={noteRef}
-              onChange={(event) => setParticular(event.target.value)}
-            />
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <Autocomplete
+                freeSolo
+                options={pastNotes}
+                inputValue={particular}
+                onInputChange={(_, value) => setParticular(value)}
+                filterOptions={(options, state) =>
+                  options.filter((option) =>
+                    option.toLowerCase().includes(state.inputValue.trim().toLowerCase())
+                  )
+                }
+                sx={{ flex: 2 }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Narration (optional)"
+                    inputRef={noteRef}
+                    helperText={pastNotes.length ? "↓ for narrations used before" : undefined}
+                  />
+                )}
+              />
+              <TextField
+                label="Cheque / UPI ref"
+                value={reference}
+                inputRef={referenceRef}
+                onChange={(event) => setReference(event.target.value)}
+                inputProps={{ maxLength: 40 }}
+                sx={{ flex: 1 }}
+              />
+            </Stack>
             <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
               <FormControlLabel
                 control={

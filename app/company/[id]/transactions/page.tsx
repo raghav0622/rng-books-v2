@@ -72,6 +72,7 @@ export default function TransactionsPage() {
         rowMatches(
           filter,
           row.particular,
+          row.reference,
           row.amount,
           fireDateString(row.date),
           bookName(row.primaryBook, row.primaryBookType),
@@ -175,6 +176,7 @@ export default function TransactionsPage() {
                     <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
                       {fireDateString(row.date)} · {categoryLabel[row.transacionCategory]}
                       {row.particular ? " · " + row.particular : ""}
+                      {row.reference ? " · Ref " + row.reference : ""}
                     </Typography>
                   </Box>
                   <Typography sx={{ fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap" }}>
@@ -257,7 +259,8 @@ export default function TransactionsPage() {
                           color: "text.secondary",
                         }}
                       >
-                        {row.particular || "—"}
+                        {row.particular || (row.reference ? "" : "—")}
+                        {row.reference ? (row.particular ? " · " : "") + "Ref " + row.reference : ""}
                       </TableCell>
                       <TableCell
                         align="right"

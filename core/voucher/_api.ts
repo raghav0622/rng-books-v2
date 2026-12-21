@@ -65,7 +65,10 @@ export const useVoucherAPI = () => {
     },
     updateSimpleVoucher: (previous: SimpleVoucher, payload: UpdateSimpleVoucher) => {
       void mutate(
-        (draft) => draft.updateSimpleVoucher(previous, payload),
+        async (draft) => {
+          await draft.ensureVoucher(previous.id);
+          draft.updateSimpleVoucher(previous, payload);
+        },
         {
           books: Array.from(
             new Set(
@@ -84,7 +87,10 @@ export const useVoucherAPI = () => {
       payload: UpdateSpecialVoucher
     ) => {
       void mutate(
-        (draft) => draft.updateSpecialVoucher(previous, payload),
+        async (draft) => {
+          await draft.ensureVoucher(previous.id);
+          draft.updateSpecialVoucher(previous, payload);
+        },
         { books: bookIdsForVoucher(previous) }
       );
     },

@@ -181,3 +181,34 @@ export function matchBooks<T extends { name: string }>(books: T[], words: string
   if (!found.length) found = books.filter((book) => parts.some((part) => part.length > 2 && starts(book, part)));
   return [...found].sort((a, b) => a.name.length - b.name.length).slice(0, limit);
 }
+
+type NoteRow = {
+  particular?: string | null;
+  date: Date | { toDate(): Date } | string;
+  primaryBook?: string;
+  secondaryBook?: string;
+};
+
+const timeOf = (value: NoteRow["date"]) =>
+  value instanceof Date
+    ? value.getTime()
+    : typeof value === "string"
+      ? new Date(value).getTime()
+      : value.toDate().getTime();
+
+/** Narrations used before with `bookId`, newest first, one per wording. */
+export function pastNarrations(rows: NoteRow[], bookId: string, limit = 6): string[] {
+  const latest = new Map<string, { text: string; time: number }>();
+  rows.forEach((row) => {
+    const text = row.particular?.trim();
+    if (!text || (row.primaryBook !== bookId && row.secondaryBook !== bookId)) return;
+    const key = text.toLowerCase();
+    const time = timeOf(row.date);
+    const seen = latest.get(key);
+    if (!seen || seen.time < time) latest.set(key, { text, time });
+  });
+  return Array.from(latest.values())
+    .sort((a, b) => b.time - a.time)
+    .slice(0, limit)
+    .map((item) => item.text);
+}

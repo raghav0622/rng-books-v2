@@ -120,3 +120,27 @@ describe("matching with the books", () => {
     expect(looksMistyped(100, 100)).toBe(false);
   });
 });
+
+describe("matching by cheque or UPI number", () => {
+  const d2 = (day: number) => new Date(2026, 3, day);
+  it("pairs a cheque cleared weeks later by its number", () => {
+    const lines: BankLine[] = [
+      { id: "a", date: d2(28), type: "DR", amount: 45000, description: "CHQ PAID 004512 MR SHARMA" },
+      { id: "b", date: d2(28), type: "DR", amount: 45000, description: "CHQ PAID 004513" },
+    ];
+    const entries = [
+      { id: "1", date: d2(2), type: "DR" as const, amount: 45000, reference: "4512", transacionCategory: "simple" },
+      { id: "2", date: d2(27), type: "DR" as const, amount: 45000, transacionCategory: "simple" },
+    ];
+    const result = matchStatement(lines, entries);
+    expect(result.matched.map((p) => [p.line.id, p.entry.id])).toEqual([["a", "1"], ["b", "2"]]);
+    expect(result.missing).toEqual([]);
+    expect(result.extra).toEqual([]);
+  });
+
+  it("ignores references that are too short", async () => {
+    const { refKey } = await import("@/core/bank/matchStatement");
+    expect(refKey("12")).toBeNull();
+    expect(refKey("UPI/4512-x")).toBe("UPI4512X");
+  });
+});

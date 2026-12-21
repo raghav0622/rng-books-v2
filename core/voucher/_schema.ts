@@ -28,15 +28,32 @@ export const BillSchema = z.object({
 
 export type Bill = z.infer<typeof BillSchema>;
 
+/** How an entry looked before one edit; kept on the voucher only, last 10. */
+export const EntryChangeSchema = z.object({
+  at: date,
+  amount: number,
+  date: date,
+  type: z.enum(["CR", "DR"]),
+  particular: optionalString,
+  reference: optionalString,
+  primaryBook: optionalString,
+  secondaryBook: optionalString,
+});
+
+export type EntryChange = z.infer<typeof EntryChangeSchema>;
+
 const baseVoucher = z.object({
   id: string,
   date: date,
   amount: numberPositive,
   particular: optionalString,
   type: z.enum(["CR", "DR"]),
+  /** Cheque number, UPI or NEFT reference. */
+  reference: optionalString,
 
   primaryBook: string,
   bills: z.array(BillSchema).nullable().optional(),
+  history: z.array(EntryChangeSchema).optional(),
 });
 
 const SimpeVoucherSchema = baseVoucher.extend({
@@ -77,6 +94,7 @@ export type Book = z.infer<typeof BookSchema>;
 export const NewSimpleVoucherSchema = SimpeVoucherSchema.omit({
   id: true,
   bills: true,
+  history: true,
   transacionCategory: true,
 });
 
@@ -84,6 +102,7 @@ export type NewSimpleVoucerPayload = z.infer<typeof NewSimpleVoucherSchema>;
 
 export const NewSpecialVoucherSchema = SpecialVoucherSchema.omit({
   id: true,
+  history: true,
 });
 
 export type NewSpecialVoucerPayload = z.infer<typeof NewSpecialVoucherSchema>;
@@ -92,6 +111,7 @@ export const UpdateSimpleVoucherSchema = SimpeVoucherSchema.pick({
   amount: true,
   date: true,
   particular: true,
+  reference: true,
   secondaryBook: true,
   type: true,
   secondaryBookType: true,

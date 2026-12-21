@@ -104,7 +104,7 @@ export function useCompanySearchItems(actions: {
         group: "Entries",
         label: voucher.particular || [primary, secondary].filter(Boolean).join(" · ") || "Entry",
         sublabel: `${fireDateString(voucher.date)} · ${[primary, secondary].filter(Boolean).join(" ↔ ")}`,
-        keywords: `${voucher.amount} ${currency(voucher.amount)} ${primary} ${secondary}`,
+        keywords: `${voucher.amount} ${currency(voucher.amount)} ${primary} ${secondary} ${voucher.reference ?? ""}`,
         right: currency(voucher.amount),
         icon: <ReceiptLongOutlined />,
         href:

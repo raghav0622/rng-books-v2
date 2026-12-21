@@ -9,6 +9,7 @@ import {
   Edit,
   EditOutlined,
   EventRepeatOutlined,
+  HistoryOutlined,
   MoreVert,
 } from "@mui/icons-material";
 import {
@@ -35,12 +36,16 @@ const BillsDialog = dynamic(
   () => import("../../bills/BillsDialog").then((m) => m.BillsDialog),
   { ssr: false }
 );
+const HistoryDialog = dynamic(
+  () => import("./HistoryDialog").then((m) => m.HistoryDialog),
+  { ssr: false }
+);
 const RecurringDialog = dynamic(
   () => import("../../recurring/RecurringDialog").then((m) => m.RecurringDialog),
   { ssr: false }
 );
 
-type Action = "edit" | "copy" | "repeat" | "bills";
+type Action = "edit" | "copy" | "repeat" | "bills" | "history";
 
 /** Forms keep their own open state: open them as soon as they are mounted. */
 function OpenOnMount({ open }: { open: () => void }) {
@@ -113,6 +118,7 @@ export function EntryActions({
     const row = event.currentTarget as HTMLElement;
     let run: (() => void) | null = null;
     if (key === "b") run = () => start("bills");
+    else if (key === "h") run = () => start("history");
     else if (!locked && key === "enter") run = () => start("edit");
     else if (!locked && simple && primary && key === "c") run = () => start("copy");
     else if (!locked && simple && key === "r") run = () => start("repeat");
@@ -199,6 +205,8 @@ export function EntryActions({
         }}
       />
     );
+  } else if (active?.action === "history") {
+    dialog = <HistoryDialog key={active.key} entry={entry} onClose={close} />;
   } else if (active?.action === "bills") {
     dialog = <BillsDialog key={active.key} entry={entry} readOnly={locked} onClose={close} />;
   }
@@ -268,6 +276,7 @@ export function EntryActions({
             item(bills ? "Bills" : "Add bill", <AttachFile fontSize="small" />, () =>
               start("bills")
             ),
+            item("History", <HistoryOutlined fontSize="small" />, () => start("history")),
             variant === "menu" &&
               simple &&
               item("Delete", <DeleteOutline fontSize="small" />, () => {

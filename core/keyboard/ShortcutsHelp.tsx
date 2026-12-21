@@ -42,6 +42,7 @@ export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = 
       [["C"], "Copy entry"],
       [["B"], "Bills"],
       [["R"], "Repeat every month"],
+      [["H"], "History of edits"],
       [["Space"], "Tick it for Edit selected"],
       [["M"], "Its ⋮ menu"],
     ],

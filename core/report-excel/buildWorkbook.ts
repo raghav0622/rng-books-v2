@@ -200,6 +200,7 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       { head: "No.", width: 7 },
       { head: "Linked book", width: 30 },
       { head: "Narration", width: 40 },
+      { head: "Cheque / UPI ref", width: 16 },
       { head: "Debit", width: 16, money: true },
       { head: "Credit", width: 16, money: true },
       { head: "Balance", width: 17, money: true },
@@ -217,6 +218,7 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
           (other && other !== book.id && bookById.get(other)?.name) ||
             (entry.transacionCategory === "simple" ? "" : "Capital A/c"),
           entry.particular ?? "",
+          entry.reference ?? "",
           debit,
           credit,
           paise(Math.abs(entry.nextBalance)),
@@ -224,7 +226,7 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
         ]);
       });
     });
-    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 9 } };
+    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 10 } };
   }
 
   if (!workbook.worksheets.length) {

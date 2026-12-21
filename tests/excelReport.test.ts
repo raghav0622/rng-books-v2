@@ -49,9 +49,10 @@ describe("Excel report", () => {
     expect(row.getCell(2).value).toEqual(new Date(Date.UTC(2024, 4, 1)));
     expect(row.getCell(4).value).toBe("Sales");
     expect(row.getCell(5).type).toBe(ExcelJS.ValueType.String);
-    expect(row.getCell(6).value).toBe(1000);
-    expect(row.getCell(7).value).toBeNull();
-    expect(row.getCell(9).value).toBe("Dr");
+    expect(row.getCell(6).value).toBe("");
+    expect(row.getCell(7).value).toBe(1000);
+    expect(row.getCell(8).value).toBeNull();
+    expect(row.getCell(10).value).toBe("Dr");
   });
 
   it("makes safe, unique sheet names", () => {

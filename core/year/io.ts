@@ -120,10 +120,16 @@ export function entryDocData(
   userId: string,
   fyId: string
 ) {
+  // Edit history stays on the voucher; book lines would only grow with it.
+  const lines = transactions.map((row) => {
+    if (!("history" in row)) return row;
+    const { history: _history, ...line } = row as BookEntry & { history?: unknown };
+    return line;
+  });
   return {
     userId,
     fyId,
-    transactions: toFirestorePayload(transactions) || [],
+    transactions: toFirestorePayload(lines) || [],
   };
 }
 

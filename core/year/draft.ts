@@ -25,6 +25,7 @@ import {
   UpdateSimpleVoucher,
   UpdateSpecialVoucher,
   Voucher,
+  EntryChange,
 } from "../voucher/_schema";
 import { docOwnedByUser } from "../ownership";
 import {
@@ -105,6 +106,21 @@ export type RemovedVoucher = {
   voucher: Voucher;
   positions: Record<string, number>;
 };
+
+/** The entry as it was, added to its edit history (last 10 kept). */
+export function withChange(previous: Voucher): EntryChange[] {
+  const change = cleanEmpty({
+    at: new Date(),
+    amount: previous.amount,
+    date: fireDate(previous.date),
+    type: previous.type,
+    particular: previous.particular || undefined,
+    reference: previous.reference || undefined,
+    primaryBook: previous.primaryBook,
+    secondaryBook: previous.secondaryBook || undefined,
+  }) as EntryChange;
+  return [...(previous.history ?? []), change].slice(-10);
+}
 
 export class YearDraft {
   dirty = {
@@ -286,6 +302,22 @@ export class YearDraft {
     });
     this.data.vouchers = next;
     this.data.vouchersLoaded = true;
+  }
+
+  /** One voucher (one read), for an edit that must keep its history. */
+  async ensureVoucher(id: string) {
+    if (this.data.vouchersLoaded || this.data.vouchers[id] || this.dirty.deleteVouchers.has(id)) {
+      return;
+    }
+    const snap = await getDoc(doc(yearCollection(this.db, this.data.header.id, "vouchers"), id));
+    if (!snap.exists()) {
+      return;
+    }
+    const { userId, fyId: _fyId, ...voucher } = snap.data() as Voucher & { userId?: string; fyId?: string };
+    if (userId !== this.data.header.userId) {
+      return;
+    }
+    this.data.vouchers = { ...this.data.vouchers, [id]: voucher as Voucher };
   }
 
   createAccount(payload: NewAccountBookPayload): AccountBook {
@@ -600,6 +632,7 @@ export class YearDraft {
       primaryBookType: payload.primaryBookType,
       type: payload.type,
       particular: payload.particular,
+      reference: payload.reference?.trim() || undefined,
       secondaryBook: payload.secondaryBook,
       secondaryBookType: payload.secondaryBookType,
       id: uuidv4(),
@@ -792,8 +825,10 @@ export class YearDraft {
     const base = this.orientSimpleVoucher({ ...previous });
     const updated = this.orientSimpleVoucher({
       ...base,
+      history: withChange(this.getVoucher(previous.id) ?? previous),
       amount: payload.amount,
       particular: payload.particular,
+      reference: payload.reference?.trim() || undefined,
       type: payload.type,
       date: payload.date,
       primaryBook: payload.primaryBook ?? base.primaryBook,
@@ -818,6 +853,7 @@ export class YearDraft {
     this.touch();
     const updated = {
       ...previous,
+      history: withChange(this.getVoucher(previous.id) ?? previous),
       amount: payload.amount,
       particular: payload.particular,
       type: payload.type,

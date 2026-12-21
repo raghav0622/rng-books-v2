@@ -95,3 +95,19 @@ describe("quick entry books and type", () => {
     expect(guessEntryType("fees from client")).toBe("CR");
   });
 });
+
+describe("narrations used before", () => {
+  it("lists the newest wording per book, once", async () => {
+    const { pastNarrations } = await import("@/core/voucher/keyboardEntry");
+    const rows = [
+      { particular: "Rent for April", date: new Date(2026, 3, 5), primaryBook: "bank", secondaryBook: "rent" },
+      { particular: "rent for april ", date: new Date(2026, 3, 6), primaryBook: "rent", secondaryBook: "bank" },
+      { particular: "Rent for May", date: new Date(2026, 4, 5), primaryBook: "bank", secondaryBook: "rent" },
+      { particular: "Salary", date: new Date(2026, 4, 7), primaryBook: "bank", secondaryBook: "salary" },
+      { particular: "", date: new Date(2026, 4, 8), primaryBook: "bank", secondaryBook: "rent" },
+    ];
+    expect(pastNarrations(rows, "rent")).toEqual(["Rent for May", "rent for april"]);
+    expect(pastNarrations(rows, "salary")).toEqual(["Salary"]);
+    expect(pastNarrations(rows, "none")).toEqual([]);
+  });
+});

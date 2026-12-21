@@ -165,6 +165,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
       rowMatches(
         filter,
         row.particular,
+        row.reference,
         row.amount,
         "#" + row.serial,
         fireDateString(row.date),
@@ -379,6 +380,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
                     #{row.serial} · {fireDateString(row.date)}
                     {row.secondaryBook && row.particular ? " · " + row.particular : ""}
+                    {row.reference ? " · Ref " + row.reference : ""}
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: "right", flexShrink: 0 }}>
@@ -481,6 +483,11 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                       {row.particular}
                     </>
                   )}
+                  {row.reference ? (
+                    <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>
+                      {row.particular || row.secondaryBook ? " · " : ""}Ref {row.reference}
+                    </Box>
+                  ) : null}
                 </TableCell>
                 <TableCell
                   component="td"

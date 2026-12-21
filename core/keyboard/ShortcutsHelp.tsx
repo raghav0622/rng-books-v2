@@ -15,7 +15,7 @@ export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = 
       [["ctrl+k"], "Search, or type “rent 45000” to post it"],
       [["/"], "Filter this list (search where there is no list)"],
       [["?"], "This list of shortcuts"],
-      [["shift+1", "…", "shift+6"], "Statements, Accounts, Ledgers, Groups, Entries, Monthly"],
+      [["shift+1", "…", "shift+8"], "Statements, Accounts, Ledgers, Groups, Entries, Monthly, Parties, Check books"],
       [["shift+a", "shift+l", "shift+g"], "New account, ledger, group"],
       [["shift+p"], "Report (PDF or Excel)"],
       [["ctrl+q"], "Back to companies"],

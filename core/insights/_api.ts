@@ -65,3 +65,21 @@ export function useLoadYearLedgers() {
     return toInsightBooks(books, Object.values(groups));
   };
 }
+
+/** Closing balance of each account of another year: one read per account, nothing written. */
+export function useLoadYearAccountBalances() {
+  const db = useFirestore();
+  const user = useCurrentUserStrict();
+
+  return async (fyId: string): Promise<Map<string, number>> => {
+    if (!(await readSplitHeader(db, fyId, user.id))) {
+      const old = await readYearForBackup(db, fyId, user.id);
+      if (!old) {
+        throw new Error("Year not found");
+      }
+      return new Map(old.accounts.map((account) => [account.id, account.balance]));
+    }
+    const accounts = await loadSummaryMaps<{ id: string; balance: number }>(db, fyId, user.id, "accounts");
+    return new Map(Object.values(accounts).map((account) => [account.id, account.balance]));
+  };
+}

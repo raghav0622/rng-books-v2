@@ -3,6 +3,7 @@
 import { formatShortcut } from "@/components/formatShortcut";
 import { DEFAULT_GROUPS, DefaultGroup } from "@/core/group/defaults";
 import { BrandMark } from "@/core/layout/BrandMark";
+import { SHORTCUT_GROUPS, ShortcutTable } from "@/core/keyboard/ShortcutsHelp";
 import {
   AccountBalanceWalletOutlined,
   AccountTreeOutlined,
@@ -78,14 +79,6 @@ function Tag({ children, color = "neutral" }: { children: ReactNode; color?: "ne
   }[color];
   return (
     <Box component="span" sx={{ display: "inline-block", px: 0.9, py: 0.2, borderRadius: 1.5, fontSize: 12.5, fontWeight: 700, bgcolor: palette.bg, color: palette.fg, whiteSpace: "nowrap" }}>
-      {children}
-    </Box>
-  );
-}
-
-function Kbd({ children }: { children: ReactNode }) {
-  return (
-    <Box component="kbd" sx={{ fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, px: 0.9, py: 0.3, borderRadius: 1.5, border: "1px solid #E4E4E7", borderBottomWidth: 2, bgcolor: "#fff", whiteSpace: "nowrap" }}>
       {children}
     </Box>
   );
@@ -242,29 +235,13 @@ function DefaultGroupsGrid() {
 }
 
 function Shortcuts() {
-  const list = [
-    ["ctrl+k", "Search anything"],
-    ["/", "Search anything"],
-    ["shift+a", "New account"],
-    ["shift+l", "New ledger"],
-    ["shift+g", "New group"],
-    ["shift+t", "New entry in the open book"],
-    ["shift+p", "Download the PDF report"],
-    ["shift+n", "New company (home)"],
-    ["shift+1", "Statements"],
-    ["shift+2", "Accounts"],
-    ["shift+3", "Ledgers"],
-    ["shift+4", "Groups"],
-    ["shift+5", "Entries"],
-    ["ctrl+q", "Back to companies"],
-  ];
   return (
-    <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, mt: 2.5, maxWidth: 760 }}>
-      {list.map(([keys, label]) => (
-        <Stack key={keys + label} direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 1.75, py: 1.25, borderRadius: 3, bgcolor: "#fff", border: "1px solid #E4E4E7" }}>
-          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{label}</Typography>
-          <Kbd>{formatShortcut(keys)}</Kbd>
-        </Stack>
+    <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, mt: 2.5, maxWidth: 980 }}>
+      {SHORTCUT_GROUPS.map((group) => (
+        <Box key={group.title} sx={{ px: 2, py: 1.5, borderRadius: 3, bgcolor: "#fff", border: "1px solid #E4E4E7", minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 800, fontSize: 15, mb: 0.5 }}>{group.title}</Typography>
+          <ShortcutTable rows={group.rows} />
+        </Box>
       ))}
     </Box>
   );
@@ -482,7 +459,7 @@ export default function DocsPage() {
               <Box sx={{ maxWidth: 760 }}>
                 <Task n={1} title="Start a company and year">From Companies press New company, then Add year. Later years come from New year, which locks the old year and carries every closing balance forward.</Task>
                 <Task n={2} title="Add books">Use New → Account for cash, bank and assets, New → Ledger for incomes, expenses and parties. Pick a standard group for each.</Task>
-                <Task n={3} title="Post an entry">Open a book (or its ⋮ menu on a card) and choose New entry. Pick the other book, amount, date and an optional narration.</Task>
+                <Task n={3} title="Post an entry">Press N on any page (or New entry in a book). Enter moves to the next box and Ctrl + Enter saves. Dates can be typed short: 5 is the 5th of this month, 5/4 is 5 April, T is today. The amount can be a sum like 1250*12. D or C sets the type. With Next entry ticked the form stays open for the next one. In search you can type “rent 45000” to post straight away.</Task>
                 <Task n={4} title="Fix an entry">Press the pencil on any entry. You can change both books, the date, the amount, the type and the narration.</Task>
                 <Task n={5} title="Import from Excel">Download the template from Entries, fill it in, then Import Excel. New books in the file are created for you.</Task>
                 <Task n={6} title="Get a PDF or Excel">Press Report, choose the full year, this book or your own mix, then PDF or Excel. The Excel file has the Balance Sheet, Trial Balance and every entry, ready for your CA.</Task>
@@ -498,6 +475,7 @@ export default function DocsPage() {
             </Section>
 
             <Section id="shortcuts" eyebrow="Faster" title="Keyboard shortcuts">
+              <Typography sx={{ fontSize: 14.5, color: "#3F3F46", maxWidth: 760 }}>Press ? anywhere in a company to see this list. Single keys like N or / do nothing while you type in a box.</Typography>
               <Shortcuts />
             </Section>
 

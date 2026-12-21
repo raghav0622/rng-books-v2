@@ -11,6 +11,7 @@ import {
   comparisonDates,
   monthlyFlow,
 } from "@/core/insights/monthly";
+import { CashFlow, SpendRow, cashFlow, topSpends } from "@/core/insights/cashflow";
 import { monthsOfYear } from "@/core/recurring/schedule";
 import { money } from "@/core/utils/drcr";
 import { alphabetical } from "@/core/utils/sortOrder";
@@ -23,6 +24,7 @@ import {
   Card,
   Container,
   FormControlLabel,
+  Link as MuiLink,
   MenuItem,
   Skeleton,
   Stack,
@@ -35,7 +37,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 const ALL = "all";
 const plain = (value: number) => (value ? currency(value).trim() : "–");
@@ -143,6 +146,96 @@ function ComparisonTable({ rows, now, before }: { rows: ComparisonRow[]; now: st
   );
 }
 
+const cardSx = { bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3 } as const;
+
+/** Biggest spends as plain bars: no chart library to load. */
+function SpendBars({ top, rest, total, base }: { top: SpendRow[]; rest: number; total: number; base: string }) {
+  const max = Math.max(...top.map((row) => row.amount), rest, 1);
+  const bars = [...top.map((row) => ({ ...row, href: `${base}/ledger/${row.id}` })), ...(rest > 0 ? [{ id: "rest", name: "All others", amount: rest, href: "" }] : [])];
+  return (
+    <Box sx={{ ...cardSx, px: { xs: 1.25, md: 2 }, py: 1.25 }}>
+      {bars.map((row) => (
+        <Box key={row.id} sx={{ py: 0.5 }}>
+          <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ fontSize: 13.5 }}>
+            {row.href ? (
+              <MuiLink component={Link} href={row.href} underline="hover" color="inherit" noWrap sx={{ fontWeight: 600, minWidth: 0 }}>
+                {row.name}
+              </MuiLink>
+            ) : (
+              <Box sx={{ fontWeight: 600, color: "text.secondary" }}>{row.name}</Box>
+            )}
+            <Box sx={{ whiteSpace: "nowrap", fontWeight: 700 }}>
+              {plain(row.amount)}
+              <Box component="span" sx={{ color: "text.secondary", fontWeight: 500, ml: 0.75 }}>
+                {Math.round((row.amount / total) * 100)}%
+              </Box>
+            </Box>
+          </Stack>
+          <Box sx={{ mt: 0.4, height: 8, borderRadius: 4, bgcolor: "#F4F4F5", overflow: "hidden" }}>
+            <Box sx={{ height: 1, width: `${Math.max(2, (row.amount / max) * 100)}%`, bgcolor: row.href ? "#B4534B" : "#A1A1AA", borderRadius: 4 }} />
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function CashFlowTable({ flow }: { flow: CashFlow }) {
+  return (
+    <Box sx={{ ...cardSx, overflowX: "auto" }}>
+      <Table size="small" sx={tableSx}>
+        <TableHead>
+          <TableRow>
+            <TableCell>From / to</TableCell>
+            <TableCell align="right">In</TableCell>
+            <TableCell align="right">Out</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          <TableRow>
+            <TableCell sx={{ fontWeight: 700 }}>Opening cash and bank</TableCell>
+            <TableCell align="right" colSpan={2} sx={{ fontWeight: 700 }}>
+              {signed(flow.opening)}
+            </TableCell>
+          </TableRow>
+          {flow.sections.map((section) => (
+            <Fragment key={section.title}>
+              <TableRow>
+                <TableCell colSpan={3} sx={{ fontWeight: 800, bgcolor: "#FAFAFA" }}>
+                  {section.title}
+                </TableCell>
+              </TableRow>
+              {section.rows.map((row) => (
+                <TableRow key={row.name}>
+                  <TableCell sx={{ pl: 3 }}>{row.name}</TableCell>
+                  <TableCell align="right" sx={{ color: row.in ? "success.main" : "text.disabled" }}>
+                    {plain(row.in)}
+                  </TableCell>
+                  <TableCell align="right" sx={{ color: row.out ? "error.main" : "text.disabled" }}>
+                    {plain(row.out)}
+                  </TableCell>
+                </TableRow>
+              ))}
+              <TableRow>
+                <TableCell sx={{ pl: 3, color: "text.secondary" }}>Net</TableCell>
+                <TableCell align="right" colSpan={2} sx={{ fontWeight: 700 }}>
+                  {signed(section.net)}
+                </TableCell>
+              </TableRow>
+            </Fragment>
+          ))}
+          <TableRow>
+            <TableCell sx={{ fontWeight: 800 }}>Closing cash and bank</TableCell>
+            <TableCell align="right" colSpan={2} sx={{ fontWeight: 800 }}>
+              {signed(flow.closing)}
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </Box>
+  );
+}
+
 function Heading({ title, hint }: { title: string; hint: string }) {
   return (
     <Box>
@@ -187,6 +280,15 @@ export default function MonthlyPage() {
   const rows = useMemo(
     () => monthlyFlow(accounts, months, only === ALL ? undefined : only),
     [accounts, months, only]
+  );
+
+  const spends = useMemo(
+    () => (state === "ready" ? topSpends(fy.ledgers as never, fy.groups) : null),
+    [state, fy.ledgers, fy.groups]
+  );
+  const flow = useMemo(
+    () => (state === "ready" ? cashFlow(fy.accounts as never, fy.ledgers as never, fy.groups) : null),
+    [state, fy.accounts, fy.ledgers, fy.groups]
   );
 
   const previous = previousYearOf(company.fy ?? [], fy.fyStart);
@@ -247,6 +349,19 @@ export default function MonthlyPage() {
             </Stack>
             <MonthTable rows={rows} />
           </Stack>
+
+          <Box sx={{ display: "grid", gap: { xs: 2, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1fr) minmax(0,1fr)" }, alignItems: "start" }}>
+            <Stack spacing={1.25}>
+              <Heading title="Where the money went" hint={spends?.total ? `Biggest expenses this year, of ${plain(spends.total)} in all.` : "No expenses yet."} />
+              {spends?.total ? <SpendBars {...spends} base={`/company/${fy.id}`} /> : null}
+            </Stack>
+            <Stack spacing={1.25}>
+              <Heading title="Cash flow" hint="Cash and bank, by where it came from and went. Moves between your own accounts left out." />
+              {flow?.sections.length ? <CashFlowTable flow={flow} /> : (
+                <Typography variant="body2" color="text.secondary">No money moved in cash or bank yet.</Typography>
+              )}
+            </Stack>
+          </Box>
 
           <Stack spacing={1.25}>
             <Heading

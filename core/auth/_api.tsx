@@ -8,7 +8,7 @@ import {
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import { clearIndexedDbPersistence, setDoc, terminate } from "firebase/firestore";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import { useEffect } from "react";
 import { useAuth, useFirestore, useSigninCheck } from "reactfire";
 import { useUserResource } from "../resources";

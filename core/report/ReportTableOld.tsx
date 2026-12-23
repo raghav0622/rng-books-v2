@@ -1,7 +1,7 @@
 import { currency, logicalRender } from "@/schema-utils";
 import { Box, ButtonBase, Card, Grid, Stack, Typography } from "@mui/material";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import React from "react";
 import { AccountBook } from "../account";
 import { FY } from "../fy";

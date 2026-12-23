@@ -1,7 +1,7 @@
 "use client";
 import { Button, ButtonProps, Tooltip } from "@mui/material";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import { useTransition } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 import { formatShortcut } from "./formatShortcut";

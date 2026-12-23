@@ -15,7 +15,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import { useState } from "react";
 import { LedgerBook, useLedgersList } from "../ledger";
 import { useFYWatch } from "../state";

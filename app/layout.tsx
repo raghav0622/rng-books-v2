@@ -32,6 +32,7 @@ import {
 import { User } from "@/core/auth/_schema";
 import { INSTALL_SCRIPT } from "@/core/layout/InstallApp";
 import { useUserResource } from "@/core/resources";
+import { RouteProgress } from "@/core/navigation/RouteProgress";
 
 /** Draw the app frame at once instead of a full-screen splash. */
 function BootScreen() {
@@ -182,6 +183,9 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <NoSSRWrapper>
           <ThemeRegistry>
+            <Suspense fallback={null}>
+              <RouteProgress />
+            </Suspense>
             <Suspense fallback={<BootScreen />}>
               <FirebaseWrapper>
                 <Authenticate>

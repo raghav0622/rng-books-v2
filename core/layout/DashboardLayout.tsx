@@ -24,7 +24,7 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import * as React from "react";
 import { ReactNode, useState, useTransition } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";

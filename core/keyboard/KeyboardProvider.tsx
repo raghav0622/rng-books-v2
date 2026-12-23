@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";

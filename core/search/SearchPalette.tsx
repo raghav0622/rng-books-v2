@@ -3,7 +3,7 @@
 import { formatShortcut } from "@/components/formatShortcut";
 import { KeyboardReturn, Search } from "@mui/icons-material";
 import { Box, ButtonBase, Dialog, InputBase, Stack, Typography } from "@mui/material";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/core/navigation/useRouter";
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 

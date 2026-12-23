@@ -33,7 +33,7 @@ export const useGroupAPI = () => {
       return created;
     },
     deleteGroup: (id: string) => {
-      mutate((draft) => draft.deleteGroup(id), { fullYear: true }).catch(reportSaveFailed);
+      mutate((draft) => draft.deleteGroup(id)).catch(reportSaveFailed);
     },
     updateGroupState: (id: string, updater: (prev: Group) => Partial<Group>) => {
       mutate((draft) => {

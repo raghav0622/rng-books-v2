@@ -31,7 +31,7 @@ import {
 import Link from "@/core/navigation/Link";
 import { useRouter } from "@/core/navigation/useRouter";
 import * as React from "react";
-import { ReactNode, useState, useTransition } from "react";
+import { useEffect, ReactNode, useState, useTransition } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 
 import { HEADER_HEIGHT } from "./constants";
@@ -396,6 +396,11 @@ export function DashboardLayout({
     : givenNav;
   const hasNav = !!nav && nav.length > 0;
   const [headerTitle, setHeaderTitle] = useState<HeaderTitle>(null);
+  // The browser tab and history say which page it is.
+  const tabTitle = typeof headerTitle?.title === "string" ? headerTitle.title : null;
+  useEffect(() => {
+    document.title = tabTitle ? `${tabTitle} · RNG Books` : "RNG Books";
+  }, [tabTitle]);
 
   return (
     <HeaderTitleContext.Provider value={setHeaderTitle}>

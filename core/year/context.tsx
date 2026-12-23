@@ -1,5 +1,6 @@
 "use client";
 
+import { readCheckNotes } from "../insights/checkNotes";
 import { setBusyCheck } from "../navigation/freshVersion";
 import { noteWorkToday } from "../pwa/notify";
 import { APIError } from "@/rng-resource";
@@ -38,6 +39,7 @@ import {
   ensureSplitYear,
   loadSummaryMaps,
   summaryMapFromDocs,
+  readDeletedEntries,
   readSplitHeader,
 } from "./migrate";
 import { YearData, YearStatus } from "./types";
@@ -59,6 +61,10 @@ type YearContextValue = {
   vouchersReady: boolean;
   ensureBookEntries: (bookId: string) => Promise<void>;
   ensureVouchers: () => Promise<void>;
+  /** One entry's own document, which has its edit history. */
+  ensureVoucher: (id: string) => Promise<void>;
+  /** Entries gone from a book though their own document is there. Reads every entry; for the button only. */
+  findLost: () => Promise<Voucher[]>;
   ensureFullYear: () => Promise<void>;
   /** Every book's entry lines (one read per book, once), without the vouchers. */
   ensureAllEntries: () => Promise<void>;
@@ -214,6 +220,27 @@ export function YearProvider({
       }
     });
 
+    // News that comes while a change is being sent waits until it is; dropped,
+    // this window would go on with old books.
+    const whenIdle = (apply: () => void) => {
+      if (cancelled) return;
+      if (saves.pending > 0) void saves.whenSaved().then(() => whenIdle(apply));
+      else apply();
+    };
+    // Entries changed in another window or device: read those books again, or
+    // the next save here would write the old lines over the new ones.
+    const refreshChanged = () => {
+      const draft = new YearDraft(cloneYearData(dataRef.current), db);
+      const changed = Object.keys(draft.data.entriesLoaded).filter(
+        (id) => (draft.data.accounts[id] || draft.data.ledgers[id]) && !draft.entriesFresh(id)
+      );
+      if (!changed.length) return;
+      void draft.ensureEntries(changed).then(
+        () => !cancelled && applyData(mergeLoaded(dataRef.current, draft.data)),
+        () => undefined
+      );
+    };
+
     const stopHeader = onSnapshot(doc(db, "fy", fyId), (snap) => {
       if (cancelled || !snap.exists()) {
         return;
@@ -242,6 +269,8 @@ export function YearProvider({
           transactionIds: (row.transactionIds as string[]) || [],
           storage: "split",
           revision: readRevision(row.revision),
+          checkNotes: readCheckNotes(row.checkNotes),
+          deletedEntries: readDeletedEntries(row.deletedEntries),
         },
       });
     });
@@ -254,20 +283,10 @@ export function YearProvider({
           firstAccounts.resolve(summaryMapFromDocs<AccountBook>(snap.docs));
           return;
         }
-        if (cancelled || saves.pending > 0) {
-          return;
-        }
-        const current = cloneYearData(dataRef.current);
-        const next: Record<string, AccountBook> = {};
-        snap.docs.forEach((row) => {
-          const { userId: _userId, fyId: _fyId, ...rest } = row.data() as AccountBook & {
-            userId?: string;
-            fyId?: string;
-          };
-          next[row.id] = { ...rest, transactions: [] };
+        whenIdle(() => {
+          applyData({ ...dataRef.current, accounts: summaryMapFromDocs<AccountBook>(snap.docs) });
+          refreshChanged();
         });
-        current.accounts = next;
-        applyData(current);
       },
       (error) => firstAccounts.reject(error)
     );
@@ -280,20 +299,10 @@ export function YearProvider({
           firstLedgers.resolve(summaryMapFromDocs<LedgerBook>(snap.docs));
           return;
         }
-        if (cancelled || saves.pending > 0) {
-          return;
-        }
-        const current = cloneYearData(dataRef.current);
-        const next: Record<string, LedgerBook> = {};
-        snap.docs.forEach((row) => {
-          const { userId: _userId, fyId: _fyId, ...rest } = row.data() as LedgerBook & {
-            userId?: string;
-            fyId?: string;
-          };
-          next[row.id] = { ...rest, transactions: [] };
+        whenIdle(() => {
+          applyData({ ...dataRef.current, ledgers: summaryMapFromDocs<LedgerBook>(snap.docs) });
+          refreshChanged();
         });
-        current.ledgers = next;
-        applyData(current);
       },
       (error) => firstLedgers.reject(error)
     );
@@ -306,9 +315,7 @@ export function YearProvider({
           firstGroups.resolve(summaryMapFromDocs<Group>(snap.docs));
           return;
         }
-        if (cancelled || saves.pending > 0) {
-          return;
-        }
+        whenIdle(() => {
         const current = cloneYearData(dataRef.current);
         const next: Record<string, Group> = {};
         snap.docs.forEach((row) => {
@@ -321,6 +328,7 @@ export function YearProvider({
         });
         current.groups = next;
         applyData(current);
+        });
       },
       (error) => firstGroups.reject(error)
     );
@@ -372,7 +380,7 @@ export function YearProvider({
             await draft.ensureEntries(preload.books);
           }
           if (preload?.vouchers) {
-            await draft.ensureVouchers();
+            await draft.ensureTransactions();
           }
         }
         await fn(draft);
@@ -456,9 +464,28 @@ export function YearProvider({
 
   const ensureVouchers = useCallback(async () => {
     const draft = new YearDraft(cloneYearData(dataRef.current), db);
-    await draft.ensureVouchers();
-    applyLoaded(draft);
+    // What could be read shows even when the rest could not.
+    await draft.ensureTransactions().finally(() => applyLoaded(draft));
   }, [applyLoaded, db]);
+
+  const ensureVoucher = useCallback(
+    async (id: string) => {
+      const draft = new YearDraft(cloneYearData(dataRef.current), db);
+      await draft.ensureVoucher(id);
+      applyLoaded(draft);
+    },
+    [applyLoaded, db]
+  );
+
+  const findLost = useCallback(async () => {
+    const draft = new YearDraft(cloneYearData(dataRef.current), db);
+    // Looked up afresh: what is on the screen may be what lost them.
+    draft.data.entriesLoaded = {};
+    draft.data.vouchersLoaded = false;
+    await draft.ensureAllEntries();
+    await draft.ensureVouchers();
+    return draft.lostEntries();
+  }, [db]);
 
   const snapshotFy = useCallback(() => {
     const current = dataRef.current;
@@ -481,8 +508,9 @@ export function YearProvider({
   }, [applyLoaded, db]);
 
   const ensureAllEntries = useCallback(async () => {
-    const { header, entriesLoaded } = dataRef.current;
-    if ([...header.accountsIds, ...header.ledgersIds].every((id) => entriesLoaded[id])) {
+    const { header } = dataRef.current;
+    const now = new YearDraft(dataRef.current, db);
+    if ([...header.accountsIds, ...header.ledgersIds].every((id) => now.entriesFresh(id))) {
       return;
     }
     const draft = new YearDraft(cloneYearData(dataRef.current), db);
@@ -497,13 +525,13 @@ export function YearProvider({
     if (
       vouchersWanted &&
       data.header.transactionIds.length > 0 &&
-      !data.vouchersLoaded
+      !data.transactionsLoaded
     ) {
-      void ensureVouchers();
+      void ensureVouchers().catch(() => undefined);
     }
   }, [
     data.header.transactionIds.length,
-    data.vouchersLoaded,
+    data.transactionsLoaded,
     ensureVouchers,
     status,
     vouchersWanted,
@@ -516,7 +544,7 @@ export function YearProvider({
     return assembleYear(data);
   }, [data, status]);
 
-  const vouchersReady = data.vouchersLoaded || data.header.transactionIds.length === 0;
+  const vouchersReady = !!data.transactionsLoaded || data.header.transactionIds.length === 0;
 
   const value = useMemo(
     () => ({
@@ -529,6 +557,8 @@ export function YearProvider({
       vouchersReady,
       ensureBookEntries,
       ensureVouchers,
+      ensureVoucher,
+      findLost,
       ensureFullYear,
       ensureAllEntries,
       requestVouchers,
@@ -540,6 +570,8 @@ export function YearProvider({
       ensureBookEntries,
       ensureFullYear,
       ensureVouchers,
+      ensureVoucher,
+      findLost,
       fy,
       getVoucher,
       mutate,

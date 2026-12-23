@@ -96,7 +96,10 @@ export const useVoucherAPI = () => {
       ).catch(reportSaveFailed);
     },
     updateVoucherState: (id: string, updater: (current: Voucher) => Voucher) => {
-      mutate((draft) => draft.updateVoucher(id, updater), { vouchers: true }).catch(reportSaveFailed);
+      mutate(async (draft) => {
+        await draft.ensureVoucher(id);
+        draft.updateVoucher(id, updater);
+      }).catch(reportSaveFailed);
     },
   };
 };

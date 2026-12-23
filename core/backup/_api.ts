@@ -3,6 +3,7 @@
 import { APIError } from "@/rng-resource";
 import { toFirestorePayload } from "@/schema-utils";
 import { deleteDoc, getDoc, setDoc } from "firebase/firestore";
+import { useCallback } from "react";
 import { useFirestore } from "reactfire";
 import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth";
@@ -11,7 +12,7 @@ import { FY } from "../fy/_schema";
 import { assertDocOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
 import { deleteYearData, syncFullYear } from "../year/io";
-import { readYearForBackup } from "../year/migrate";
+import { readSplitHeader, readYearForBackup } from "../year/migrate";
 import { Backup, prepareRestore, serializeBackup } from "./format";
 
 /** Read the whole company (every year) into one file. Only reads; nothing is changed. */
@@ -42,6 +43,27 @@ export const useCompanyBackup = () => {
     }
     return { text: serializeBackup(company, years), company, years: years.length };
   };
+};
+
+/** Changes when anything in the company does: one read per year. Null when that cannot be told. */
+export const useBooksMark = () => {
+  const db = useFirestore();
+  const { getRef } = useCompanyResource();
+  const { id: userId } = useCurrentUserStrict();
+
+  return useCallback(
+    async (companyId: string): Promise<string | null> => {
+      const snap = await getDoc(getRef(companyId));
+      if (!snap.exists()) return null;
+      const company = toFirestorePayload(snap.data()) as Company;
+      const years = await Promise.all((company.fy ?? []).map((link) => readSplitHeader(db, link.id, userId)));
+      if (years.some((year) => !year)) return null;
+      return JSON.stringify([company, years.map((year) => [year!.id, year!.revision, year!.transactionIds.length, year!.capitalCarryFoward])]);
+    },
+    // The resource helper is new on every render but always the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db, userId]
+  );
 };
 
 /** Write a backup as a new company. Existing companies are never touched. */

@@ -172,9 +172,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en-IN" suppressHydrationWarning>
       <head>
         <title>RNG Books</title>
+        <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+        <meta name="application-name" content="RNG Books" />
+        <meta property="og:site_name" content="RNG Books" />
+        <meta property="og:title" content="RNG Books" />
+        <meta property="og:description" content="Books that stay in balance." />
+        <meta property="og:image" content="https://rng-books-v2.vercel.app/icon-512.png" />
+        <meta name="twitter:card" content="summary" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="mobile-web-app-capable" content="yes" />

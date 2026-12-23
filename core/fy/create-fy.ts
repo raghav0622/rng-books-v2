@@ -2,7 +2,7 @@
 
 import { APIError } from "@/rng-resource";
 import { fireDate, toFirestorePayload } from "@/schema-utils";
-import { getDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { useFirestore } from "reactfire";
 import { AccountBook } from "../account";
 import { openingEntryForBook } from "./opening-entry";
@@ -19,7 +19,10 @@ import { useCurrentUserStrict } from "../auth";
 import { assertDocOwnedByUser, docOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
 import { buildCapitalVoucher } from "../voucher/capital";
-import { syncFullYear } from "../year/io";
+import { newStamp } from "../year/draft";
+import { commitOps, syncFullYear, voucherDocData, yearCollection } from "../year/io";
+import type { Voucher } from "../voucher/_schema";
+import { assertLockedForNext } from "./yearLock";
 import { ensureSplitYear, loadSplitYearAsFy } from "../year/migrate";
 import { CreateFYPayload, FY } from "./_schema";
 import { makeDefaultGroups } from "../group/defaults";
@@ -119,6 +122,7 @@ function migrateBook<T extends AccountBook | LedgerBook>(
     balance: opening ? opening.entry.nextBalance : 0,
     transactionCount: opening ? 1 : 0,
     transactions: opening ? [opening.entry] : [],
+    entriesStamp: newStamp(),
   } as T;
 
   if (opening) {
@@ -161,6 +165,7 @@ export const useCarryForwardYear = () => {
     if (!previous) {
       throw new APIError("The previous year could not be read.");
     }
+    assertLockedForNext(previous);
     const startYear = fireDate(previous.fyStart).getFullYear() + 1;
     const id = `${storedCompany.name.replace(/ /g, "_")}_${startYear.toString()}_${(
       startYear + 1
@@ -287,13 +292,19 @@ export const useCarryForwardYear = () => {
     } as FY;
 
     await syncFullYear(db, nextYear);
-    await syncFullYear(db, {
-      ...previous,
-      locked: true,
-      transactions: previousTransactions as FY["transactions"],
-      transactionIds: previousTransactions.map((voucher) => voucher.id as string),
-    });
-    await updateDoc(getRef(previous.id), { locked: true });
+    // The old year only gets its capital closing; its books are not written again.
+    const before = new Set((previous.transactions || []).map((voucher) => voucher.id));
+    const after = new Set(previousTransactions.map((voucher) => voucher.id as string));
+    const voucherDoc = (voucherId: string) => doc(yearCollection(db, previous.id, "vouchers"), voucherId);
+    await commitOps(db, [
+      { kind: "merge", ref: getRef(previous.id), data: { transactionIds: Array.from(after) } },
+      ...previousTransactions
+        .filter((voucher) => !before.has(voucher.id as string))
+        .map((voucher) => ({ kind: "set" as const, ref: voucherDoc(voucher.id as string), data: voucherDocData(voucher as Voucher, storedCompany.userId, previous.id) })),
+      ...Array.from(before)
+        .filter((voucherId) => !after.has(voucherId))
+        .map((voucherId) => ({ kind: "delete" as const, ref: voucherDoc(voucherId) })),
+    ]);
     await updateDoc(getCompanyRef(storedCompany.id), {
       fy: [
         ...(storedCompany.fy ?? []).map((year) =>

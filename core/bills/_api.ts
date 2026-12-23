@@ -72,7 +72,8 @@ export function useEntryBills(entry: Voucher | BookEntry) {
 
   const save = (change: (current: Bill[]) => Bill[]) =>
     mutate(
-      (draft) => {
+      async (draft) => {
+        await draft.ensureVoucher(entry.id);
         const current = draft.getVoucher(entry.id)?.bills ?? [];
         draft.setVoucherBills(entry.id, change(current));
       },

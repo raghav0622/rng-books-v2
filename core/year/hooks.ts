@@ -87,7 +87,6 @@ export function useYearVouchers() {
 }
 
 export function useAccountBookEntries(bookId: string) {
-  useYearVouchers();
   const data = useBookEntries(bookId);
   return {
     ...data,
@@ -96,7 +95,6 @@ export function useAccountBookEntries(bookId: string) {
 }
 
 export function useLedgerBookEntries(bookId: string) {
-  useYearVouchers();
   const data = useBookEntries(bookId);
   return {
     ...data,

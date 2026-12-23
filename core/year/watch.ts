@@ -9,6 +9,7 @@ import {
   normalizeGroups,
 } from "../group/_schema";
 import { LedgerBook } from "../ledger/_schema";
+import { BookEntry, Voucher } from "../voucher/_schema";
 import { YearData } from "./types";
 import { alphabetical } from "../utils/sortOrder";
 
@@ -102,6 +103,27 @@ export function capitalCarryForward(data: Pick<YearData, "header" | "ledgers">) 
   return (data.header.capitalBackForward || 0) + ledgerSum;
 }
 
+const asVoucher = new WeakMap<BookEntry, Voucher>();
+
+/** Entries as the books hold them: the same as their own documents, but for the edit history. */
+function linesById(data: YearData): Map<string, Voucher> {
+  const lines = new Map<string, Voucher>();
+  if (data.vouchersLoaded) return lines;
+  [...data.header.accountsIds, ...data.header.ledgersIds].forEach((bookId) =>
+    (data.entries[bookId] ?? []).forEach((row) => {
+      if (lines.has(row.id)) return;
+      let voucher = asVoucher.get(row);
+      if (!voucher) {
+        const { prevBalance: _prev, nextBalance: _next, serial: _serial, ...rest } = row;
+        voucher = rest as Voucher;
+        asVoucher.set(row, voucher);
+      }
+      lines.set(row.id, voucher);
+    })
+  );
+  return lines;
+}
+
 export function assembleYear(data: YearData): FY & { company: Company } {
   const accounts = ordered(
     data.header.accountsIds,
@@ -121,8 +143,9 @@ export function assembleYear(data: YearData): FY & { company: Company } {
   );
   const rawGroups = ordered(data.header.groupIds, data.groups, (group) => group);
   const groups = decorateGroups(rawGroups, accounts, ledgers);
+  const lines = linesById(data);
   const transactions = data.header.transactionIds
-    .map((id) => data.vouchers[id])
+    .map((id) => data.vouchers[id] ?? lines.get(id))
     .filter((voucher) => !!voucher);
 
   return {

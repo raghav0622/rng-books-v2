@@ -16,6 +16,8 @@ export const LedgerBookSchema = z.object({
   group: string,
 
   recordType: z.literal("ledger-book"),
+  /** Changes with every change to the entries, so a copy kept on the device can be told old from new. */
+  entriesStamp: z.string().optional(),
 });
 
 export type LedgerBook = z.infer<typeof LedgerBookSchema>;

@@ -51,7 +51,7 @@ export function ImportTransactionsButton({
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
   const { groups } = useGroupsList();
-  const { mutate, ensureFullYear, snapshotFy } = useYearContext();
+  const { mutate, ensureVouchers, snapshotFy } = useYearContext();
 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,7 +104,7 @@ export function ImportTransactionsButton({
 
   const findRepeats = async (parsed: TransactionImportRow[]) => {
     // Importing needs the whole year anyway, so this adds no extra read.
-    await ensureFullYear();
+    await ensureVouchers();
     const known = new Set((snapshotFy()?.transactions ?? []).map((entry) => duplicateKey(entry)));
     const bookOf = (name: string, type?: BookType) => {
       const found = findImportBook(name, type, existingBooks);

@@ -1,3 +1,4 @@
+import { withCheckNotes, type CheckNote } from "../insights/checkNotes";
 import { APIError } from "@/rng-resource";
 import { cleanEmpty, fireDate, toFirestorePayload } from "@/schema-utils";
 import dayjs from "dayjs";
@@ -27,7 +28,6 @@ import {
   Voucher,
   EntryChange,
 } from "../voucher/_schema";
-import { docOwnedByUser } from "../ownership";
 import {
   Op,
   accountDocData,
@@ -39,8 +39,14 @@ import {
   voucherDocData,
   yearCollection,
 } from "./io";
+import { readEntries, unreadable } from "./readEntries";
 import { YearData } from "./types";
 import { capitalCarryForward, normalizeAccount, normalizeLedger } from "./watch";
+
+/** Deleted entries kept to be put back; the header holds them, so not too many. */
+const KEEP_DELETED = 100;
+
+export const newStamp = () => uuidv4().slice(0, 13);
 
 type BookRef = {
   primaryBook: string;
@@ -97,6 +103,8 @@ export function cloneYearData(data: YearData): YearData {
     vouchers: toFirestorePayload(data.vouchers),
     entries: toFirestorePayload(data.entries),
     entriesLoaded: { ...data.entriesLoaded },
+    entriesStamp: { ...data.entriesStamp },
+    transactionsLoaded: data.transactionsLoaded,
     vouchersLoaded: data.vouchersLoaded,
   };
 }
@@ -238,53 +246,60 @@ export class YearDraft {
     return undefined;
   }
 
+  private bookOf(id: string) {
+    return this.data.accounts[id] ?? this.data.ledgers[id];
+  }
+
+  /** Loaded, and not changed by another window or device since. */
+  entriesFresh(id: string) {
+    return !!this.data.entriesLoaded[id] && (this.dirty.entries.has(id) || this.data.entriesStamp?.[id] === this.bookOf(id)?.entriesStamp);
+  }
+
   async ensureEntries(ids: string[]) {
-    const userId = this.data.header.userId;
-    const fyId = this.data.header.id;
-    await Promise.all(
-      ids.filter(Boolean).map(async (id) => {
-        if (this.data.entriesLoaded[id]) {
-          return;
-        }
-        const snap = await getDoc(doc(yearCollection(this.db, fyId, "entries"), id));
-        if (!snap.exists()) {
-          this.data.entries[id] = [];
-        } else {
-          const row = snap.data() as { userId?: string; transactions?: BookEntry[] };
-          this.data.entries[id] = docOwnedByUser(row.userId, userId)
-            ? row.transactions || []
-            : [];
-        }
-        this.data.entriesLoaded[id] = true;
-      })
+    const wanted = Array.from(new Set(ids)).filter((id) => id && !this.entriesFresh(id));
+    if (!wanted.length) {
+      return;
+    }
+    const { found, unread } = await readEntries(
+      this.db,
+      this.data.header.id,
+      this.data.header.userId,
+      wanted.map((id) => this.bookOf(id) ?? { id })
     );
+    found.forEach(({ rows, stamp }, id) => {
+      if (this.dirty.entries.has(id) || this.dirty.deleteEntries.has(id)) {
+        return;
+      }
+      this.data.entries[id] = rows;
+      this.data.entriesLoaded[id] = true;
+      this.data.entriesStamp = { ...this.data.entriesStamp, [id]: stamp };
+    });
+    if (unread.length) {
+      throw unreadable();
+    }
   }
 
   async ensureAllEntries() {
-    const fyId = this.data.header.id;
-    const userId = this.data.header.userId;
-    const snap = await getDocs(
-      query(yearCollection(this.db, fyId, "entries"), where("userId", "==", userId))
-    );
-    snap.docs.forEach((row) => {
-      if (this.dirty.entries.has(row.id) || this.dirty.deleteEntries.has(row.id)) {
-        return;
-      }
-      const payload = row.data() as { transactions?: BookEntry[] };
-      this.data.entries[row.id] = payload.transactions || [];
-      this.data.entriesLoaded[row.id] = true;
-    });
-    [...this.data.header.accountsIds, ...this.data.header.ledgersIds].forEach(
-      (id) => {
-        if (this.data.entriesLoaded[id]) {
-          return;
-        }
-        this.data.entries[id] = this.data.entries[id] || [];
-        this.data.entriesLoaded[id] = true;
-      }
-    );
+    await this.ensureEntries([...this.data.header.accountsIds, ...this.data.header.ledgersIds]);
   }
 
+  /**
+   * Every entry of the year for reading. The books hold them already, so only
+   * those in no book (the opening capital) are read one by one.
+   */
+  async ensureTransactions() {
+    await this.ensureAllEntries();
+    if (!this.data.transactionsLoaded) {
+      const known = new Set(Object.keys(this.data.vouchers));
+      Object.values(this.data.entries).forEach((rows) => rows.forEach((row) => known.add(row.id)));
+      const missing = this.data.header.transactionIds.filter((id) => !known.has(id));
+      if (missing.length > 25) await this.ensureVouchers();
+      else await Promise.all(missing.map((id) => this.ensureVoucher(id)));
+      this.data.transactionsLoaded = true;
+    }
+  }
+
+  /** Every voucher document, one read each: only for what needs their history or finds lost entries. */
   async ensureVouchers() {
     if (this.data.vouchersLoaded) {
       return;
@@ -305,24 +320,72 @@ export class YearDraft {
       };
       next[row.id] = voucher as Voucher;
     });
+    if (snap.metadata?.fromCache && this.data.header.transactionIds.some((id) => !next[id])) {
+      throw unreadable();
+    }
     this.data.vouchers = next;
     this.data.vouchersLoaded = true;
+    this.data.transactionsLoaded = true;
   }
 
   /** One voucher (one read), for an edit that must keep its history. */
   async ensureVoucher(id: string) {
-    if (this.data.vouchersLoaded || this.data.vouchers[id] || this.dirty.deleteVouchers.has(id)) {
+    if (this.data.vouchers[id] || this.dirty.deleteVouchers.has(id)) {
       return;
     }
-    const snap = await getDoc(doc(yearCollection(this.db, this.data.header.id, "vouchers"), id));
-    if (!snap.exists()) {
+    const snap = await getDoc(doc(yearCollection(this.db, this.data.header.id, "vouchers"), id)).catch((error) => {
+      // Offline and never opened here: the entry itself is in its books.
+      if (/offline|unavailable/i.test(String(error?.code ?? "") + String(error))) return null;
+      throw error;
+    });
+    if (!snap?.exists()) {
       return;
     }
     const { userId, fyId: _fyId, ...voucher } = snap.data() as Voucher & { userId?: string; fyId?: string };
     if (userId !== this.data.header.userId) {
       return;
     }
-    this.data.vouchers = { ...this.data.vouchers, [id]: voucher as Voucher };
+    this.data.vouchers = { ...this.data.vouchers, [id]: toFirestorePayload(voucher) as Voucher };
+  }
+
+  /** The books of `voucher` that are here but do not have it. */
+  private booksWithout(voucher: Voucher): string[] {
+    const ids = [voucher.primaryBook, voucher.secondaryBook].filter((id): id is string => !!id);
+    // A book deleted since: the entry has nowhere to go.
+    if (ids.some((id) => !this.bookOf(id))) return [];
+    return ids.filter((id) => !(this.data.entries[id] ?? []).some((row) => row.id === voucher.id));
+  }
+
+  /** Entries that have their own document but are gone from a book. Load all entries and vouchers first. */
+  lostEntries(): Voucher[] {
+    return Object.values(this.data.vouchers).filter((voucher) => !isCapitalVoucher(voucher) && this.booksWithout(voucher).length > 0);
+  }
+
+  /** Put entries back in the books they are missing from. Gives how many could be put back. */
+  putBack(vouchers: Voucher[]): number {
+    this.touch();
+    let count = 0;
+    vouchers.forEach((voucher) => {
+      const without = this.booksWithout(voucher);
+      if (!without.length) return;
+      const primary = this.requireBook(voucher.primaryBook, this.bookOf(voucher.primaryBook)!.recordType);
+      if (without.includes(primary.id)) this.addEntry(primary, voucher);
+      if (voucher.transacionCategory === "simple" && without.includes(voucher.secondaryBook)) {
+        const secondary = this.requireBook(voucher.secondaryBook, this.bookOf(voucher.secondaryBook)!.recordType);
+        this.addEntry(secondary, this.secondaryEntry(voucher as SimpleVoucher, primary, secondary));
+      }
+      this.addVoucher(voucher);
+      count += 1;
+    });
+    this.forgetDeleted(vouchers.map((voucher) => voucher.id));
+    return count;
+  }
+
+  private forgetDeleted(ids: string[]) {
+    const kept = (this.data.header.deletedEntries ?? []).filter((item) => !ids.includes(item.voucher.id));
+    if (kept.length === (this.data.header.deletedEntries ?? []).length) return;
+    this.data.header = { ...this.data.header, deletedEntries: kept };
+    this.dirty.header = true;
   }
 
   createAccount(payload: NewAccountBookPayload): AccountBook {
@@ -752,6 +815,8 @@ export class YearDraft {
       }
     });
     this.deleteVoucher(voucher);
+    const deletedEntries = [{ at: new Date(), voucher }, ...(this.data.header.deletedEntries ?? [])].slice(0, KEEP_DELETED);
+    this.data.header = { ...this.data.header, deletedEntries };
     return { voucher, positions };
   }
 
@@ -773,6 +838,7 @@ export class YearDraft {
       }
     }
     this.addVoucher(voucher);
+    this.forgetDeleted([voucher.id]);
     Object.entries(positions).forEach(([bookId, index]) =>
       this.placeEntry(bookId, voucher.id, index)
     );
@@ -937,6 +1003,12 @@ export class YearDraft {
     this.data.header = { ...this.data.header, capitalBackForward: signedAmount };
     this.dirty.header = true;
     this.recomputeCapital();
+  }
+
+  /** Only notes about the books, so a locked year takes them too. */
+  setCheckNotes(changes: CheckNote[]) {
+    this.data.header = { ...this.data.header, checkNotes: withCheckNotes(this.data.header.checkNotes ?? [], changes) };
+    this.dirty.header = true;
   }
 
   moveEntry(bookId: string, type: BookType, transaction: BookEntry, direction: -1 | 1) {
@@ -1136,6 +1208,16 @@ export class YearDraft {
     const userId = header.userId;
     const fyId = header.id;
     const ops: Op[] = [];
+    // Changed entries get a new stamp, on the lines and on their book alike.
+    this.dirty.entries.forEach((id) => {
+      if (this.dirty.deleteEntries.has(id) || !this.data.entriesLoaded[id]) return;
+      const stamp = newStamp();
+      const books = this.data.accounts[id] ? this.data.accounts : this.data.ledgers;
+      if (!books[id]) return;
+      (books as Record<string, Book>)[id] = { ...books[id], entriesStamp: stamp } as Book;
+      (this.data.accounts[id] ? this.dirty.accounts : this.dirty.ledgers).add(id);
+      this.data.entriesStamp = { ...this.data.entriesStamp, [id]: stamp };
+    });
     if (this.dirty.header) {
       ops.push({
         kind: "merge",
@@ -1200,7 +1282,7 @@ export class YearDraft {
       ops.push({
         kind: "set",
         ref: doc(yearCollection(this.db, fyId, "entries"), id),
-        data: entryDocData(this.data.entries[id] || [], userId, fyId),
+        data: entryDocData(this.data.entries[id] || [], userId, fyId, this.data.entriesStamp?.[id]),
       });
     });
     this.dirty.deleteAccounts.forEach((id) => {

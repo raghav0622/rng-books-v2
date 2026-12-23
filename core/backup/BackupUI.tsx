@@ -77,33 +77,13 @@ export function BackupButton({ company }: { company: Company }) {
   );
 }
 
-/** Pick a backup file and bring it back as a new company. */
-export function RestoreButton() {
+/** Shows what is in a backup, then brings it back as a new company. */
+function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup | null; error?: string | null; onClose: () => void }) {
   const restore = useRestoreBackup();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [backup, setBackup] = useState<Backup | null>(null);
-  const [open, setOpen] = useState(false);
   const [step, setStep] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-
-  const pick = async (file?: File) => {
-    if (inputRef.current) {
-      inputRef.current.value = "";
-    }
-    if (!file) {
-      return;
-    }
-    setError(null);
-    setDone(null);
-    setBackup(null);
-    try {
-      setBackup(parseBackup(await file.text()));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "This file could not be read.");
-    }
-    setOpen(true);
-  };
+  const error = failed ?? readError;
 
   const run = async () => {
     if (!backup) {
@@ -126,23 +106,7 @@ export function RestoreButton() {
   const counts = backup ? backupCounts(backup) : null;
 
   return (
-    <>
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(event) => pick(event.target.files?.[0])}
-      />
-      <Button
-        size="small"
-        variant="outlined"
-        startIcon={<SettingsBackupRestore />}
-        onClick={() => inputRef.current?.click()}
-      >
-        Restore backup
-      </Button>
-      <Dialog open={open} onClose={step ? undefined : () => setOpen(false)} fullWidth maxWidth="xs">
+      <Dialog open onClose={step ? undefined : onClose} fullWidth maxWidth="xs">
         <DialogTitle>Restore backup</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5}>
@@ -177,7 +141,7 @@ export function RestoreButton() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" disabled={!!step} onClick={() => setOpen(false)}>
+          <Button color="inherit" disabled={!!step} onClick={onClose}>
             {done || !backup ? "Close" : "Cancel"}
           </Button>
           {backup && !done ? (
@@ -187,6 +151,41 @@ export function RestoreButton() {
           ) : null}
         </DialogActions>
       </Dialog>
+  );
+}
+
+/** Pick a downloaded backup file and bring it back as a new company. */
+export function RestoreButton({ label = "Restore backup" }: { label?: string }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ backup: Backup | null; error?: string } | null>(null);
+
+  const pick = async (file?: File) => {
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+    if (!file) {
+      return;
+    }
+    try {
+      setPicked({ backup: parseBackup(await file.text()) });
+    } catch (err) {
+      setPicked({ backup: null, error: err instanceof Error ? err.message : "This file could not be read." });
+    }
+  };
+
+  return (
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(event) => pick(event.target.files?.[0])}
+      />
+      <Button size="small" variant="outlined" startIcon={<SettingsBackupRestore />} onClick={() => inputRef.current?.click()}>
+        {label}
+      </Button>
+      {picked ? <RestoreDialog backup={picked.backup} error={picked.error} onClose={() => setPicked(null)} /> : null}
     </>
   );
 }
@@ -218,9 +217,11 @@ export function AutoBackupRunner({ companies }: { companies: Company[] }) {
 
 /** The weekly cloud copies of one company, to download or make one now. */
 export function CloudBackupsButton({ company }: { company: Company }) {
-  const { list, runIfDue } = useAutoBackup();
+  const { list, read, runIfDue } = useAutoBackup();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<CloudBackup[] | null>(null);
+  const [replacing, setReplacing] = useState(false);
+  const todays = items?.find((item) => item.name === `${new Date().toISOString().slice(0, 10)}.json`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -234,21 +235,27 @@ export function CloudBackupsButton({ company }: { company: Company }) {
     }
   };
 
-  const openOne = async (item: CloudBackup) => {
+  const [restoring, setRestoring] = useState<Backup | null>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const restoreOne = async (item: CloudBackup) => {
+    setReading(item.name);
+    setError(null);
     try {
-      window.open(await item.url(), "_blank", "noopener");
+      setRestoring(parseBackup(await read(item)));
     } catch {
-      setError("This copy could not be opened.");
+      setError("This copy could not be read. Download it, then use Upload backup file.");
+    } finally {
+      setReading(null);
     }
   };
 
   return (
     <>
-      <Tooltip title="Weekly cloud backups">
+      <Tooltip title="Backups: restore, upload or save">
         <span>
           <IconButton
             size="small"
-            aria-label="Weekly cloud backups"
+            aria-label="Backups"
             disabled={!company.fy?.length}
             onClick={() => {
               setOpen(true);
@@ -261,11 +268,12 @@ export function CloudBackupsButton({ company }: { company: Company }) {
         </span>
       </Tooltip>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Weekly backups · {company.name}</DialogTitle>
+        <DialogTitle>Backups · {company.name}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             A copy of every year is saved once a week when you open the app, and the last {AUTO_BACKUP_KEEP} are kept.
-            Restore one with Restore backup on the companies page.
+            Restore adds a copy as a new company; nothing you have now is changed. To bring only some entries back into a
+            year, open the year, then Check books, then Get entries back.
           </Typography>
           {items === null ? (
             <LinearProgress />
@@ -273,16 +281,31 @@ export function CloudBackupsButton({ company }: { company: Company }) {
             <Stack>
               {items.map((item) => (
                 <Stack key={item.name} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}>
-                  <Typography sx={{ fontWeight: 600 }}>{dayjs(item.name.replace(".json", "")).format("DD MMM YYYY")}</Typography>
-                  <Button size="small" onClick={() => openOne(item)}>
-                    Open file
-                  </Button>
+                  <Typography sx={{ fontWeight: 600 }}>{dayjs(item.savedAt).format("DD MMM YYYY, hh:mm A")}</Typography>
+                  <Stack direction="row">
+                    {/* A plain link: a window opened after waiting is blocked by the browser. */}
+                    <Button size="small" color="inherit" component="a" href={item.url} target="_blank" rel="noopener">
+                      Open
+                    </Button>
+                    <Button size="small" disabled={!!reading} onClick={() => restoreOne(item)}>
+                      {reading === item.name ? "Reading…" : "Restore"}
+                    </Button>
+                  </Stack>
                 </Stack>
               ))}
             </Stack>
           ) : (
             <Typography variant="body2">No cloud copy yet.</Typography>
           )}
+          {replacing && todays ? (
+            <Alert severity="warning" sx={{ mt: 1.5 }}>
+              Today&apos;s copy of {dayjs(todays.savedAt).format("hh:mm A")} will be replaced. If entries are missing now, get them back from it first.
+            </Alert>
+          ) : null}
+          <Box sx={{ mt: 1.5 }}>
+            <RestoreButton label="Upload backup file" />
+          </Box>
+          {restoring ? <RestoreDialog backup={restoring} onClose={() => setRestoring(null)} /> : null}
           {error ? (
             <Alert severity="error" sx={{ mt: 1 }}>
               {error}
@@ -295,8 +318,14 @@ export function CloudBackupsButton({ company }: { company: Company }) {
           </Button>
           <Button
             variant="contained"
-            disabled={busy}
+            disabled={busy || !items}
             onClick={async () => {
+              // One copy a day: today's earlier one, maybe the good one, is asked about first.
+              if (todays && !replacing) {
+                setReplacing(true);
+                return;
+              }
+              setReplacing(false);
               setBusy(true);
               setError(null);
               try {
@@ -309,7 +338,7 @@ export function CloudBackupsButton({ company }: { company: Company }) {
               }
             }}
           >
-            {busy ? "Saving…" : "Back up now"}
+            {busy ? "Saving…" : replacing ? "Replace today's copy" : "Back up now"}
           </Button>
         </DialogActions>
       </Dialog>

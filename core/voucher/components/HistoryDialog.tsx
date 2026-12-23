@@ -41,19 +41,19 @@ const asText = (value: unknown) =>
 /** Every saved edit of one entry: what it was before, and when it changed. */
 export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; onClose: () => void }) {
   const fy = useFYWatch();
-  const { getVoucher, ensureVouchers } = useYearContext();
+  const { getVoucher, ensureVoucher } = useYearContext();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let live = true;
     // History lives on the voucher, which a book page may not have read yet.
-    void ensureVouchers()
+    void ensureVoucher(entry.id)
       .catch(() => undefined)
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [ensureVouchers]);
+  }, [ensureVoucher, entry.id]);
 
   const voucher = getVoucher(entry.id) ?? (entry as Voucher);
   const name = (id?: string | null) =>

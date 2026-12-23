@@ -1,15 +1,13 @@
 "use client";
 
 import { fireDate } from "@/schema-utils";
-import { doc, getDoc } from "firebase/firestore";
 import { useFirestore } from "reactfire";
 import { useCurrentUserStrict } from "../auth/_context";
 import type { FYLink } from "../company-fy-link/_schema";
 import type { Group } from "../group/_schema";
 import type { LedgerBook } from "../ledger/_schema";
-import { docOwnedByUser } from "../ownership";
 import type { BookEntry } from "../voucher/_schema";
-import { yearCollection } from "../year/io";
+import { readEntries, unreadable } from "../year/readEntries";
 import { loadSummaryMaps, readSplitHeader, readYearForBackup } from "../year/migrate";
 import type { InsightBook } from "./monthly";
 
@@ -52,16 +50,9 @@ export function useLoadYearLedgers() {
       loadSummaryMaps<LedgerBook>(db, fyId, user.id, "ledgers"),
       loadSummaryMaps<Group>(db, fyId, user.id, "groups"),
     ]);
-    const books = await Promise.all(
-      Object.values(ledgers).map(async (ledger) => {
-        const snap = await getDoc(doc(yearCollection(db, fyId, "entries"), ledger.id));
-        const row = snap.data() as { userId?: string; transactions?: BookEntry[] } | undefined;
-        return {
-          ...ledger,
-          transactions: row && docOwnedByUser(row.userId, user.id) ? row.transactions ?? [] : [],
-        };
-      })
-    );
+    const { found, unread } = await readEntries(db, fyId, user.id, Object.values(ledgers));
+    if (unread.length) throw unreadable();
+    const books = Object.values(ledgers).map((ledger) => ({ ...ledger, transactions: found.get(ledger.id)?.rows ?? [] }));
     return toInsightBooks(books, Object.values(groups));
   };
 }

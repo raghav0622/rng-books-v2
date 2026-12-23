@@ -22,6 +22,13 @@ export const FYSchema = z.object({
   fyEnd: date,
 
   locked: boolean.optional(),
+  /** "Fine" ticks and comments on the lines of Check books. */
+  checkNotes: z
+    .array(z.object({ id: string, sign: z.string(), fine: boolean, comment: string.optional(), at: number }))
+    .optional(),
+
+  /** The last entries deleted by hand, newest first. */
+  deletedEntries: z.array(z.object({ at: date, voucher: VoucherSchema })).optional(),
 
   capitalBackForward: number,
 

@@ -30,6 +30,7 @@ import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
 import { drCr, kindOfRecord } from "../../utils/drcr";
 import { alphabetical } from "../../utils/sortOrder";
+import { useYearContext } from "../../year/context";
 import { useVoucherAPI } from "../_api";
 import { Book } from "../_book-api";
 import { BookType } from "../_schema";
@@ -117,6 +118,7 @@ export function EntryDialog({
   const fyStart = fireDate(fy.fyStart);
   const fyEnd = fireDate(fy.fyEnd);
   const { createSimpleVoucher, findDuplicateEntry } = useVoucherAPI();
+  const { ensureBookEntries } = useYearContext();
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
 
@@ -168,6 +170,12 @@ export function EntryDialog({
   const dateInYear = !!date && isWithinDays(date, fyStart, fyEnd);
   const amount = evaluateAmount(amountText);
   const bookOptions = books.filter((option) => !option.locked);
+
+  // Saving needs the linked book's entries anyway; read now they also give its past narrations.
+  const linkedId = linked?.id;
+  useEffect(() => {
+    if (linkedId) void ensureBookEntries(linkedId).catch(() => undefined);
+  }, [linkedId, ensureBookEntries]);
 
   // Narrations used before with the linked book, newest first: one pick fills it.
   const pastNotes = useMemo(() => {

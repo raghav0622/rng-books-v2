@@ -1,3 +1,7 @@
+import { readEntries, unreadable } from "./readEntries";
+import { stampOf } from "./io";
+import type { DeletedEntry } from "./types";
+import { readCheckNotes } from "../insights/checkNotes";
 import { fireDate, toFirestorePayload } from "@/schema-utils";
 import {
   Firestore,
@@ -137,6 +141,11 @@ export async function ensureSplitYear(
   return true;
 }
 
+/** Firestore gives its own dates back; the screen wants plain ones. */
+export function readDeletedEntries(value: unknown): DeletedEntry[] {
+  return Array.isArray(value) ? (toFirestorePayload(value) as DeletedEntry[]) : [];
+}
+
 export async function readSplitHeader(
   db: Firestore,
   fyId: string,
@@ -166,6 +175,8 @@ export async function readSplitHeader(
     transactionIds: (data.transactionIds as string[]) || [],
     storage: "split",
     revision: readRevision(data.revision),
+    checkNotes: readCheckNotes(data.checkNotes),
+    deletedEntries: readDeletedEntries(data.deletedEntries),
   };
 }
 
@@ -189,9 +200,9 @@ export function summaryMapFromDocs<T extends { id: string }>(
   docs.forEach((row) => {
     const { userId: _userId, fyId: _fyId, transactions, watch, ...rest } =
       row.data() as Record<string, unknown>;
-    void transactions;
     void watch;
-    map[row.id] = cleanDoc(rest) as T;
+    const entriesStamp = stampOf(transactions);
+    map[row.id] = cleanDoc(entriesStamp ? { ...rest, entriesStamp } : rest) as T;
   });
   return map;
 }
@@ -243,21 +254,21 @@ export async function loadSplitYearAsFy(
 
   const bookIds = [...header.accountsIds, ...header.ledgersIds];
   const entries: Record<string, BookEntry[]> = {};
-  await Promise.all(
-    bookIds.map(async (id) => {
-      const snap = await getDoc(doc(yearCollection(db, fyId, "entries"), id));
-      if (!snap.exists()) {
-        entries[id] = [];
-        return;
-      }
-      const row = snap.data() as { userId?: string; transactions?: BookEntry[] };
-      entries[id] = docOwnedByUser(row.userId, userId) ? row.transactions || [] : [];
-    })
-  );
+  const read = await readEntries(db, fyId, userId, bookIds.map((id) => accountsMap[id] ?? ledgersMap[id] ?? { id }));
+  // A backup or a new year made from half the entries is worse than none.
+  if (read.unread.length) {
+    throw unreadable();
+  }
+  read.found.forEach(({ rows }, id) => {
+    entries[id] = rows;
+  });
 
   const voucherSnap = await getDocs(
     query(yearCollection(db, fyId, "vouchers"), where("userId", "==", userId))
   );
+  if (voucherSnap.metadata.fromCache) {
+    throw unreadable();
+  }
   const vouchersById = new Map<string, Voucher>();
   voucherSnap.docs.forEach((row) => {
     const { userId: _userId, fyId: _fyId, ...voucher } = row.data() as Voucher & {

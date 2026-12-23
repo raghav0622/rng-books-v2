@@ -73,7 +73,9 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
     async (entry: Voucher | BookEntry) => {
       try {
         let taken: RemovedVoucher | null = null;
-        await mutate((draft) => {
+        await mutate(async (draft) => {
+          // With its edit history, should it be put back.
+          await draft.ensureVoucher(entry.id);
           taken = draft.takeVoucher(entry);
         }, { books: bookIdsForVoucher(entry as { primaryBook: string; secondaryBook?: string }) });
         settle();
@@ -91,7 +93,8 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
       if (!entries.length) return true;
       try {
         const taken: RemovedVoucher[] = [];
-        await mutate((draft) => {
+        await mutate(async (draft) => {
+          if (entries.length <= 25) await Promise.all(entries.map((entry) => draft.ensureVoucher(entry.id)));
           entries.forEach((entry) => taken.push(draft.takeVoucher(entry)));
         }, { books: booksOfEntries(entries as { primaryBook: string; secondaryBook?: string }[]) });
         settle();

@@ -25,6 +25,18 @@ class AppFilesPlugin {
 const nextConfig = {
   reactStrictMode: false,
   env: { NEXT_PUBLIC_BUILD: BUILD },
+  poweredByHeader: false,
+  // Private books: no search engine lists, caches or quotes any address here.
+  // There is no robots.txt block on purpose: a crawler kept out never sees this.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex" },
+        { key: "Referrer-Policy", value: "same-origin" },
+      ],
+    },
+  ],
   // Lets a production build run next to `next dev` without sharing .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   experimental: {

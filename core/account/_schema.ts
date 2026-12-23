@@ -33,6 +33,8 @@ export const AccountBookSchema = z.object({
   description: optionalString,
 
   recordType: z.literal("account-book"),
+  /** Changes with every change to the entries, so a copy kept on the device can be told old from new. */
+  entriesStamp: z.string().optional(),
   accountNumber: optionalString,
   ifscCode: optionalString,
   /** Party's mobile, for WhatsApp reminders. */

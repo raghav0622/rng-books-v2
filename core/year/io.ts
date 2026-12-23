@@ -97,8 +97,8 @@ export function untilSentOrOffline(sent: Promise<void>): Promise<boolean> {
   });
 }
 
-function withoutLines<T extends { transactions?: unknown }>(book: T) {
-  const { transactions: _transactions, ...summary } = book;
+function withoutLines<T extends { transactions?: unknown; entriesStamp?: string }>(book: T) {
+  const { transactions: _transactions, entriesStamp: _stamp, ...summary } = book;
   return summary;
 }
 
@@ -114,10 +114,22 @@ export function accountDocData(
         transactions: [],
       })
     ),
+    ...stampField(account),
     userId,
     fyId,
   };
 }
+
+/**
+ * The entries' stamp is kept in the book's own (always empty) list: an older
+ * version of the app writes that list empty, which takes the stamp away, so its
+ * change is noticed too.
+ */
+const stampField = (book: { entriesStamp?: string }) =>
+  book.entriesStamp ? { transactions: [book.entriesStamp] } : {};
+
+export const stampOf = (transactions: unknown): string | undefined =>
+  Array.isArray(transactions) && typeof transactions[0] === "string" ? transactions[0] : undefined;
 
 export function ledgerDocData(ledger: LedgerBook, userId: string, fyId: string) {
   return {
@@ -127,6 +139,7 @@ export function ledgerDocData(ledger: LedgerBook, userId: string, fyId: string) 
         transactions: [],
       })
     ),
+    ...stampField(ledger),
     userId,
     fyId,
   };
@@ -157,7 +170,8 @@ export function voucherDocData(voucher: Voucher, userId: string, fyId: string) {
 export function entryDocData(
   transactions: BookEntry[],
   userId: string,
-  fyId: string
+  fyId: string,
+  stamp?: string
 ) {
   // Edit history stays on the voucher; book lines would only grow with it.
   const lines = transactions.map((row) => {
@@ -169,6 +183,7 @@ export function entryDocData(
     userId,
     fyId,
     transactions: toFirestorePayload(lines) || [],
+    ...(stamp ? { stamp } : {}),
   };
 }
 
@@ -188,6 +203,9 @@ export function headerIndexData(header: FyHeader) {
     transactionIds: header.transactionIds,
     storage: "split" as const,
     revision: header.revision ?? 0,
+    // Left out when not known, so a save never wipes what is stored.
+    checkNotes: header.checkNotes,
+    deletedEntries: header.deletedEntries,
   });
 }
 
@@ -225,6 +243,8 @@ export async function syncFullYear(db: Firestore, fy: FY) {
           groupIds: groups.map((group) => group.id),
           transactionIds: vouchers.map((voucher) => voucher.id),
           storage: "split",
+          checkNotes: fy.checkNotes,
+          deletedEntries: fy.deletedEntries,
         }),
         locked: Boolean(fy.locked),
       },
@@ -240,7 +260,7 @@ export async function syncFullYear(db: Firestore, fy: FY) {
     ops.push({
       kind: "set",
       ref: doc(yearCollection(db, fyId, "entries"), account.id),
-      data: entryDocData(account.transactions || [], userId, fyId),
+      data: entryDocData(account.transactions || [], userId, fyId, account.entriesStamp),
     });
   });
 
@@ -253,7 +273,7 @@ export async function syncFullYear(db: Firestore, fy: FY) {
     ops.push({
       kind: "set",
       ref: doc(yearCollection(db, fyId, "entries"), ledger.id),
-      data: entryDocData(ledger.transactions || [], userId, fyId),
+      data: entryDocData(ledger.transactions || [], userId, fyId, ledger.entriesStamp),
     });
   });
 

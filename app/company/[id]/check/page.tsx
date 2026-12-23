@@ -2,49 +2,158 @@
 
 import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
-import { useCompanyWatch, useFYWatch } from "@/core";
+import { EntryActions, useCompanyWatch, useFYWatch } from "@/core";
 import { previousYearOf, useLoadYearAccountBalances } from "@/core/insights/_api";
-import { CheckItem, Finding, checkBooks, openingMismatches } from "@/core/insights/checks";
+import { CHECKS, CheckItem, Finding, checkBooks, openingMismatches } from "@/core/insights/checks";
+import { CheckNote, MUST_FIX, noteId, splitFine } from "@/core/insights/checkNotes";
+import { RecoverEntries } from "@/core/backup/RecoverEntries";
 import { bookKind } from "@/core/insights/classify";
 import { ageBalance } from "@/core/insights/parties";
+import type { BookEntry } from "@/core/voucher/_schema";
 import { useYearContext } from "@/core/year";
 import { currency, fireDate } from "@/schema-utils";
-import { CheckCircle, ErrorOutline, InfoOutlined } from "@mui/icons-material";
-import { Box, Button, Container, Link as MuiLink, Stack, Typography } from "@mui/material";
+import { ChatBubbleOutlineRounded, CheckCircle, CheckRounded, ErrorOutline, InfoOutlined, UndoRounded } from "@mui/icons-material";
+import { Alert, Box, Button, Checkbox, Container, IconButton, Link as MuiLink, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import Link from "@/core/navigation/Link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 
 const MAX_ITEMS = 12;
 
-function Items({ items, base }: { items: CheckItem[]; base: string }) {
+type NoteActions = {
+  notes: Map<string, CheckNote>;
+  save: (check: string, items: CheckItem[], change: { fine?: boolean; comment?: string }) => void;
+  /** Note ids ticked to be marked together. */
+  picked: Set<string>;
+  pick: (ids: string[], on: boolean) => void;
+};
+
+const TICK = { p: 0.25, ml: -0.5, color: "#A1A1AA" };
+
+function Items({ items, base, check, actions }: { items: CheckItem[]; base: string; check?: string; actions?: NoteActions }) {
   const [all, setAll] = useState(false);
+  const [writing, setWriting] = useState<string | null>(null);
+  const [text, setText] = useState("");
   const shown = all ? items : items.slice(0, MAX_ITEMS);
   return (
     <Box>
-      {shown.map((item, index) => (
-        <Stack key={index} direction="row" spacing={1} alignItems="baseline" sx={{ py: 0.4, fontSize: 13.5, "& + &": { borderTop: "1px solid #F4F4F5" } }}>
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            {item.bookId && item.kind ? (
-              <MuiLink component={Link} href={`${base}/${item.kind}/${item.bookId}`} underline="hover" color="inherit" sx={{ fontWeight: 600 }}>
-                {item.label}
-              </MuiLink>
-            ) : (
-              <Box component="span" sx={{ fontWeight: 600 }}>
-                {item.label}
+      {shown.map((item, index) => {
+        const id = check ? noteId(check, item) : "";
+        const note = actions?.notes.get(id);
+        const fine = !!note?.fine && note.sign === (item.sign ?? "");
+        const startWriting = () => {
+          setText(note?.comment ?? "");
+          setWriting(id);
+        };
+        const keep = (change: { fine?: boolean }) => {
+          if (check) actions?.save(check, [item], { comment: text, ...change });
+          setWriting(null);
+        };
+        return (
+          <Box key={item.key ?? item.label + index} sx={{ "& + &": { borderTop: "1px solid #F4F4F5" } }}>
+            <Stack
+              // With an entry behind it, a click on the row opens it to fix.
+              {...(item.entry ? { "data-entry-row": true, tabIndex: 0, "aria-label": item.label } : {})}
+              direction="row"
+              spacing={1}
+              alignItems="center"
+              sx={{ py: item.entry || actions ? 0.1 : 0.4, minHeight: 28, fontSize: 13.5, "&[data-entry-row]:hover": { bgcolor: "#F4F4F5" } }}
+            >
+              {actions && check && items.length > 1 && !MUST_FIX.has(check) ? (
+                <Checkbox size="small" checked={actions.picked.has(id)} onChange={(event) => actions.pick([id], event.target.checked)} inputProps={{ "aria-label": `Select ${item.label}` }} sx={TICK} />
+              ) : null}
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                {item.bookId && item.kind ? (
+                  <MuiLink component={Link} href={`${base}/${item.kind}/${item.bookId}`} underline="hover" color="inherit" sx={{ fontWeight: 600 }}>
+                    {item.label}
+                  </MuiLink>
+                ) : (
+                  <Box component="span" sx={{ fontWeight: 600 }}>
+                    {item.label}
+                  </Box>
+                )}
+                {item.detail ? (
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {" · "}
+                    {item.detail}
+                  </Box>
+                ) : null}
               </Box>
-            )}
-            {item.detail ? (
-              <Box component="span" sx={{ color: "text.secondary" }}>
-                {" · "}
-                {item.detail}
+              {item.amount !== undefined ? (
+                <Box sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{currency(Math.abs(item.amount)).trim()}</Box>
+              ) : null}
+              {actions && check ? (
+                <Stack direction="row" sx={{ flexShrink: 0, color: "text.secondary", "& .MuiIconButton-root": { color: "inherit" } }}>
+                  {MUST_FIX.has(check) ? null : (
+                    <Tooltip title={fine ? "Not fine, show it again" : "Mark fine"}>
+                      <Button
+                        size="small"
+                        color="inherit"
+                        variant="outlined"
+                        aria-label={fine ? "Not fine, show it again" : "Mark fine"}
+                        onClick={() => actions.save(check, [item], { fine: !fine })}
+                        startIcon={fine ? <UndoRounded /> : <CheckRounded />}
+                        sx={{ minWidth: 0, px: { xs: 0.5, sm: 1 }, py: 0, my: 0.25, height: 26, fontSize: 12.5, borderColor: "#E4E4E7", "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.5 }, ml: 0 } }}
+                      >
+                        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+                          {fine ? "Undo" : "Fine"}
+                        </Box>
+                      </Button>
+                    </Tooltip>
+                  )}
+                  <Tooltip title={note?.comment ? "Change comment" : "Comment"}>
+                    <IconButton size="small" aria-label={note?.comment ? "Change comment" : "Comment"} onClick={startWriting}>
+                      <ChatBubbleOutlineRounded fontSize="inherit" />
+                    </IconButton>
+                  </Tooltip>
+                  {item.entry ? <EntryActions entry={item.entry as BookEntry} /> : null}
+                </Stack>
+              ) : null}
+            </Stack>
+            {writing === id && check ? (
+              <Box
+                component="form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  keep({});
+                }}
+                sx={{ pt: 0.5, pb: 1 }}
+              >
+                <TextField
+                  autoFocus
+                  fullWidth
+                  size="small"
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape") return;
+                    event.stopPropagation();
+                    setWriting(null);
+                  }}
+                  placeholder="Why is it so, or what is left to do"
+                  inputProps={{ "aria-label": "Comment", maxLength: 300 }}
+                />
+                <Stack direction="row" spacing={1} sx={{ mt: 0.75 }}>
+                  <Button type="submit" size="small" variant="contained">
+                    Save
+                  </Button>
+                  {fine || MUST_FIX.has(check) ? null : (
+                    <Button size="small" variant="outlined" onClick={() => keep({ fine: true })}>
+                      Save and mark fine
+                    </Button>
+                  )}
+                  <Button size="small" color="inherit" onClick={() => setWriting(null)}>
+                    Cancel
+                  </Button>
+                </Stack>
+              </Box>
+            ) : note?.comment ? (
+              <Box sx={{ fontSize: 13, color: "text.secondary", borderLeft: 2, borderColor: "#D4D4D8", pl: 1, mb: 0.75, overflowWrap: "anywhere" }}>
+                {note.comment}
               </Box>
             ) : null}
           </Box>
-          {item.amount !== undefined ? (
-            <Box sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{currency(Math.abs(item.amount)).trim()}</Box>
-          ) : null}
-        </Stack>
-      ))}
+        );
+      })}
       {items.length > MAX_ITEMS ? (
         <Button size="small" onClick={() => setAll((value) => !value)} sx={{ mt: 0.5 }}>
           {all ? "Show fewer" : `Show all ${items.length}`}
@@ -54,20 +163,71 @@ function Items({ items, base }: { items: CheckItem[]; base: string }) {
   );
 }
 
-function FindingCard({ finding, base }: { finding: Finding; base: string }) {
+/** Ticks every line of a check. */
+function TickAll({ finding, actions }: { finding: Finding; actions: NoteActions }) {
+  if (MUST_FIX.has(finding.id)) return null;
+  const ids = finding.items.map((item) => noteId(finding.id, item));
+  const count = ids.filter((id) => actions.picked.has(id)).length;
+  return (
+    <Checkbox
+      size="small"
+      checked={count === ids.length}
+      indeterminate={count > 0 && count < ids.length}
+      onChange={() => actions.pick(ids, count < ids.length)}
+      inputProps={{ "aria-label": `Select all: ${finding.title}` }}
+      sx={TICK}
+    />
+  );
+}
+
+function FindingCard({ finding, base, actions }: { finding: Finding; base: string; actions: NoteActions }) {
   const warn = finding.level === "warn";
   return (
     <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: warn ? "#F5C2C0" : "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1.25 }}>
       <Stack direction="row" spacing={1} alignItems="center">
+        <TickAll finding={finding} actions={actions} />
         {warn ? <ErrorOutline sx={{ color: "error.main", fontSize: 20 }} /> : <InfoOutlined sx={{ color: "text.secondary", fontSize: 20 }} />}
-        <Typography sx={{ fontWeight: 800, fontSize: 15 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: 15, flex: 1, minWidth: 0 }}>
           {finding.title} · {finding.items.length}
         </Typography>
+        {finding.items.length > 1 && !MUST_FIX.has(finding.id) ? (
+          <Button size="small" color="inherit" onClick={() => actions.save(finding.id, finding.items, { fine: true })} sx={{ flexShrink: 0, py: 0, color: "text.secondary" }}>
+            Mark all fine
+          </Button>
+        ) : null}
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, mb: 0.75 }}>
         {finding.why}
       </Typography>
-      <Items items={finding.items} base={base} />
+      <Items items={finding.items} base={base} check={finding.id} actions={actions} />
+    </Box>
+  );
+}
+
+/** What was marked fine, closed until asked for. */
+function FineCard({ findings, base, actions }: { findings: Finding[]; base: string; actions: NoteActions }) {
+  const [open, setOpen] = useState(false);
+  const count = findings.reduce((sum, finding) => sum + finding.items.length, 0);
+  return (
+    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1.25 }}>
+      <Stack direction="row" spacing={1} alignItems="center">
+        <CheckCircle sx={{ color: "success.main", fontSize: 20 }} />
+        <Typography sx={{ fontWeight: 800, fontSize: 15, flex: 1 }}>Marked fine by you · {count}</Typography>
+        <Button size="small" color="inherit" aria-expanded={open} onClick={() => setOpen((value) => !value)} sx={{ py: 0, color: "text.secondary" }}>
+          {open ? "Hide" : "Show"}
+        </Button>
+      </Stack>
+      {open
+        ? findings.map((finding) => (
+            <Box key={finding.id} sx={{ mt: 1 }}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <TickAll finding={finding} actions={actions} />
+                <Typography sx={{ fontSize: 13, fontWeight: 700, color: "text.secondary" }}>{finding.title}</Typography>
+              </Stack>
+              <Items items={finding.items} base={base} check={finding.id} actions={actions} />
+            </Box>
+          ))
+        : null}
     </Box>
   );
 }
@@ -93,7 +253,7 @@ function Step({ ok, title, children }: { ok: boolean | null; title: string; chil
 export default function CheckBooksPage() {
   const fy = useFYWatch();
   const company = useCompanyWatch();
-  const { ensureAllEntries } = useYearContext();
+  const { ensureVouchers, mutate } = useYearContext();
   const loadBalances = useLoadYearAccountBalances();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -102,20 +262,62 @@ export default function CheckBooksPage() {
   useEffect(() => {
     let live = true;
     setState("loading");
-    ensureAllEntries().then(
+    ensureVouchers().then(
       () => live && setState("ready"),
       () => live && setState("error")
     );
     return () => {
       live = false;
     };
-  }, [ensureAllEntries, attempt]);
+  }, [ensureVouchers, attempt]);
 
   const findings = useMemo(
-    () => (state === "ready" ? checkBooks(fy.accounts as never, fy.ledgers as never, fy.groups) : []),
-    [state, fy.accounts, fy.ledgers, fy.groups]
+    () => (state === "ready" ? checkBooks(fy.accounts as never, fy.ledgers as never, fy.groups, new Date(), { start: fireDate(fy.fyStart), end: fireDate(fy.fyEnd) }, fy.transactions as never) : []),
+    [state, fy.accounts, fy.ledgers, fy.groups, fy.fyStart, fy.fyEnd, fy.transactions]
   );
-  const has = (id: string) => findings.find((finding) => finding.id === id);
+  const { open, fine } = useMemo(() => splitFine(findings, fy.checkNotes ?? []), [findings, fy.checkNotes]);
+  const has = (id: string) => open.some((finding) => finding.id === id);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const notes = useMemo(() => new Map((fy.checkNotes ?? []).map((note) => [note.id, note])), [fy.checkNotes]);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  // Every line that can be marked, open or fine. Only these count as ticked.
+  const lines = useMemo(
+    () => findings.filter((finding) => !MUST_FIX.has(finding.id)).flatMap((finding) => finding.items.map((item) => ({ id: noteId(finding.id, item), item }))),
+    [findings]
+  );
+  const chosen = lines.filter((line) => ticked.has(line.id));
+  const openIds = open.filter((finding) => !MUST_FIX.has(finding.id)).flatMap((finding) => finding.items.map((item) => noteId(finding.id, item)));
+  const pick = (ids: string[], on: boolean) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+  const saveLines = (rows: { id: string; item: CheckItem }[], change: { fine?: boolean; comment?: string }) => {
+      setNoteError(null);
+      const at = Date.now();
+      return mutate((draft) =>
+        draft.setCheckNotes(
+          rows.map(({ id, item }) => {
+            const sign = item.sign ?? "";
+            const old = notes.get(id);
+            // A tick given to how the line stood before does not carry over.
+            const wasFine = !!old?.fine && old.sign === sign;
+            return { id, sign, at, fine: change.fine ?? wasFine, comment: change.comment ?? old?.comment };
+          })
+        )
+      ).catch((error) => setNoteError(error instanceof Error ? error.message : "Not saved. Try again."));
+  };
+  const markChosen = (fine: boolean) => {
+    void saveLines(chosen, { fine });
+    setTicked(new Set());
+  };
+  const actions: NoteActions = {
+    notes,
+    save: (check, items, change) => void saveLines(items.map((item) => ({ id: noteId(check, item), item })), change),
+    picked: ticked,
+    pick,
+  };
   const oldDues = useMemo(() => {
     const end = fireDate(fy.fyEnd);
     const asOf = new Date() < end ? new Date() : end;
@@ -138,8 +340,9 @@ export default function CheckBooksPage() {
     }
   };
 
-  const warnings = findings.filter((finding) => finding.level === "warn");
-  const notes = findings.filter((finding) => finding.level === "info");
+  const warnings = open.filter((finding) => finding.level === "warn");
+  const passed = CHECKS.filter((check) => !findings.some((finding) => finding.id === check.id));
+  const infos = open.filter((finding) => finding.level === "info");
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
@@ -156,41 +359,86 @@ export default function CheckBooksPage() {
       ) : (
         <Box sx={{ display: "grid", gap: { xs: 2.5, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1.6fr) minmax(0,1fr)" }, alignItems: "start" }}>
           <Stack spacing={1.5}>
-            <Typography sx={{ fontWeight: 800, fontSize: { xs: 16, md: 18 } }}>
-              {warnings.length ? `${warnings.length} things to fix` : "Nothing to fix"}
-            </Typography>
+            {noteError ? <Alert severity="error" onClose={() => setNoteError(null)}>{noteError}</Alert> : null}
+            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+              <Typography sx={{ fontWeight: 800, fontSize: { xs: 16, md: 18 } }}>
+                {warnings.length ? `${warnings.length} ${warnings.length === 1 ? "thing" : "things"} to fix` : "Nothing to fix"}
+              </Typography>
+              {openIds.length > 1 ? (
+                <Button size="small" color="inherit" sx={{ color: "text.secondary" }} onClick={() => pick(openIds, true)}>
+                  Select all {openIds.length}
+                </Button>
+              ) : null}
+            </Stack>
             {warnings.length === 0 ? (
               <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: 2, py: 1.5 }}>
                 <Stack direction="row" spacing={1} alignItems="center">
                   <CheckCircle sx={{ color: "success.main" }} />
-                  <Typography>No suspense, no negative cash, no swapped sides, no cash over the tax limits, no repeats.</Typography>
+                  <Typography>{fine.length ? "Everything left was marked fine by you." : "Dr and Cr agree, no suspense, no negative cash, no cash over the tax limits, no repeats."}</Typography>
                 </Stack>
               </Box>
             ) : (
-              warnings.map((finding) => <FindingCard key={finding.id} finding={finding} base={base} />)
+              warnings.map((finding) => <FindingCard key={finding.id} finding={finding} base={base} actions={actions} />)
             )}
-            {notes.length ? (
+            {infos.length ? (
               <>
                 <Typography sx={{ fontWeight: 800, fontSize: 15, pt: 1 }}>Good to look at</Typography>
-                {notes.map((finding) => (
-                  <FindingCard key={finding.id} finding={finding} base={base} />
+                {infos.map((finding) => (
+                  <FindingCard key={finding.id} finding={finding} base={base} actions={actions} />
                 ))}
               </>
             ) : null}
+            {fine.length ? <FineCard findings={fine} base={base} actions={actions} /> : null}
+            {chosen.length ? (
+              <Stack
+                direction="row"
+                alignItems="center"
+                spacing={1}
+                role="region"
+                aria-label="Selected lines"
+                sx={{ position: "sticky", bottom: { xs: 76, md: 16 }, zIndex: 5, bgcolor: "background.paper", border: 1, borderColor: "#A1A1AA", borderRadius: 3, boxShadow: 4, px: 1.5, py: 1 }}
+              >
+                <Typography sx={{ flex: 1, fontWeight: 700, fontSize: 14 }}>{chosen.length} selected</Typography>
+                <Button size="small" variant="contained" onClick={() => markChosen(true)}>Fine</Button>
+                <Button size="small" variant="outlined" onClick={() => markChosen(false)}>Not fine</Button>
+                <Button size="small" color="inherit" onClick={() => setTicked(new Set())}>Clear</Button>
+              </Stack>
+            ) : null}
+            {passed.length ? (
+              <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1.25 }}>
+                <Typography sx={{ fontWeight: 800, fontSize: 15, mb: 0.75 }}>
+                  Checked and fine · {passed.length} of {CHECKS.length}
+                </Typography>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2, minmax(0,1fr))" }, columnGap: 2, rowGap: 0.4 }}>
+                  {passed.map((check) => (
+                    <Stack key={check.id} direction="row" spacing={0.75} alignItems="center">
+                      <CheckCircle sx={{ color: "success.main", fontSize: 16 }} />
+                      <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{check.label}</Typography>
+                    </Stack>
+                  ))}
+                </Box>
+              </Box>
+            ) : null}
           </Stack>
 
-          <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1, position: { lg: "sticky" }, top: { lg: 84 } }}>
+          <Stack spacing={1.5} sx={{ position: { lg: "sticky" }, top: { lg: 84 } }}>
+          <RecoverEntries />
+          <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1 }}>
             <Typography sx={{ fontWeight: 800, fontSize: 16, pt: 0.5 }}>Before closing the year</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-              New year locks this one. Clear these first.
+              Clear these or mark them fine, then lock the year from ⋮ on the companies page. The next year can start only after that.
             </Typography>
+            <Step ok={!has("one-sided") && !has("balance") && !has("lost")} title="Dr and Cr agree in every book" />
+            <Step ok={!has("outside-year")} title="Every date is in this year" />
+            <Step ok={!has("opening-twice")} title="One opening balance in each book" />
             <Step ok={!has("suspense")} title="Suspense is zero" />
             <Step ok={!has("negative-cash")} title="Cash and bank never below zero" />
             <Step ok={!has("wrong-side")} title="Every balance on its usual side" />
-            <Step ok={!has("duplicates")} title="No entry posted twice" />
-            <Step ok={!has("cash-40a3") && !has("cash-269st")} title="Cash within the tax limits">
-              s.40A(3) expense over ₹10,000 and s.269ST receipt of ₹2 lakh
+            <Step ok={!has("duplicates") && !has("same-reference")} title="No entry posted twice" />
+            <Step ok={!has("cash-40a3") && !has("cash-split") && !has("cash-loan") && !has("cash-269st")} title="Cash within the tax limits">
+              s.40A(3) expense over ₹10,000, s.269SS and 269T loans of ₹20,000, s.269ST receipt of ₹2 lakh
             </Step>
+            <Step ok={!has("depreciation")} title="Depreciation posted" />
             <Step ok={null} title="Bank accounts matched with statements">
               Open each bank account and press Match bank with the last statement.
             </Step>
@@ -221,6 +469,7 @@ export default function CheckBooksPage() {
               )}
             </Step>
           </Box>
+          </Stack>
         </Box>
       )}
     </Container>

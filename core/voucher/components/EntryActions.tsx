@@ -1,6 +1,6 @@
 "use client";
 
-import { fireDate } from "@/schema-utils";
+import { currency, fireDate, fireDateString } from "@/schema-utils";
 import {
   AttachFile,
   ContentCopyRounded,
@@ -12,6 +12,11 @@ import {
 } from "@mui/icons-material";
 import {
   Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
   ListItemIcon,
   ListItemText,
@@ -100,6 +105,7 @@ export function EntryActions({
   const fy = useFYWatch();
   const deleteEntry = useDeleteEntry();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [asking, setAsking] = useState<(() => void) | null>(null);
   const [active, setActive] = useState<{ action: Action; key: number } | null>(null);
 
   const find = (id?: string | null) =>
@@ -136,8 +142,10 @@ export function EntryActions({
     else if (key === "m") {
       const button = row.querySelector<HTMLElement>("[aria-label='More actions']");
       run = button ? () => setAnchor(button) : null;
-    } else if (!locked && simple && (key === "delete" || key === "backspace")) {
-      run = () => {
+    } else if (!locked && simple && key === "delete") {
+      // Asked first: the row has the keyboard after an edit closes, and one
+      // stray key should not take an entry away.
+      run = () => setAsking(() => () => {
         // Keep the keyboard place: the next entry (or the one before) takes focus.
         const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-entry-row]")).filter(
           (r) => r.offsetParent !== null
@@ -146,7 +154,7 @@ export function EntryActions({
         const next = rows[at + 1] ?? rows[at - 1];
         void deleteEntry(entry);
         setTimeout(() => next?.isConnected && next.focus(), 0);
-      };
+      });
     }
     if (run) {
       event.preventDefault();
@@ -324,6 +332,30 @@ export function EntryActions({
               }),
           ]}
         </Menu>
+      ) : null}
+      {asking ? (
+        <Dialog open onClose={() => setAsking(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>Delete this entry?</DialogTitle>
+          <DialogContent>
+            {[fireDateString(entry.date), currency(entry.amount).trim(), entry.particular].filter(Boolean).join(" · ")}
+          </DialogContent>
+          <DialogActions>
+            <Button color="inherit" onClick={() => setAsking(null)}>
+              Cancel
+            </Button>
+            <Button
+              autoFocus
+              color="error"
+              variant="contained"
+              onClick={() => {
+                setAsking(null);
+                asking();
+              }}
+            >
+              Delete
+            </Button>
+          </DialogActions>
+        </Dialog>
       ) : null}
       {dialog}
     </>

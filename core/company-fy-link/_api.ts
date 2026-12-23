@@ -1,7 +1,6 @@
 "use client";
 
 import { APIError } from "@/rng-resource";
-import { fireDate } from "@/schema-utils";
 import {
   arrayUnion,
   deleteDoc,
@@ -82,29 +81,14 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
     } else if ("userId" in fy) {
       assertDocOwnedByUser(fy.userId, userId);
     }
-    const years = [...(company.fy ?? [])].sort(
-      (left, right) =>
-        fireDate(left.fyEnd).getTime() - fireDate(right.fyEnd).getTime()
-    );
-    const isLatest = years[years.length - 1]?.id === fy.id;
-    const previous = years.length > 1 ? years[years.length - 2] : undefined;
-    const nextLinks = (company.fy ?? [])
-      .filter((year) => year.id !== fy.id)
-      .map((year) =>
-        isLatest && previous && year.id === previous.id
-          ? { ...year, locked: false }
-          : year
-      );
+    // The year before stays locked; with no later year it can be unlocked by hand.
+    const nextLinks = (company.fy ?? []).filter((year) => year.id !== fy.id);
 
     // Books, entries and vouchers first: if this stops halfway, the year is
     // still listed and deleting it again finishes the job.
     if (fySnap.exists()) {
       await deleteYearBills(storage, userId, fy.id);
       await deleteYearData(db, fy.id, userId);
-    }
-
-    if (isLatest && previous) {
-      await updateDoc(getFYRef(previous.id), { locked: false });
     }
 
     await updateDoc(getRefByID(fy.companyId), { fy: nextLinks });

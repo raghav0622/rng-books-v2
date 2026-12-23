@@ -2,7 +2,7 @@
 
 import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
-import { Add, ArrowForward, DeleteOutline, EditOutlined, EventBusyOutlined, LockOutlined, MoreVert } from "@mui/icons-material";
+import { Add, ArrowForward, DeleteOutline, EditOutlined, EventBusyOutlined, LockOpenOutlined, LockOutlined, MoreVert } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -30,6 +30,7 @@ import {
   useDeleteCompany,
   useDeleteFYLink,
   useUpdateCompanyModal,
+  useYearLock,
 } from "..";
 import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
 import { BackupButton, CloudBackupsButton } from "../backup/BackupUI";
@@ -72,6 +73,8 @@ export function CompanyRow({ company }: { company: Company }) {
   const [carryOpen, setCarryOpen] = useState(false);
   const [carryError, setCarryError] = useState<string | null>(null);
   const [carrying, setCarrying] = useState(false);
+  const setYearLock = useYearLock();
+  const [lockError, setLockError] = useState<string | null>(null);
   const pick = (action: () => void) => () => {
     setMenuAt(null);
     action();
@@ -166,6 +169,18 @@ export function CompanyRow({ company }: { company: Company }) {
             <MenuItem onClick={pick(openEdit)}>
               <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>Edit name or PAN
             </MenuItem>
+            {latest ? (
+              <MenuItem
+                onClick={pick(() => {
+                  setYearLock(company.id, latest.id, !latest.locked).catch((err) =>
+                    setLockError(err instanceof APIError ? err.message : "The year could not be changed. Check the connection and try again.")
+                  );
+                })}
+              >
+                <ListItemIcon>{latest.locked ? <LockOpenOutlined fontSize="small" /> : <LockOutlined fontSize="small" />}</ListItemIcon>
+                {latest.locked ? "Unlock" : "Lock"} {latest.name}
+              </MenuItem>
+            ) : null}
             {count ? (
               <MenuItem onClick={pick(() => setYearsOpen(true))}>
                 <ListItemIcon><EventBusyOutlined fontSize="small" /></ListItemIcon>Delete a year…
@@ -177,6 +192,12 @@ export function CompanyRow({ company }: { company: Company }) {
           </Menu>
         )}
       </ConfirmPasswordModal>
+      <Dialog open={!!lockError} onClose={() => setLockError(null)}>
+        <DialogContent>{lockError}</DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLockError(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
       {yearModal}
       {editModal}
 
@@ -198,8 +219,9 @@ export function CompanyRow({ company }: { company: Company }) {
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography color="text.secondary">
-              {latest?.name} stays as it is and is only locked. Its accounts, ledgers, groups, and closing balances are
-              copied into {nextName} as the opening balances. Old entries are not edited or deleted.
+              {latest?.locked
+                ? `Accounts, ledgers, groups and closing balances of ${latest.name} are copied into ${nextName} as the opening balances. After this ${latest.name} can never be unlocked.`
+                : `First lock ${latest?.name}: ${nextName} starts from its closing balances, so they must not change any more. Finish its entries and Check books before this.`}
             </Typography>
             {carryError ? <Alert severity="warning">{carryError}</Alert> : null}
           </Stack>
@@ -213,8 +235,12 @@ export function CompanyRow({ company }: { company: Company }) {
               setCarrying(true);
               setCarryError(null);
               try {
-                await carryForward(company);
-                setCarryOpen(false);
+                if (latest && !latest.locked) {
+                  await setYearLock(company.id, latest.id, true);
+                } else {
+                  await carryForward(company);
+                  setCarryOpen(false);
+                }
               } catch (err) {
                 setCarryError(err instanceof APIError ? err.message : "The new year could not be created.");
               } finally {
@@ -222,7 +248,7 @@ export function CompanyRow({ company }: { company: Company }) {
               }
             }}
           >
-            Lock and carry forward
+            {latest?.locked ? `Start ${nextName}` : `Lock ${latest?.name}`}
           </Button>
         </DialogActions>
       </Dialog>

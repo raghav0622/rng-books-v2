@@ -2,6 +2,7 @@
 
 import AppFont from "@/app/fonts/fonts";
 import { alpha, createTheme } from "@mui/material/styles";
+import { focusFirstField } from "../utils/focusFirstField";
 
 const fontFamily = AppFont.style.fontFamily;
 
@@ -144,6 +145,8 @@ const defaultTheme = createTheme({
       },
     },
     MuiDialog: {
+      // Every form opens with the cursor in its first box.
+      defaultProps: { TransitionProps: { onEntered: (node: HTMLElement) => focusFirstField(node) } },
       styleOverrides: {
         container: { alignItems: "flex-start" },
         paper: {

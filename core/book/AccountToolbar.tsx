@@ -8,6 +8,7 @@ import { ConfirmPasswordModal } from "../auth";
 import { useFYWatch } from "../state";
 import { TransactionModal } from "../voucher";
 import { ConvertBookButton } from "./ConvertBookDialog";
+import { ClearBookEntriesButton } from "../voucher/components/DeleteEntriesDialog";
 
 export const AccountToolbar: React.FC<{
   account: AccountBook;
@@ -62,6 +63,7 @@ export const AccountToolbar: React.FC<{
         <Edit fontSize="inherit" />
       </ShortcutIconButton>
       {updateModalContent}
+      <ClearBookEntriesButton book={account} />
       <ConfirmPasswordModal
         description={`Delete Account - ${account.name}`}
         onSuccess={() => deleteAccount(account.id)}

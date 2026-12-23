@@ -5,6 +5,7 @@ import { ConfirmPasswordModal } from "../auth";
 import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useFYWatch } from "../state";
 import { ConvertBookButton } from "./ConvertBookDialog";
+import { ClearBookEntriesButton } from "../voucher/components/DeleteEntriesDialog";
 import { MergeLedgersButton } from "./MergeLedgersDialog";
 
 export const LedgerToolbar: React.FC<{
@@ -47,6 +48,7 @@ export const LedgerToolbar: React.FC<{
         <Edit fontSize="inherit" />
       </ShortcutIconButton>
       {updateModalContent}
+      <ClearBookEntriesButton book={ledger} />
       <ConfirmPasswordModal
         description={`Delete Ledger - ${ledger.name}`}
         onSuccess={() => deleteLedger(ledger.id)}

@@ -41,6 +41,7 @@ import { Book, useBookEntryAPI } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { EntryActions } from "./EntryActions";
 import { MassEditTransactions } from "./MassEditTransactions";
+import { DeleteEntriesDialog } from "./DeleteEntriesDialog";
 import { ListFilter, rowMatches } from "../../keyboard/ListFilter";
 import { useFYWatch } from "../../state";
 
@@ -179,6 +180,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [askDelete, setAskDelete] = useState(false);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -306,6 +308,16 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               setSelectedIds([]);
               setNotice(message);
             }}
+          />
+          <Button size="small" color="error" onClick={() => setAskDelete(true)}>
+            Delete
+          </Button>
+          <DeleteEntriesDialog
+            open={askDelete}
+            entries={selected}
+            title={`Delete ${selected.length} selected?`}
+            onClose={() => setAskDelete(false)}
+            onDone={() => setSelectedIds([])}
           />
         </Stack>
       ) : null}

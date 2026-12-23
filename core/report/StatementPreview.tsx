@@ -224,6 +224,10 @@ function BookPreview({
             return (
               <Stack
                 key={row.id}
+                // A click on the row edits the entry, as on the book's page.
+                data-entry-row
+                tabIndex={0}
+                aria-label={`Entry ${row.serial}, ${currency(row.amount).trim()}`}
                 direction="row"
                 spacing={1.25}
                 alignItems="center"
@@ -231,6 +235,7 @@ function BookPreview({
                   px: { xs: 2, sm: 2.5 },
                   py: 1,
                   "& + &": { borderTop: "1px solid #F0F0F2" },
+                  "&:hover": { bgcolor: "#F4F4F5" },
                 }}
               >
                 <Box

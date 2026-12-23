@@ -161,7 +161,8 @@ export function EntryActions({
   onRowClick.current = (event) => {
     if (!clickable || event.defaultPrevented) return;
     if ((event.target as HTMLElement).closest("a, button, input, label, [data-no-edit]")) return;
-    if (window.getSelection()?.toString()) return;
+    const selection = window.getSelection();
+    if (selection?.toString() && selection.containsNode(event.currentTarget as Node, true)) return;
     start("edit");
   };
   useEffect(() => {

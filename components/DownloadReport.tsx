@@ -4,6 +4,9 @@ import { useFYWatch } from "@/core";
 import { useYearContext } from "@/core/year";
 import { serializeFyForWorker } from "@/core/report-pdf/serializeFy";
 import { alphabetical } from "@/core/utils/sortOrder";
+import { fyPeriodChips, periodBounds } from "@/core/book/periodFilter";
+import { yearForPeriod } from "@/core/report/periodYear";
+import { fireDate } from "@/schema-utils";
 import {
   Check,
   CheckCircleOutline,
@@ -16,6 +19,7 @@ import {
 import {
   Box,
   Button,
+  Chip,
   Dialog,
   LinearProgress,
   Snackbar,
@@ -117,6 +121,20 @@ export const DownloadReport = () => {
   );
   const currentBook = books.find((b) => b.id === params?.book_id) ?? null;
   const [preset, setPreset] = useState<ReportPreset>("full");
+  const chips = useMemo(
+    () => fyPeriodChips(fy.name, fireDate(fy.fyStart), fireDate(fy.fyEnd)),
+    [fy.name, fy.fyStart, fy.fyEnd]
+  );
+  const [periodId, setPeriodId] = useState("fy");
+  const periodChip = chips.find((chip) => chip.id === periodId) ?? chips[0];
+  /** "" for the whole year, else e.g. "Q2 (Jul–Sep 2026)" or "Aug 2026". */
+  const periodLabel = (() => {
+    if (periodChip.period.kind === "fy") return "";
+    const { start, end } = periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd));
+    return periodChip.period.kind === "quarter"
+      ? `${periodChip.label} (${start.format("MMM")}–${end.format("MMM YYYY")})`
+      : start.format("MMM YYYY");
+  })();
   const [custom, setCustomState] = useState<CustomReport>(DEFAULT_CUSTOM);
   useEffect(() => {
     try {
@@ -182,7 +200,8 @@ export const DownloadReport = () => {
     }
     setFormat(as);
     setMade(null);
-    const config = buildConfig(preset, custom, books, currentBook);
+    const base = buildConfig(preset, custom, books, currentBook);
+    const config = periodLabel ? { ...base, title: `${base.title} · ${periodLabel}` } : base;
 
     setPhase("running");
     setError(null);
@@ -204,7 +223,9 @@ export const DownloadReport = () => {
       fail("The year's entries could not be loaded. Check the connection and try again.");
       return;
     }
-    const snapshot = snapshotFy();
+    const whole = snapshotFy();
+    const bounds = periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd));
+    const snapshot = whole && yearForPeriod(whole, bounds.start.toDate(), bounds.end.toDate());
     if (!snapshot) {
       fail("The books are still opening. Try again in a moment.");
       return;
@@ -349,6 +370,28 @@ export const DownloadReport = () => {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {fy.company?.name} · FY {fy.name}
             </Typography>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary", mb: 0.75 }}>Period</Typography>
+            <Stack direction="row" gap={0.75} flexWrap="wrap" sx={{ mb: 2 }}>
+              {chips.map((chip) => (
+                <Chip
+                  key={chip.id}
+                  label={chip.label}
+                  size="small"
+                  clickable
+                  onClick={() => setPeriodId(chip.id)}
+                  color={chip.id === periodId ? "primary" : "default"}
+                  variant={chip.id === periodId ? "filled" : "outlined"}
+                  sx={{ fontWeight: 700 }}
+                />
+              ))}
+            </Stack>
+            {periodLabel ? (
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: -1.25, mb: 2 }}>
+                Entries of {periodLabel} only. Balance Sheet and balances as on {
+                  periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd)).end.format("DD-MM-YY")
+                }.
+              </Typography>
+            ) : null}
             <ReportConfigPanel
               preset={preset}
               setPreset={setPreset}

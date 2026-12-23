@@ -12,19 +12,19 @@ dayjs.extend(customParseFormat);
 export const TRANSACTION_IMPORT_HEADERS = [
   "Date",
   "Book",
-  "Link Book",
   "CR",
   "DR",
   "Particular",
+  "Link Book",
 ] as const;
 
 /** Import on one book: each row is posted on it. */
 export const ACCOUNT_TRANSACTION_IMPORT_HEADERS = [
   "Date",
-  "Link Book",
   "CR",
   "DR",
   "Particular",
+  "Link Book",
 ] as const;
 
 export type FixedImportBook = {
@@ -292,8 +292,11 @@ export function buildTransactionImportTemplate(
   sheet.addRow(sample);
   sheet.getRow(2).font = { italic: true, color: { argb: "FF71717A" } };
 
-  const bookCols = fixedBook ? ["B"] : ["B", "C"];
-  const amountCols = fixedBook ? ["C", "D"] : ["D", "E"];
+  // Found by heading, so the rules follow a column wherever it sits.
+  const lettersOf = (...names: string[]) =>
+    headers.flatMap((header, index) => (names.includes(header) ? [sheet.getColumn(index + 1).letter] : []));
+  const bookCols = lettersOf("Book", "Link Book");
+  const amountCols = lettersOf("CR", "DR");
   const listEnd = Math.max(listed.length + 1, 2);
   for (let row = 2; row <= TEMPLATE_ROWS; row += 1) {
     bookCols.forEach((column) => {
@@ -305,7 +308,7 @@ export function buildTransactionImportTemplate(
         // A new name is allowed: the app asks for its group before importing.
         errorStyle: "warning",
         errorTitle: "Not in your books",
-        error: "This name is not a book yet. Keep it and the app will ask which group to create it in.",
+        error: "This name is not a book yet. Keep it and the app will ask if it is an account or a ledger.",
       };
     });
     amountCols.forEach((column) => {
@@ -333,7 +336,7 @@ export function buildTransactionImportTemplate(
     `Write the amount in CR or in DR and leave the other blank. CR adds to ${fixedBook ? fixedBook.name : "the Book"}, DR takes away.`,
     "Date: DD-MM-YY, inside the financial year.",
     "Delete the grey sample row before importing.",
-    "A name that is not a book yet: the app lists it after you choose the file, you pick its group, and it is created before the entries.",
+    "A name that is not a book yet: the app lists it after you choose the file, you say Account or Ledger, and it is created before the entries. Set its real group later in the app.",
   ];
   lines.forEach((line) => help.addRow({ line }));
 

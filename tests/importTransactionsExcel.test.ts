@@ -79,7 +79,7 @@ describe("parseTransactionImportWorkbook", () => {
   }
 
   it("reads the new template: no book kind, the books decide", () => {
-    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Party", "", "500", "Sale"]]);
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "", "500", "Sale", "Party"]]);
     const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
     expect(issues).toHaveLength(0);
     expect(rows[0]).toMatchObject({ bookName: "Cash", linkBookName: "Party", type: "DR", amount: 500 });
@@ -97,7 +97,7 @@ describe("parseTransactionImportWorkbook", () => {
   });
 
   it("reports a bad amount row", () => {
-    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Party", "10", "10", "Both"]]);
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "10", "10", "Both", "Party"]]);
     const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
     expect(rows).toHaveLength(0);
     expect(issues.some((item) => /CR or DR/i.test(item.message))).toBe(true);
@@ -143,8 +143,10 @@ describe("import template", () => {
     ];
     const workbook = buildTransactionImportTemplate(new Date(2024, 3, 1), books);
     const sheet = workbook.getWorksheet("Transactions")!;
-    expect(sheet.getRow(1).values).toEqual([undefined, "Date", "Book", "Link Book", "CR", "DR", "Particular"]);
-    expect(sheet.getCell("C5").dataValidation).toMatchObject({ type: "list", formulae: ["Books!$A$2:$A$3"] });
+    expect(sheet.getRow(1).values).toEqual([undefined, "Date", "Book", "CR", "DR", "Particular", "Link Book"]);
+    expect(sheet.getCell("C5").dataValidation).toMatchObject({ type: "decimal" });
+    expect(sheet.getCell("D5").dataValidation).toMatchObject({ type: "decimal" });
+    expect(sheet.getCell("F5").dataValidation).toMatchObject({ type: "list", formulae: ["Books!$A$2:$A$3"] });
     expect(sheet.getCell("B5").dataValidation).toMatchObject({ type: "list" });
     const list = workbook.getWorksheet("Books")!;
     expect(list.getRow(2).values).toEqual([undefined, "Cash", "Account", "Cash-in-Hand"]);
@@ -156,7 +158,9 @@ describe("import template", () => {
       { id: "l", name: "Rent", recordType: "ledger-book" as const },
     ];
     const workbook = buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" });
-    expect(workbook.getWorksheet("Transactions")!.getRow(1).values).toEqual([undefined, "Date", "Link Book", "CR", "DR", "Particular"]);
+    expect(workbook.getWorksheet("Transactions")!.getRow(1).values).toEqual([undefined, "Date", "CR", "DR", "Particular", "Link Book"]);
+    expect(workbook.getWorksheet("Transactions")!.getCell("E5").dataValidation).toMatchObject({ type: "list" });
+    expect(workbook.getWorksheet("Transactions")!.getCell("B5").dataValidation).toMatchObject({ type: "decimal" });
     expect(workbook.getWorksheet("Books")!.rowCount).toBe(2);
   });
 });

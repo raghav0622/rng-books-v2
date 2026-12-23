@@ -4,7 +4,7 @@ import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
 import { EntryActions, useCompanyWatch, useFYWatch } from "@/core";
 import { previousYearOf, useLoadYearAccountBalances } from "@/core/insights/_api";
-import { CHECKS, CheckItem, Finding, openingMismatches, runChecks } from "@/core/insights/checks";
+import { CHECKS, CheckItem, Finding, cashSections, openingMismatches, runChecks } from "@/core/insights/checks";
 import { CheckNote, MUST_FIX, noteId, splitFine } from "@/core/insights/checkNotes";
 import { RecoverEntries } from "@/core/backup/RecoverEntries";
 import { bookKind } from "@/core/insights/classify";
@@ -229,7 +229,8 @@ function FindingCard({ finding, base, actions }: { finding: Finding; base: strin
         <TickAll finding={finding} actions={actions} />
         {warn ? <ErrorOutline sx={{ color: "error.main", fontSize: 20 }} /> : <InfoOutlined sx={{ color: "text.secondary", fontSize: 20 }} />}
         <Typography sx={{ fontWeight: 800, fontSize: 15, flex: 1, minWidth: 0 }}>
-          {finding.title} · {finding.items.length}
+          {/* The number stays with the last word. */}
+          {`${finding.title}\u00A0·\u00A0${finding.items.length}`}
         </Typography>
         {finding.items.length > 1 && !MUST_FIX.has(finding.id) ? (
           <Button size="small" color="inherit" onClick={() => actions.save(finding.id, finding.items, { fine: true })} sx={{ flexShrink: 0, py: 0, color: "text.secondary" }}>
@@ -313,8 +314,16 @@ export default function CheckBooksPage() {
   }, [ensureVouchers, attempt]);
 
   const result = useMemo(
-    () => (state === "ready" ? runChecks(fy.accounts as never, fy.ledgers as never, fy.groups, new Date(), { start: fireDate(fy.fyStart), end: fireDate(fy.fyEnd) }, fy.transactions as never) : null),
-    [state, fy.accounts, fy.ledgers, fy.groups, fy.fyStart, fy.fyEnd, fy.transactions]
+    () =>
+      state === "ready"
+        ? runChecks(fy.accounts as never, fy.ledgers as never, fy.groups, new Date(), { start: fireDate(fy.fyStart), end: fireDate(fy.fyEnd) }, fy.transactions as never, {
+            capital: fy.capitalBackForward ?? 0,
+            pan: company.panCard,
+            recurring: company.recurring,
+            ids: fy.transactionIds,
+          })
+        : null,
+    [state, fy.accounts, fy.ledgers, fy.groups, fy.fyStart, fy.fyEnd, fy.transactions, fy.capitalBackForward, fy.transactionIds, company.panCard, company.recurring]
   );
   const findings = useMemo(() => result?.findings ?? [], [result]);
   const { open, fine } = useMemo(() => splitFine(findings, fy.checkNotes ?? []), [findings, fy.checkNotes]);
@@ -371,6 +380,7 @@ export default function CheckBooksPage() {
   }, [fy.accounts, fy.groups, fy.fyEnd]);
   const previous = previousYearOf(company.fy ?? [], fy.fyStart);
   const base = `/company/${fy.id}`;
+  const law = cashSections(fireDate(fy.fyStart));
 
   const compareOpenings = async () => {
     if (!previous) return;
@@ -480,15 +490,16 @@ export default function CheckBooksPage() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
               Clear these or mark them fine, then lock the year from ⋮ on the companies page. The next year can start only after that.
             </Typography>
-            <Step ok={!has("one-sided") && !has("balance") && !has("lost") && !has("running-balance") && !has("line-twice") && !has("month-agrees")} title="Dr and Cr agree in every book" />
+            <Step ok={!["one-sided", "balance", "lost", "no-record", "running-balance", "line-twice", "month-agrees"].some(has)} title="Dr and Cr agree in every book" />
+            <Step ok={!["balance-sheet", "group-gone", "group-total"].some(has)} title="Balance Sheet agrees" />
             <Step ok={!has("outside-year")} title="Every date is in this year" />
             <Step ok={!has("opening-twice")} title="One opening balance in each book" />
             <Step ok={!has("suspense")} title="Suspense is zero" />
             <Step ok={!has("negative-cash")} title="Cash and bank never below zero" />
             <Step ok={!has("wrong-side")} title="Every balance on its usual side" />
             <Step ok={!has("duplicates") && !has("same-reference")} title="No entry posted twice" />
-            <Step ok={!has("cash-40a3") && !has("cash-split") && !has("cash-loan") && !has("cash-269st")} title="Cash within the tax limits">
-              s.40A(3) expense over ₹10,000, s.269SS and 269T loans of ₹20,000, s.269ST receipt of ₹2 lakh
+            <Step ok={!["cash-40a3", "cash-split", "cash-asset", "cash-loan", "cash-loan-parts", "cash-269st", "cash-receipt-parts"].some(has)} title="Cash within the tax limits">
+              s.{law.expense} expense over ₹10,000, s.{law.taken} and {law.repaid} loans of ₹20,000, s.{law.received} receipt of ₹2 lakh
             </Step>
             <Step ok={!has("depreciation")} title="Depreciation posted" />
             <Step ok={null} title="Bank accounts matched with statements">

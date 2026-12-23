@@ -74,13 +74,15 @@ export function groupKind(groupId: string | undefined, groups: GroupLike[]): Gro
   const byId = new Map(groups.map((group) => [group.id, group]));
   const seen = new Set<string>();
   let current = groupId ? byId.get(groupId) : undefined;
-  while (current && !seen.has(current.id)) {
+  let found: GroupKind = "other";
+  while (current && !seen.has(current.id) && (found === "other" || found === "expense")) {
     seen.add(current.id);
     const kind = kindOfGroupName(current);
-    if (kind !== "other") return kind;
+    // "Home Expenses" under Drawings is drawings, not an expense.
+    if (found === "other" || kind === "drawings") found = kind;
     current = current.group ? byId.get(current.group) : undefined;
   }
-  return "other";
+  return found;
 }
 
 /** Kind of a book: its group's kind, or "suspense" for a book called Suspense. */

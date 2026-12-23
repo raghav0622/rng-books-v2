@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import { BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID } from "../group/_schema";
+import { CASH_EXPENSE_LIMIT, CASH_LOAN_LIMIT, CASH_RECEIPT_LIMIT, Facts, NO_NARRATION_ABOVE, dayNumber, dayOf, isBankLoan, isMoney, isSimple, isWallet, monthOf, rupees } from "./checkRule";
 import { GroupKind, bookKind } from "./classify";
 import { DEEP_CHECKS, deepChecks } from "./deepChecks";
 
@@ -24,6 +25,8 @@ export type CheckBook = {
   balance: number;
   recordType: "account-book" | "ledger-book";
   transactions: Row[];
+  accountNumber?: string | null;
+  ifscCode?: string | null;
 };
 
 export type CheckItem = {
@@ -52,17 +55,14 @@ export type Finding = {
 
 const toDate = (value: Row["date"]) =>
   value instanceof Date ? value : typeof value === "string" ? new Date(value) : value.toDate();
-const day = (value: Row["date"]) => dayjs(toDate(value)).format("DD-MM-YY");
-const rupees = (value: number) => "₹" + Math.abs(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const day = (value: Row["date"]) => dayOf(toDate(value));
 
-export const NO_NARRATION_ABOVE = 10000;
-/** Income Tax s.40A(3): a cash payment for an expense above ₹10,000 in a day is disallowed. */
-export const CASH_EXPENSE_LIMIT = 10000;
-/** Income Tax s.269ST: ₹2,00,000 or more received in cash in one go is not allowed. */
-export const CASH_RECEIPT_LIMIT = 200000;
-
-/** Income Tax s.269SS and s.269T: a loan of ₹20,000 or more is not taken or repaid in cash. */
-export const CASH_LOAN_LIMIT = 20000;
+/** Sections on cash. The Income-tax Act, 2025 is in force from 1 April 2026 and numbers them anew. */
+export function cashSections(yearStart?: Date) {
+  return yearStart && yearStart >= new Date(2026, 3, 1)
+    ? { expense: "36(4)", taken: "185", repaid: "188", received: "186", was: { expense: " (earlier 40A(3))", loan: " (earlier 269SS and 269T)", received: " (earlier 269ST)" } }
+    : { expense: "40A(3)", taken: "269SS", repaid: "269T", received: "269ST", was: { expense: "", loan: "", received: "" } };
+}
 // Built from text: the compiler target does not take the u flag in a literal.
 const NOT_WORDS = new RegExp("[^\\p{L}\\p{N}\\p{M}]+", "gu");
 const NOT_LETTERS = new RegExp("[^\\p{L}\\p{N}\\p{M}]", "gu");
@@ -88,6 +88,7 @@ const NOT_BUYING = /\b(repair|repairs|repairing|rent|service|servicing|emi|insur
 export const CHECKS: { id: string; label: string }[] = [
   { id: "one-sided", label: "Every entry agrees in both its books" },
   { id: "lost", label: "No entry missing from its books" },
+  { id: "no-record", label: "Every entry of the year is saved" },
   { id: "balance", label: "Every balance agrees with its entries" },
   { id: "outside-year", label: "No date outside the year" },
   { id: "opening-twice", label: "One opening balance in each book" },
@@ -162,7 +163,8 @@ export function runChecks(
   today = new Date(),
   year?: { start: Date; end: Date },
   /** Every entry of the year, to find those no book has any more. */
-  all: Row[] = []
+  all: Row[] = [],
+  facts: Omit<Facts, "running"> = {}
 ): CheckRun {
   const books = [...accounts, ...ledgers];
   const byId = new Map(books.map((book) => [book.id, book]));
@@ -228,8 +230,19 @@ export function runChecks(
     title: "Entry missing from its books",
     why: "It is saved but neither of its books shows it. Press Find lost entries under Get entries back.",
     items: all
-      .filter((row) => (row.transacionCategory ?? "simple") === "simple" && !copies.has(row.id) && byId.has(row.primaryBook ?? "") && byId.has(row.secondaryBook ?? ""))
+      .filter((row) => isSimple(row) && !copies.has(row.id) && byId.has(row.primaryBook ?? "") && byId.has(row.secondaryBook ?? ""))
       .map((row) => ({ ...entryItem(row), entry: undefined, key: row.id })),
+  });
+  // Without a connection the ones in no book, the opening capital too, may not have been read.
+  const isRead = !facts.capital || all.some((row) => row.primaryBook === "capital");
+  const saved = new Set(all.map((row) => row.id));
+  const gone = isRead ? (facts.ids ?? []).filter((id) => !saved.has(id) && !copies.has(id)).length : 0;
+  add({
+    id: "no-record",
+    level: "warn",
+    title: "Entries gone from the year",
+    why: "They are in the list of this year, but not saved any more. Look for them with From cloud backup under Get entries back.",
+    items: gone ? [{ label: `${gone} ${gone === 1 ? "entry" : "entries"}`, key: "gone", sign: String(gone) }] : [],
   });
   add({
     id: "balance",
@@ -243,15 +256,15 @@ export function runChecks(
     }),
   });
   if (year) {
-    const start = dayjs(year.start);
-    const end = dayjs(year.end);
+    const start = dayNumber(year.start);
+    const end = dayNumber(year.end);
     add({
       id: "outside-year",
       level: "warn",
       title: "Dated outside this year",
       why: "The entry belongs to another financial year, or the year in its date is a typo.",
       items: entries
-        .filter((row) => dayjs(toDate(row.date)).isBefore(start, "day") || dayjs(toDate(row.date)).isAfter(end, "day"))
+        .filter((row) => dayNumber(toDate(row.date)) < start || dayNumber(toDate(row.date)) > end)
         .map((row) => entryItem(row)),
     });
   }
@@ -318,6 +331,7 @@ export function runChecks(
   add({ id: "wrong-side", level: "warn", title: "Balance on the unusual side", why: "Often an entry posted with DR and CR swapped.", items: wrongSide });
 
   // Indian tax limits on cash.
+  const law = cashSections(year?.start);
   const cash = new Set(accounts.filter((book) => kindOf.get(book.id) === "cash").map((book) => book.id));
   const cashSide = (row: Row) => (row.primaryBook && cash.has(row.primaryBook) ? "primary" : row.secondaryBook && cash.has(row.secondaryBook) ? "secondary" : null);
   const cashOut: CheckItem[] = [];
@@ -337,19 +351,20 @@ export function runChecks(
       const key = `${day(row.date)}|${other}`;
       smallCash.set(key, [...(smallCash.get(key) ?? []), row]);
     }
-    if (otherKind === "loans-taken" && row.amount >= CASH_LOAN_LIMIT) {
-      cashLoans.push({ label: `${day(row.date)} · ${name(other)}`, detail: into ? "Loan taken in cash (s.269SS)" : "Loan repaid in cash (s.269T)", amount: row.amount, entry: row });
+    if (otherKind === "loans-taken" && row.amount >= CASH_LOAN_LIMIT && !isBankLoan(name(other))) {
+      cashLoans.push({ label: `${day(row.date)} · ${name(other)}`, detail: into ? `Loan taken in cash (s.${law.taken})` : `Loan repaid in cash (s.${law.repaid})`, amount: row.amount, entry: row });
     }
-    if (into && row.amount >= CASH_RECEIPT_LIMIT) {
+    // Cash drawn from one's own bank is not a receipt.
+    if (into && row.amount >= CASH_RECEIPT_LIMIT && !(otherKind && isMoney(otherKind))) {
       cashIn.push({ label: `${day(row.date)} · ${name(other)}`, detail: row.particular ?? undefined, amount: row.amount, entry: row });
     }
   });
-  add({ id: "cash-40a3", level: "warn", title: "Cash expense above ₹10,000", why: "Under section 40A(3) such a cash payment is not allowed as an expense. Pay by bank or UPI.", items: cashOut });
+  add({ id: "cash-40a3", level: "warn", title: "Cash expense above ₹10,000", why: `Under section ${law.expense}${law.was.expense} such a cash payment is not allowed as an expense. Pay by bank or UPI.`, items: cashOut });
   add({
     id: "cash-split",
     level: "warn",
     title: "Cash paid in parts, above ₹10,000 in a day",
-    why: "Section 40A(3) counts all cash paid to one person in a day together. Fine if these went to different people.",
+    why: `Section ${law.expense}${law.was.expense} counts all cash paid to one person in a day together. Fine if these went to different people.`,
     items: Array.from(smallCash.values())
       .map((rows) => ({ rows, total: rows.reduce((sum, row) => sum + row.amount, 0) }))
       .filter(({ rows, total }) => rows.length > 1 && total > CASH_EXPENSE_LIMIT)
@@ -359,8 +374,8 @@ export function runChecks(
         return { label: `${day(rows[0].date)} · ${name(other)}`, detail: `${rows.length} payments`, amount: total, key: `${day(rows[0].date)}|${other}`, sign: String(total), entries: rows, ...(book ? ref(book) : {}) };
       }),
   });
-  add({ id: "cash-loan", level: "warn", title: "Loan of ₹20,000 or more in cash", why: "Sections 269SS and 269T do not allow taking or repaying such a loan in cash; the penalty can equal the amount. Some cases, like close relatives, may be treated differently: ask your CA.", items: cashLoans });
-  add({ id: "cash-269st", level: "warn", title: "Cash received ₹2,00,000 or more", why: "Section 269ST does not allow receiving this much in cash at once; a penalty equal to the amount can apply.", items: cashIn });
+  add({ id: "cash-loan", level: "warn", title: "Loan of ₹20,000 or more in cash", why: `Sections ${law.taken} and ${law.repaid}${law.was.loan} do not allow taking or repaying such a loan in cash; the penalty can equal the amount. A loan from a bank is exempt, and some cases, like close relatives, may be treated differently: ask your CA.`, items: cashLoans });
+  add({ id: "cash-269st", level: "warn", title: "Cash received ₹2,00,000 or more", why: `Section ${law.received}${law.was.received} does not allow receiving this much in cash at once; a penalty equal to the amount can apply.`, items: cashIn });
 
   // Cash put in a bank over the year, and cash kept in hand.
   const deposited = new Map<string, number>();
@@ -423,7 +438,8 @@ export function runChecks(
   entries.forEach((row) => {
     const key = (row.reference ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/upi|neft|imps|rtgs|cheque|chq|ref/g, "");
     // "UPI", "cash", "12": not a number of one payment.
-    if (key.length < 5 || !/[0-9]/.test(key)) return;
+    // The BSR code of a tax challan is the bank's branch, the same every time.
+    if (key.length < 5 || !/[0-9]/.test(key) || /^bsr[a-z]*\d{7}$/.test(key)) return;
     byReference.set(key, [...(byReference.get(key) ?? []), row]);
   });
   add({
@@ -443,7 +459,9 @@ export function runChecks(
     if (row.amount < MAYBE_TWICE_ABOVE) return;
     [row.primaryBook, row.secondaryBook].forEach((id) => {
       if (!id || byId.get(id)?.recordType !== "account-book") return;
-      const key = `${id}|${Math.round(row.amount * 100)}`;
+      // Money in and money out of the same amount are two things.
+      const into = (row.primaryBook === id) === (row.type === "CR");
+      const key = `${id}|${into}|${Math.round(row.amount * 100)}`;
       bySide.set(key, [...(bySide.get(key) ?? []), row]);
     });
   });
@@ -454,7 +472,7 @@ export function runChecks(
       const before = sorted[index - 1];
       if (!before || told.has(row.id)) return;
       const pair = (r: Row) => [r.primaryBook, r.secondaryBook].sort().join("|");
-      const gap = dayjs(toDate(row.date)).startOf("day").diff(dayjs(toDate(before.date)).startOf("day"), "day");
+      const gap = dayNumber(toDate(row.date)) - dayNumber(toDate(before.date));
       const same = pair(row) === pair(before);
       // Same books: a day or two apart. Other books: only on the same day.
       if (same ? gap < 1 || gap > 2 : gap !== 0) return;
@@ -473,7 +491,7 @@ export function runChecks(
     const key = `${first}|${second}|${Math.round(row.amount * 100)}`;
     const forward = (row.type === "CR") === (row.primaryBook === first);
     const seen = byPair.get(key) ?? [];
-    const at = seen.findIndex((old) => old.forward !== forward && dayjs(toDate(row.date)).diff(dayjs(toDate(old.row.date)), "day") <= 3);
+    const at = seen.findIndex((old) => old.forward !== forward && dayNumber(toDate(row.date)) - dayNumber(toDate(old.row.date)) <= 3);
     if (at >= 0) {
       reversed.push({ ...entryItem(row, `The other way on ${day(seen[at].row.date)}`), entries: [seen[at].row, row] });
       seen.splice(at, 1);
@@ -491,7 +509,7 @@ export function runChecks(
     if (kind !== "expense" && kind !== "income" && kind !== "drawings") return;
     // Ledgers: CR is Cr. Income is Cr, an expense Dr.
     const usual = kind === "income" ? "CR" : "DR";
-    const rows = book.transactions.filter((row) => (row.transacionCategory ?? "simple") === "simple");
+    const rows = book.transactions.filter(isSimple);
     const odd = rows.filter((row) => row.type !== usual);
     if (!odd.length || odd.length > 2 || rows.length - odd.length < 5) return;
     odd.forEach((row) => againstRun.push(entryItem(row, `${row.type === "CR" ? "Cr" : "Dr"} in ${book.name}, the rest are ${usual === "CR" ? "Cr" : "Dr"}`)));
@@ -533,7 +551,7 @@ export function runChecks(
         .forEach((row) => unusual.push({ ...entryItem(row, `Usually about ${rupees(usual)} in ${book.name}`) }));
     }
     // About one entry a month, like rent, EMI or salary: which month has none?
-    const months = new Set(rows.map((row) => dayjs(toDate(row.date)).format("YYYY-MM")));
+    const months = new Set(rows.map((row) => monthOf(toDate(row.date))));
     const keys = Array.from(months).sort();
     const first = dayjs(keys[0] + "-01");
     const span = dayjs(keys[keys.length - 1] + "-01").diff(first, "month") + 1;
@@ -546,7 +564,7 @@ export function runChecks(
   add({ id: "missed-month", level: "info", title: "A month missed?", why: "These ledgers have an entry almost every month, like rent or EMI, but not in this one.", items: missed });
 
   // Work not yet entered. A running year is looked at up to today.
-  const dates = entries.map((row) => dayjs(toDate(row.date)).startOf("day")).sort((a, b) => a.valueOf() - b.valueOf());
+  const dates = Array.from(new Map(entries.map((row) => [day(row.date), toDate(row.date)])).values(), (date) => dayjs(date).startOf("day")).sort((a, b) => a.valueOf() - b.valueOf());
   const lastDay = year && dayjs(today).isAfter(dayjs(year.end)) ? dayjs(year.end).startOf("day") : dayjs(today).startOf("day");
   const quiet: CheckItem[] = [];
   if (entries.length >= 30) {
@@ -618,7 +636,7 @@ export function runChecks(
     title: "Dated after today",
     why: "Fine for a post-dated cheque; otherwise the date may be a typo.",
     items: entries
-      .filter((row) => dayjs(toDate(row.date)).isAfter(dayjs(today), "day"))
+      .filter((row) => dayNumber(toDate(row.date)) > dayNumber(today))
       .map((row) => entryItem(row)),
   });
 
@@ -696,7 +714,7 @@ export function runChecks(
     title: "No interest from the bank",
     why: "A savings account gets interest every quarter, and it is income. Fine for a current account.",
     items: accounts
-      .filter((book) => kindOf.get(book.id) === "bank" && since(book) >= STILL_DAYS)
+      .filter((book) => kindOf.get(book.id) === "bank" && since(book) >= STILL_DAYS && !isWallet(book.name) && !/\bcurrent\b/i.test(book.name))
       .filter((book) => !book.transactions.some((row) => row.type === "CR" && (INTEREST.test(row.particular ?? "") || INTEREST.test(ledgerOf(row)?.name ?? ""))))
       .map((book) => ({ label: book.name, ...ref(book) })),
   });
@@ -787,7 +805,8 @@ export function runChecks(
       .map((book) => ({ label: book.name, ...ref(book) })),
   });
 
-  const deep = deepChecks(accounts, ledgers, groups, (book) => kindOf.get(book.id) ?? "other", toDate, lastDay.toDate());
+  const running = !!year && !dayjs(today).isAfter(dayjs(year.end), "day");
+  const deep = deepChecks(accounts, ledgers, groups, (book) => kindOf.get(book.id) ?? "other", toDate, lastDay.toDate(), { ...facts, running });
   deep.findings.forEach(add);
   const made = CHECKS.length - DEEP_CHECKS.length + PER_BOOK * (books.length - 1) + deep.made;
   return { findings, made, books: deep.books, groups: deep.groups, months: deep.months };

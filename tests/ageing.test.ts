@@ -22,6 +22,10 @@ describe("group kinds", () => {
     expect(groupKind("missing", groups)).toBe("other");
     expect(bookKind({ name: "Suspense A/c", group: "g5" }, groups)).toBe("suspense");
   });
+  it("takes home expenses under Drawings for drawings", () => {
+    const more = [{ id: "d", name: "Drawings" }, { id: "h", name: "Home Expenses", group: "d" }, { id: "f", name: "Food", group: "h" }, { id: "i", name: "Indirect Expenses" }, { id: "o", name: "Office Expenses", group: "i" }];
+    expect(["h", "f", "o", "i"].map((id) => groupKind(id, more))).toEqual(["drawings", "drawings", "expense", "expense"]);
+  });
 });
 
 describe("ageing of a party's balance", () => {

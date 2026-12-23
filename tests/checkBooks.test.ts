@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CHECKS, checkBooks, openingMismatches, runChecks } from "@/core/insights/checks";
-import { nearlySame } from "@/core/insights/deepChecks";
+import { CHECKS, cashSections, checkBooks, openingMismatches, runChecks } from "@/core/insights/checks";
+import { Facts, digitsMixed, nearlySame, sameWords } from "@/core/insights/checkRule";
 import { MUST_FIX, noteId, splitFine } from "@/core/insights/checkNotes";
 import { headerIndexData } from "@/core/year/io";
 import { assembleYear } from "@/core/year/watch";
@@ -81,7 +81,7 @@ describe("more checks", () => {
     const costs = group("Indirect Expenses", "Ledger");
     const books: Record<string, { id: string; recordType: string }> = {
       cash: draft.createAccount({ name: "Cash", group: inHand }),
-      bank: draft.createAccount({ name: "Bank", group: banks }),
+      bank: draft.createAccount({ name: "Bank", group: banks, accountNumber: "30012345678", ifscCode: "SBIN0001234" }),
       loan: draft.createAccount({ name: "Manoj", group: loans }),
       rent: draft.createLedger({ name: "Rent", group: costs }),
       food: draft.createLedger({ name: "Food", group: costs }),
@@ -292,32 +292,51 @@ describe("forgotten and misplaced", () => {
   });
 });
 
-describe("rules on every book, group and month", () => {
-  type L = { id: string; date: Date; type: "CR" | "DR"; amount: number; [key: string]: unknown };
-  const tree = [
-    { id: "balance-sheet", name: "Balance Sheet", type: "Account" },
-    { id: "capital-account", name: "Capital Account", type: "Ledger" },
-    { id: "bank", name: "Bank Accounts", type: "Account", group: "balance-sheet" },
-    { id: "cash", name: "Cash in Hand", type: "Account", group: "balance-sheet" },
-    { id: "exp", name: "Expenses", type: "Ledger", group: "capital-account" },
-    { id: "office", name: "Office", type: "Ledger", group: "exp" },
-    { id: "deep", name: "Rooms", type: "Ledger", group: "office" },
-    { id: "lost", name: "Astray", type: "Ledger", group: "gone" },
-  ];
-  const run = (lines: Partial<L>[], extra: { name: string; group: string; type?: string }[] = [], groups = tree) => {
-    const rows = lines.map((row, index) => ({ id: "e" + index, date: new Date(2024, 4, 5), type: "DR", amount: 1000, particular: "x", primaryBook: "SBI", secondaryBook: "Rent", ...row })) as L[];
-    const book = (name: string, group: string, recordType: string) => {
-      let sum = 0;
-      const own = rows.filter((row) => row.primaryBook === name || row.secondaryBook === name).map((row) => ({ ...row, nextBalance: (sum += row.type === "CR" ? row.amount : -row.amount) }));
-      return { id: name, name, group, recordType, transactions: own, balance: sum };
-    };
-    const accounts = [book("SBI", "bank", "account-book"), book("Cash", "cash", "account-book")];
-    const ledgers = [book("Rent", "deep", "ledger-book"), ...extra.map((item) => book(item.name, item.group, item.type ?? "ledger-book"))];
-    const result = runChecks(accounts as never, ledgers as never, groups, new Date(2025, 2, 31), { start: new Date(2024, 3, 1), end: new Date(2025, 2, 31) });
-    return { ...result, found: (id: string) => result.findings.find((item) => item.id === id)?.items ?? [] };
+type L = { id: string; date: Date; type: "CR" | "DR"; amount: number; [key: string]: unknown };
+type Extra = { name: string; group: string; type?: string; [key: string]: unknown };
+const tree: { id: string; name: string; type: string; group?: string; balance?: number }[] = [
+  { id: "balance-sheet", name: "Balance Sheet", type: "Account" },
+  { id: "capital-account", name: "Capital Account", type: "Ledger" },
+  { id: "bank", name: "Bank Accounts", type: "Account", group: "balance-sheet" },
+  { id: "cash", name: "Cash in Hand", type: "Account", group: "balance-sheet" },
+  { id: "exp", name: "Expenses", type: "Ledger", group: "capital-account" },
+  { id: "office", name: "Office", type: "Ledger", group: "exp" },
+  { id: "deep", name: "Rooms", type: "Ledger", group: "office" },
+  { id: "lost", name: "Astray", type: "Ledger", group: "gone" },
+];
+const wide = [
+  ...tree.filter((group) => group.id !== "lost"),
+  ...["Fixed Assets", "Investments", "Sundry Debtors", "Sundry Creditors", "Unsecured Loans", "Secured Loans", "Duties & Taxes"].map((name) => ({ id: name, name, type: "Account", group: "balance-sheet" })),
+  ...["Incomes", "Drawings"].map((name) => ({ id: name, name, type: "Ledger", group: "capital-account" })),
+];
+/** Entries are SBI to Rent, ₹1,000 Dr on 5 May 2024, but for what is given. */
+const run = (lines: Partial<L>[], extra: Extra[] = [], groups = tree, facts?: Omit<Facts, "running">, all?: L[]) => {
+  const rows = lines.map((row, index) => ({ id: "e" + index, date: new Date(2024, 4, 5), type: "DR", amount: 1000, particular: "x", primaryBook: "SBI", secondaryBook: "Rent", ...row })) as L[];
+  const isAccount = (name: unknown) => ["SBI", "Cash"].includes(name as string) || extra.some((item) => item.name === name && item.type === "account-book");
+  const book = ({ name, group, type, ...more }: Extra) => {
+    let sum = 0;
+    const transactions = rows
+      .filter((row) => row.primaryBook === name || row.secondaryBook === name)
+      // Between two accounts the other one has it the other way.
+      .map((row) => (row.secondaryBook === name && isAccount(row.primaryBook) && isAccount(name) ? { ...row, primaryBook: name, secondaryBook: row.primaryBook, type: row.type === "CR" ? ("DR" as const) : ("CR" as const) } : row))
+      .map((row) => ({ ...row, nextBalance: (sum += row.type === "CR" ? row.amount : -row.amount) }));
+    return { id: name, name, group, recordType: type ?? "ledger-book", transactions, balance: sum, ...more };
   };
-  const monthly = (count: number, change: (index: number) => Partial<L> = () => ({})) => Array.from({ length: count }, (_, index) => ({ date: new Date(2024, 3 + index, 5), ...change(index) }));
+  const books = [{ name: "SBI", group: "bank", type: "account-book", accountNumber: "30012345678", ifscCode: "SBIN0001234" }, { name: "Cash", group: "cash", type: "account-book" }, { name: "Rent", group: "deep" }, ...extra].map(book);
+  const result = runChecks(
+    books.filter((item) => item.recordType === "account-book") as never,
+    books.filter((item) => item.recordType !== "account-book") as never,
+    groups,
+    new Date(2025, 2, 31),
+    { start: new Date(2024, 3, 1), end: new Date(2025, 2, 31) },
+    all as never,
+    facts
+  );
+  return { ...result, found: (id: string) => result.findings.find((item) => item.id === id)?.items ?? [] };
+};
+const monthly = (count: number, change: (index: number) => Partial<L> = () => ({})) => Array.from({ length: count }, (_, index) => ({ date: new Date(2024, 3 + index, 5), ...change(index) }));
 
+describe("rules on every book, group and month", () => {
   it("knows a name one letter apart", () => {
     expect(nearlySame("sharma traders", "sharma trader")).toBe(true);
     expect(nearlySame("sharma", "shamra")).toBe(true);
@@ -383,5 +402,329 @@ describe("rules on every book, group and month", () => {
     expect(performance.now() - start).toBeLessThan(3000);
     expect(result.made).toBeGreaterThan(1000);
     expect(result.months).toBe(12);
+  });
+});
+
+describe("the year, and what is known of it", () => {
+  const open = (change: Partial<L>): Partial<L> => ({ transacionCategory: "open", secondaryBook: undefined, date: new Date(2024, 3, 1), ...change });
+
+  it("compares the openings with the opening capital", () => {
+    const lines = [open({ type: "CR", amount: 5000 }), open({ primaryBook: "Rent", type: "DR", amount: 1000 }), {}];
+    expect(run(lines, [], tree, { capital: 0 }).found("balance-sheet")).toMatchObject([{ label: "Off by ₹6,000", detail: "Opening capital is ₹0 Cr, the openings of your books come to ₹6,000 Cr" }]);
+    expect(run(lines, [], tree, { capital: 6000 }).found("balance-sheet")).toEqual([]);
+    expect(run(lines).found("balance-sheet")).toEqual([]);
+  });
+
+  it("agrees with a real year, also one brought forward with its ledgers", () => {
+    const draft = makeDraft();
+    const [cash, rent, fees] = [draft.createAccount({ name: "Cash", group: BALANCE_SHEET_GROUP_ID }), ...["Rent", "Fees"].map((name) => draft.createLedger({ name, group: CAPITAL_ACCOUNT_GROUP_ID }))];
+    const opening = (book: { id: string; recordType: string }, type: "CR" | "DR", amount: number) =>
+      draft.createSpecialVoucher({ primaryBook: book.id, primaryBookType: book.recordType, transacionCategory: "open", type, amount, date: new Date(2024, 3, 1), particular: "Opening" } as never);
+    opening(cash, "CR", 9000.35);
+    opening(rent, "DR", 4000);
+    opening(fees, "CR", 12000);
+    const items = () => {
+      const fy = assembleYear(draft.data);
+      const { findings } = runChecks(fy.accounts as never, fy.ledgers as never, fy.groups, new Date(2024, 5, 1), undefined, fy.transactions as never, { capital: fy.capitalBackForward, ids: fy.transactionIds });
+      return findings.filter((item) => ["balance-sheet", "group-total", "no-record"].includes(item.id)).flatMap((item) => item.items.map((found) => found.label));
+    };
+    // 9,000.35 in cash, 4,000 spent and 12,000 earned: 1,000.35 was there before.
+    expect(items()).toEqual(["Off by ₹1,000.35"]);
+    draft.upsertCapitalOpen(1000.35, new Date(2024, 3, 1));
+    expect(items()).toEqual([]);
+  });
+
+  it("knows a wrong PAN", () => {
+    expect(["ABCPE1234F", "abche1234f", "ABCDE1234F", "ABCP12345F"].map((pan) => run([{}], [], tree, { pan }).found("pan").length)).toEqual([0, 0, 1, 1]);
+  });
+
+  it("finds what was read twice or the wrong way round", () => {
+    const on = (month: number, day: number, more: Partial<L> = {}) => ({ date: new Date(2024, month - 1, day), ...more });
+    expect(run([on(6, 5), on(5, 6)]).found("date-swapped")[0].entries).toHaveLength(2);
+    // Rent on the 6th, then on the 5th, and so on.
+    expect(run([on(4, 5), on(6, 5), on(5, 6)]).found("date-swapped")).toEqual([]);
+    const day = (date: number, month = 5) => [100, 200, 300].map((amount) => on(month, date, { amount }));
+    expect(run([...day(5), ...day(9)]).found("day-twice").map((item) => [item.label, item.detail, item.amount])).toEqual([["09-05-24", "The same 3 entries as on 05-05-24", 600]]);
+    expect(run([...day(5), ...day(5, 6)]).found("day-twice")).toEqual([]);
+    // Every day the same: milk, tea and bus.
+    expect(run([...day(5), ...day(6), ...day(7)]).found("day-twice")).toEqual([]);
+    const bill = (name: string) => ({ bills: [{ name, size: 5120 }] });
+    expect(run([bill("a.jpg"), { ...bill("a.jpg"), amount: 7 }, bill("b.jpg")]).found("bill-twice").map((item) => item.detail)).toEqual(["a.jpg"]);
+    const said = (particular: string, date = 5, amount = 100) => on(5, date, { particular, amount });
+    const { found } = run([
+      said("UPI/DR/512345678901/RAM", 5), said("UPI 512345678901 RAM", 8, 90),
+      said("NEFT SBIN525123456789 A", 5), said("NEFT-SBIN525123456789", 5, 60),
+      said("to 919876543210", 5), said("to 919876543210", 6),
+      said("Consumer 612345678901", 1), said("Consumer 612345678901", 28),
+      said("a/c no. 712345678901", 1), said("a/c no. 712345678901", 3),
+    ]);
+    expect(found("number-twice").map((item) => item.detail)).toEqual(["No. 512345678901", "No. SBIN525123456789"]);
+  });
+
+  it("asks for monthly entries that were not added", () => {
+    const item = { id: "r1", primaryBook: "SBI", secondaryBook: "Rent", type: "DR" as const, amount: 1000, day: 5 };
+    const paper = [{ name: "Paper", group: "office" }];
+    const others = monthly(5, () => ({ secondaryBook: "Paper" }));
+    const missed = (lines: Partial<L>[], ids: string[], recurring = [item]) => run([...others, ...lines], paper, tree, { recurring, ids });
+    const posted = ["rec-r1-2024-04", "rec-r1-2024-06"];
+    expect(missed([], posted).found("recurring-missed").map((found) => found.detail)).toEqual(["Not added for May 2024, Jul 2024, Aug 2024"]);
+    // Entered by hand counts as well.
+    expect(missed([{ date: new Date(2024, 4, 20), amount: 1100 }], posted).found("recurring-missed").map((found) => found.detail)).toEqual(["Not added for Jul 2024, Aug 2024"]);
+    // Never added: only the last month is asked for.
+    expect(missed([], []).found("recurring-missed").map((found) => found.detail)).toEqual(["Not added for Aug 2024"]);
+    expect(missed([], [], [{ ...item, secondaryBook: "Gone" }]).found("recurring-book")).toHaveLength(1);
+    expect(missed([], posted).found("recurring-book")).toEqual([]);
+  });
+
+  it("counts entries that are in the list but nowhere else", () => {
+    const capital = { id: "c", primaryBook: "capital", transacionCategory: "open" } as unknown as L;
+    expect(run([{}], [], tree, { ids: ["e0", "a", "b"] }).found("no-record").map((item) => item.label)).toEqual(["2 entries"]);
+    expect(run([{}], [], tree, { ids: ["e0", "c", "a"], capital: 5 }, [capital]).found("no-record").map((item) => item.label)).toEqual(["1 entry"]);
+    // Offline the opening capital is not read either, so nothing can be said.
+    expect(run([{}], [], tree, { ids: ["e0", "c"], capital: 5 }).found("no-record")).toEqual([]);
+  });
+});
+
+describe("more of every book", () => {
+  it("knows the names, groups and details of books", () => {
+    expect(sameWords("Travel A/c")).toBe(sameWords("travel exp."));
+    const { found } = run([{}, { primaryBook: "HDFC" }, ...["AEC Fees", "Fees - AEC", "Fees to AEC", "Sundaram Mutual Fund", "Petrol"].map((secondaryBook) => ({ secondaryBook }))], [
+      ...["AEC Fees", "Fees - AEC", "Fees to AEC", "Sundaram Mutual Fund", "Mutual Fund charges"].map((name) => ({ name, group: "exp" })),
+      { name: "Petrol", group: "balance-sheet", type: "account-book" },
+      { name: "HDFC", group: "bank", type: "account-book", ifscCode: "SBIN0001234" },
+      { name: "Lost one", group: "deleted" },
+    ], wide);
+    expect(found("name-alike").map((item) => [item.label, item.detail])).toEqual([["AEC Fees", "and Fees - AEC"]]);
+    expect(found("group-gone").map((item) => item.label)).toEqual(["Lost one"]);
+    expect(found("bank-details").map((item) => [item.label, item.detail])).toEqual([["HDFC", "No account number"]]);
+    expect(found("ifsc-bank").map((item) => item.detail)).toEqual(["SBIN0001234 is State Bank of India"]);
+    expect(found("ledger-owned").map((item) => item.label)).toEqual(["Sundaram Mutual Fund"]);
+    expect(found("account-spent").map((item) => item.label)).toEqual(["Petrol"]);
+  });
+
+  it("reads amounts and numbers", () => {
+    expect([[5800, 8500], [850, 8500], [8050, 8500], [100, 1000], [85, 8500]].map(([a, b]) => digitsMixed(a, b))).toEqual([true, true, true, false, false]);
+    const { found } = run([
+      { amount: 10.005 },
+      { particular: "Bill of 2,150", amount: 2510 },
+      { particular: "Bill of 2,510", amount: 2510 },
+      { reference: "UPI 512345678901" },
+      { reference: "UPI 51234567890" },
+      { reference: "chq 1234567" },
+      { reference: "0123456", amount: 123456, particular: "Tiles" },
+      { particular: "Bill of 05-05-2023" },
+      { particular: "Bill of 01/05/24" },
+      { particular: "Policy till 31.03.2030" },
+      { particular: "misc", amount: 20000 },
+      { particular: "...", amount: 20000 },
+      { particular: "किराया", amount: 20000 },
+      { particular: "Testing 1" },
+    ], [{ name: "demo", group: "exp" }]);
+    expect(found("decimals")).toHaveLength(1);
+    expect(found("amount-digits").map((item) => item.detail)).toEqual(["Bill of 2,150"]);
+    expect(found("reference-length").map((item) => item.detail)).toEqual(["Ref UPI 51234567890 has 11 digits", "Ref chq 1234567 has 7 digits"]);
+    expect(found("amount-reference")).toHaveLength(1);
+    expect(found("date-said").map((item) => item.detail)).toEqual(["Bill of 05-05-2023"]);
+    expect(found("narration-poor").map((item) => item.detail)).toEqual(["misc", "..."]);
+    expect(found("trial").map((item) => item.label)).toEqual(["05-05-24 · SBI ↔ Rent", "demo"]);
+    const milk = run([...Array.from({ length: 6 }, () => ({ amount: 1250 })), { amount: 1520 }, { amount: 700 }]);
+    expect(milk.found("usual-digits").map((item) => item.amount)).toEqual([1520]);
+  });
+
+  it("finds cheque numbers left out", () => {
+    const cheques = (numbers: string[]) => run(numbers.map((reference) => ({ reference }))).found("cheque-gap").map((item) => item.detail);
+    expect(cheques(["000101", "Chq 000102", "000104", "000105"])).toEqual(["No. 000103"]);
+    expect(cheques(["000101", "000102", "000103", "000205"])).toEqual([]);
+    expect(cheques(["000101", "000103"])).toEqual([]);
+  });
+
+  it("knows what comes every month", () => {
+    const others = Array.from({ length: 12 }, (_, index) => ({ date: new Date(2024, 3 + index, 20), secondaryBook: "Paper", amount: 10 + index }));
+    const paper = { name: "Paper", group: "office" };
+    expect(run([...monthly(6), ...others], [paper]).found("stopped").map((item) => [item.label, item.detail])).toEqual([["Rent", "Last on 05-09-24"]]);
+    // Nothing else is entered after it: the books are only up to there.
+    expect(run(monthly(6)).found("stopped")).toEqual([]);
+    expect(run([...monthly(11), { date: new Date(2028, 3, 1), secondaryBook: "Paper" }], [paper]).found("stopped")).toEqual([]);
+    const sip = monthly(8, () => ({ secondaryBook: "SIP" })).filter((_, index) => index !== 3);
+    expect(run(sip, [{ name: "SIP", group: "Investments", type: "account-book" }], wide).found("instalment").map((item) => item.detail)).toEqual(["Nothing in Jul 2024"]);
+    expect(run(monthly(6, (index) => (index === 4 ? { primaryBook: "Cash" } : {}))).found("usual-bank").map((item) => item.detail)).toEqual(["Always SBI in Rent"]);
+    const interest = [5, 8, 14].map((month) => ({ date: new Date(2024, month, 30), type: "CR" as const, particular: "Interest" }));
+    expect(run([...others, ...interest], [paper]).found("interest-gap").map((item) => item.detail)).toEqual(["None from 30-09-24 to 30-03-25"]);
+  });
+
+  it("looks at cash, dues and TDS", () => {
+    const { found } = run([
+      { secondaryBook: "Cash", amount: 5050 },
+      { secondaryBook: "Cash", amount: 5000 },
+      { particular: "SMS charges", type: "CR" },
+      { particular: "Savings interest", type: "DR" },
+      { primaryBook: "Cash", secondaryBook: "Car", amount: 15000 },
+      { primaryBook: "Cash", secondaryBook: "Manoj", type: "CR", amount: 15000 },
+      { primaryBook: "Cash", secondaryBook: "Manoj", type: "CR", amount: 6000 },
+      { primaryBook: "Cash", secondaryBook: "Manoj", amount: 1000 },
+      { primaryBook: "Cash", secondaryBook: "HDFC loan", type: "CR", amount: 19000 },
+      { primaryBook: "Cash", secondaryBook: "HDFC loan", type: "CR", amount: 19000 },
+      { primaryBook: "Cash", secondaryBook: "Gupta", type: "CR", amount: 150000 },
+      { primaryBook: "Cash", secondaryBook: "Gupta", type: "CR", amount: 60000 },
+      { secondaryBook: "Sharma", type: "CR", amount: 9000, date: new Date(2025, 0, 6) },
+      { secondaryBook: "Fees to Mg.", amount: 60000 },
+      { secondaryBook: "Fees to Ch.", amount: 60000 },
+      { secondaryBook: "Fees to Ch.", amount: 5000, particular: "TDS on fees" },
+      { secondaryBook: "Misc. expenses", amount: 90000 },
+    ], [
+      { name: "Car", group: "Fixed Assets", type: "account-book" },
+      { name: "Manoj", group: "Unsecured Loans", type: "account-book" },
+      { name: "HDFC loan", group: "Secured Loans", type: "account-book" },
+      { name: "Gupta", group: "Sundry Debtors", type: "account-book" },
+      { name: "Sharma", group: "Sundry Creditors", type: "account-book" },
+      ...["Fees to Mg.", "Fees to Ch.", "Misc. expenses"].map((name) => ({ name, group: "exp" })),
+    ], wide);
+    expect(found("cash-hundreds").map((item) => item.amount)).toEqual([5050]);
+    expect(found("bank-words-side")).toHaveLength(2);
+    expect(found("cash-asset").map((item) => item.amount)).toEqual([15000]);
+    // ₹15,000 is within the limit; the ₹6,000 after it and the ₹1,000 back are not.
+    expect(found("cash-loan-parts").map((item) => [item.label, item.detail, item.entries?.length])).toEqual([["Manoj", "2 in cash while up to ₹21,000 was owed", 2]]);
+    expect(found("cash-receipt-parts").map((item) => [item.label, item.amount])).toEqual([["Gupta", 210000]]);
+    expect(found("bill-45").map((item) => [item.label, item.detail])).toEqual([["Sharma", "Oldest is of 06-01-25"]]);
+    expect(found("tds-fees").map((item) => item.label)).toEqual(["Fees to Mg."]);
+    expect(found("misc-high").map((item) => item.detail)).toEqual(["42% of all expenses"]);
+  });
+
+  it("finds what is neither income nor expense", () => {
+    const expense = ["Car EMI", "Security deposit of flat", "GST challan June", "Credit card bill", "Mediclaim", "Donation to mandir", "Self transfer"];
+    const income = ["Loan from Ram", "FD matured", "Income tax refund", "Own funds"];
+    const extra = [{ name: "Office", group: "exp" }, { name: "Receipts", group: "Incomes" }, { name: "Home", group: "Drawings" }, { name: "PMSBY", group: "exp" }];
+    const { found } = run([
+      ...expense.map((particular) => ({ particular, secondaryBook: "Office" })),
+      ...income.map((particular) => ({ particular, secondaryBook: "Receipts", type: "CR" as const })),
+      { particular: "Paper for office", secondaryBook: "Home" },
+      { secondaryBook: "PMSBY" },
+      ...["EMI interest", "Rent after TDS", "FD interest on maturity", "Loan interest received"].map((particular, index) => ({ particular, secondaryBook: index > 1 ? "Receipts" : "Office", type: index > 1 ? ("CR" as const) : ("DR" as const) })),
+    ], extra, wide);
+    const count = (id: string) => found(id).length;
+    expect(["emi-expense", "deposit-expense", "tax-expense", "card-bill", "own-insurance", "donation", "own-money", "loan-income", "maturity-income", "tax-refund", "business-drawings"].map((id) => [id, count(id)])).toEqual([
+      ["emi-expense", 1], ["deposit-expense", 1], ["tax-expense", 1], ["card-bill", 1], ["own-insurance", 2], ["donation", 1], ["own-money", 2], ["loan-income", 1], ["maturity-income", 1], ["tax-refund", 1], ["business-drawings", 1],
+    ]);
+    // In the books of a home these are ordinary, also with a maid.
+    expect(run([{ particular: "Mediclaim" }, { secondaryBook: "Maid salary" }], [{ name: "Maid salary", group: "exp" }]).found("own-insurance")).toEqual([]);
+  });
+});
+
+describe("every book and group in every month", () => {
+  it("looks at each month end", () => {
+    const { found } = run([{ secondaryBook: "Sharma", amount: 5000 }, { secondaryBook: "Sharma", type: "CR", amount: 9000, date: new Date(2024, 7, 1) }], [{ name: "Sharma", group: "Sundry Creditors", type: "account-book" }], wide);
+    expect(found("month-wrong-side").map((item) => [item.label, item.detail])).toEqual([["Sharma", "₹5,000 Dr at the end of May 2024"]]);
+  });
+
+  it("finds a month on one date, half a statement, and cash just under the limit", () => {
+    const days = (month: number, count: number) => Array.from({ length: count }, (_, index) => ({ date: new Date(2024, month, 1 + index * 2), amount: 100 + index }));
+    const half = run([...days(3, 14), ...days(4, 14), ...days(5, 4), ...days(6, 14), ...days(7, 14)]);
+    expect(half.found("bank-half").map((item) => item.detail)).toEqual(["Nothing after 7 Jun 2024: 4 entries, usually about 14"]);
+    expect(run(Array.from({ length: 9 }, (_, index) => ({ amount: 10 + index, primaryBook: "Cash" }))).found("month-one-day").map((item) => item.detail)).toEqual(["9 entries, all on 05-05-24"]);
+    const cash = [9500, 9900, 10000, 4000].map((amount, index) => ({ amount, primaryBook: "Cash", date: new Date(2024, 4, 2 + index) }));
+    expect(run(cash).found("just-under").map((item) => [item.detail, item.entries?.length])).toEqual([["3 in May 2024", 3]]);
+    expect(run(cash.slice(1)).found("just-under")).toEqual([]);
+    expect(run(monthly(3, () => ({ amount: 60000 }))).found("rent-tds").map((item) => item.detail)).toEqual(["₹60,000 in Apr 2024"]);
+  });
+
+  it("looks at groups month by month, and says it once", () => {
+    const names = ["Paper", "Ink"].map((name) => ({ name, group: "office" }));
+    const day = (month: number, date: number, secondaryBook: string, amount = 1000) => ({ date: new Date(2024, month, date), secondaryBook, amount });
+    const usual = (month: number, count = 8) => Array.from({ length: count }, (_, index) => day(month, 1 + index * 2, index % 2 ? "Paper" : "Ink", 1000 + index));
+    const fees = Array.from({ length: 7 }, (_, month) => ({ ...day(3 + month, 9, "Fees"), type: "CR" as const }));
+    const all = [...names, { name: "Fees", group: "Incomes" }];
+    // Office is under Expenses, and both are empty in July: only the higher one is told.
+    const none = run([...[3, 4, 5, 7, 8, 9].flatMap((month) => usual(month)), ...fees], all, wide);
+    expect(none.found("group-month-none").map((item) => [item.label, item.detail])).toEqual([["Expenses", "Nothing in Jul 2024"]]);
+    const few = run([...[3, 4, 5, 7, 8, 9].flatMap((month) => usual(month, 14)), ...usual(6, 1), ...Array.from({ length: 7 }, (_, month) => Array.from({ length: 20 }, (_, date) => ({ ...day(3 + month, 1 + date, "Fees"), type: "CR" as const }))).flat()], all, wide);
+    expect(few.found("group-month-few").map((item) => [item.label, item.detail])).toEqual([["Expenses", "1 in Jul 2024, usually about 14"]]);
+    const high = run([...[3, 4, 5, 6, 7, 8].flatMap((month) => [day(month, 5, "Paper", 9000), day(month, 6, "Ink", 9000)]), ...Array.from({ length: 3 }, (_, index) => day(9, 5 + index, ["Paper", "Ink", "Glue"][index], 26000))], [...all, { name: "Glue", group: "office" }], wide);
+    expect(high.found("group-month-high").map((item) => [item.label, item.detail])).toEqual([["Office", "₹78,000 in Oct 2024, usually about ₹18,000"]]);
+  });
+
+  it("knows groups almost the same, and a total that is off", () => {
+    const groups = [...wide, { id: "fuel1", name: "Fuel Expenses", type: "Ledger", group: "exp", balance: 0 }, { id: "fuel2", name: "Fuel", type: "Ledger", group: "exp" }].map((group) => (group.id === "deep" ? { ...group, balance: -900 } : group));
+    const { found } = run([{}], [], groups);
+    expect(found("group-alike").map((item) => [item.label, item.detail])).toEqual([["Fuel Expenses", "and Fuel"]]);
+    expect(found("group-total").map((item) => [item.label, item.detail])).toEqual([["Rooms", "Shows ₹900, its books are ₹1,000"]]);
+  });
+
+  it("does not take an opening for something of April", () => {
+    const opening = { transacionCategory: "open", secondaryBook: undefined, primaryBook: "Rent", date: new Date(2024, 3, 1), amount: 500000 };
+    const ids = run([opening, ...monthly(12)]).findings.map((item) => item.id);
+    ["month-high", "amount-changed", "month-expense", "group-month-high", "misc-high"].forEach((id) => expect(ids).not.toContain(id));
+  });
+});
+
+describe("cash and the law", () => {
+  it("names the sections of the year's own Act", () => {
+    expect(cashSections(new Date(2025, 3, 1)).expense).toBe("40A(3)");
+    expect(cashSections(new Date(2026, 3, 1))).toMatchObject({ expense: "36(4)", taken: "185", repaid: "188", received: "186" });
+  });
+
+  it("lets cash from one's own bank and loans of a bank be", () => {
+    const { found } = run([
+      { primaryBook: "Cash", secondaryBook: "SBI", type: "CR", amount: 250000 },
+      { primaryBook: "Cash", secondaryBook: "SBI Car Loan", amount: 25000 },
+      { primaryBook: "Cash", secondaryBook: "Manoj", amount: 25000 },
+    ], [{ name: "SBI Car Loan", group: "Secured Loans", type: "account-book" }, { name: "Manoj", group: "Unsecured Loans", type: "account-book" }], wide);
+    expect(found("cash-269st")).toEqual([]);
+    expect(found("cash-loan").map((item) => item.label)).toEqual(["05-05-24 · Manoj"]);
+  });
+});
+
+describe("no false alarms", () => {
+  const words = ["emi-expense", "deposit-expense", "tax-expense", "card-bill", "own-insurance", "donation", "own-money", "loan-income", "maturity-income", "tax-refund", "business-drawings", "saving-expense", "bank-words-side", "amount-said", "amount-digits", "reference-length", "trial", "narration-poor", "misc-high", "ledger-owned", "account-spent", "tds-fees"];
+  const quiet = (lines: Partial<L>[], extra: Extra[] = []) => {
+    const { findings } = run(lines, extra, wide);
+    expect(findings.filter((item) => words.includes(item.id)).map((item) => [item.id, ...item.items.map((found) => found.detail ?? found.label)])).toEqual([]);
+  };
+
+  it("lets ordinary narrations be", () => {
+    const books = [{ name: "Office", group: "exp" }, { name: "Medical", group: "exp" }, { name: "Valuation fees", group: "Incomes" }, { name: "Home", group: "Drawings" }];
+    quiet([
+      ...["Card payment to Croma", "Visiting card bill", "Mandir plan prints", "Paid from own account", "GST payment consultant fees", "My share of lift repair", "Non-refundable form fee"].map((particular) => ({ particular, secondaryBook: "Office" })),
+      ...["Valuation for loan from SBI", "Annual fees of Rathi School", "Bank fees for report"].map((particular) => ({ particular, secondaryBook: "Valuation fees", type: "CR" as const })),
+      ...["Post office form", "Stationery for school"].map((particular) => ({ particular, secondaryBook: "Home" })),
+      { particular: "Test", secondaryBook: "Medical" },
+      { particular: "Received", secondaryBook: "Cash", amount: 40000 },
+    ], books);
+  });
+
+  it("knows a number that is not an amount", () => {
+    quiet([
+      { particular: "Bill no. 1520", amount: 2150 },
+      { particular: "Bill 150", amount: 1500 },
+      { particular: "Flat 1025", amount: 5210 },
+      { particular: "Inv #4,500", amount: 450 },
+      { particular: "Year 2015", amount: 1520 },
+      { reference: "UPI 9876543210", amount: 1 },
+      { reference: "UPI 98765432@ybl", amount: 2 },
+      { reference: "Chq 004512 dt 05/04", amount: 3 },
+    ]);
+    expect(run([{ particular: "Bill of 1520", amount: 2150 }]).found("amount-digits")).toHaveLength(1);
+  });
+
+  it("goes by the kind of a book, not only its name", () => {
+    quiet([
+      { secondaryBook: "Gupta Medical Store", type: "CR" }, { secondaryBook: "Land survey" }, { secondaryBook: "General Insurance", amount: 90000, particular: "Yearly" }, { secondaryBook: "Gym fees", amount: 90000, particular: "Yearly" }, { secondaryBook: "Flat 201 Gupta", type: "CR" },
+    ], [
+      { name: "Gupta Medical Store", group: "Sundry Creditors", type: "account-book" },
+      ...["Land survey", "General Insurance", "Gym fees"].map((name) => ({ name, group: "exp" })),
+      { name: "Flat 201 Gupta", group: "Incomes" },
+    ]);
+  });
+
+  it("asks a wallet for no IFSC and a current account for no interest", () => {
+    const lines = [...monthly(12, () => ({ primaryBook: "Paytm Wallet" })), ...monthly(12, () => ({ primaryBook: "HDFC Current A/c", amount: 900 }))];
+    const { found } = run(lines, ["Paytm Wallet", "HDFC Current A/c"].map((name) => ({ name, group: "bank", type: "account-book" })));
+    expect(found("bank-details").map((item) => item.label)).toEqual(["HDFC Current A/c"]);
+    expect(found("bank-interest")).toEqual([]);
+  });
+
+  it("does not pair money in with money out, or two tax challans of one bank", () => {
+    const { found } = run([{ amount: 18000 }, { amount: 18000, type: "CR", secondaryBook: "Fees" }, ...[5, 8].map((month) => ({ date: new Date(2024, month, 9), reference: "BSR 0510002" }))], [{ name: "Fees", group: "Incomes" }], wide);
+    expect(found("maybe-twice")).toEqual([]);
+    expect(found("same-reference")).toEqual([]);
   });
 });

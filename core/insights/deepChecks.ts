@@ -1,52 +1,15 @@
-import dayjs, { Dayjs } from "dayjs";
+import dayjs from "dayjs";
 import { parseIfsc } from "../utils/ifsc";
+import { Book, Context, Facts, GroupLike, Line, ROOTS, Result, Rule, amountsIn, bookItem, dated, dayNumber, groupBy, isMoney, isOut, isSimple, kindOf, monthName, monthOf, nearlySame, plain, rupees, signed, total, usualAmount, usualWhenFew, usualWhenHigh, words } from "./checkRule";
 import type { CheckBook, CheckItem, Finding, Row } from "./checks";
 import { GroupKind, groupKind, kindOfGroupName } from "./classify";
+import { MORE_RULES } from "./moreRules";
 
 /**
- * Rules tried on every book, on every book in every month, on every group with
- * all that is under it, and on every month. A rule answers undefined where it does not apply (an IFSC on a
- * cash book), so the count of checks is of those really made.
+ * Rules tried on the year, on every book, on every book in every month, on every group with
+ * all that is under it, also month by month, and on every month. A rule answers undefined where
+ * it does not apply (an IFSC on a cash book), so the count of checks is of those really made.
  */
-type GroupLike = { id: string; name: string; group?: string; type?: string };
-/** `row` is the entry as it is in the book, for editing it. */
-type Line = Row & { row: Row; at: Dayjs; month: string; text: string; other?: CheckBook };
-type Book = { book: CheckBook; kind: GroupKind; lines: Line[]; isAccount: boolean; months: Map<string, Line[]>; sums: Map<string, number>; isRegular: boolean };
-type Context = {
-  books: Book[];
-  kinds: Map<string, GroupKind>;
-  groups: GroupLike[];
-  children: Map<string, GroupLike[]>;
-  months: string[];
-  /** Books in a group and in every group under it. */
-  under: (id: string) => Book[];
-  item: (line: Line, detail: string) => CheckItem;
-};
-type Result = CheckItem[] | undefined;
-type Rule = { id: string; label: string; title: string; why: string; level?: "warn" } & (
-  | { book: (book: Book, ctx: Context) => Result }
-  | { group: (group: GroupLike, ctx: Context) => Result }
-  | { month: (month: string, ctx: Context) => Result }
-  /** Every book in every month. */
-  | { bookMonth: (book: Book, month: string, ctx: Context) => Result }
-);
-
-const rupees = (value: number) => "₹" + Math.abs(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const total = (lines: { amount: number }[]) => lines.reduce((sum, line) => sum + line.amount, 0);
-const signed = (lines: Row[]) => lines.reduce((sum, line) => sum + (line.type === "CR" ? line.amount : -line.amount), 0);
-const monthName = (month: string) => dayjs(month + "-01").format("MMM YYYY");
-const bookItem = ({ book }: Book, detail?: string, extra: Partial<CheckItem> = {}): CheckItem => ({
-  label: book.name,
-  detail,
-  bookId: book.id,
-  kind: book.recordType === "account-book" ? "account" : "ledger",
-  sign: detail ?? "",
-  ...extra,
-});
-const isMoney = (kind: GroupKind) => kind === "cash" || kind === "bank" || kind === "od";
-/** Money out of a cash or bank book, or a cost in a ledger. */
-const isOut = (line: Line) => line.type === "DR";
-
 const DIGITAL = /\b(upi|neft|rtgs|imps|cheque|chq|gpay|google pay|phonepe|paytm|net ?banking|debit card|credit card)\b/i;
 const CASH_WORDS = /\b(atm|cash withdraw\w*|cash wdl|cash deposit\w*|self withdraw\w*)\b/i;
 const GOT = /\b(received|recd|rcvd|refund from|collected)\b/i;
@@ -55,27 +18,10 @@ const REFUND = /\b(refund|refunded|cashback|reversal|reversed)\b/i;
 const PERSONAL = /\b(birthday|wedding|marriage|shaadi|movie|netflix|school fees?|tuition|honeymoon|jewell?ery)\b/i;
 const OWN_TAX = /\b(income ?tax|advance tax|self assessment tax|wealth tax)\b/i;
 const PENALTY = /\b(penalty|late fees?|traffic fine|challan fine|fine paid)\b/i;
-const SAVING = /\b(mutual fund|sip|fixed deposit|fd|ppf|nps|shares?|gold bond|lic premium)\b/i;
+const SAVING = /\b(mutual fund|sip|fixed deposit|fd|ppf|nps|shares|gold bond|lic premium)\b/i;
 const LOAN = /\b(loan (given|repaid|repayment|returned)|udhaar|udhar)\b/i;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const FOR_MONTH = /\b(?:for|of|month)\s+(jan(?:uary)?|feb(?:ruary)?|march|mar|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
-
-const words = (test: RegExp, applies: (book: Book) => boolean, detail: string, when: (line: Line) => boolean = () => true) =>
-  (book: Book, ctx: Context): Result =>
-    applies(book) ? book.lines.filter((line) => test.test(line.text) && when(line)).map((line) => ctx.item(line, `"${line.text}" ${detail}`)) : undefined;
-
-/** One letter added, dropped, changed or swapped. */
-export function nearlySame(a: string, b: string): boolean {
-  if (a === b || Math.abs(a.length - b.length) > 1) return false;
-  let start = 0;
-  while (start < a.length && a[start] === b[start]) start += 1;
-  let end = 0;
-  while (end < Math.min(a.length, b.length) - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
-  const left = a.slice(start, a.length - end);
-  const right = b.slice(start, b.length - end);
-  return left.length <= 1 && right.length <= 1 ? true : left.length === 2 && left === right[1] + right[0];
-}
-const plain = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
 const RULES: Rule[] = [
   // Every book.
@@ -106,8 +52,8 @@ const RULES: Rule[] = [
     title: "Entries not in order of date", why: "The running balance goes line by line, so one late line can make cash look below zero. Move the line up or down in the book.",
     book: (book) => {
       if (book.lines.length < 2) return undefined;
-      const late = book.lines.filter((line, index) => index > 0 && line.at.isBefore(book.lines[index - 1].at, "day"));
-      return late.length ? [bookItem(book, `${late.length} ${late.length === 1 ? "line" : "lines"} after a later date, first ${late[0].at.format("DD-MM-YY")}`)] : [];
+      const late = book.lines.filter((line, index) => index > 0 && line.day < book.lines[index - 1].day);
+      return late.length ? [bookItem(book, `${late.length} ${late.length === 1 ? "line" : "lines"} after a later date, first ${dated(late[0].at)}`)] : [];
     },
   },
   {
@@ -148,18 +94,17 @@ const RULES: Rule[] = [
     id: "narration-missing", label: "Most entries have a narration",
     title: "Many entries without a narration", why: "In a year nobody will remember what these were for.",
     book: (book) => {
-      const lines = book.lines.filter((line) => (line.transacionCategory ?? "simple") === "simple");
-      if (book.isAccount || lines.length < 10) return undefined;
-      const without = lines.filter((line) => !line.text).length;
-      return without * 2 > lines.length ? [bookItem(book, `${without} of ${lines.length}`)] : [];
+      if (book.isAccount || book.own.length < 10) return undefined;
+      const without = book.own.filter((line) => !line.text).length;
+      return without * 2 > book.own.length ? [bookItem(book, `${without} of ${book.own.length}`)] : [];
     },
   },
   {
     id: "month-name", label: "Month in the narration agrees with the date",
     title: "Narration names another month", why: "The narration is for a month that comes much after or before the date. Maybe the date or the month is wrong.",
     book: (book, ctx) => {
-      if (book.isAccount || !book.lines.length) return undefined;
-      return book.lines.flatMap((line) => {
+      if (book.isAccount || !book.own.length) return undefined;
+      return book.own.flatMap((line) => {
         const said = FOR_MONTH.exec(line.text)?.[1];
         if (!said) return [];
         const apart = Math.abs(MONTHS.indexOf(said.slice(0, 3).toLowerCase()) - line.at.month());
@@ -171,9 +116,9 @@ const RULES: Rule[] = [
     id: "amount-said", label: "Amount in the narration agrees",
     title: "Narration has ten times or a tenth of the amount", why: "One zero too many or too few, in the entry or in the narration.",
     book: (book, ctx) => {
-      if (book.isAccount || !book.lines.length) return undefined;
-      return book.lines.flatMap((line) => {
-        const numbers = (line.text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((part) => Number(part.replace(/,/g, "")));
+      if (book.isAccount || !book.own.length) return undefined;
+      return book.own.flatMap((line) => {
+        const numbers = amountsIn(line.text);
         const off = line.amount >= 100 && !numbers.includes(line.amount) && numbers.some((number) => number >= 100 && (number === line.amount * 10 || number * 10 === line.amount));
         return off ? [ctx.item(line, line.text)] : [];
       });
@@ -183,7 +128,7 @@ const RULES: Rule[] = [
   {
     id: "digital-cash", label: "No UPI or cheque in a cash book",
     title: "UPI or cheque in a cash book", why: "This money went from a bank, not from cash. Change the book.",
-    book: (book, ctx) => (book.kind === "cash" ? book.lines.filter((line) => DIGITAL.test(`${line.text} ${line.reference ?? ""}`) && !isMoney(kindOf(ctx, line.other))).map((line) => ctx.item(line, line.text || `Ref ${line.reference}`)) : undefined),
+    book: (book, ctx) => (book.kind === "cash" ? book.own.filter((line) => DIGITAL.test(`${line.text} ${line.reference ?? ""}`) && !isMoney(kindOf(ctx, line.other))).map((line) => ctx.item(line, line.text || `Ref ${line.reference}`)) : undefined),
   },
   {
     id: "cash-in-bank", label: "Cash taken out or put in goes to the cash book",
@@ -203,13 +148,13 @@ const RULES: Rule[] = [
   {
     id: "cash-paise", label: "No paise in cash",
     title: "Paise in a cash entry", why: "Cash is hardly ever paid with paise. Maybe it was a bank payment, or a typo.",
-    book: (book, ctx) => (book.kind === "cash" ? book.lines.filter((line) => Math.abs(line.amount - Math.round(line.amount)) > 0.004).map((line) => ctx.item(line, line.text)) : undefined),
+    book: (book, ctx) => (book.kind === "cash" ? book.own.filter((line) => Math.abs(line.amount - Math.round(line.amount)) > 0.004).map((line) => ctx.item(line, line.text)) : undefined),
   },
   {
     id: "bank-ifsc", label: "IFSC codes are right",
     title: "IFSC is not right", why: "An IFSC has 11 characters: 4 letters, a zero and 6 more.",
     book: (book) => {
-      const code = parseIfsc((book.book as { ifscCode?: string }).ifscCode);
+      const code = parseIfsc(book.book.ifscCode);
       return code ? (code.valid ? [] : [bookItem(book, code.code)]) : undefined;
     },
   },
@@ -217,7 +162,7 @@ const RULES: Rule[] = [
     id: "account-number", label: "No account number on two books",
     title: "Same account number on two books", why: "One bank account should be one book.",
     book: (book, ctx) => {
-      const number = (item: Book) => ((item.book as { accountNumber?: string }).accountNumber ?? "").replace(/\W/g, "");
+      const number = (item: Book) => (item.book.accountNumber ?? "").replace(/\W/g, "");
       if (number(book).length < 6) return undefined;
       return ctx.books.filter((other) => other.book.id > book.book.id && number(other) === number(book)).map((other) => bookItem(book, `and ${other.book.name}`));
     },
@@ -234,10 +179,8 @@ const RULES: Rule[] = [
     title: "A fixed amount changed once", why: "The same amount every month but this one. Maybe a typo, or a part is missing.",
     book: (book, ctx) => {
       if (!book.isRegular) return undefined;
-      const count = new Map<number, number>();
-      book.lines.forEach((line) => count.set(line.amount, (count.get(line.amount) ?? 0) + 1));
-      const [usual, times] = Array.from(count).sort((a, b) => b[1] - a[1])[0];
-      const odd = book.lines.filter((line) => line.amount !== usual);
+      const [usual, times] = usualAmount(book.own);
+      const odd = book.own.filter((line) => line.amount !== usual);
       return times >= 4 && odd.length === 1 ? [ctx.item(odd[0], `Always ${rupees(usual)} in ${book.book.name}`)] : [];
     },
   },
@@ -245,9 +188,9 @@ const RULES: Rule[] = [
     id: "year-end-rush", label: "No rush of expenses in March",
     title: "Most of the year's expense is in March", why: "An auditor asks about this. Make sure the bills belong to this year.",
     book: (book) => {
-      if (book.kind !== "expense" || book.lines.length < 5) return undefined;
-      const march = total(book.lines.filter((line) => line.at.month() === 2));
-      return march >= 50000 && march * 2 > total(book.lines) ? [bookItem(book, `${rupees(march)} of ${rupees(total(book.lines))}`)] : [];
+      if (book.kind !== "expense" || book.own.length < 5) return undefined;
+      const march = total(book.own.filter((line) => line.at.month() === 2));
+      return march >= 50000 && march * 2 > total(book.own) ? [bookItem(book, `${rupees(march)} of ${rupees(total(book.own))}`)] : [];
     },
   },
   // Every book in every month.
@@ -269,10 +212,8 @@ const RULES: Rule[] = [
     title: "Far above the other months", why: "Three times the average of the other months in this ledger. Look for a wrong amount, or a yearly bill.",
     bookMonth: (book, month) => {
       if ((book.kind !== "expense" && book.kind !== "income") || book.months.size < 5 || !book.months.has(month)) return undefined;
-      const sum = Math.abs(book.sums.get(month) ?? 0);
-      const all = Array.from(book.sums.values()).reduce((value, item) => value + Math.abs(item), 0);
-      const rest = (all - sum) / (book.sums.size - 1);
-      return sum >= 20000 && sum > rest * 3 ? [bookItem(book, `${rupees(sum)} in ${monthName(month)}, usually about ${rupees(Math.round(rest))}`, { key: `${book.book.id}|${month}` })] : [];
+      const usual = usualWhenHigh(book.sums, month, 20000);
+      return usual === undefined ? [] : [bookItem(book, `${rupees(book.sums.get(month)!)} in ${monthName(month)}, usually about ${rupees(Math.round(usual))}`, { key: `${book.book.id}|${month}` })];
     },
   },
   {
@@ -291,7 +232,7 @@ const RULES: Rule[] = [
     bookMonth: (book, month) => {
       if (book.isAccount || book.months.size < 4 || !book.months.has(month)) return undefined;
       const count = book.months.get(month)!.length;
-      const rest = (book.lines.length - count) / (book.months.size - 1);
+      const rest = (book.own.length - count) / (book.months.size - 1);
       return count >= 10 && count > rest * 4 ? [bookItem(book, `${count} in ${monthName(month)}, usually about ${Math.round(rest)}`, { key: `${book.book.id}|${month}` })] : [];
     },
   },
@@ -301,8 +242,8 @@ const RULES: Rule[] = [
     bookMonth: (book, month, ctx) => {
       const lines = book.months.get(month);
       if (!book.isRegular || !lines) return undefined;
-      const pair = lines.length === 2 && lines[0].amount === lines[1].amount && !lines[0].at.isSame(lines[1].at, "day");
-      return pair ? [{ ...ctx.item(lines[1], `Also on ${lines[0].at.format("DD-MM-YY")} in ${book.book.name}`), entries: lines.map((line) => line.row) }] : [];
+      const pair = lines.length === 2 && lines[0].amount === lines[1].amount && lines[0].type === lines[1].type && lines[0].day !== lines[1].day;
+      return pair ? [{ ...ctx.item(lines[1], `Also on ${dated(lines[0].at)} in ${book.book.name}`), entries: lines.map((line) => line.row) }] : [];
     },
   },
   // Every group, with all that is under it.
@@ -344,7 +285,7 @@ const RULES: Rule[] = [
     title: "Group under one of the opposite kind", why: "An income group under expenses, or a loan taken under money given, makes the statement wrong.",
     group: (group, ctx) => {
       const own = kindOfGroupName(group);
-      const above = groupKind(group.group, ctx.groups);
+      const above = group.group ? ctx.kindOfGroup(group.group) : "other";
       if (own === "other" || above === "other") return undefined;
       const opposite = [["income", "expense"], ["debtors", "creditors"], ["loans-given", "loans-taken"], ["fixed", "loans-taken"]];
       return opposite.some((pair) => pair.includes(own) && pair.includes(above) && own !== above) ? [{ label: group.name, detail: `Under ${ctx.groups.find((item) => item.id === group.group)?.name}`, key: group.id }] : [];
@@ -354,7 +295,7 @@ const RULES: Rule[] = [
     id: "group-side", label: "Group totals on their usual side",
     title: "Group total on the unusual side", why: "All the books under this group together are on the side they should not be on.",
     group: (group, ctx) => {
-      const kind = groupKind(group.id, ctx.groups);
+      const kind = ctx.kindOfGroup(group.id);
       const under = ctx.under(group.id);
       const usual: Partial<Record<GroupKind, 1 | -1>> = { expense: -1, income: 1, fixed: 1, investments: 1, deposits: 1, debtors: 1, creditors: -1, cash: 1, bank: 1, "loans-taken": -1, "loans-given": 1 };
       if (under.length < 2 || !usual[kind]) return undefined;
@@ -368,7 +309,7 @@ const RULES: Rule[] = [
     id: "month-agrees", label: "Dr and Cr agree in every month", level: "warn",
     title: "Dr and Cr do not agree in a month", why: "The entries of this month do not add up to zero, so one of them is only in one book. Press Find lost entries.",
     month: (month, ctx) => {
-      const sum = ctx.books.reduce((value, item) => value + (item.isAccount ? 1 : -1) * signed((item.months.get(month) ?? []).filter((line) => (line.transacionCategory ?? "simple") === "simple")), 0);
+      const sum = ctx.books.reduce((value, item) => value + (item.isAccount ? 1 : -1) * (item.sums.get(month) ?? 0), 0);
       return Math.abs(sum) >= 0.01 ? [{ label: monthName(month), detail: `Off by ${rupees(sum)}`, key: month, sign: String(Math.round(sum * 100)) }] : [];
     },
   },
@@ -376,12 +317,10 @@ const RULES: Rule[] = [
     id: "month-few", label: "No month with very few entries",
     title: "Month with very few entries", why: "Much less than your other months. Maybe a part of it was never entered.",
     month: (month, ctx) => {
-      // The running month is not over yet.
-      if (ctx.months.length < 6 || month === ctx.months[ctx.months.length - 1]) return undefined;
-      const count = (of: string) => new Set(ctx.books.flatMap((item) => (item.months.get(of) ?? []).map((line) => line.id))).size;
-      const others = ctx.months.slice(0, -1).filter((other) => other !== month).map(count);
-      const usual = others.reduce((sum, value) => sum + value, 0) / others.length;
-      return usual >= 15 && count(month) < usual / 4 ? [{ label: monthName(month), detail: `${count(month)} entries, usually about ${Math.round(usual)}`, key: month, sign: String(count(month)) }] : [];
+      if (ctx.monthCounts.size < 5 || !ctx.monthCounts.has(month)) return undefined;
+      const usual = usualWhenFew(ctx.monthCounts, month, 15);
+      const count = ctx.monthCounts.get(month)!;
+      return usual === undefined ? [] : [{ label: monthName(month), detail: `${count} entries, usually about ${Math.round(usual)}`, key: month, sign: String(count) }];
     },
   },
   {
@@ -389,7 +328,7 @@ const RULES: Rule[] = [
     title: "Expenses of a month far above the others", why: "Two and a half times the average of the other months.",
     month: (month, ctx) => {
       if (ctx.months.length < 6) return undefined;
-      const spent = (of: string) => -ctx.books.filter((item) => item.kind === "expense").reduce((sum, item) => sum + signed(item.months.get(of) ?? []), 0);
+      const spent = (of: string) => -ctx.books.filter((item) => item.kind === "expense").reduce((sum, item) => sum + (item.sums.get(of) ?? 0), 0);
       const others = ctx.months.filter((other) => other !== month).map(spent);
       const usual = others.reduce((sum, value) => sum + value, 0) / others.length;
       return usual > 5000 && spent(month) > usual * 2.5 ? [{ label: monthName(month), detail: `${rupees(spent(month))}, usually about ${rupees(Math.round(usual))}`, key: month, sign: String(Math.round(spent(month))) }] : [];
@@ -397,10 +336,13 @@ const RULES: Rule[] = [
   },
 ];
 
-const ROOTS = new Set(["balance-sheet", "capital-account"]);
-const kindOf = (ctx: Context, book?: CheckBook): GroupKind => (book ? ctx.kinds.get(book.id) ?? "other" : "other");
+const ALL_RULES = [...RULES, ...MORE_RULES];
+/** Names that only a business has, among its incomes and its expenses. */
+const BUSINESS_INCOME = /\b(fees?|sales?|professional|consult\w*|contract\w*|commission|turnover|business|practice)\b/i;
+const BUSINESS_EXPENSE = /\b(office|salary|salaries|wages|staff|interns?)\b/i;
+const OF_A_HOME = /\b(maid|driver|servant|cook|bai|gardener|mali|home|house)\b/i;
 
-export const DEEP_CHECKS = RULES.map(({ id, label }) => ({ id, label }));
+export const DEEP_CHECKS = ALL_RULES.map(({ id, label }) => ({ id, label }));
 
 /** Runs every rule wherever it applies. `made` is how many times one was tried. */
 export function deepChecks(
@@ -409,59 +351,110 @@ export function deepChecks(
   groups: GroupLike[],
   kindOfBook: (book: CheckBook) => GroupKind,
   toDate: (value: Row["date"]) => Date,
-  until: Date
+  until: Date,
+  facts: Facts
 ): { findings: Finding[]; made: number; books: number; groups: number; months: number } {
   const all = [...accounts, ...ledgers];
   const byId = new Map(all.map((book) => [book.id, book]));
   const books = all.map((book): Book => {
     const lines = book.transactions.map((row): Line => {
-      const at = dayjs(toDate(row.date));
+      const date = toDate(row.date);
       const other = row.primaryBook === book.id ? row.secondaryBook : row.primaryBook;
-      return { ...row, row, at, month: at.format("YYYY-MM"), text: row.particular?.trim() ?? "", other: other && other !== book.id ? byId.get(other) : undefined };
+      return { ...row, row, at: dayjs(date), day: dayNumber(date), month: monthOf(date), text: row.particular?.trim() ?? "", other: other && other !== book.id ? byId.get(other) : undefined };
     });
-    const months = new Map<string, Line[]>();
-    lines.forEach((line) => months.set(line.month, [...(months.get(line.month) ?? []), line]));
-    const isAccount = book.recordType === "account-book";
-    return { book, kind: kindOfBook(book), lines, isAccount, months, sums: new Map(Array.from(months, ([month, rows]) => [month, signed(rows)])), isRegular: !isAccount && months.size >= 4 && lines.length <= months.size + 2 };
+    const own = lines.filter(isSimple);
+    const months = groupBy(own, (line) => line.month);
+    const kind = kindOfBook(book);
+    return {
+      book,
+      kind,
+      isAccount: book.recordType === "account-book",
+      lines,
+      own,
+      months,
+      sums: new Map(Array.from(months, ([month, rows]) => [month, signed(rows)])),
+      isRegular: !isMoney(kind) && months.size >= 4 && own.length <= months.size + 2,
+    };
   });
-  const children = new Map<string, GroupLike[]>();
-  groups.forEach((group) => group.group && children.set(group.group, [...(children.get(group.group) ?? []), group]));
-  const inGroup = new Map<string, Book[]>();
-  books.forEach((item) => inGroup.set(item.book.group, [...(inGroup.get(item.book.group) ?? []), item]));
-  const under = (id: string, seen = new Set<string>()): Book[] => {
+  const children = groupBy(groups.filter((group) => group.group), (group) => group.group!);
+  const inGroup = groupBy(books, (item) => item.book.group);
+  const collect = (id: string, seen: Set<string>): Book[] => {
     if (seen.has(id)) return [];
     seen.add(id);
-    return [...(inGroup.get(id) ?? []), ...(children.get(id) ?? []).flatMap((child) => under(child.id, seen))];
+    return [...(inGroup.get(id) ?? []), ...(children.get(id) ?? []).flatMap((child) => collect(child.id, seen))];
   };
+  const known = <T>(make: (id: string) => T) => {
+    const kept = new Map<string, T>();
+    return (id: string): T => {
+      if (!kept.has(id)) kept.set(id, make(id));
+      return kept.get(id)!;
+    };
+  };
+  const under = known((id) => collect(id, new Set()));
 
-  // Months from the first entry to the last one, today at most.
-  const used = books.flatMap((item) => Array.from(item.months.keys())).filter((month) => month <= dayjs(until).format("YYYY-MM")).sort();
+  const once = new Map<string, Line>();
+  books.forEach((item) =>
+    item.own.forEach((line) => {
+      if (!once.has(line.id)) once.set(line.id, line);
+    })
+  );
+  const entries = Array.from(once.values()).sort((a, b) => a.day - b.day);
+  const perMonth = groupBy(entries, (line) => line.month);
+  const end = dayjs(until);
+  const used = Array.from(perMonth.keys()).filter((month) => month <= end.format("YYYY-MM")).sort();
   const months: string[] = [];
   for (let at = dayjs(used[0] + "-01"); used.length && at.format("YYYY-MM") <= used[used.length - 1] && months.length < 24; at = at.add(1, "month")) months.push(at.format("YYYY-MM"));
+  const over = new Set(months.filter((month) => !dayjs(month + "-01").endOf("month").isAfter(end, "day")));
+  const isOver = (month: string) => over.has(month);
 
   const name = (id?: string | null) => (id ? byId.get(id)?.name ?? "?" : "");
   const ctx: Context = {
     books,
+    entries,
+    facts,
     kinds: new Map(books.map((item) => [item.book.id, item.kind])),
     groups,
     children,
+    kindOfGroup: known((id) => groupKind(id, groups)),
     months,
-    under: (id) => under(id),
+    until: end,
+    lastDay: entries.reduce((last, { day }) => (day <= dayNumber(until) ? day : last), 0),
+    isOver,
+    isBusiness: books.some(({ book, kind, own }) => own.length > 0 && ((kind === "income" && BUSINESS_INCOME.test(book.name)) || (kind === "expense" && BUSINESS_EXPENSE.test(book.name) && !OF_A_HOME.test(book.name)))),
+    monthCounts: new Map(months.filter(isOver).map((month) => [month, perMonth.get(month)?.length ?? 0])),
+    under,
+    groupSums: known((id) => {
+      const sums = new Map<string, number>();
+      const counts = new Map<string, number>();
+      under(id).forEach((item) =>
+        item.months.forEach((lines, month) => {
+          sums.set(month, (sums.get(month) ?? 0) + item.sums.get(month)!);
+          counts.set(month, (counts.get(month) ?? 0) + lines.length);
+        })
+      );
+      return { sums, counts };
+    }),
     item: (line, detail) => ({
-      label: `${line.at.format("DD-MM-YY")} · ${[name(line.primaryBook), name(line.secondaryBook)].filter(Boolean).join(" ↔ ")}`,
+      label: `${dated(line.at)} · ${[name(line.primaryBook), name(line.secondaryBook)].filter(Boolean).join(" ↔ ")}`,
       detail,
       amount: line.amount,
       entry: line.row,
     }),
   };
   const ownGroups = groups.filter((group) => !ROOTS.has(group.id));
+  const results = (rule: Rule): Result[] => {
+    if ("book" in rule) return books.map((item) => rule.book(item, ctx));
+    if ("bookMonth" in rule) return books.flatMap((item) => months.map((month) => rule.bookMonth(item, month, ctx)));
+    if ("group" in rule) return ownGroups.map((group) => rule.group(group, ctx));
+    if ("groupMonth" in rule) return ownGroups.flatMap((group) => months.map((month) => rule.groupMonth(group, month, ctx)));
+    if ("month" in rule) return months.map((month) => rule.month(month, ctx));
+    return [rule.year(ctx)];
+  };
 
   let made = 0;
   const findings: Finding[] = [];
-  RULES.forEach((rule) => {
-    const results: Result[] =
-      "bookMonth" in rule ? books.flatMap((item) => months.map((month) => rule.bookMonth(item, month, ctx))) : "book" in rule ? books.map((item) => rule.book(item, ctx)) : "group" in rule ? ownGroups.map((group) => rule.group(group, ctx)) : months.map((month) => rule.month(month, ctx));
-    const tried = results.filter((result): result is CheckItem[] => !!result);
+  ALL_RULES.forEach((rule) => {
+    const tried = results(rule).filter((result): result is CheckItem[] => !!result);
     made += tried.length;
     const seen = new Set<string>();
     // An entry is in two books; once is enough.

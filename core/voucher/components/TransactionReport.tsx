@@ -246,7 +246,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               {stat.label}
               {stat.label === "Debit" || stat.label === "Credit" ? (
                 <Box component="span" sx={{ ml: 0.5, color: "text.disabled" }}>
-                  · {periodRows.length}
+                  · {totals.count}
                 </Box>
               ) : null}
             </Typography>

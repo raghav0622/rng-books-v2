@@ -110,32 +110,37 @@ export function filterBookEntries(
   return transactions.filter((row) => entryInPeriod(row, period, fyStart, fyEnd));
 }
 
+const isOpening = (row: BookEntry) => row.transacionCategory === "open";
+
+/** Debit and credit of the period. The opening balance entry is the Opening, not a debit or credit. */
 export function periodDebitCredit(transactions: BookEntry[]) {
-  const debit = transactions.reduce(
-    (sum, row) => (row.type === "DR" ? sum + row.amount : sum),
-    0
-  );
-  const credit = transactions.reduce(
-    (sum, row) => (row.type === "CR" ? sum + row.amount : sum),
-    0
-  );
-  return { debit, credit, balance: credit - debit };
+  const rows = transactions.filter((row) => !isOpening(row));
+  const debit = rows.reduce((sum, row) => (row.type === "DR" ? sum + row.amount : sum), 0);
+  const credit = rows.reduce((sum, row) => (row.type === "CR" ? sum + row.amount : sum), 0);
+  return { debit, credit, balance: credit - debit, count: rows.length };
 }
 
-/** Opening before the first visible row; balance column keeps stored nextBalance. */
+/**
+ * Balance the period starts from: after every entry before it and after the
+ * book's opening balance entry. The balance column keeps stored nextBalance.
+ */
 export function openingBeforePeriod(
   all: BookEntry[],
   period: FyPeriod,
   fyStart: Date,
   fyEnd: Date
 ) {
-  if (period.kind === "fy" || all.length === 0) {
-    return all[0]?.prevBalance ?? 0;
+  if (all.length === 0) {
+    return 0;
   }
   const { start } = periodBounds(period, fyStart, fyEnd);
-  const before = all.filter((row) => dayjs(fireDate(row.date)).isBefore(start));
-  if (before.length === 0) {
-    return all[0]?.prevBalance ?? 0;
+  let opening = all[0].prevBalance ?? 0;
+  for (const row of all) {
+    if (isOpening(row) || dayjs(fireDate(row.date)).isBefore(start)) {
+      opening = row.nextBalance;
+    } else {
+      break;
+    }
   }
-  return before[before.length - 1].nextBalance;
+  return opening;
 }

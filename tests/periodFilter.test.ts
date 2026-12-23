@@ -91,7 +91,7 @@ describe("periodFilter", () => {
       entry("a", new Date(2024, 4, 1), "CR", 200),
       entry("b", new Date(2024, 4, 2), "DR", 80),
     ]);
-    expect(totals).toEqual({ debit: 80, credit: 200, balance: 120 });
+    expect(totals).toEqual({ debit: 80, credit: 200, balance: 120, count: 2 });
   });
 
   it("maps Q2–Q4 to Jul–Mar calendar slices", () => {
@@ -155,5 +155,20 @@ describe("periodFilter", () => {
     expect(
       openingBeforePeriod(rows, { kind: "month", id: "2025-01" }, fyStart, fyEnd)
     ).toBe(60);
+  });
+
+  it("counts the opening balance entry as the Opening, not a debit", () => {
+    const rows = [
+      { ...entry("open", new Date(2024, 3, 1), "CR", 1246), transacionCategory: "open" as const, prevBalance: 0, nextBalance: 1246, serial: 1 },
+      { ...entry("bread", new Date(2024, 3, 1), "DR", 110), prevBalance: 1246, nextBalance: 1136, serial: 2 },
+      { ...entry("fees", new Date(2024, 3, 17), "CR", 500), prevBalance: 1136, nextBalance: 1636, serial: 3 },
+    ];
+    expect(openingBeforePeriod(rows, { kind: "fy", id: "fy" }, fyStart, fyEnd)).toBe(1246);
+    expect(openingBeforePeriod(rows, { kind: "quarter", id: "q1" }, fyStart, fyEnd)).toBe(1246);
+    expect(openingBeforePeriod(rows, { kind: "month", id: "2024-05" }, fyStart, fyEnd)).toBe(1636);
+    const totals = periodDebitCredit(rows);
+    expect(totals).toEqual({ debit: 110, credit: 500, balance: 390, count: 2 });
+    // Opening + credit − debit = closing.
+    expect(1246 + totals.balance).toBe(rows[2].nextBalance);
   });
 });

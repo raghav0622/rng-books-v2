@@ -290,7 +290,20 @@ function BookStatement({ book, names, groupName }: { book: Book; names: Map<stri
     else cr += t.amount;
   });
   const first = entries[0];
-  const opening = first ? first.nextBalance - (first.type === "CR" ? first.amount : -first.amount) : book.balance;
+  // The opening balance entry is the Opening; the summary's debits and credits leave it out.
+  const lead = entries.findIndex((t) => t.transacionCategory !== "open");
+  const openRows = lead < 0 ? entries : entries.slice(0, lead);
+  const opening = openRows.length
+    ? openRows[openRows.length - 1].nextBalance
+    : first
+      ? first.nextBalance - (first.type === "CR" ? first.amount : -first.amount)
+      : book.balance;
+  let sumDr = dr;
+  let sumCr = cr;
+  openRows.forEach((t) => {
+    if (drCr(t.type === "CR" ? 1 : -1, kind) === "Dr") sumDr -= t.amount;
+    else sumCr -= t.amount;
+  });
 
   return (
     <View style={{ marginBottom: 14 }} wrap={entries.length > 22}>
@@ -310,9 +323,9 @@ function BookStatement({ book, names, groupName }: { book: Book; names: Map<stri
       </View>
       <View style={{ flexDirection: "row", gap: 12, marginBottom: 5, color: C.muted, fontSize: 7 }} wrap={false}>
         <Text>Opening {sided(opening, kind)}</Text>
-        <Text>Debits {amount(dr)}</Text>
-        <Text>Credits {amount(cr)}</Text>
-        <Text>{entries.length} entries</Text>
+        <Text>Debits {amount(sumDr)}</Text>
+        <Text>Credits {amount(sumCr)}</Text>
+        <Text>{entries.length - openRows.length} entries</Text>
         {"accountNumber" in book && book.accountNumber ? <Text>A/c no. {String(book.accountNumber)}</Text> : null}
         {"ifscCode" in book && book.ifscCode ? <Text>IFSC {ifscLabel(String(book.ifscCode))}</Text> : null}
       </View>

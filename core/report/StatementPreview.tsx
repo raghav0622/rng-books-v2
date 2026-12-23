@@ -20,6 +20,11 @@ import { Group } from "../group";
 import { useFYWatch } from "../state";
 import { balanceColor, drCr, kindOfRecord, money } from "../utils/drcr";
 import { TransactionDetail } from "../voucher/components/TransactionReport";
+import { EntryActions } from "../voucher/components/EntryActions";
+import { AccountToolbar } from "../book/AccountToolbar";
+import { LedgerToolbar } from "../book/LedgerToolbar";
+import { AccountBook } from "../account/_schema";
+import { LedgerBook } from "../ledger/_schema";
 import { BookEntry } from "../voucher/_schema";
 import { useBookEntries } from "../year/hooks";
 
@@ -78,6 +83,7 @@ function Header({
   label,
   onClose,
   onBack,
+  actions,
 }: {
   eyebrow: string;
   title: string;
@@ -85,6 +91,8 @@ function Header({
   label: string;
   onClose: () => void;
   onBack?: () => void;
+  /** Buttons under the balance (a book's new entry, lock, edit, delete). */
+  actions?: ReactNode;
 }) {
   return (
     <Stack
@@ -110,6 +118,11 @@ function Header({
         <Typography sx={{ mt: 0.25, fontWeight: 800, fontSize: 15, color: balanceColor(balance) }}>
           {label}
         </Typography>
+        {actions ? (
+          <Stack direction="row" alignItems="center" spacing={0.25} sx={{ mt: 0.75, ml: -0.75, flexWrap: "wrap" }}>
+            {actions}
+          </Stack>
+        ) : null}
       </Box>
       <Tooltip title="Close">
       <IconButton aria-label="Close" size="small" onClick={onClose} sx={{ mt: -0.5, mr: -0.75 }}>
@@ -173,6 +186,13 @@ function BookPreview({
         label={money(book.balance, kind)}
         onClose={onClose}
         onBack={onBack}
+        actions={
+          kind === "account" ? (
+            <AccountToolbar account={book as AccountBook} />
+          ) : (
+            <LedgerToolbar ledger={book as LedgerBook} />
+          )
+        }
       />
       <Box sx={{ overflowY: "auto", flex: 1, minHeight: 120 }}>
         {loading && entries.length === 0 ? (
@@ -241,6 +261,9 @@ function BookPreview({
                   <Typography sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}>
                     Bal {money(row.nextBalance, kind)}
                   </Typography>
+                </Box>
+                <Box sx={{ flexShrink: 0, mr: -1 }}>
+                  <EntryActions entry={row} />
                 </Box>
               </Stack>
             );

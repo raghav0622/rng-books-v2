@@ -1,10 +1,10 @@
 "use client";
 
+import { BooksTable } from "@/core/book/BooksTable";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
 import { EmptyState, PageHeader } from "@/components";
 import { useFYWatch } from "@/core/state";
 import { countBooks, rootGroups } from "@/core/group/_schema";
-import { DisplayGroups } from "@/core/report/DisplayGroups";
 import { AccountBalanceWalletOutlined } from "@mui/icons-material";
 import { Container } from "@mui/material";
 
@@ -22,7 +22,7 @@ export default function AccountsPage() {
         subtitle={`${fy.accounts.length} cash, bank and asset books`}
       />
       {hasBooks ? (
-        <DisplayGroups watch={groups} split={{ left: "Liabilities · Cr", right: "Assets · Dr", kind: "account" }} />
+        <BooksTable kind="account" roots={groups} />
       ) : (
         <EmptyState icon={<AccountBalanceWalletOutlined />} title="No accounts yet">
           Add a custom group under Balance Sheet, then an account (Shift + A).

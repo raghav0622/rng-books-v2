@@ -1,8 +1,9 @@
 "use client";
 
+import { BooksTable } from "@/core/book/BooksTable";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
 import { EmptyState, PageHeader } from "@/components";
-import { DisplayGroups, countBooks, rootGroups, useFYWatch } from "@/core";
+import { countBooks, rootGroups, useFYWatch } from "@/core";
 import { MenuBookOutlined } from "@mui/icons-material";
 import { Container } from "@mui/material";
 
@@ -20,7 +21,7 @@ export default function LedgersPage() {
         subtitle={`${fy.ledgers.length} capital and party ledgers`}
       />
       {hasBooks ? (
-        <DisplayGroups watch={groups} split={{ left: "Dr · Drawings & expenses", right: "Cr · Capital & income", kind: "ledger" }} />
+        <BooksTable kind="ledger" roots={groups} />
       ) : (
         <EmptyState icon={<MenuBookOutlined />} title="No ledgers yet">
           Add a custom group under Capital A/c, then a ledger (Shift + L).

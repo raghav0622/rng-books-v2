@@ -25,6 +25,8 @@ import { AccountToolbar } from "../book/AccountToolbar";
 import { LedgerToolbar } from "../book/LedgerToolbar";
 import { BookQuickMenu } from "../book/BookQuickMenu";
 import { GroupToolbar } from "../group/components/GroupToolbar";
+import { useManyBooksDialog } from "../book/ManyBooksDialog";
+import { PlaylistAddOutlined } from "@mui/icons-material";
 import { AccountBook } from "../account/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { BookEntry } from "../voucher/_schema";
@@ -309,6 +311,7 @@ function GroupPreview({
 }) {
   const fy = useFYWatch();
   const group = fy.groups.find((g) => g.id === id) as Group | undefined;
+  const many = useManyBooksDialog();
 
   if (!group) {
     return (
@@ -331,7 +334,19 @@ function GroupPreview({
         label={money(group.balance, kind)}
         onClose={onClose}
         onBack={onBack}
-        actions={<GroupToolbar group={group} />}
+        actions={
+          <>
+            <GroupToolbar group={group} />
+            {fy.locked ? null : (
+              <Tooltip title={`Create many ${kind === "account" ? "accounts" : "ledgers"} in this group`}>
+                <IconButton size="small" aria-label="Create many books" onClick={() => many.open(group.id)}>
+                  <PlaylistAddOutlined fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            )}
+            {many.content}
+          </>
+        }
       />
       <Box sx={{ overflowY: "auto", flex: 1 }}>
         {items.length === 0 ? (

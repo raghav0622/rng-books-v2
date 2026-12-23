@@ -13,11 +13,13 @@ import {
 import { UndoDeleteProvider } from "@/core/voucher/UndoDelete";
 import { YearProvider, useYearContext } from "@/core/year";
 import { SearchPalette } from "@/core/search/SearchPalette";
+import { useManyBooksDialog } from "@/core/book/ManyBooksDialog";
 import { KeyboardProvider } from "@/core/keyboard/KeyboardProvider";
 import { useCompanySearchItems, useQuickEntryItems } from "@/core/search/companySearch";
 import {
   AccountBalanceWalletOutlined,
   AccountTreeOutlined,
+  PlaylistAddOutlined,
   Add,
   ArrowBack,
   CalendarMonthOutlined,
@@ -96,21 +98,25 @@ function NewMenu({
   openAccount,
   openLedger,
   openGroup,
+  openMany,
 }: {
   openAccount: () => void;
   openLedger: () => void;
   openGroup: () => void;
+  openMany: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   useHotkeys("shift+a", (e) => (e.preventDefault(), openAccount()));
   useHotkeys("shift+l", (e) => (e.preventDefault(), openLedger()));
   useHotkeys("shift+g", (e) => (e.preventDefault(), openGroup()));
+  useHotkeys("shift+m", (e) => (e.preventDefault(), openMany()));
 
   const items = [
     { label: "Account", hint: "Cash, bank, FD", icon: <AccountBalanceWalletOutlined />, kbd: "Shift + A", run: openAccount },
     { label: "Ledger", hint: "Party, expense, income", icon: <MenuBookOutlined />, kbd: "Shift + L", run: openLedger },
     { label: "Group", hint: "Organise books", icon: <AccountTreeOutlined />, kbd: "Shift + G", run: openGroup },
+    { label: "Many ledgers", hint: "A whole list in one group", icon: <PlaylistAddOutlined />, kbd: "Shift + M", run: openMany },
   ];
 
   return (
@@ -261,18 +267,22 @@ export const CompanyToolbar: React.FC = () => {
   const { open: openAccount, content: accountModal } = useCreateAccountModal();
   const { open: openLedger, content: ledgerModal } = useCreateLedgerModal();
   const { open: openGroup, content: groupModal } = useCreateGroupModal();
+  const { open: openManyFor, content: manyModal } = useManyBooksDialog();
+  const openMany = () => openManyFor();
   const { requestVouchers } = useYearContext();
   const getQueryItems = useQuickEntryItems();
   const getItems = useCompanySearchItems({
     newAccount: openAccount,
     newLedger: openLedger,
     newGroup: openGroup,
+    newMany: openMany,
   });
   return (
     <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
       {accountModal}
       {ledgerModal}
       {groupModal}
+      {manyModal}
       <SearchPalette getItems={getItems} getQueryItems={getQueryItems} onOpen={requestVouchers} />
       <ShortcutLinkButton
         href="/"
@@ -285,7 +295,7 @@ export const CompanyToolbar: React.FC = () => {
       </ShortcutLinkButton>
       <DownloadReport />
       {fy.locked ? null : (
-        <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} />
+        <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} openMany={openMany} />
       )}
     </Stack>
   );

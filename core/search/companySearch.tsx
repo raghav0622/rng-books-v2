@@ -31,6 +31,7 @@ export function useCompanySearchItems(actions: {
   newAccount?: () => void;
   newLedger?: () => void;
   newGroup?: () => void;
+  newMany?: () => void;
 }) {
   const fy = useFYWatch();
   const keys = useKeyboard();
@@ -59,6 +60,7 @@ export function useCompanySearchItems(actions: {
       : [
           actions.newAccount && { id: "new-account", group: "Actions", label: "New account", sublabel: "Shift + A", keywords: "create add", onSelect: actions.newAccount, icon: <Add /> },
           actions.newLedger && { id: "new-ledger", group: "Actions", label: "New ledger", sublabel: "Shift + L", keywords: "create add", onSelect: actions.newLedger, icon: <Add /> },
+          actions.newMany && { id: "new-many", group: "Actions", label: "Create many ledgers", sublabel: "Shift + M · a list in one group", keywords: "bulk mass multiple add create accounts ledgers", onSelect: actions.newMany, icon: <Add /> },
           actions.newGroup && { id: "new-group", group: "Actions", label: "New group", sublabel: "Shift + G", keywords: "create add", onSelect: actions.newGroup, icon: <Add /> },
           keys && { id: "new-entry", group: "Actions", label: "New entry", sublabel: "N · or type “rent 45000”", keywords: "create add voucher post payment receipt", onSelect: () => keys.openEntry(), icon: <PostAddOutlined /> },
           keys && { id: "monthly-entries", group: "Actions", label: "Monthly entries", sublabel: "Rent, salary, EMI every month", keywords: "recurring repeat emi salary rent", onSelect: keys.openRecurring, icon: <EventRepeatOutlined /> },
@@ -119,7 +121,7 @@ export function useCompanySearchItems(actions: {
     });
 
     return [...actionItems, ...reportItems, ...pages, ...groups, ...accounts, ...ledgers, ...entries];
-  }, [fy, actions.newAccount, actions.newLedger, actions.newGroup, keys]);
+  }, [fy, actions.newAccount, actions.newLedger, actions.newGroup, actions.newMany, keys]);
 }
 
 /**

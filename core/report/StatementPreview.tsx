@@ -23,6 +23,8 @@ import { TransactionDetail } from "../voucher/components/TransactionReport";
 import { EntryActions } from "../voucher/components/EntryActions";
 import { AccountToolbar } from "../book/AccountToolbar";
 import { LedgerToolbar } from "../book/LedgerToolbar";
+import { BookQuickMenu } from "../book/BookQuickMenu";
+import { GroupToolbar } from "../group/components/GroupToolbar";
 import { AccountBook } from "../account/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { BookEntry } from "../voucher/_schema";
@@ -329,6 +331,7 @@ function GroupPreview({
         label={money(group.balance, kind)}
         onClose={onClose}
         onBack={onBack}
+        actions={<GroupToolbar group={group} />}
       />
       <Box sx={{ overflowY: "auto", flex: 1 }}>
         {items.length === 0 ? (
@@ -339,8 +342,17 @@ function GroupPreview({
           items.map((item) => {
             const isGroup = item.recordType === "group";
             return (
-              <ButtonBase
+              <Stack
                 key={item.id}
+                direction="row"
+                alignItems="center"
+                sx={{
+                  pr: isGroup ? 0 : { xs: 1, sm: 1.5 },
+                  "&:hover": { bgcolor: "#F4F4F5" },
+                  "& + &": { borderTop: "1px solid #F0F0F2" },
+                }}
+              >
+              <ButtonBase
                 onClick={() =>
                   onOpen(
                     isGroup
@@ -354,13 +366,12 @@ function GroupPreview({
                 }
                 sx={{
                   display: "flex",
-                  width: "100%",
+                  flex: 1,
+                  minWidth: 0,
                   gap: 1.25,
                   px: { xs: 2, sm: 2.5 },
                   py: 1,
                   textAlign: "left",
-                  "&:hover": { bgcolor: "#F4F4F5" },
-                  "& + &": { borderTop: "1px solid #F0F0F2" },
                 }}
               >
                 <Box
@@ -393,6 +404,8 @@ function GroupPreview({
                   {money(item.balance, kind)}
                 </Typography>
               </ButtonBase>
+              {isGroup ? null : <BookQuickMenu kind={kind} id={item.id} />}
+              </Stack>
             );
           })
         )}

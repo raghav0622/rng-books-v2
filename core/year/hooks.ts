@@ -77,12 +77,13 @@ export function useBookEntries(bookId: string) {
   return { book, account, ledger, loading: loading || ctx.status !== "ready", fy };
 }
 
-/** Load the year's vouchers once; for pages that list or edit entries. */
+/** Load the year's vouchers once; for pages that list or edit entries. False while they are being read. */
 export function useYearVouchers() {
-  const { requestVouchers } = useYearContext();
+  const { requestVouchers, vouchersReady } = useYearContext();
   useEffect(() => {
     requestVouchers();
   }, [requestVouchers]);
+  return vouchersReady;
 }
 
 export function useAccountBookEntries(bookId: string) {

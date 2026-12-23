@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyboardOnly, useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { APIError } from "@/rng-resource";
 import { currency, fireDate, isWithinDays } from "@/schema-utils";
 import { Close } from "@mui/icons-material";
@@ -148,6 +149,7 @@ export function EntryDialog({
   const [saved, setSaved] = useState<{ count: number; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
+  const hasKeyboard = useHasKeyboard();
   // The duplicate the user was already warned about; saving it again goes through.
   const warnedKey = useRef<string | null>(null);
 
@@ -243,7 +245,7 @@ export function EntryDialog({
         );
       }
       warnedKey.current = null;
-      createSimpleVoucher(payload);
+      await createSimpleVoucher(payload);
       lastUsed.date = payload.date;
       lastUsed.bookId = payload.primaryBook;
       if (!keepOpen) {
@@ -297,7 +299,7 @@ export function EntryDialog({
       <DialogTitle sx={{ pr: 7 }}>
         {prefill?.date ? "Copy entry" : "New entry"}
         {fixedBook ? ` in ${fixedBook.name}` : ""}
-        <Tooltip title="Close (Esc)">
+        <Tooltip title={hasKeyboard ? "Close (Esc)" : "Close"}>
           <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: 16, top: 12 }}>
             <Close />
           </IconButton>
@@ -357,7 +359,7 @@ export function EntryDialog({
                 <span id="entry-date-help">
                   {show("date") ??
                     (date ? dayjs(date).format("ddd, D MMM YYYY") : "Type 5, 5/4 or t for today")}
-                  {" · ↑ ↓ change the day"}
+                  {hasKeyboard ? " · ↑ ↓ change the day" : ""}
                 </span>
               }
             />
@@ -405,7 +407,7 @@ export function EntryDialog({
                 error={!!show("amount")}
                 helperText={
                   show("amount") ??
-                  (amount !== null && isSum(amountText) ? `= ${currency(amount).trim()}` : "Sums work: 1250*12 · Shift + ↑ ↓: CR / DR")
+                  (amount !== null && isSum(amountText) ? `= ${currency(amount).trim()}` : hasKeyboard ? "Sums work: 1250*12 · Shift + ↑ ↓: CR / DR" : "Sums work: 1250*12")
                 }
                 sx={{ flex: 1 }}
               />
@@ -469,7 +471,7 @@ export function EntryDialog({
                     {...params}
                     label="Narration (optional)"
                     inputRef={noteRef}
-                    helperText={pastNotes.length ? "↓ for narrations used before" : undefined}
+                    helperText={hasKeyboard && pastNotes.length ? "↓ for narrations used before" : undefined}
                   />
                 )}
               />
@@ -500,7 +502,7 @@ export function EntryDialog({
                 sx={{ mr: "auto" }}
               />
               <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
-                Enter: next box · Ctrl + Enter: save
+                <KeyboardOnly>Enter: next box · Ctrl + Enter: save</KeyboardOnly>
               </Typography>
               <Button
                 type="submit"

@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
 import { useCompanyWatch, useFYWatch } from "@/core";
 import { previousYearOf, useLoadYearAccountBalances } from "@/core/insights/_api";
@@ -9,8 +10,8 @@ import { ageBalance } from "@/core/insights/parties";
 import { useYearContext } from "@/core/year";
 import { currency, fireDate } from "@/schema-utils";
 import { CheckCircle, ErrorOutline, InfoOutlined } from "@mui/icons-material";
-import { Box, Button, Container, Link as MuiLink, Skeleton, Stack, Typography } from "@mui/material";
-import Link from "next/link";
+import { Box, Button, Container, Link as MuiLink, Stack, Typography } from "@mui/material";
+import Link from "@/core/navigation/Link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 
 const MAX_ITEMS = 12;
@@ -151,7 +152,7 @@ export default function CheckBooksPage() {
           Check the connection and try again.
         </EmptyState>
       ) : state === "loading" ? (
-        <Skeleton variant="rounded" height={360} />
+        <ListSkeleton rows={10} />
       ) : (
         <Box sx={{ display: "grid", gap: { xs: 2.5, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1.6fr) minmax(0,1fr)" }, alignItems: "start" }}>
           <Stack spacing={1.5}>

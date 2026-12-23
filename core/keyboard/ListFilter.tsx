@@ -2,6 +2,12 @@
 
 import { Close, FilterList } from "@mui/icons-material";
 import { IconButton, InputAdornment, TextField } from "@mui/material";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
+import { KeyboardOnly } from "./hasKeyboard";
+
+/** The list follows this long after the last key, not after every key. */
+const PAUSE = 140;
 
 /** True when every typed word is somewhere in the row's text. */
 export function rowMatches(filter: string, ...parts: unknown[]) {
@@ -30,22 +36,54 @@ export function ListFilter({
   placeholder?: string;
   count?: number;
 }) {
+  // What is typed shows at once; the list (hundreds of rows) follows when the
+  // typing pauses and gives way to the next key.
+  const [text, setText] = useState(value);
+  const [, startTransition] = useTransition();
+  const timer = useRef(0);
+  const sent = useRef(value);
+  useEffect(() => {
+    // Changed from outside (another book was opened): show that.
+    if (value === sent.current) return;
+    window.clearTimeout(timer.current);
+    sent.current = value;
+    setText(value);
+  }, [value]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const send = (next: string) => {
+    window.clearTimeout(timer.current);
+    if (next === sent.current) return;
+    sent.current = next;
+    onChange(next);
+  };
+  const type = (next: string) => {
+    setText(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => startTransition(() => send(next)), PAUSE);
+  };
+  const clear = () => {
+    setText("");
+    send("");
+  };
+
   return (
     <TextField
       size="small"
-      value={value}
+      value={text}
       placeholder={placeholder}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => type(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
-          if (value) {
+          if (text) {
             event.preventDefault();
             event.stopPropagation();
-            onChange("");
+            clear();
           } else {
             (event.target as HTMLInputElement).blur();
           }
         } else if (event.key === "ArrowDown" || event.key === "Enter") {
+          flushSync(() => send(text));
           const first = Array.from(document.querySelectorAll<HTMLElement>("[data-entry-row]")).find(
             (row) => row.offsetParent !== null
           );
@@ -62,24 +100,24 @@ export function ListFilter({
             <FilterList fontSize="small" />
           </InputAdornment>
         ),
-        endAdornment: value ? (
+        endAdornment: text ? (
           <InputAdornment position="end">
-            {count !== undefined ? (
+            {count !== undefined && value ? (
               <span style={{ fontSize: 12, color: "#71717A", marginRight: 4, whiteSpace: "nowrap" }}>
                 {count} found
               </span>
             ) : null}
-            <IconButton size="small" aria-label="Clear filter" onClick={() => onChange("")}>
+            <IconButton size="small" aria-label="Clear filter" onClick={clear}>
               <Close fontSize="inherit" />
             </IconButton>
           </InputAdornment>
         ) : (
           <InputAdornment position="end">
-            <span
+            <KeyboardOnly><span
               style={{ fontSize: 11, fontWeight: 700, color: "#71717A", border: "1px solid #E4E4E7", borderRadius: 4, padding: "0 5px" }}
             >
               /
-            </span>
+            </span></KeyboardOnly>
           </InputAdornment>
         ),
       }}

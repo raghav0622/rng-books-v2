@@ -7,6 +7,8 @@ import {
   CAPITAL_ACCOUNT_GROUP_ID,
   statementWatch,
 } from "../group/_schema";
+import { transfersOf } from "../book/accountTransfers";
+import { bookSummarySides, combinedParts, combinedSummary } from "../report-pdf/bookSummary";
 import type { ReportConfig } from "../report-pdf/ReportPDF";
 import { Line, StatementItem, statementSides } from "../report-pdf/statementLines";
 import { BookKind, drCr, kindOfRecord } from "../utils/drcr";
@@ -109,6 +111,60 @@ function drCrColumns(value: number, kind: BookKind): [number | null, number | nu
   return drCr(value, kind) === "Dr" ? [paise(Math.abs(value)), null] : [null, paise(Math.abs(value))];
 }
 
+/** Only summaries: books of one kind as one, then each book, Dr left and Cr right. */
+function addBookSummaries(
+  workbook: Workbook,
+  fy: FullFY,
+  used: Set<string>,
+  want: { separate: boolean; combined: boolean },
+  accounts: Book[],
+  ledgers: Book[]
+) {
+  const names = new Map([...fy.accounts, ...fy.ledgers].map((book) => [book.id, book.name]));
+  type Sides = { left: Line[]; right: Line[]; leftTotal: number; rightTotal: number };
+  const addSides = (sheet: Worksheet, book: string, sides: Sides) => {
+    for (let i = 0; i < Math.max(sides.left.length, sides.right.length); i += 1) {
+      const left = sides.left[i];
+      const right = sides.right[i];
+      sheet.addRow([book, left?.name ?? "", left ? paise(left.balance) : null, right?.name ?? "", right ? paise(right.balance) : null]);
+    }
+    sheet.addRow([book, "Total", paise(sides.leftTotal), "Total", paise(sides.rightTotal)]).font = { bold: true };
+  };
+  const columns = [
+    { head: "Book", width: 30 },
+    { head: "Dr", width: 36 },
+    { head: "Amount", width: 18, money: true },
+    { head: "Cr", width: 36 },
+    { head: "Amount", width: 18, money: true },
+  ];
+
+  if (want.combined) {
+    combinedParts(accounts, ledgers).forEach((part) => {
+      const sheet = workbook.addWorksheet(sheetName(part.title, used));
+      startSheet(sheet, fy, part.title, columns);
+      const all = combinedSummary(part.books, part.kind, names);
+      addSides(sheet, `${part.books.length} books as one`, all);
+      if (all.transfers) sheet.addRow(["", "Between these books (left out above)", all.transfers]);
+      sheet.addRow([]);
+      const head = sheet.addRow(["Book", "Opening", "Debit", "Closing", "Credit"]);
+      head.font = { bold: true };
+      const closing = (value: number) => (value ? `${paise(Math.abs(value)).toLocaleString("en-IN", { minimumFractionDigits: 2 })} ${drCr(value, part.kind)}` : "");
+      [...all.rows, { name: "Total", ...all.total }].forEach((row) =>
+        sheet.addRow([row.name, closing(row.opening), row.dr || null, closing(row.closing), row.cr || null])
+      );
+      sheet.lastRow!.font = { bold: true };
+    });
+  }
+  if (want.separate) {
+    const sheet = workbook.addWorksheet(sheetName("Book summaries", used));
+    startSheet(sheet, fy, "Book summaries", columns);
+    [...accounts, ...ledgers]
+      .filter((book) => book.transactions?.length || paise(book.balance || 0))
+      .forEach((book) => addSides(sheet, book.name, bookSummarySides(book, names)));
+    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 5 } };
+  }
+}
+
 /** The same report as the PDF, as Excel sheets the CA can filter and total. */
 export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfig) {
   const used = new Set<string>();
@@ -119,7 +175,7 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
   const chosen = new Set(config.bookIds);
   const ledgers = alphabetical(fy.ledgers.filter((book) => chosen.has(book.id))) as Book[];
   const accounts = alphabetical(fy.accounts.filter((book) => chosen.has(book.id))) as Book[];
-  const printed = [...ledgers, ...accounts];
+  const printed = [...accounts, ...ledgers];
 
   if (config.statements) {
     addStatement(workbook, fy, used, {
@@ -160,7 +216,9 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
     });
   }
 
-  if (printed.length > 1) {
+  if (config.bookSummary) {
+    addBookSummaries(workbook, fy, used, config.bookSummary, accounts, ledgers);
+  } else if (printed.length > 1) {
     const sheet = workbook.addWorksheet(sheetName("Trial Balance", used));
     startSheet(sheet, fy, "Trial Balance", [
       { head: "Book", width: 38 },
@@ -227,6 +285,28 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       });
     });
     sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 10 } };
+  }
+
+  const transfers = config.transfers ? transfersOf(accounts) : [];
+  if (transfers.length) {
+    const sheet = workbook.addWorksheet(sheetName("Account to account", used));
+    startSheet(sheet, fy, "Account to account", [
+      { head: "Date", width: 13, date: true },
+      { head: "No.", width: 7 },
+      { head: "Particulars", width: 36 },
+      { head: "Narration", width: 40 },
+      { head: "Dr", width: 18, money: true },
+      { head: "Cr", width: 18, money: true },
+    ]);
+    // Two rows each, like a journal: the account debited, then "To" the one credited.
+    transfers.forEach((t, index) => {
+      sheet.addRow([excelDate(t.date), index + 1, (bookById.get(t.to)?.name ?? "") + " Dr", t.narration, paise(t.amount)]);
+      sheet.addRow([excelDate(t.date), index + 1, "   To " + (bookById.get(t.from)?.name ?? ""), t.narration, null, paise(t.amount)]);
+    });
+    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: sheet.rowCount, column: 6 } };
+    const moved = paise(transfers.reduce((sum, t) => sum + t.amount, 0));
+    sheet.addRow(["Total", "", "", "", moved, moved]).font = { bold: true };
+    sheet.addRow(["Net balance", "", "", "", 0]).font = { bold: true };
   }
 
   if (!workbook.worksheets.length) {

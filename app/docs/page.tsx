@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyboardOnly, useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
 import { DEFAULT_GROUPS, DefaultGroup } from "@/core/group/defaults";
 import { BrandMark } from "@/core/layout/BrandMark";
@@ -15,7 +16,7 @@ import {
   ReceiptLongOutlined,
 } from "@mui/icons-material";
 import { Box, Button, ButtonBase, Container, Stack, Typography } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { ReactNode, useEffect, useState } from "react";
 
 const SECTIONS = [
@@ -273,6 +274,7 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
 /* ---------- page ---------- */
 
 export default function DocsPage() {
+  const hasKeyboard = useHasKeyboard();
   const [active, setActive] = useState(SECTIONS[0].id);
 
   useEffect(() => {
@@ -457,12 +459,12 @@ export default function DocsPage() {
 
             <Section id="tasks" eyebrow="How to" title="Everyday tasks">
               <Box sx={{ maxWidth: 760 }}>
-                <Task n={1} title="Start a company and year">From Companies press New company, then Add year. Later years come from New year, which locks the old year and carries every closing balance forward.</Task>
-                <Task n={2} title="Add books">Use New → Account for cash, bank and assets, New → Ledger for incomes, expenses and parties. Pick a standard group for each, then the opening balance: CR adds to the book, DR takes away. For a whole list at once use New → Many ledgers (Shift + M), or the list button on a group&apos;s preview: pick the group and paste the names, one per line. To move a book to another group later, press its pencil (Edit) and pick the group. Accounts and Ledgers show one table: each group with its total, and its books with entries, last entry and balance. Click a column heading to sort, type in the filter to find a book, and click a group to open or close it. Clicking a book shows a quick preview; Shift + click opens the book itself. A book page shows a summary by book on top: Dr on the left, Cr on the right.</Task>
-                <Task n={3} title="Post an entry">Press N on any page (or New entry in a book). Enter moves to the next box and Ctrl + Enter saves. Dates can be typed short: 5 is the 5th of this month, 5/4 is 5 April, T is today. The amount can be a sum like 1250*12. + or C makes it CR, − or D makes it DR; in the amount box, Shift + ↑ makes it CR and Shift + ↓ makes it DR. With Next entry ticked the form stays open for the next one. In search you can type “rent 45000” to post straight away. On Entries, click a column heading to sort by it.</Task>
-                <Task n={4} title="Fix an entry">Press the pencil on any entry. You can change both books, the date, the amount, the type and the narration.</Task>
+                <Task n={1} title="Start a company and year">From Companies press New company, then Add year. Later years come from the + button with the next year on it, which locks the old year and carries every closing balance forward.</Task>
+                <Task n={2} title="Add books">Use New → Account for cash, bank and assets, New → Ledger for incomes, expenses and parties. Pick a standard group for each, then the opening balance: CR adds to the book, DR takes away. For a whole list at once use New → Many ledgers, or the list button on a group&apos;s preview: pick the group and paste the names, one per line. To move a book to another group later, press its pencil (Edit) and pick the group. Accounts and Ledgers list every group with its books and balances in columns. Use the sort buttons for name, balance, entries or last entry, type in the filter to find a book, and click a group to open or close it. Account to account lists money moved between your own accounts, each as a double entry (the account that got the money Dr, To the one it left), with the net balance of each account; the net of all of them is always zero. Clicking a book shows a quick preview with a button for the whole book<KeyboardOnly>; Shift + click opens the book itself</KeyboardOnly>. A book page shows a summary by book on top, each book once with its net amount: Dr on the left, Cr on the right.</Task>
+                <Task n={3} title="Post an entry">Press New entry in a book<KeyboardOnly>, or N on any page. Enter moves to the next box and Ctrl + Enter saves</KeyboardOnly>. Dates can be typed short: 5 is the 5th of this month, 5/4 is 5 April, T is today. The amount can be a sum like 1250*12. <KeyboardOnly>+ or C makes it CR, − or D makes it DR; in the amount box, Shift + ↑ makes it CR and Shift + ↓ makes it DR. </KeyboardOnly>With Next entry ticked the form stays open for the next one. In search you can type “rent 45000” to post straight away. In a book and on Entries, click a column heading to sort by it.</Task>
+                <Task n={4} title="Fix an entry">Click an entry (tap it on a phone). You can change both books, the date, the amount, the type and the narration. It keeps its serial number; it moves only when the new date belongs somewhere else. In a book on a phone, tap the Dr / Cr box of an entry to select it.</Task>
                 <Task n={5} title="Import from Excel">Download the template from Entries (or from a book), pick Book and Link Book from the dropdown, write the amount in CR or DR, then Import Excel. If the file has a name that is not a book yet, the import lists it: say Account or Ledger and press Create. It goes in Imported Accounts or Imported Ledgers; move it to its real group later with Edit.</Task>
-                <Task n={6} title="Get a PDF or Excel">Press Report, pick the period (the whole year, a quarter or a month), choose the full year, this book or your own mix, then PDF or Excel. For a quarter or month, books show only that period&apos;s entries with the balance brought forward, and the Balance Sheet is as on its last day. The Excel file has the Balance Sheet, Trial Balance and every entry, ready for your CA.</Task>
+                <Task n={6} title="Get a PDF or Excel">Press Report, pick the period (the whole year, a quarter or a month), choose the full year, this book or your own mix, then PDF or Excel. In your own mix, Combined summary, Separate summary and Every entry are separate choices, and so are the index page and the account to account list. The PDF shows statements with books under their groups, then the accounts, the account to account list and the ledgers. Entries are in two columns, and every page shows the dates. For a quarter or month, books show only that period&apos;s entries with the balance brought forward, and the Balance Sheet is as on its last day. The Excel file has the Balance Sheet, Trial Balance and every entry, ready for your CA.</Task>
                 <Task n={7} title="Send a party its statement">Open the party&apos;s ledger, press Report, make the PDF, then Share on WhatsApp. On a phone the file itself is shared; on a computer WhatsApp opens and you attach the file from downloads.</Task>
                 <Task n={8} title="Copy, delete and undo">The ⋮ menu of an entry has Copy entry, Repeat every month, Add bill and Delete. After a delete you have 8 seconds to press Undo. To delete many at once, tick them in a book and press Delete in the bar below. The red sweep button in a book&apos;s toolbar deletes every entry of that book except its opening balance. Undo works for these too. If you save an entry that is already in the books, the app asks once more.</Task>
                 <Task n={9} title="Post rent, salary or EMI every month">On Entries press Monthly entries and add each one once. Every month pick the month and press Add. A month that is already posted cannot be posted twice.</Task>
@@ -470,18 +472,19 @@ export default function DocsPage() {
                 <Task n={11} title="See months and compare years">Monthly shows money in and out for each month, for all accounts or one. Compare with last year lists the ledgers that changed the most. Where the money went shows the five biggest expenses, and Cash flow splits cash and bank into day-to-day, assets, and loans and drawings.</Task>
                 <Task n={12} title="Keep a bill with an entry">Choose Add bill on an entry and take a photo or pick a PDF (up to 5 per entry).</Task>
                 <Task n={13} title="Take a backup">On Companies press Backup on a company to save all its years in one file. Restore adds that file as a new company and never overwrites anything. Bill photos are not part of the file. Besides this, a copy of every company is saved in the cloud once a week when you open the app; the clock button on a company lists the last four.</Task>
-                <Task n={14} title="Install on your phone">Open your account menu (the round letter, top right) and choose Install app. RNG Books then opens full screen from your home screen.</Task>
-                <Task n={15} title="See who owes you">Parties (Shift + 7) lists customers in Sundry Debtors and suppliers in Sundry Creditors with what is unpaid, split by age: 0–30, 31–60, 61–90 and over 90 days. Payments clear the oldest bills first. The WhatsApp button opens a polite reminder with the amount; save the party&apos;s mobile with the pencil button.</Task>
-                <Task n={16} title="Check the books before closing the year">Check books (Shift + 8) lists likely mistakes: suspense not cleared, cash below zero, balances on the wrong side, cash payments over ₹10,000 (s.40A(3)), cash receipts of ₹2 lakh or more (s.269ST), entries posted twice and big entries with no narration. The year-end checklist beside it shows what is still open.</Task>
-                <Task n={17} title="See past changes of an entry">The ⋮ menu of an entry (or H on a row) has History: each earlier version, with what changed highlighted. The last 10 changes are kept.</Task>
-                <Task n={18} title="Work without internet">Once opened online, the app opens offline too. Entries made offline show at once and are sent when the connection is back; a note at the bottom tells you when all is saved. Do not clear the browser data while changes are waiting.</Task>
+                <Task n={14} title="Install on your phone">Open your account menu (the round letter, top right) and choose Install app. RNG Books then opens full screen from your home screen, also without internet, and new versions come by themselves. Press and hold its icon for New entry and Entries.</Task>
+                <Task n={15} title="See who owes you">Parties lists customers in Sundry Debtors and suppliers in Sundry Creditors with what is unpaid, split by age: 0–30, 31–60, 61–90 and over 90 days. Payments clear the oldest bills first. The WhatsApp button opens a polite reminder with the amount; save the party&apos;s mobile with the pencil button.</Task>
+                <Task n={16} title="Check the books before closing the year">Check books lists likely mistakes: suspense not cleared, cash below zero, balances on the wrong side, cash payments over ₹10,000 (s.40A(3)), cash receipts of ₹2 lakh or more (s.269ST), entries posted twice and big entries with no narration. The year-end checklist beside it shows what is still open.</Task>
+                <Task n={17} title="See past changes of an entry">The ⋮ menu of an entry has History: each earlier version, with what changed highlighted. The last 10 changes are kept.</Task>
+                <Task n={18} title="Work without internet">Once opened online, the app opens offline too. Changes show at once, online or not. If one cannot be saved it is taken back and a note says why. Entries made offline are sent when the connection is back; a note at the bottom tells you when all is saved. Do not clear the browser data while changes are waiting.</Task>
+                <Task n={19} title="Get notifications">Press the bell beside your name, or on a phone open your account menu and choose Notifications. Pick what to be told about: monthly entries that are due, a daily reminder at your time when no entry was made that day, and reports or offline changes that finish while the app is in the background. The settings are for this device only.</Task>
               </Box>
             </Section>
 
-            <Section id="shortcuts" eyebrow="Faster" title="Keyboard shortcuts">
+            <KeyboardOnly><Section id="shortcuts" eyebrow="Faster" title="Keyboard shortcuts">
               <Typography sx={{ fontSize: 14.5, color: "#3F3F46", maxWidth: 760 }}>Press ? anywhere in a company to see this list. Single keys like N or / do nothing while you type in a box.</Typography>
               <Shortcuts />
-            </Section>
+            </Section></KeyboardOnly>
 
             <Section id="faq" eyebrow="Help" title="Questions">
               <Box sx={{ maxWidth: 760 }}>
@@ -498,7 +501,7 @@ export default function DocsPage() {
               <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" spacing={2}>
                 <Box>
                   <Typography sx={{ fontWeight: 800, fontSize: 20 }}>Ready to keep books?</Typography>
-                  <Typography sx={{ color: "#52525B", fontSize: 14.5 }}>Press {formatShortcut("ctrl+k")} anywhere in the app to find a book in a second.</Typography>
+                  <Typography sx={{ color: "#52525B", fontSize: 14.5 }}>{hasKeyboard ? `Press ${formatShortcut("ctrl+k")}` : "Press Search"} anywhere in the app to find a book in a second.</Typography>
                 </Box>
                 <Button component={Link} href="/" endIcon={<ArrowForward />} variant="contained" sx={{ px: 2.5 }}>
                   Open RNG Books

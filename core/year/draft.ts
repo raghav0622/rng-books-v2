@@ -122,6 +122,11 @@ export function withChange(previous: Voucher): EntryChange[] {
   return [...(previous.history ?? []), change].slice(-10);
 }
 
+/** The form gives back a day, maybe at another time of it: the same day is no change. */
+function keepSameDay<T extends Date>(before: T, after: T): T {
+  return dayjs(fireDate(before)).isSame(fireDate(after), "day") ? before : after;
+}
+
 export class YearDraft {
   dirty = {
     header: false,
@@ -830,7 +835,7 @@ export class YearDraft {
       particular: payload.particular,
       reference: payload.reference?.trim() || undefined,
       type: payload.type,
-      date: payload.date,
+      date: keepSameDay(base.date, payload.date),
       primaryBook: payload.primaryBook ?? base.primaryBook,
       primaryBookType: payload.primaryBookType ?? base.primaryBookType,
       secondaryBook: payload.secondaryBook,
@@ -842,11 +847,23 @@ export class YearDraft {
       updated.secondaryBookType
     );
 
+    // An edit keeps the entry's serial: it goes back to its own place in each
+    // book, unless a new date puts it before or after other days' entries.
+    const places = [base.primaryBook, base.secondaryBook].map((bookId) => ({
+      bookId,
+      index: ((this.accountView(bookId) ?? this.ledgerView(bookId))?.transactions as BookEntry[] | undefined ?? []).findIndex(
+        (row) => row.id === base.id
+      ),
+    }));
+
     this.removeEntry(base.primaryBook, base.primaryBookType, base.id);
     this.removeEntry(base.secondaryBook, base.secondaryBookType, base.id);
     this.addVoucher(updated);
     this.addEntry(primary, updated);
     this.addEntry(secondary, this.secondaryEntry(updated, primary, secondary));
+    places.forEach(({ bookId, index }) => {
+      if (index >= 0) this.placeEntry(bookId, base.id, index);
+    });
   }
 
   updateSpecialVoucher(previous: SpecialVoucher, payload: UpdateSpecialVoucher) {
@@ -857,7 +874,7 @@ export class YearDraft {
       amount: payload.amount,
       particular: payload.particular,
       type: payload.type,
-      date: payload.date,
+      date: keepSameDay(previous.date, payload.date),
     } as SpecialVoucher;
     this.addVoucher(updated);
     if (isCapitalVoucher(previous)) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import {
   Alert,
   Autocomplete,
@@ -95,7 +96,7 @@ function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: string | nul
                 void create();
               }
             }}
-            helperText="Paste a column from Excel too. Ctrl + Enter creates them."
+            helperText={<>Paste a column from Excel too.<KeyboardOnly> Ctrl + Enter creates them.</KeyboardOnly></>}
           />
           {skipped.length > 0 ? (
             <Typography variant="body2" color="text.secondary">

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useYearContext } from "../year/context";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { useAccountsWatch } from "../year/hooks";
@@ -37,17 +38,17 @@ export const useAccountAPI = () => {
       id: string,
       updater: (prev: AccountBook) => Partial<AccountBook>
     ) => {
-      void mutate(
+      mutate(
         (draft) => {
           if (draft.accountView(id)) {
             draft.updateAccount(id, updater);
           }
         },
         { books: [id] }
-      );
+      ).catch(reportSaveFailed);
     },
     setAccountState: (account: AccountBook) => {
-      void mutate((draft) => draft.setAccount(account));
+      mutate((draft) => draft.setAccount(account)).catch(reportSaveFailed);
     },
   };
 };

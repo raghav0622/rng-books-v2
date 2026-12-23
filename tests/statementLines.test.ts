@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flatten, statementSides } from "@/core/report-pdf/statementLines";
+import { flatten, groupedStatementSides, statementSides } from "@/core/report-pdf/statementLines";
 
 const book = (name: string, balance: number) => ({ id: name, name, recordType: "account-book", balance }) as never;
 const group = (name: string, watch: unknown[], summarize = false, balance = 0) =>
@@ -55,5 +55,18 @@ describe("PDF T-statement lines", () => {
   it("groups come before books, each alphabetical", () => {
     const s = statementSides([book("zeta", 1), group("Funds", [book("x", 1)], true, 1), book("Alpha", 1)], labels);
     expect(s.right.map((l) => l.name)).toEqual(["Funds", "Alpha", "zeta"]);
+  });
+});
+
+describe("statement with groups, as on the Statements page", () => {
+  const book = (name: string, balance: number) => ({ id: name, name, balance, recordType: "account-book" });
+  const group = (name: string, watch: any[], summarize = false) => ({ id: name, name, watch, summarize, recordType: "group", balance: watch.reduce((s, w) => s + w.balance, 0) });
+  const watch = [group("Bank", [book("SBI", 40), book("IOB", 100), book("Old", 0)]), group("Loans", [book("Manoj", -90)]), group("Empty", [book("Nil", 0)]), book("Atal", 5)] as any;
+  it("puts books under their group with a subtotal, and never counts the subtotal twice", () => {
+    const { left, right, leftTotal, rightTotal } = groupedStatementSides(watch, { crForwardLabel: "Surplus", drForwardLabel: "Short", extra: [{ name: "Capital A/c", balance: -50, bold: true }] });
+    expect(right.map((l) => [l.name, l.balance, l.level])).toEqual([["Bank", 140, "group"], ["IOB", 100, "item"], ["SBI", 40, "item"], ["Atal", 5, undefined]]);
+    expect(left.map((l) => l.name)).toEqual(["Capital A/c", "Loans", "Manoj", "Surplus"]);
+    expect([leftTotal, rightTotal]).toEqual([145, 145]);
+    expect(statementSides(watch, { crForwardLabel: "Surplus", drForwardLabel: "Short", extra: [{ name: "Capital A/c", balance: -50 }] }).total).toBe(145);
   });
 });

@@ -1,0 +1,231 @@
+"use client";
+
+import { APIError } from "@/rng-resource";
+import { fireDate } from "@/schema-utils";
+import { Add, ArrowForward, DeleteOutline, EditOutlined, EventBusyOutlined, LockOutlined, MoreVert } from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  ButtonBase,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  ListItemIcon,
+  Menu,
+  MenuItem,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import Link from "@/core/navigation/Link";
+import { useState } from "react";
+import {
+  Company,
+  FYLink,
+  useAddFYModal,
+  useCarryForwardYear,
+  useDeleteCompany,
+  useDeleteFYLink,
+  useUpdateCompanyModal,
+} from "..";
+import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
+import { BackupButton, CloudBackupsButton } from "../backup/BackupUI";
+
+/** Newest first. */
+export const yearsOf = (company: Company) =>
+  [...(company.fy ?? [])].sort((a, b) => fireDate(b.fyEnd).getTime() - fireDate(a.fyEnd).getTime());
+
+function DeleteYearRow({ year }: { year: FYLink }) {
+  const deleteYear = useDeleteFYLink(year);
+  return (
+    <Stack direction="row" alignItems="center" sx={{ py: 0.5, "& + &": { borderTop: "1px solid #F0F0F2" } }}>
+      <Typography sx={{ flex: 1, fontWeight: 600, fontSize: 14 }}>
+        FY {year.name}
+        {year.locked ? <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}> · closed</Typography> : null}
+      </Typography>
+      <ConfirmPasswordModal onSuccess={async () => await deleteYear()}>
+        {(open) => (
+          <Button size="small" color="error" startIcon={<DeleteOutline />} onClick={open}>
+            Delete
+          </Button>
+        )}
+      </ConfirmPasswordModal>
+    </Stack>
+  );
+}
+
+/** One company on one line: who it is, its years to open, and what can be done with it. */
+export function CompanyRow({ company }: { company: Company }) {
+  const { content: editModal, open: openEdit } = useUpdateCompanyModal(company);
+  const { content: yearModal, open: openYear } = useAddFYModal(company);
+  const carryForward = useCarryForwardYear();
+  const deleteCompany = useDeleteCompany();
+  const [latest, ...older] = yearsOf(company);
+  const count = (company.fy ?? []).length;
+  const start = latest ? fireDate(latest.fyStart).getFullYear() + 1 : 0;
+  const nextName = latest ? `${start}-${String(start + 1).slice(-2)}` : "";
+  const [menuAt, setMenuAt] = useState<HTMLElement | null>(null);
+  const [yearsOpen, setYearsOpen] = useState(false);
+  const [carryOpen, setCarryOpen] = useState(false);
+  const [carryError, setCarryError] = useState<string | null>(null);
+  const [carrying, setCarrying] = useState(false);
+  const pick = (action: () => void) => () => {
+    setMenuAt(null);
+    action();
+  };
+
+  const addYear = (
+    <Button
+      size="small"
+      variant={latest ? "text" : "contained"}
+      startIcon={<Add />}
+      sx={{ whiteSpace: "nowrap" }}
+      onClick={() => {
+        if (!latest) return openYear();
+        setCarryError(null);
+        setCarryOpen(true);
+      }}
+    >
+      {latest ? nextName : "Add year"}
+    </Button>
+  );
+
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        alignItems: "center",
+        columnGap: 1.5,
+        rowGap: 1,
+        px: { xs: 1.25, sm: 1.75 },
+        py: 1.1,
+        gridTemplateColumns: { xs: "minmax(0, 1fr) auto", md: "minmax(200px, 300px) minmax(0, 1fr) auto" },
+        gridTemplateAreas: { xs: '"who tools" "years years"', md: '"who years tools"' },
+        "& + &": { borderTop: "1px solid #EDEDEF" },
+        "&:hover": { bgcolor: "#FAFAFA" },
+      }}
+    >
+      <Stack direction="row" alignItems="center" gap={1.25} sx={{ gridArea: "who", minWidth: 0 }}>
+        <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: 2.5, display: "grid", placeItems: "center", fontWeight: 800, bgcolor: "#EDEDEF" }}>
+          {company.name?.[0]?.toUpperCase()}
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography noWrap title={company.name} sx={{ fontWeight: 800, fontSize: 15, letterSpacing: -0.2 }}>{company.name}</Typography>
+          <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>PAN {company.panCard}</Typography>
+        </Box>
+      </Stack>
+
+      <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75} sx={{ gridArea: "years" }}>
+        {latest ? (
+          <>
+            <Button component={Link} href={"/company/" + latest.id} variant="contained" size="small" endIcon={latest.locked ? <LockOutlined /> : <ArrowForward />} sx={{ height: 32 }}>
+              {latest.name}
+            </Button>
+            {older.map((year) => (
+              <ButtonBase
+                key={year.id}
+                component={Link}
+                href={"/company/" + year.id}
+                title={year.locked ? "Closed year" : undefined}
+                sx={{ height: 32, px: 1.25, gap: 0.5, borderRadius: 2, border: "1px solid #E4E4E7", bgcolor: "#fff", fontSize: 13, fontWeight: 700, "&:hover": { borderColor: "#A1A1AA" } }}
+              >
+                {year.name}
+                {year.locked ? <LockOutlined sx={{ fontSize: 13, color: "text.disabled" }} /> : null}
+              </ButtonBase>
+            ))}
+          </>
+        ) : (
+          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>No year yet. Add one to start posting.</Typography>
+        )}
+        {/* Phones: beside the years, so the name has room. */}
+        <Box sx={{ display: { xs: "block", md: "none" } }}>{addYear}</Box>
+      </Stack>
+
+      <Stack direction="row" alignItems="center" gap={0.75} sx={{ gridArea: "tools" }}>
+        <Box sx={{ display: { xs: "none", md: "block" } }}>{addYear}</Box>
+        <BackupButton company={company} />
+        <CloudBackupsButton company={company} />
+        <Tooltip title="More">
+          <IconButton size="small" aria-label={`More for ${company.name}`} onClick={(event) => setMenuAt(event.currentTarget)}>
+            <MoreVert fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Stack>
+
+      <ConfirmPasswordModal
+        description={`Delete ${company.name}${count ? ` and its ${count} ${count === 1 ? "year" : "years"}` : ""}? Download a backup first if you may need it: this cannot be undone.`}
+        onSuccess={async () => {
+          await deleteCompany(company.id);
+        }}
+      >
+        {(openDelete) => (
+          <Menu anchorEl={menuAt} open={!!menuAt} onClose={() => setMenuAt(null)}>
+            <MenuItem onClick={pick(openEdit)}>
+              <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>Edit name or PAN
+            </MenuItem>
+            {count ? (
+              <MenuItem onClick={pick(() => setYearsOpen(true))}>
+                <ListItemIcon><EventBusyOutlined fontSize="small" /></ListItemIcon>Delete a year…
+              </MenuItem>
+            ) : null}
+            <MenuItem onClick={pick(openDelete)} sx={{ color: "error.main" }}>
+              <ListItemIcon sx={{ color: "inherit" }}><DeleteOutline fontSize="small" /></ListItemIcon>Delete company…
+            </MenuItem>
+          </Menu>
+        )}
+      </ConfirmPasswordModal>
+      {yearModal}
+      {editModal}
+
+      <Dialog open={yearsOpen} onClose={() => setYearsOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Delete a year of {company.name}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Its books and entries are deleted for good. You will be asked for your password.
+          </Typography>
+          {yearsOf(company).map((year) => <DeleteYearRow key={year.id} year={year} />)}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setYearsOpen(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={carryOpen} onClose={() => setCarryOpen(false)} fullWidth>
+        <DialogTitle>Start {nextName}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography color="text.secondary">
+              {latest?.name} stays as it is and is only locked. Its accounts, ledgers, groups, and closing balances are
+              copied into {nextName} as the opening balances. Old entries are not edited or deleted.
+            </Typography>
+            {carryError ? <Alert severity="warning">{carryError}</Alert> : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCarryOpen(false)} disabled={carrying}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={carrying}
+            onClick={async () => {
+              setCarrying(true);
+              setCarryError(null);
+              try {
+                await carryForward(company);
+                setCarryOpen(false);
+              } catch (err) {
+                setCarryError(err instanceof APIError ? err.message : "The new year could not be created.");
+              } finally {
+                setCarrying(false);
+              }
+            }}
+          >
+            Lock and carry forward
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+}

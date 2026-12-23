@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { breakWord } from "./pageFill";
 import { Font, pdf } from "@react-pdf/renderer";
 import { createElement, type ReactElement } from "react";
 import { ReportConfig, ReportDocument } from "./ReportPDF";
@@ -14,6 +15,7 @@ function postProgress(value: number, label: string) {
 
 function registerFonts() {
   const origin = ctx.location.origin;
+  Font.registerHyphenationCallback(breakWord);
   Font.register({
     family: "Roboto",
     fonts: [

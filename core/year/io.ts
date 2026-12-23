@@ -81,6 +81,22 @@ export function queueOps(db: Firestore, ops: Op[]): Promise<void> {
   return Promise.all(commits).then(() => undefined);
 }
 
+/** True when the connection drops before the server has answered. */
+export function untilSentOrOffline(sent: Promise<void>): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const offline = () => finish(() => resolve(true));
+    const finish = (settle: () => void) => {
+      window.removeEventListener("offline", offline);
+      settle();
+    };
+    window.addEventListener("offline", offline);
+    sent.then(
+      () => finish(() => resolve(false)),
+      (error) => finish(() => reject(error))
+    );
+  });
+}
+
 function withoutLines<T extends { transactions?: unknown }>(book: T) {
   const { transactions: _transactions, ...summary } = book;
   return summary;

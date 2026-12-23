@@ -2,9 +2,10 @@
 
 import { APIError } from "@/rng-resource";
 import { Button, Snackbar } from "@mui/material";
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { deleteBillFiles, useBillStorage } from "../bills/_api";
 import { useYearContext } from "../year/context";
+import { SAVE_FAILED } from "../year/saveQueue";
 import type { RemovedVoucher } from "../year/draft";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { BookEntry, Voucher } from "./_schema";
@@ -36,7 +37,7 @@ export function useDeleteEntries() {
 
 /** Sits above the pages, so Undo stays while you move between books. */
 export function UndoDeleteProvider({ children }: { children: React.ReactNode }) {
-  const { mutate } = useYearContext();
+  const { mutate, whenSaved } = useYearContext();
   const storage = useBillStorage();
   const [note, setNote] = useState<{ key: number; text: string; undo: boolean } | null>(null);
   // Taken in this order; Undo puts them back last first.
@@ -53,9 +54,20 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
     const bills = removed.current.flatMap((item) => item.voucher.bills ?? []);
     removed.current = [];
     if (bills.length) {
-      void deleteBillFiles(storage, bills);
+      // Only when the delete itself was saved; a taken-back delete keeps its bills.
+      void whenSaved().then((saved) => (saved ? deleteBillFiles(storage, bills) : undefined));
     }
-  }, [storage]);
+  }, [storage, whenSaved]);
+
+  // The delete was taken back: there is nothing to undo.
+  useEffect(() => {
+    const failed = () => {
+      removed.current = [];
+      setNote(null);
+    };
+    window.addEventListener(SAVE_FAILED, failed);
+    return () => window.removeEventListener(SAVE_FAILED, failed);
+  }, []);
 
   const remove = useCallback(
     async (entry: Voucher | BookEntry) => {

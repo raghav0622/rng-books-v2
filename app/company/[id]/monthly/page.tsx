@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
 import { useCompanyWatch, useFYWatch } from "@/core";
 import { previousYearOf, toInsightBooks, useLoadYearLedgers } from "@/core/insights/_api";
@@ -26,7 +27,6 @@ import {
   FormControlLabel,
   Link as MuiLink,
   MenuItem,
-  Skeleton,
   Stack,
   Switch,
   Table,
@@ -37,7 +37,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 
 const ALL = "all";
@@ -325,7 +325,7 @@ export default function MonthlyPage() {
           Check the connection and try again.
         </EmptyState>
       ) : state === "loading" ? (
-        <Skeleton variant="rounded" height={420} />
+        <ListSkeleton rows={10} />
       ) : (
         <Stack spacing={{ xs: 2, md: 3 }}>
           <Stack spacing={1.25}>

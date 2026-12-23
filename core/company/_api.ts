@@ -11,6 +11,7 @@ import {
 import { useFirestore, useFirestoreCollectionData } from "reactfire";
 import { deleteYearBills, useBillStorage } from "../bills/_api";
 import { deleteYearData } from "../year/io";
+import { reportSaveFailed } from "../year/saveQueue";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIError } from "@/rng-resource";
@@ -82,7 +83,8 @@ export const useCreateCompany = () => {
       ...data,
     } as Company;
 
-    await setDoc(getRef(updatedPayload.id), updatedPayload);
+    // The list shows it at once; the server is told behind it.
+    void setDoc(getRef(updatedPayload.id), updatedPayload).catch(reportSaveFailed);
 
     return updatedPayload;
   };
@@ -103,9 +105,7 @@ export const useUpdateCompany = () => {
     }
     assertDocOwnedByUser((snap.data() as Company).userId, userId);
 
-    await updateDoc(companyRef, {
-      ...payload,
-    });
+    void updateDoc(companyRef, { ...payload }).catch(reportSaveFailed);
   };
 };
 

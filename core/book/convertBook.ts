@@ -1,5 +1,6 @@
 "use client";
 
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { AccountBook } from "../account/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { useYearContext } from "../year/context";
@@ -13,16 +14,16 @@ export function useConvertBook() {
       group: string,
       bank?: { accountNumber: string; ifscCode: string }
     ) {
-      void mutate(
+      mutate(
         (draft) => draft.convertLedgerToAccount(ledger.id, group, bank),
         { fullYear: true }
-      );
+      ).catch(reportSaveFailed);
     },
     toLedger(account: AccountBook, group: string) {
-      void mutate(
+      mutate(
         (draft) => draft.convertAccountToLedger(account.id, group),
         { fullYear: true }
-      );
+      ).catch(reportSaveFailed);
     },
   };
 }

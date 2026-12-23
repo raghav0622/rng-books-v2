@@ -1,12 +1,14 @@
 "use client";
 
+import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { BooksTable } from "@/core/book/BooksTable";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
 import { EmptyState, PageHeader } from "@/components";
 import { useFYWatch } from "@/core/state";
 import { countBooks, rootGroups } from "@/core/group/_schema";
-import { AccountBalanceWalletOutlined } from "@mui/icons-material";
-import { Container } from "@mui/material";
+import { AccountBalanceWalletOutlined, SwapHorizOutlined } from "@mui/icons-material";
+import { Button, Container } from "@mui/material";
+import Link from "@/core/navigation/Link";
 
 export default function AccountsPage() {
   const fy = useFYWatch();
@@ -22,10 +24,18 @@ export default function AccountsPage() {
         subtitle={`${fy.accounts.length} cash, bank and asset books`}
       />
       {hasBooks ? (
-        <BooksTable kind="account" roots={groups} />
+        <BooksTable
+          kind="account"
+          roots={groups}
+          actions={
+            <Button component={Link} href={`/company/${fy.id}/accounts/transfers`} size="small" variant="outlined" startIcon={<SwapHorizOutlined />} sx={{ height: 32 }}>
+              Account to account
+            </Button>
+          }
+        />
       ) : (
         <EmptyState icon={<AccountBalanceWalletOutlined />} title="No accounts yet">
-          Add a custom group under Balance Sheet, then an account (Shift + A).
+          Add a custom group under Balance Sheet, then an account<KeyboardOnly>{" (Shift + A)"}</KeyboardOnly>.
         </EmptyState>
       )}
     </Container>

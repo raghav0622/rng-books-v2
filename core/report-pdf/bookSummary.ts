@@ -3,7 +3,10 @@ import { BookKind, drCr, kindOfRecord, toBy } from "../utils/drcr";
 import type { Book, BookEntry } from "../voucher/_schema";
 import type { Line } from "./statementLines";
 
+const paise = (value: number) => Math.round(value * 100) / 100;
+
 export type SummaryInput = {
+  /** "" when every entry is already seen from its primary book. */
   bookId: string;
   kind: BookKind;
   /** The period's entries, opening balance entry left out. */
@@ -15,21 +18,28 @@ export type SummaryInput = {
 
 /**
  * Entries as a T-account: Dr on the left, Cr on the right, one line per other
- * book (amounts added up), the opening balance first and the closing balance
+ * book with its net amount, the opening balance first and the closing balance
  * on the short side so both totals agree.
  */
 export function summarySides({ bookId, kind, entries, opening, closing, names }: SummaryInput) {
-  const sums = { Dr: new Map<string, number>(), Cr: new Map<string, number>() };
+  // Dr adds, Cr takes away: a book with entries both ways shows once, with its net.
+  const nets = new Map<string, { name: string; net: number }>();
   entries.forEach((t) => {
     const side = drCr(t.type === "CR" ? 1 : -1, kind);
-    const otherId = t.primaryBook === bookId ? t.secondaryBook : t.primaryBook;
-    const name =
-      (otherId && names.get(otherId)) ||
-      (t.primaryBookType === "capital" ? "Capital A/c" : t.particular || "Other");
-    sums[side].set(name, (sums[side].get(name) ?? 0) + t.amount);
+    const otherId = !bookId || t.primaryBook === bookId ? t.secondaryBook : t.primaryBook;
+    const known = otherId ? names.get(otherId) : undefined;
+    const name = known || (t.primaryBookType === "capital" ? "Capital A/c" : t.particular || "Other");
+    // By id, so two books with the same name are not set off against each other.
+    const key = known ? "id:" + otherId : "name:" + name;
+    const line = nets.get(key) ?? { name, net: 0 };
+    line.net += side === "Dr" ? t.amount : -t.amount;
+    nets.set(key, line);
   });
   const lines = (side: "Dr" | "Cr"): Line[] =>
-    Array.from(sums[side], ([name, balance]) => ({ name, balance })).sort(byName);
+    Array.from(nets.values())
+      .map(({ name, net }) => ({ name, balance: paise(side === "Dr" ? net : -net) }))
+      .filter((line) => line.balance > 0)
+      .sort(byName);
 
   const left: Line[] = [];
   const right: Line[] = [];
@@ -49,8 +59,8 @@ export function summarySides({ bookId, kind, entries, opening, closing, names }:
   return { left, right, leftTotal, rightTotal };
 }
 
-/** A whole book's year (as the PDF prints it) as a T-account. */
-export function bookSummarySides(book: Book, names: Map<string, string>) {
+/** Opening balance and the entries after it, as the PDF prints the book. */
+function bookParts(book: Book) {
   const entries = (book.transactions ?? []) as BookEntry[];
   const lead = entries.findIndex((t) => t.transacionCategory !== "open");
   const openRows = lead < 0 ? entries : entries.slice(0, lead);
@@ -60,12 +70,57 @@ export function bookSummarySides(book: Book, names: Map<string, string>) {
     : first
       ? first.prevBalance ?? 0
       : book.balance;
+  return { opening, entries: lead < 0 ? [] : entries.slice(lead) };
+}
+
+/** A whole book's year (as the PDF prints it) as a T-account. */
+export function bookSummarySides(book: Book, names: Map<string, string>) {
   return summarySides({
     bookId: book.id,
     kind: kindOfRecord(book.recordType),
-    entries: lead < 0 ? [] : entries.slice(lead),
-    opening,
+    ...bookParts(book),
     closing: book.balance,
     names,
   });
 }
+
+/**
+ * Several books of one kind read as a single book. An entry between two of
+ * them (cash put in the bank) moves nothing in or out of the whole, so it is
+ * left out of the T-account and given as `transfers`.
+ */
+export function combinedSummary(books: Book[], kind: BookKind, names: Map<string, string>) {
+  const ids = new Set(books.map((book) => book.id));
+  const outside: BookEntry[] = [];
+  let transfers = 0;
+  const rows = books.map((book) => {
+    const { opening, entries } = bookParts(book);
+    let dr = 0;
+    let cr = 0;
+    entries.forEach((t) => {
+      const side = drCr(t.type === "CR" ? 1 : -1, kind);
+      if (side === "Dr") dr += t.amount;
+      else cr += t.amount;
+      const otherId = t.primaryBook === book.id ? t.secondaryBook : t.primaryBook;
+      if (otherId && otherId !== book.id && ids.has(otherId)) {
+        // Both books hold this entry: count it once.
+        if (side === "Dr") transfers += t.amount;
+      } else {
+        // Seen from its own book, so the other side is always the secondary one.
+        outside.push({ ...t, primaryBook: book.id, secondaryBook: otherId } as BookEntry);
+      }
+    });
+    return { id: book.id, name: book.name, opening: paise(opening), dr: paise(dr), cr: paise(cr), closing: paise(book.balance) };
+  });
+  const sum = (key: "opening" | "dr" | "cr" | "closing") => paise(rows.reduce((total, row) => total + row[key], 0));
+  const total = { opening: sum("opening"), dr: sum("dr"), cr: sum("cr"), closing: sum("closing") };
+  const sides = summarySides({ bookId: "", kind, entries: outside, opening: total.opening, closing: total.closing, names });
+  return { ...sides, rows, total, transfers: paise(transfers) };
+}
+
+/** Books of one kind that a combined summary adds up; one book has nothing to combine. */
+export const combinedParts = (accounts: Book[], ledgers: Book[]) =>
+  [
+    { id: "combined-accounts", title: "Accounts combined", kind: "account" as const, books: accounts },
+    { id: "combined-ledgers", title: "Ledgers combined", kind: "ledger" as const, books: ledgers },
+  ].filter((part) => part.books.length > 1);

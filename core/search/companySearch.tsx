@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { currency, fireDateString } from "@/schema-utils";
 import {
   AccountBalanceWalletOutlined,
@@ -16,6 +17,7 @@ import {
   MenuBookOutlined,
   MenuBookRounded,
   ReceiptLongOutlined,
+  SwapHorizOutlined,
 } from "@mui/icons-material";
 import { useCallback } from "react";
 import { useKeyboard } from "../keyboard/KeyboardProvider";
@@ -35,8 +37,11 @@ export function useCompanySearchItems(actions: {
 }) {
   const fy = useFYWatch();
   const keys = useKeyboard();
+  const hasKeyboard = useHasKeyboard();
 
   return useCallback((): SearchItem[] => {
+    /** The shortcut to show under an action, where there is a keyboard. */
+    const key = (text: string, otherwise?: string) => (hasKeyboard ? text : otherwise);
     const base = "/company/" + fy.id;
     const bookName = new Map<string, string>();
     fy.accounts.forEach((book) => bookName.set(book.id, book.name));
@@ -46,6 +51,7 @@ export function useCompanySearchItems(actions: {
     const pages: SearchItem[] = [
       { id: "statements", group: "Pages", label: "Statements", sublabel: "Balance sheet and capital account", href: base, icon: <InsightsOutlined /> },
       { id: "accounts", group: "Pages", label: "Accounts", sublabel: "Cash, bank and assets", href: base + "/accounts", icon: <AccountBalanceWalletOutlined /> },
+      { id: "transfers", group: "Pages", label: "Account to account", sublabel: "Money moved between your accounts", keywords: "transfer contra cash bank deposit withdraw", href: base + "/accounts/transfers", icon: <SwapHorizOutlined /> },
       { id: "ledgers", group: "Pages", label: "Ledgers", sublabel: "Capital, income and expense", href: base + "/ledgers", icon: <MenuBookOutlined /> },
       { id: "groups", group: "Pages", label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined /> },
       { id: "entries", group: "Pages", label: "Entries", sublabel: "All vouchers of the year", href: base + "/transactions", icon: <ReceiptLongOutlined /> },
@@ -58,18 +64,18 @@ export function useCompanySearchItems(actions: {
     const actionItems: SearchItem[] = fy.locked
       ? []
       : [
-          actions.newAccount && { id: "new-account", group: "Actions", label: "New account", sublabel: "Shift + A", keywords: "create add", onSelect: actions.newAccount, icon: <Add /> },
-          actions.newLedger && { id: "new-ledger", group: "Actions", label: "New ledger", sublabel: "Shift + L", keywords: "create add", onSelect: actions.newLedger, icon: <Add /> },
-          actions.newMany && { id: "new-many", group: "Actions", label: "Create many ledgers", sublabel: "Shift + M · a list in one group", keywords: "bulk mass multiple add create accounts ledgers", onSelect: actions.newMany, icon: <Add /> },
-          actions.newGroup && { id: "new-group", group: "Actions", label: "New group", sublabel: "Shift + G", keywords: "create add", onSelect: actions.newGroup, icon: <Add /> },
-          keys && { id: "new-entry", group: "Actions", label: "New entry", sublabel: "N · or type “rent 45000”", keywords: "create add voucher post payment receipt", onSelect: () => keys.openEntry(), icon: <PostAddOutlined /> },
+          actions.newAccount && { id: "new-account", group: "Actions", label: "New account", sublabel: key("Shift + A"), keywords: "create add", onSelect: actions.newAccount, icon: <Add /> },
+          actions.newLedger && { id: "new-ledger", group: "Actions", label: "New ledger", sublabel: key("Shift + L"), keywords: "create add", onSelect: actions.newLedger, icon: <Add /> },
+          actions.newMany && { id: "new-many", group: "Actions", label: "Create many ledgers", sublabel: key("Shift + M · a list in one group", "A list in one group"), keywords: "bulk mass multiple add create accounts ledgers", onSelect: actions.newMany, icon: <Add /> },
+          actions.newGroup && { id: "new-group", group: "Actions", label: "New group", sublabel: key("Shift + G"), keywords: "create add", onSelect: actions.newGroup, icon: <Add /> },
+          keys && { id: "new-entry", group: "Actions", label: "New entry", sublabel: key("N · or type “rent 45000”", "Or type “rent 45000”"), keywords: "create add voucher post payment receipt", onSelect: () => keys.openEntry(), icon: <PostAddOutlined /> },
           keys && { id: "monthly-entries", group: "Actions", label: "Monthly entries", sublabel: "Rent, salary, EMI every month", keywords: "recurring repeat emi salary rent", onSelect: keys.openRecurring, icon: <EventRepeatOutlined /> },
         ].filter(Boolean) as SearchItem[];
     const reportItems: SearchItem[] = keys
       ? [
-          { id: "report-pdf", group: "Actions", label: "Report as PDF", sublabel: "Shift + P", keywords: "download print statement balance sheet", onSelect: () => keys.openReport("pdf"), icon: <FileDownloadOutlined /> },
+          { id: "report-pdf", group: "Actions", label: "Report as PDF", sublabel: key("Shift + P"), keywords: "download print statement balance sheet", onSelect: () => keys.openReport("pdf"), icon: <FileDownloadOutlined /> },
           { id: "report-excel", group: "Actions", label: "Report as Excel", sublabel: "For your CA", keywords: "download xlsx sheet statement", onSelect: () => keys.openReport("excel"), icon: <FileDownloadOutlined /> },
-          { id: "shortcuts", group: "Actions", label: "Keyboard shortcuts", sublabel: "?", keywords: "keys help hotkeys", onSelect: keys.openShortcuts, icon: <KeyboardOutlined /> },
+          ...(hasKeyboard ? [{ id: "shortcuts", group: "Actions", label: "Keyboard shortcuts", sublabel: "?", keywords: "keys help hotkeys", onSelect: keys.openShortcuts, icon: <KeyboardOutlined /> }] : []),
         ]
       : [];
 
@@ -121,7 +127,7 @@ export function useCompanySearchItems(actions: {
     });
 
     return [...actionItems, ...reportItems, ...pages, ...groups, ...accounts, ...ledgers, ...entries];
-  }, [fy, actions.newAccount, actions.newLedger, actions.newGroup, actions.newMany, keys]);
+  }, [fy, actions.newAccount, actions.newLedger, actions.newGroup, actions.newMany, keys, hasKeyboard]);
 }
 
 /**

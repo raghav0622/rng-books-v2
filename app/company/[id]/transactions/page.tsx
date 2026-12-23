@@ -24,12 +24,14 @@ import {
   MenuItem,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
+import { RowChunks, usePhoneLayout, useRowWindow } from "@/components/LongList";
 import { RecurringButton } from "@/core/recurring/RecurringDialog";
 import { PageHeader } from "@/components";
+import { ListSkeleton } from "@/components/Skeletons";
 import { drCr, kindOfRecord } from "@/core/utils/drcr";
 import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SortState, nextSort, sortRows } from "@/core/utils/sortRows";
 
 type SortKey = "date" | "kind" | "dr" | "cr" | "narration" | "amount";
@@ -50,9 +52,13 @@ const categoryLabel = {
 } as const;
 
 export default function TransactionsPage() {
-  useYearVouchers();
+  const ready = useYearVouchers();
   const fy = useFYWatch();
 
+  const names = useMemo(
+    () => new Map([...fy.accounts, ...fy.ledgers].map((book) => [book.id, book.name])),
+    [fy.accounts, fy.ledgers]
+  );
   const bookName = (id?: string, type?: string) => {
     if (!id || !type) {
       return null;
@@ -60,8 +66,7 @@ export default function TransactionsPage() {
     if (type === "capital") {
       return "Capital A/c";
     }
-    const books = type === "account-book" ? fy.accounts : fy.ledgers;
-    return books.find((book) => book.id === id)?.name ?? "Missing book";
+    return names.get(id) ?? "Missing book";
   };
 
   const bookHref = (id?: string, type?: string) => {
@@ -119,6 +124,8 @@ export default function TransactionsPage() {
   // Dates oldest first is the stored order; other columns sort a copy.
   const rows =
     sort.key === "date" && sort.dir === "asc" ? filtered : sortRows(filtered, sort, sortValue);
+  const phone = usePhoneLayout();
+  const { count, end } = useRowWindow(rows.length, `${sort.key}:${sort.dir}:${filter}`);
   const sortBy = (key: SortKey) => setSort((current) => nextSort(current, key, key === "amount" ? "desc" : "asc"));
   const head = (key: SortKey, align?: "right") => (
     <TableCell align={align} sortDirection={sort.key === key ? sort.dir : false}>
@@ -140,7 +147,9 @@ export default function TransactionsPage() {
         eyebrow={"FY " + fy.name}
         title="Entries"
         subtitle={
-          allRows.length === 0
+          !ready
+            ? "Opening the entries…"
+            : allRows.length === 0
             ? "No entries yet. Import from Excel or post from a book."
             : allRows.length.toLocaleString("en-IN") +
               " entries, " +
@@ -185,7 +194,9 @@ export default function TransactionsPage() {
           </Stack>
         </Box>
       ) : null}
-      {filter && rows.length === 0 ? (
+      {!ready ? (
+        <ListSkeleton rows={12} />
+      ) : filter && rows.length === 0 ? (
         <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
           No entry matches “{filter}”.
         </Typography>
@@ -208,9 +219,9 @@ export default function TransactionsPage() {
         </Box>
       ) : (
         <>
+          {phone ? (
           <Stack
             sx={{
-              display: { xs: "flex", md: "none" },
               bgcolor: "background.paper",
               border: 1,
               borderColor: "divider",
@@ -218,7 +229,7 @@ export default function TransactionsPage() {
               overflow: "hidden",
             }}
           >
-            {rows.map((row) => {
+            <RowChunks rows={rows} count={count} deps={[fy]} render={(row) => {
               const { debit, credit } = indianSides(row);
 
               return (
@@ -260,14 +271,13 @@ export default function TransactionsPage() {
                   <EntryActions entry={row} />
                 </Stack>
               );
-            })}
+            }} />
           </Stack>
-
+          ) : (
           <TableContainer
             component={Paper}
             variant="outlined"
             sx={{
-              display: { xs: "none", md: "block" },
               borderRadius: 3,
               borderColor: "divider",
               overflowX: "auto",
@@ -290,7 +300,7 @@ export default function TransactionsPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.map((row) => {
+                <RowChunks rows={rows} count={count} deps={[fy]} render={(row) => {
                   const { debit, credit } = indianSides(row);
 
                   return (
@@ -348,10 +358,12 @@ export default function TransactionsPage() {
                       </TableCell>
                     </TableRow>
                   );
-                })}
+                }} />
               </TableBody>
             </Table>
           </TableContainer>
+          )}
+          {end}
         </>
       )}
     </Container>

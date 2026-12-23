@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { money } from "@/core/utils/drcr";
 import { GroupToolbar, countBooks, isBuiltinGroupId, useFYWatch } from "@/core";
 import { currency } from "@/schema-utils";
@@ -102,12 +103,13 @@ export default function GroupsPage() {
     return parentId ? parentId : "—";
   };
 
+  const hasKeyboard = useHasKeyboard();
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
       <PageHeader
         eyebrow={"FY " + fy.name}
         title="Groups"
-        subtitle="Balance Sheet and Capital A/c are built-in. Shift + G adds your own."
+        subtitle={`Balance Sheet and Capital A/c are built-in.${hasKeyboard ? " Shift + G adds your own." : ""}`}
         actions={!fy.locked && missingDefaultGroups(fy.groups).length ? <AddStandardGroupsButton /> : undefined}
       />
       {(["Account", "Ledger"] as const).map((type) => {

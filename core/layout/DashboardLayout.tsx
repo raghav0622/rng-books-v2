@@ -1,15 +1,20 @@
 "use client";
 
+import { NotificationsDialog } from "@/core/pwa/NotificationsDialog";
+import { forgetReminders } from "@/core/pwa/notify";
 import { OfflineNote } from "./OfflineNote";
+import { PageLoader } from "../navigation/PageLoader";
+import { usePendingPath } from "../navigation/progress";
 import { useCurrentUserStrict, useLogout } from "@/core";
 import { tokens } from "@/core/theme/theme";
 import { BrandMark } from "./BrandMark";
 import { HeaderTitle, HeaderTitleContext } from "./headerTitle";
 import { InstallMenuItem } from "./InstallApp";
+import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
 export { HeaderTitleContext };
 export { BrandMark };
-import { HelpOutline, Logout } from "@mui/icons-material";
+import { HelpOutline, Logout, NotificationsNoneOutlined } from "@mui/icons-material";
 import {
   Avatar,
   Box,
@@ -23,7 +28,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { useRouter } from "@/core/navigation/useRouter";
 import * as React from "react";
 import { ReactNode, useState, useTransition } from "react";
@@ -105,6 +110,7 @@ function useSignOut() {
   const router = useRouter();
   const [, startTransition] = useTransition();
   return async () => {
+    await forgetReminders().catch(() => undefined);
     await logout();
     startTransition(() => router.refresh());
   };
@@ -113,6 +119,7 @@ function useSignOut() {
 function UserMenu() {
   const user = useCurrentUserStrict();
   const signOut = useSignOut();
+  const [notifications, setNotifications] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   return (
@@ -153,6 +160,17 @@ function UserMenu() {
           </ListItemIcon>
           Help & docs
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            setNotifications(true);
+          }}
+        >
+          <ListItemIcon>
+            <NotificationsNoneOutlined fontSize="small" />
+          </ListItemIcon>
+          Notifications
+        </MenuItem>
         <InstallMenuItem onDone={() => setAnchor(null)} />
         <MenuItem
           onClick={async () => {
@@ -167,6 +185,7 @@ function UserMenu() {
           Log out
         </MenuItem>
       </Menu>
+      {notifications ? <NotificationsDialog onClose={() => setNotifications(false)} /> : null}
     </>
   );
 }
@@ -223,7 +242,7 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
         {item.label}
       </Box>
       {item.shortcut ? (
-        <Box
+        <KeyboardOnly><Box
           component="span"
           sx={{
             fontSize: 10.5,
@@ -237,7 +256,7 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
           }}
         >
           {formatShortcut(item.shortcut)}
-        </Box>
+        </Box></KeyboardOnly>
       ) : null}
     </ButtonBase>
   );
@@ -246,13 +265,14 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
 function SidebarUser() {
   const user = useCurrentUserStrict();
   const signOut = useSignOut();
+  const [notifications, setNotifications] = useState(false);
   return (
     <Stack
       direction="row"
       alignItems="center"
-      spacing={1.25}
+      spacing={0.75}
       sx={{
-        p: 1.25,
+        p: 1,
         borderRadius: 3,
         bgcolor: "#fff",
         border: "1px solid #E4E4E7",
@@ -269,8 +289,14 @@ function SidebarUser() {
           {user.email}
         </Typography>
       </Box>
+      {notifications ? <NotificationsDialog onClose={() => setNotifications(false)} /> : null}
+      <Tooltip title="Notifications">
+        <IconButton size="small" aria-label="Notifications" onClick={() => setNotifications(true)} sx={{ color: "#71717A", "&:hover": { color: "#27272A" } }}>
+          <NotificationsNoneOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
       <Tooltip title="Log out">
-        <IconButton size="small" onClick={signOut} sx={{ color: "#71717A", "&:hover": { color: "#27272A" } }}>
+        <IconButton size="small" aria-label="Log out" onClick={signOut} sx={{ color: "#71717A", "&:hover": { color: "#27272A" } }}>
           <Logout fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -340,7 +366,7 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
 export function DashboardLayout({
   children,
   primaryToolbar,
-  nav,
+  nav: givenNav,
   sidebarHeader,
   mobileTitle,
   pageTitle,
@@ -363,6 +389,11 @@ export function DashboardLayout({
   /** @deprecated unused */
   sidebarView?: boolean;
 }) {
+  // The pressed section lights up at once, before its page is ready.
+  const pending = usePendingPath();
+  const nav = givenNav?.some((item) => item.href === pending)
+    ? givenNav.map((item) => ({ ...item, active: item.href === pending }))
+    : givenNav;
   const hasNav = !!nav && nav.length > 0;
   const [headerTitle, setHeaderTitle] = useState<HeaderTitle>(null);
 
@@ -500,7 +531,7 @@ export function DashboardLayout({
           </Box>
         </Box>
         <Box component="main" sx={{ pb: hasNav ? { xs: 12, md: 4 } : 4, overflowX: "clip" }}>
-          {children}
+          <PageLoader>{children}</PageLoader>
         </Box>
       </Box>
 

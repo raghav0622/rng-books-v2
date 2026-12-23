@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "@/core/navigation/useRouter";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useFYWatch } from "../state";
@@ -97,6 +97,16 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   );
   const openRecurring = useCallback(() => setRecurring(true), []);
   const openShortcuts = useCallback(() => setHelp(true), []);
+  // "?do=entry" and "?do=monthly" come from notifications and the app icon's menu.
+  const wanted = useSearchParams()?.get("do");
+  useEffect(() => {
+    if (!wanted) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (wanted === "entry") openEntry();
+    if (wanted === "monthly") openRecurring();
+    // Once for each time it is asked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
   const openReport = useCallback((format?: "pdf" | "excel") => {
     window.dispatchEvent(new CustomEvent(OPEN_REPORT_EVENT, { detail: format }));
   }, []);

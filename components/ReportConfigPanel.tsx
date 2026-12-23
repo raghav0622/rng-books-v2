@@ -25,9 +25,18 @@ export type CustomReport = {
   summaries: boolean;
   ledgers: boolean;
   accounts: boolean;
+  /** The chosen books as one, a table for each book, and every entry. All off: only closing balances. */
+  combined: boolean;
+  separate: boolean;
   entries: boolean;
+  /** What "This book" shows. */
+  thisBook: "entries" | "summary";
   /** When set, only these books are printed. */
   onlyBooks: string[];
+  /** Contents page with page numbers. */
+  index: boolean;
+  /** Account to account entries, after the accounts and before the ledgers. */
+  transfers: boolean;
 };
 
 export const DEFAULT_CUSTOM: CustomReport = {
@@ -35,11 +44,26 @@ export const DEFAULT_CUSTOM: CustomReport = {
   summaries: false,
   ledgers: true,
   accounts: true,
+  combined: true,
+  separate: true,
   entries: false,
+  thisBook: "entries",
   onlyBooks: [],
+  index: true,
+  transfers: true,
 };
 
 type BookOption = { id: string; name: string; kind: "Account" | "Ledger" };
+
+function customBooks(custom: CustomReport, books: BookOption[]) {
+  return custom.onlyBooks.length
+    ? books.filter((b) => custom.onlyBooks.includes(b.id))
+    : books.filter((b) => (b.kind === "Ledger" ? custom.ledgers : custom.accounts));
+}
+
+/** Combining needs two accounts or two ledgers. */
+const canCombine = (chosen: BookOption[]) =>
+  (["Account", "Ledger"] as const).some((kind) => chosen.filter((b) => b.kind === kind).length > 1);
 
 export function buildConfig(
   preset: ReportPreset,
@@ -48,24 +72,45 @@ export function buildConfig(
   currentBook: BookOption | null
 ): ReportConfig {
   if (preset === "book" && currentBook) {
-    return { title: `${currentBook.kind} statement`, statements: false, summaries: false, entries: true, bookIds: [currentBook.id] };
+    return {
+      title: `${currentBook.kind} ${custom.thisBook === "summary" ? "summary" : "statement"}`,
+      statements: false,
+      summaries: false,
+      bookIds: [currentBook.id],
+      ...(custom.thisBook === "summary"
+        ? { entries: false }
+        : { entries: true }),
+      bookSummary: { separate: true, combined: false },
+    };
   }
   if (preset === "custom") {
-    const bookIds = custom.onlyBooks.length
-      ? custom.onlyBooks
-      : books
-          .filter((b) => (b.kind === "Ledger" ? custom.ledgers : custom.accounts))
-          .map((b) => b.id);
+    const chosen = customBooks(custom, books);
+    const combined = custom.combined && canCombine(chosen);
+    const anySummary = chosen.length > 0 && (combined || custom.separate);
     return {
-      title: "Custom report",
+      title: anySummary && !custom.entries && !custom.statements && !custom.summaries ? "Summary" : "Custom report",
       statements: custom.statements,
       summaries: custom.summaries,
       entries: custom.entries,
-      bookIds,
+      ...(anySummary ? { bookSummary: { separate: custom.separate, combined } } : {}),
+      bookIds: chosen.map((b) => b.id),
+      index: custom.index,
+      transfers: custom.transfers && chosen.some((b) => b.kind === "Account"),
     };
   }
-  return { title: "Annual report", statements: true, summaries: true, entries: true, bookIds: books.map((b) => b.id) };
+  return { title: "Annual report", statements: true, summaries: true, entries: true, bookIds: books.map((b) => b.id), index: custom.index, transfers: custom.transfers };
 }
+
+/** Switches two by two, so the window fits the screen; one below the other on phones. */
+const panel = {
+  border: "1px solid #E4E4E7",
+  borderRadius: 3,
+  px: 1.75,
+  py: 0.5,
+  display: "grid",
+  columnGap: 4,
+  gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+} as const;
 
 function PresetCard({
   active,
@@ -90,7 +135,8 @@ function PresetCard({
         flex: 1,
         display: "block",
         textAlign: "left",
-        p: 1.5,
+        px: 1.5,
+        py: 1.1,
         borderRadius: 3,
         border: "1.5px solid",
         borderColor: active ? "#52525B" : "#E4E4E7",
@@ -100,10 +146,35 @@ function PresetCard({
         "&:hover": { borderColor: active ? "#52525B" : "#A1A1AA" },
       }}
     >
-      <Box sx={{ "& svg": { fontSize: 20 }, mb: 0.75, color: active ? "text.primary" : "text.secondary" }}>{icon}</Box>
-      <Typography sx={{ fontWeight: 800, fontSize: 14 }}>{title}</Typography>
+      <Stack direction="row" alignItems="center" gap={0.75} sx={{ "& svg": { fontSize: 18 } }}>
+        {icon}
+        <Typography sx={{ fontWeight: 800, fontSize: 14 }}>{title}</Typography>
+      </Stack>
       <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.4, mt: 0.25 }}>{text}</Typography>
     </ButtonBase>
+  );
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+  return (
+    <Box sx={{ py: 0.75 }} role="group" aria-label={label}>
+      <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 0.75 }}>{label}</Typography>
+      <Stack direction="row" gap={0.75} flexWrap="wrap">
+        {options.map((option) => (
+          <Chip
+            key={option.value}
+            size="small"
+            clickable
+            label={option.label}
+            aria-pressed={option.value === value}
+            onClick={() => onChange(option.value)}
+            color={option.value === value ? "primary" : "default"}
+            variant={option.value === value ? "filled" : "outlined"}
+            sx={{ fontWeight: 700 }}
+          />
+        ))}
+      </Stack>
+    </Box>
   );
 }
 
@@ -135,6 +206,7 @@ export function ReportConfigPanel({
   currentBook: BookOption | null;
 }) {
   const set = (patch: Partial<CustomReport>) => setCustom({ ...custom, ...patch });
+  const combinable = canCombine(customBooks(custom, books));
   const picked = books.filter((b) => custom.onlyBooks.includes(b.id));
 
   return (
@@ -152,13 +224,44 @@ export function ReportConfigPanel({
         <PresetCard active={preset === "custom"} onClick={() => setPreset("custom")} icon={<TuneOutlined />} title="Custom" text="Choose sections and books." />
       </Stack>
 
-      {preset === "custom" ? (
+      {preset === "book" && currentBook ? (
         <Box sx={{ mt: 2, border: "1px solid #E4E4E7", borderRadius: 3, px: 1.75, py: 0.75 }}>
+          <Choice
+            label="Show"
+            value={custom.thisBook}
+            onChange={(thisBook) => set({ thisBook })}
+            options={[
+              { value: "entries", label: "Summary + every entry" },
+              { value: "summary", label: "Only summary" },
+            ]}
+          />
+        </Box>
+      ) : null}
+
+      {preset === "custom" ? (
+        <Box sx={{ ...panel, mt: 1.5 }}>
           <Toggle label="Statements" hint="Balance Sheet and Capital A/c" checked={custom.statements} onChange={(v) => set({ statements: v })} />
           <Toggle label="Group summaries" hint="Own statement for groups shown as one total line" checked={custom.summaries} onChange={(v) => set({ summaries: v })} />
           <Toggle label="Ledgers" hint="Income, expense and capital books" checked={custom.ledgers} disabled={custom.onlyBooks.length > 0} onChange={(v) => set({ ledgers: v })} />
           <Toggle label="Accounts" hint="Cash, bank and asset books" checked={custom.accounts} disabled={custom.onlyBooks.length > 0} onChange={(v) => set({ accounts: v })} />
-          <Toggle label="Every entry" hint={custom.entries ? "Full statement of each book" : "Only a list of closing balances (faster)"} checked={custom.entries} onChange={(v) => set({ entries: v })} />
+          <Toggle
+            label="Combined summary"
+            hint={combinable ? "Chosen accounts as one book, chosen ledgers as one book" : "Choose at least two accounts or two ledgers"}
+            checked={custom.combined && combinable}
+            disabled={!combinable}
+            onChange={(v) => set({ combined: v })}
+          />
+          <Toggle label="Separate summaries" hint="One Dr / Cr table for each book, all together" checked={custom.separate} onChange={(v) => set({ separate: v })} />
+          <Toggle
+            label="Every entry"
+            hint={
+              custom.entries || custom.separate || (custom.combined && combinable)
+                ? "Full statement of each book, after the summaries"
+                : "All three off: only a list of closing balances"
+            }
+            checked={custom.entries}
+            onChange={(v) => set({ entries: v })}
+          />
           <Autocomplete
             multiple
             size="small"
@@ -171,7 +274,23 @@ export function ReportConfigPanel({
               value.map((b, index) => <Chip {...getTagProps({ index })} key={b.id} size="small" label={b.name} />)
             }
             renderInput={(params) => <TextField {...params} placeholder={picked.length ? "" : "Only these books (optional)"} />}
-            sx={{ my: 1 }}
+            sx={{ my: 1, gridColumn: "1 / -1" }}
+          />
+        </Box>
+      ) : null}
+
+      {preset !== "book" ? (
+        <Box sx={{ ...panel, mt: 1 }}>
+          <Toggle label="Index page" hint="List of contents with page numbers (PDF)" checked={custom.index} onChange={(v) => set({ index: v })} />
+          <Toggle
+            label="Account to account entries"
+            hint={
+              preset === "custom" && custom.onlyBooks.length
+                ? "Money moved to or from the chosen accounts, with Dr, Cr and net balance"
+                : "Money moved between your accounts, with Dr, Cr and net balance"
+            }
+            checked={custom.transfers}
+            onChange={(v) => set({ transfers: v })}
           />
         </Box>
       ) : null}

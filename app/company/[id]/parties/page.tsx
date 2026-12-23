@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
 import { useAccountAPI, useCompanyWatch, useFYWatch } from "@/core";
 import { bookKind } from "@/core/insights/classify";
@@ -18,7 +19,6 @@ import {
   DialogTitle,
   IconButton,
   Link as MuiLink,
-  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -29,7 +29,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { useEffect, useMemo, useState } from "react";
 
 type Party = { id: string; name: string; phone?: string | null; locked: boolean; ageing: Ageing };
@@ -297,7 +297,7 @@ export default function PartiesPage() {
           Check the connection and try again.
         </EmptyState>
       ) : state === "loading" ? (
-        <Skeleton variant="rounded" height={360} />
+        <ListSkeleton rows={10} />
       ) : !receive.length && !pay.length ? (
         <EmptyState title="Nothing due">
           Parties are the accounts in Sundry Debtors (customers, tenants) and Sundry Creditors (suppliers). Their unpaid

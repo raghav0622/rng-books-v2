@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyIfAway } from "@/core/pwa/notify";
 import { useFYWatch } from "@/core";
 import { useYearContext } from "@/core/year";
 import { serializeFyForWorker } from "@/core/report-pdf/serializeFy";
@@ -61,23 +62,8 @@ type WorkerMessage =
   | WorkerDoneMessage
   | WorkerErrorMessage;
 
-function notifyReady(fileName: string) {
-  if (typeof window === "undefined" || !("Notification" in window)) {
-    return;
-  }
-  const body = `${fileName} is ready.`;
-  if (Notification.permission === "granted") {
-    new Notification("RNG Books", { body });
-    return;
-  }
-  if (Notification.permission !== "denied") {
-    Notification.requestPermission().then((permission) => {
-      if (permission === "granted") {
-        new Notification("RNG Books", { body });
-      }
-    });
-  }
-}
+/** Said only when another window or app is in front. */
+const notifyReady = (fileName: string) => notifyIfAway("Your report is ready", fileName);
 
 const STEPS = [
   { at: 0.08, label: "Open books" },
@@ -209,9 +195,12 @@ export const DownloadReport = () => {
     setLabel("Loading every entry of the year...");
 
     try {
-      // Read only what the report prints: balances need no extra reads.
-      if (config.entries && config.bookIds.length) {
-        if (config.bookIds.length >= books.length) {
+      // Read only what the report prints: the year's balances need no extra
+      // reads, but balances as on an earlier day are worked out from entries.
+      const needsEntries = config.entries || !!config.bookSummary || !!config.transfers;
+      const needsAll = !!periodLabel && (config.statements || config.summaries);
+      if (needsAll || ((needsEntries || periodLabel) && config.bookIds.length)) {
+        if (needsAll || config.bookIds.length >= books.length) {
           await ensureFullYear();
         } else {
           for (const id of config.bookIds) {
@@ -249,6 +238,7 @@ export const DownloadReport = () => {
         setProgress(1);
         setLabel("Saved to your downloads");
         setPhase("done");
+        notifyReady(file.name);
       } catch (err) {
         console.error("Excel report error", err);
         fail("The Excel file could not be made. Try again.");
@@ -361,11 +351,12 @@ export const DownloadReport = () => {
         open={phase !== "idle"}
         onClose={phase === "running" ? undefined : close}
         fullWidth
-        maxWidth={phase === "configure" ? "sm" : "xs"}
-        PaperProps={{ sx: { borderRadius: 4, mt: { xs: 4, sm: 10 } } }}
+        maxWidth={phase === "configure" ? "md" : "xs"}
+        PaperProps={{ sx: { borderRadius: 4, m: { xs: 1, sm: 2 }, width: { xs: "calc(100% - 16px)", sm: undefined }, maxHeight: { xs: "calc(100% - 16px)", sm: "calc(100% - 32px)" } } }}
       >
         {phase === "configure" ? (
-          <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
+          <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+            <Box sx={{ overflowY: "auto", minHeight: 0, p: { xs: 2, sm: 2.5 }, pb: { xs: 1.5, sm: 1.5 } }}>
             <Typography sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>Report</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {fy.company?.name} · FY {fy.name}
@@ -400,7 +391,8 @@ export const DownloadReport = () => {
               books={books}
               currentBook={currentBook}
             />
-            <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ mt: 2.5 }}>
+            </Box>
+            <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ flexShrink: 0, px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: "1px solid #E4E4E7" }}>
               <Button onClick={close} color="inherit">
                 Cancel
               </Button>

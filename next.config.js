@@ -1,16 +1,49 @@
+// One name for this build. Kept in the environment because Next reads this file
+// again in its worker processes.
+const BUILD = (process.env.RNG_BUILD =
+  process.env.RNG_BUILD || process.env.VERCEL_DEPLOYMENT_ID || Date.now().toString(36));
+
+/** Lists every file of the app, so the service worker can keep all of it for offline use. */
+class AppFilesPlugin {
+  apply(compiler) {
+    compiler.hooks.thisCompilation.tap("AppFiles", (compilation) => {
+      const { Compilation, sources } = compiler.webpack;
+      compilation.hooks.processAssets.tap(
+        { name: "AppFiles", stage: Compilation.PROCESS_ASSETS_STAGE_REPORT },
+        (assets) => {
+          const files = Object.keys(assets)
+            .filter((name) => name.startsWith("static/") && !name.endsWith(".map"))
+            .map((name) => "/_next/" + name);
+          compilation.emitAsset(`static/app-files-${BUILD}.json`, new sources.RawSource(JSON.stringify(files)));
+        }
+      );
+    });
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  env: { NEXT_PUBLIC_BUILD: BUILD },
   // Lets a production build run next to `next dev` without sharing .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  experimental: {
+    // Every page here is drawn in the browser from data already in memory; the
+    // server only sends an empty frame. Keep that frame, so a page opened (or
+    // hovered) once opens again without waiting for the network.
+    staleTimes: { dynamic: 3600, static: 3600 },
+  },
+  // `next dev` forgets a page after a minute and compiles it again. Keep them.
+  onDemandEntries: { maxInactiveAge: 60 * 60 * 1000, pagesBufferLength: 40 },
   modularizeImports: {
     "@mui/icons-material": {
       transform: "@mui/icons-material/{{member}}",
     },
   },
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer, dev }) => {
     if (!isServer) {
       config.output.globalObject = "self";
+      if (!dev) config.plugins.push(new AppFilesPlugin());
     }
     return config;
   },

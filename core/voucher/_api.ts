@@ -1,5 +1,6 @@
 "use client";
 
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useYearContext } from "../year/context";
 import {
   bookIdsForSimplePayload,
@@ -38,33 +39,33 @@ export const useVoucherAPI = () => {
   return {
     getVoucherState,
     findDuplicateEntry,
-    createSimpleVoucher: (payload: NewSimpleVoucerPayload) => {
-      void mutate(
+    /** Settles when the entry is on screen; throws if it is not allowed. */
+    createSimpleVoucher: (payload: NewSimpleVoucerPayload) =>
+      mutate(
         (draft) => {
           draft.createSimpleVoucher(payload);
         },
         { books: bookIdsForSimplePayload(payload) }
-      );
-    },
+      ),
     createSpecialVoucher: (payload: NewSpecialVoucerPayload) => {
       let created!: Voucher;
-      void mutate(
+      mutate(
         (draft) => {
           created = draft.createSpecialVoucher(payload);
         },
         {
           books: [payload.primaryBook],
         }
-      );
+      ).catch(reportSaveFailed);
       return created;
     },
     deleteVoucher: (data: Voucher) => {
-      void mutate((draft) => draft.deleteVoucher(data), {
+      mutate((draft) => draft.deleteVoucher(data), {
         books: bookIdsForVoucher(data),
-      });
+      }).catch(reportSaveFailed);
     },
     updateSimpleVoucher: (previous: SimpleVoucher, payload: UpdateSimpleVoucher) => {
-      void mutate(
+      mutate(
         async (draft) => {
           await draft.ensureVoucher(previous.id);
           draft.updateSimpleVoucher(previous, payload);
@@ -80,22 +81,22 @@ export const useVoucherAPI = () => {
             )
           ),
         }
-      );
+      ).catch(reportSaveFailed);
     },
     updateSpecialVoucher: (
       previous: SpecialVoucher,
       payload: UpdateSpecialVoucher
     ) => {
-      void mutate(
+      mutate(
         async (draft) => {
           await draft.ensureVoucher(previous.id);
           draft.updateSpecialVoucher(previous, payload);
         },
         { books: bookIdsForVoucher(previous) }
-      );
+      ).catch(reportSaveFailed);
     },
     updateVoucherState: (id: string, updater: (current: Voucher) => Voucher) => {
-      void mutate((draft) => draft.updateVoucher(id, updater), { vouchers: true });
+      mutate((draft) => draft.updateVoucher(id, updater), { vouchers: true }).catch(reportSaveFailed);
     },
   };
 };

@@ -7,7 +7,7 @@ import { BookQuickMenu } from "../book/BookQuickMenu";
 import { useStatementPreview } from "./StatementPreview";
 import { currency, fireDateString } from "@/schema-utils";
 import { Box, ButtonBase, Stack, Typography } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { useParams } from "next/navigation";
 import { useRouter } from "@/core/navigation/useRouter";
 import React from "react";

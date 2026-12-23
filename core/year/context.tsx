@@ -1,5 +1,8 @@
 "use client";
 
+import { setBusyCheck } from "../navigation/freshVersion";
+import { noteWorkToday } from "../pwa/notify";
+import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
 import { doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import React, {
@@ -28,7 +31,9 @@ import { Group } from "../group/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { Voucher } from "../voucher/_schema";
 import { YearDraft, cloneYearData } from "./draft";
-import { commitOps, queueOps, yearCollection } from "./io";
+import { queueOps, untilSentOrOffline, yearCollection } from "./io";
+import { mergeLoaded } from "./mergeLoaded";
+import { SaveQueue, reportSaveFailed } from "./saveQueue";
 import {
   ensureSplitYear,
   loadSummaryMaps,
@@ -43,10 +48,15 @@ type YearContextValue = {
   fy: (FY & { company: Company }) | null;
   company: Company | null;
   getVoucher: (id: string) => Voucher | undefined;
+  /** Settles when the change is on screen; if sending fails later it is taken back and a note says so. */
   mutate: (
     fn: (draft: YearDraft) => void | Promise<void>,
     preload?: YearMutatePreload
   ) => Promise<void>;
+  /** Whether the latest change reached the server (or, offline, this device). */
+  whenSaved: () => Promise<boolean>;
+  /** False while the vouchers asked for are still being read. */
+  vouchersReady: boolean;
   ensureBookEntries: (bookId: string) => Promise<void>;
   ensureVouchers: () => Promise<void>;
   ensureFullYear: () => Promise<void>;
@@ -109,8 +119,7 @@ export function YearProvider({
   const requestVouchers = useCallback(() => setVouchersWanted(true), []);
   const dataRef = useRef(data);
   dataRef.current = data;
-  const mutateLock = useRef<Promise<void>>(Promise.resolve());
-  const mutatingCount = useRef(0);
+  const [saves] = useState(() => new SaveQueue(reportSaveFailed));
 
   const applyData = useCallback((next: YearData) => {
     dataRef.current = next;
@@ -245,7 +254,7 @@ export function YearProvider({
           firstAccounts.resolve(summaryMapFromDocs<AccountBook>(snap.docs));
           return;
         }
-        if (cancelled || mutatingCount.current > 0) {
+        if (cancelled || saves.pending > 0) {
           return;
         }
         const current = cloneYearData(dataRef.current);
@@ -271,7 +280,7 @@ export function YearProvider({
           firstLedgers.resolve(summaryMapFromDocs<LedgerBook>(snap.docs));
           return;
         }
-        if (cancelled || mutatingCount.current > 0) {
+        if (cancelled || saves.pending > 0) {
           return;
         }
         const current = cloneYearData(dataRef.current);
@@ -297,7 +306,7 @@ export function YearProvider({
           firstGroups.resolve(summaryMapFromDocs<Group>(snap.docs));
           return;
         }
-        if (cancelled || mutatingCount.current > 0) {
+        if (cancelled || saves.pending > 0) {
           return;
         }
         const current = cloneYearData(dataRef.current);
@@ -323,7 +332,7 @@ export function YearProvider({
       stopLedgers();
       stopGroups();
     };
-  }, [applyData, db, fyId, user.id]);
+  }, [applyData, db, fyId, saves, user.id]);
 
   useEffect(() => {
     if (!data.company?.id) {
@@ -342,73 +351,114 @@ export function YearProvider({
     return () => stop();
   }, [applyData, data.company?.id, db, user.id]);
 
+  /** Puts what a draft has read into the year as it is now. */
+  const applyLoaded = useCallback(
+    (draft: YearDraft) => applyData(mergeLoaded(dataRef.current, draft.data)),
+    [applyData]
+  );
+
   const mutate = useCallback(
-    async (
-      fn: (draft: YearDraft) => void | Promise<void>,
-      preload?: YearMutatePreload
-    ) => {
-      const run = async () => {
-        mutatingCount.current += 1;
-        try {
-          assertDocOwnedByUser(dataRef.current.header.userId, user.id);
-          const baseRevision = dataRef.current.header.revision ?? 0;
-          const fyId = dataRef.current.header.id;
-          const draft = new YearDraft(cloneYearData(dataRef.current), db);
-          if (preload?.fullYear) {
-            await draft.ensureAllEntries();
+    (fn: (draft: YearDraft) => void | Promise<void>, preload?: YearMutatePreload) =>
+      saves.add(async (shown) => {
+        assertDocOwnedByUser(dataRef.current.header.userId, user.id);
+        const baseRevision = dataRef.current.header.revision ?? 0;
+        const fyId = dataRef.current.header.id;
+        const draft = new YearDraft(cloneYearData(dataRef.current), db);
+        if (preload?.fullYear) {
+          await draft.ensureAllEntries();
+          await draft.ensureVouchers();
+        } else {
+          if (preload?.books?.length) {
+            await draft.ensureEntries(preload.books);
+          }
+          if (preload?.vouchers) {
             await draft.ensureVouchers();
-          } else {
-            if (preload?.books?.length) {
-              await draft.ensureEntries(preload.books);
-            }
-            if (preload?.vouchers) {
-              await draft.ensureVouchers();
-            }
           }
-          await fn(draft);
-          if (!draft.isDirty()) {
-            return;
-          }
-          if (typeof navigator !== "undefined" && !navigator.onLine) {
-            // No connection: keep the change on this device and show it now;
-            // Firestore sends it when the connection is back.
-            draft.applyRevisionForCommit(baseRevision + 1);
-            void queueOps(db, draft.operations()).catch(() =>
-              window.dispatchEvent(new Event("rng:offline-save-failed"))
-            );
-            applyData(draft.data);
-            return;
-          }
+        }
+        await fn(draft);
+        if (!draft.isDirty()) {
+          return;
+        }
+
+        // On screen first; the check and the sending go on behind it.
+        const before = dataRef.current;
+        draft.applyRevisionForCommit(baseRevision + 1);
+        const ops = draft.operations();
+        const next = mergeLoaded(draft.data, before);
+        applyData(next);
+        shown();
+        noteWorkToday();
+
+        const offlineNow = () => typeof navigator !== "undefined" && !navigator.onLine;
+        // No connection: the change stays on this device and Firestore sends
+        // it when the connection is back.
+        const keepForLater = (sent: Promise<void>) =>
+          void sent.catch(() => window.dispatchEvent(new Event("rng:offline-save-failed")));
+        if (offlineNow()) {
+          keepForLater(queueOps(db, ops));
+          return;
+        }
+        try {
           const remote = await readSplitHeader(db, fyId, user.id);
           assertRevision(baseRevision, remote?.revision);
-          draft.applyRevisionForCommit(baseRevision + 1);
-          const ops = draft.operations();
-          await commitOps(db, ops);
-          applyData(draft.data);
-        } finally {
-          mutatingCount.current -= 1;
+          const sent = queueOps(db, ops);
+          const wentOffline = await untilSentOrOffline(sent);
+          if (wentOffline) keepForLater(sent);
+        } catch (error) {
+          if (offlineNow() && !(error instanceof APIError)) {
+            keepForLater(queueOps(db, ops));
+            return;
+          }
+          // Take the change off the screen again. A newer header from the
+          // server (another window saved) stays.
+          const now = dataRef.current;
+          applyData({
+            ...before,
+            company: now.company,
+            header: now.header === next.header ? before.header : now.header,
+          });
+          // Books and vouchers read since then are read again.
+          const again = new YearDraft(cloneYearData(dataRef.current), db);
+          const lost = Object.keys(now.entriesLoaded).filter((id) => !before.entriesLoaded[id]);
+          void Promise.all([
+            again.ensureEntries(lost),
+            now.vouchersLoaded ? again.ensureVouchers() : undefined,
+          ]).then(() => applyLoaded(again), () => undefined);
+          throw error;
         }
-      };
-      mutateLock.current = mutateLock.current.then(run, run);
-      await mutateLock.current;
-    },
-    [applyData, db, user.id]
+      }),
+    [applyData, applyLoaded, db, saves, user.id]
   );
+
+  // Closing the tab in the moment before a change is sent would lose it.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (saves.pending > 0) event.preventDefault();
+    };
+    setBusyCheck(() => saves.pending > 0);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      setBusyCheck(() => false);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [saves]);
+
+  const whenSaved = useCallback(() => saves.whenSaved(), [saves]);
 
   const ensureBookEntries = useCallback(
     async (bookId: string) => {
       const draft = new YearDraft(cloneYearData(dataRef.current), db);
       await draft.ensureEntries([bookId]);
-      applyData(draft.data);
+      applyLoaded(draft);
     },
-    [applyData, db]
+    [applyLoaded, db]
   );
 
   const ensureVouchers = useCallback(async () => {
     const draft = new YearDraft(cloneYearData(dataRef.current), db);
     await draft.ensureVouchers();
-    applyData(draft.data);
-  }, [applyData, db]);
+    applyLoaded(draft);
+  }, [applyLoaded, db]);
 
   const snapshotFy = useCallback(() => {
     const current = dataRef.current;
@@ -427,8 +477,8 @@ export function YearProvider({
     const draft = new YearDraft(cloneYearData(dataRef.current), db);
     await draft.ensureAllEntries();
     await draft.ensureVouchers();
-    applyData(draft.data);
-  }, [applyData, db]);
+    applyLoaded(draft);
+  }, [applyLoaded, db]);
 
   const ensureAllEntries = useCallback(async () => {
     const { header, entriesLoaded } = dataRef.current;
@@ -437,8 +487,8 @@ export function YearProvider({
     }
     const draft = new YearDraft(cloneYearData(dataRef.current), db);
     await draft.ensureAllEntries();
-    applyData(draft.data);
-  }, [applyData, db]);
+    applyLoaded(draft);
+  }, [applyLoaded, db]);
 
   useEffect(() => {
     if (status !== "ready") {
@@ -466,6 +516,8 @@ export function YearProvider({
     return assembleYear(data);
   }, [data, status]);
 
+  const vouchersReady = data.vouchersLoaded || data.header.transactionIds.length === 0;
+
   const value = useMemo(
     () => ({
       status,
@@ -473,6 +525,8 @@ export function YearProvider({
       company: data.company?.id ? data.company : null,
       getVoucher,
       mutate,
+      whenSaved,
+      vouchersReady,
       ensureBookEntries,
       ensureVouchers,
       ensureFullYear,
@@ -492,6 +546,8 @@ export function YearProvider({
       requestVouchers,
       snapshotFy,
       status,
+      vouchersReady,
+      whenSaved,
     ]
   );
 

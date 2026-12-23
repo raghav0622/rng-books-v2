@@ -2,6 +2,7 @@
 
 import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "./formatShortcut";
 
 export type ShortcutIconButtonProps = {
@@ -18,6 +19,7 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
   children,
   ...rest
 }) => {
+  const hasKeyboard = useHasKeyboard();
   useHotkeys(shortcut || "", (e) => {
     (async function () {
       if (typeof shortcut !== "undefined" && typeof onClick !== "undefined") {
@@ -28,7 +30,7 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
   });
 
   return (
-    <Tooltip title={shortcut ? `${title} (${formatShortcut(shortcut)})` : title}>
+    <Tooltip title={shortcut && hasKeyboard ? `${title} (${formatShortcut(shortcut)})` : title}>
       <IconButton {...rest} onClick={onClick}>
         {children}
       </IconButton>

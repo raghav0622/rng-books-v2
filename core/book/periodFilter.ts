@@ -88,7 +88,7 @@ export function periodBounds(
 }
 
 export function entryInPeriod(
-  entry: BookEntry,
+  entry: Pick<BookEntry, "date">,
   period: FyPeriod,
   fyStart: Date,
   fyEnd: Date

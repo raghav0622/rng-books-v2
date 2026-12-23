@@ -9,6 +9,7 @@ import {
   DialogTitle,
   ListItemIcon,
   MenuItem,
+  Stack,
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
@@ -28,27 +29,76 @@ declare global {
 export const INSTALL_SCRIPT = `
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__rngInstall=e;window.dispatchEvent(new Event("rng-install"))});
 window.addEventListener("appinstalled",function(){window.__rngInstall=null;window.dispatchEvent(new Event("rng-install"))});
-if("serviceWorker" in navigator&&location.hostname!=="localhost"){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}
 `;
 
-const isInstalled = () =>
+export const isInstalled = () =>
   window.matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-const isIos = () =>
+export const isIos = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 
-/** "Install app" in the account menu. Hidden when already installed. */
-export function InstallMenuItem({ onDone }: { onDone: () => void }) {
+/** The browser's offer to install, while it stands. */
+function useInstallOffer() {
   const [offer, setOffer] = useState<InstallPrompt | null>(() => window.__rngInstall ?? null);
-  const [help, setHelp] = useState(false);
-
   useEffect(() => {
     const update = () => setOffer(window.__rngInstall ?? null);
     window.addEventListener("rng-install", update);
     return () => window.removeEventListener("rng-install", update);
   }, []);
+  return offer;
+}
+
+const LATER = "rng-books:install-later";
+
+/** One line on the companies page while the app is not installed; "Not now" hides it for good. */
+export function InstallBar() {
+  const offer = useInstallOffer();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return !!localStorage.getItem(LATER);
+    } catch {
+      return true;
+    }
+  });
+  if (hidden || isInstalled() || (!offer && !isIos())) return null;
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(LATER, "1");
+    } catch {}
+  };
+  return (
+    <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} sx={{ px: 1.5, py: 0.75, mb: 1.25, border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" }}>
+      <InstallMobileOutlined fontSize="small" sx={{ color: "text.secondary" }} />
+      <Typography sx={{ flex: "1 1 200px", fontSize: 13, fontWeight: 600 }}>
+        {offer ? "Install RNG Books: opens in its own window, also without internet." : "Add RNG Books to your Home Screen: tap Share, then Add to Home Screen."}
+      </Typography>
+      <Button size="small" color="inherit" onClick={hide}>
+        Not now
+      </Button>
+      {offer ? (
+        <Button
+          size="small"
+          variant="contained"
+          onClick={() => {
+            window.__rngInstall = null;
+            window.dispatchEvent(new Event("rng-install"));
+            void offer.prompt();
+          }}
+        >
+          Install
+        </Button>
+      ) : null}
+    </Stack>
+  );
+}
+
+/** "Install app" in the account menu. Hidden when already installed. */
+export function InstallMenuItem({ onDone }: { onDone: () => void }) {
+  const offer = useInstallOffer();
+  const [help, setHelp] = useState(false);
 
   if (isInstalled()) {
     return null;

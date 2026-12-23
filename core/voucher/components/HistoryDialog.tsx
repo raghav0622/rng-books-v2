@@ -91,7 +91,7 @@ export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; 
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ pr: 7 }}>
         Entry history
-        <Tooltip title="Close (Esc)">
+        <Tooltip title="Close">
           <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: 16, top: 12 }}>
             <Close />
           </IconButton>

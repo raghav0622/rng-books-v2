@@ -1,5 +1,6 @@
 "use client";
 
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useYearContext } from "../year/context";
 import { useGroupsWatch } from "../year/hooks";
 import { CreateGroupPayload, Group } from "./_schema";
@@ -32,14 +33,14 @@ export const useGroupAPI = () => {
       return created;
     },
     deleteGroup: (id: string) => {
-      void mutate((draft) => draft.deleteGroup(id), { fullYear: true });
+      mutate((draft) => draft.deleteGroup(id), { fullYear: true }).catch(reportSaveFailed);
     },
     updateGroupState: (id: string, updater: (prev: Group) => Partial<Group>) => {
-      void mutate((draft) => {
+      mutate((draft) => {
         if (draft.data.groups[id]) {
           draft.updateGroup(id, updater);
         }
-      });
+      }).catch(reportSaveFailed);
     },
   };
 };

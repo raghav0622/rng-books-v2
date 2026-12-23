@@ -1,5 +1,6 @@
 "use client";
 
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useYearContext } from "../year/context";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { useLedgersWatch } from "../year/hooks";
@@ -37,17 +38,17 @@ export const useLedgerAPI = () => {
       id: string,
       updater: (prev: LedgerBook) => Partial<LedgerBook>
     ) => {
-      void mutate(
+      mutate(
         (draft) => {
           if (draft.ledgerView(id)) {
             draft.updateLedger(id, updater);
           }
         },
         { books: [id] }
-      );
+      ).catch(reportSaveFailed);
     },
     setLedgerState: (ledger: LedgerBook) => {
-      void mutate((draft) => draft.setLedger(ledger));
+      mutate((draft) => draft.setLedger(ledger)).catch(reportSaveFailed);
     },
   };
 };

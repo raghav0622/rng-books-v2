@@ -1,3 +1,4 @@
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useAccountAPI } from "../account";
 import { useLedgerAPI } from "../ledger";
 import { useYearContext } from "../year/context";
@@ -12,7 +13,7 @@ export const useBookEntryAPI = () => {
   const { getLedgerState } = useLedgerAPI();
 
   const recalcBookEntries = (book: Book, transactions: BookEntry[]) => {
-    void mutate(
+    mutate(
       (draft) => {
       const live = draft.bookView(book.id, book.recordType);
       if (!live) {
@@ -25,7 +26,7 @@ export const useBookEntryAPI = () => {
       }
       },
       { books: [book.id] }
-    );
+    ).catch(reportSaveFailed);
   };
 
   return {
@@ -43,16 +44,16 @@ export const useBookEntryAPI = () => {
       throw new Error("Use voucher API");
     },
     moveEntryUp: (book: Book, transaction: BookEntry) => {
-      void mutate(
+      mutate(
         (draft) => draft.moveEntry(book.id, book.recordType, transaction, -1),
         { books: [book.id] }
-      );
+      ).catch(reportSaveFailed);
     },
     moveEntryDown: (book: Book, transaction: BookEntry) => {
-      void mutate(
+      mutate(
         (draft) => draft.moveEntry(book.id, book.recordType, transaction, 1),
         { books: [book.id] }
-      );
+      ).catch(reportSaveFailed);
     },
     getAccountState,
     getLedgerState,

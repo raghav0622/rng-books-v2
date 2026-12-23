@@ -1,5 +1,6 @@
 "use client";
 
+import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useYearContext } from "../year/context";
 import { useVouchersList } from "./_api";
 import { findCapitalVoucher } from "./capital-pure";
@@ -19,9 +20,9 @@ export function useCapitalVoucherAPI() {
   const { mutate } = useYearContext();
 
   const upsertCapitalOpen = (signedAmount: number, date: Date) => {
-    void mutate((draft) => draft.upsertCapitalOpen(signedAmount, date), {
+    mutate((draft) => draft.upsertCapitalOpen(signedAmount, date), {
       vouchers: true,
-    });
+    }).catch(reportSaveFailed);
   };
 
   return {

@@ -1,20 +1,25 @@
 "use client";
 
+import { InstallBar } from "@/core/layout/InstallApp";
+import { useRouter } from "@/core/navigation/useRouter";
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { EmptyState, PageHeader } from "@/components";
 import { ShortcutButton } from "@/components/ShortcutButton";
 import {
-  CompanyCard,
+  CompanyRow,
   DashboardLayout,
   useCompanyList,
   useCreateCompanyModal,
   useCurrentUserStrict,
 } from "@/core";
-import { Add, MenuBookRounded } from "@mui/icons-material";
+import { Add, ArrowForward, History, MenuBookRounded } from "@mui/icons-material";
 import { AutoBackupRunner, RestoreButton } from "@/core/backup/BackupUI";
 import { SearchItem, SearchPalette } from "@/core/search/SearchPalette";
-import { useCallback } from "react";
+import { readLastYear } from "@/core/company/lastYear";
+import Link from "@/core/navigation/Link";
+import { useCallback, useEffect, useState } from "react";
 import AddBusinessOutlinedIcon from "@mui/icons-material/AddBusinessOutlined";
-import { Box, Container } from "@mui/material";
+import { Box, ButtonBase, Container, Typography } from "@mui/material";
 
 function greeting() {
   const hour = new Date().getHours();
@@ -27,6 +32,21 @@ export default function UserDashboardPage() {
   const user = useCurrentUserStrict();
   const compaines = useCompanyList();
   const yearCount = compaines.reduce((sum, c) => sum + (c.fy?.length ?? 0), 0);
+  // Kept on this device; read after mount so the first paint matches the server's.
+  const [lastYear, setLastYear] = useState<string | null>(null);
+  useEffect(() => setLastYear(readLastYear()), []);
+  const lastOpen = compaines
+    .flatMap((company) => (company.fy ?? []).map((year) => ({ company, year })))
+    .find(({ year }) => year.id === lastYear);
+  // From the installed app's icon menu or a notification: go on to the last year.
+  const router = useRouter();
+  const lastOpenId = lastOpen?.year.id;
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("do");
+    if (!wanted || !lastOpenId) return;
+    router.replace(`/company/${lastOpenId}` + (wanted === "entries" ? "/transactions" : `?do=${wanted}`));
+  }, [lastOpenId, router]);
+  const hasKeyboard = useHasKeyboard();
   const getItems = useCallback(
     (): SearchItem[] => [
       ...compaines.flatMap((company) =>
@@ -43,7 +63,7 @@ export default function UserDashboardPage() {
         id: "new-company",
         group: "Actions",
         label: "New company",
-        sublabel: "Shift + N",
+        sublabel: hasKeyboard ? "Shift + N" : undefined,
         onSelect: openCreateCompanyModal,
         icon: <Add />,
       },
@@ -56,7 +76,7 @@ export default function UserDashboardPage() {
         icon: <MenuBookRounded />,
       },
     ],
-    [compaines, openCreateCompanyModal]
+    [compaines, openCreateCompanyModal, hasKeyboard]
   );
 
   return (
@@ -98,17 +118,30 @@ export default function UserDashboardPage() {
         />
         <AutoBackupRunner companies={compaines} />
         {compaines.length > 0 ? (
-          <Box
-            sx={{
-              display: "grid",
-              gap: 1.25,
-              gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
-            }}
-          >
-            {compaines.map((c) => (
-              <CompanyCard company={c} key={"company-" + c.id} />
-            ))}
-          </Box>
+          <>
+            <InstallBar />
+            {lastOpen ? (
+              <ButtonBase
+                component={Link}
+                href={"/company/" + lastOpen.year.id}
+                sx={{ display: "flex", width: "100%", justifyContent: "flex-start", gap: 1.5, px: { xs: 1.5, sm: 2 }, py: 1.25, mb: 1.25, borderRadius: 3, textAlign: "left", bgcolor: "#52525B", color: "#fff", "&:hover": { bgcolor: "#3F3F46" } }}
+              >
+                <History sx={{ opacity: 0.8 }} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 11.5, fontWeight: 600, opacity: 0.8 }}>Continue where you left off</Typography>
+                  <Typography noWrap sx={{ fontWeight: 800, fontSize: 16 }}>
+                    {lastOpen.company.name} · FY {lastOpen.year.name}
+                  </Typography>
+                </Box>
+                <ArrowForward />
+              </ButtonBase>
+            ) : null}
+            <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", overflow: "hidden" }}>
+              {compaines.map((c) => (
+                <CompanyRow company={c} key={"company-" + c.id} />
+              ))}
+            </Box>
+          </>
         ) : (
           <EmptyState
             icon={<AddBusinessOutlinedIcon />}

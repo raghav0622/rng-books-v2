@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
 import { KeyboardReturn, Search } from "@mui/icons-material";
 import { Box, ButtonBase, Dialog, InputBase, Stack, Typography } from "@mui/material";
@@ -46,6 +47,7 @@ export function SearchPalette({
   onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const hasKeyboard = useHasKeyboard();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const router = useRouter();
@@ -142,7 +144,7 @@ export function SearchPalette({
         <Box
           component="span"
           sx={{
-            display: { xs: "none", md: "inline" },
+            display: { xs: "none", md: hasKeyboard ? "inline" : "none" },
             fontSize: 11,
             fontWeight: 700,
             border: 1,
@@ -186,7 +188,7 @@ export function SearchPalette({
             }}
             sx={{ fontSize: 16, fontWeight: 500 }}
           />
-          <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: 1, px: 0.6 }}>
+          <Box component="span" sx={{ display: hasKeyboard ? "inline" : "none", fontSize: 11, fontWeight: 700, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: 1, px: 0.6 }}>
             Esc
           </Box>
         </Stack>
@@ -253,7 +255,7 @@ export function SearchPalette({
                         {item.right}
                       </Typography>
                     ) : null}
-                    {index === active ? <KeyboardReturn sx={{ fontSize: 16, color: "text.secondary" }} /> : null}
+                    {hasKeyboard && index === active ? <KeyboardReturn sx={{ fontSize: 16, color: "text.secondary" }} /> : null}
                   </ButtonBase>
                 </React.Fragment>
               );
@@ -261,10 +263,10 @@ export function SearchPalette({
           )}
         </Box>
         <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA", fontSize: 12, color: "text.secondary" }}>
-          <span>↑ ↓ to move</span>
-          <span>Enter to open</span>
-          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Try “rent 45000” to post</Box>
-          <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: "auto !important" }}>? all shortcuts</Box>
+          {hasKeyboard ? <span>↑ ↓ to move</span> : null}
+          {hasKeyboard ? <span>Enter to open</span> : null}
+          <Box component="span" sx={{ display: { xs: hasKeyboard ? "none" : "inline", sm: "inline" } }}>Try “rent 45000” to post</Box>
+          {hasKeyboard ? <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: "auto !important" }}>? all shortcuts</Box> : null}
         </Stack>
       </Dialog>
     </>

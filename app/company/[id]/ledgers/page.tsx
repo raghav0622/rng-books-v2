@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { BooksTable } from "@/core/book/BooksTable";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
 import { EmptyState, PageHeader } from "@/components";
@@ -24,7 +25,7 @@ export default function LedgersPage() {
         <BooksTable kind="ledger" roots={groups} />
       ) : (
         <EmptyState icon={<MenuBookOutlined />} title="No ledgers yet">
-          Add a custom group under Capital A/c, then a ledger (Shift + L).
+          Add a custom group under Capital A/c, then a ledger<KeyboardOnly>{" (Shift + L)"}</KeyboardOnly>.
         </EmptyState>
       )}
     </Container>

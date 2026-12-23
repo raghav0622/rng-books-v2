@@ -67,7 +67,7 @@ export async function deleteYearBills(storage: FirebaseStorage, userId: string, 
 export function useEntryBills(entry: Voucher | BookEntry) {
   const storage = useBillStorage();
   const user = useCurrentUserStrict();
-  const { mutate, fy } = useYearContext();
+  const { mutate, whenSaved, fy } = useYearContext();
   const bills = entry.bills ?? [];
 
   const save = (change: (current: Bill[]) => Bill[]) =>
@@ -113,7 +113,8 @@ export function useEntryBills(entry: Voucher | BookEntry) {
 
   const remove = async (bill: Bill) => {
     await save((current) => current.filter((item) => item.path !== bill.path));
-    await deleteBillFiles(storage, [bill]);
+    // Not if the change was taken back: the entry still has this bill.
+    void whenSaved().then((saved) => (saved ? deleteBillFiles(storage, [bill]) : undefined));
   };
 
   const url = async (bill: Bill) => {

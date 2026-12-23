@@ -17,9 +17,8 @@ import {
   ListItemText,
   Menu,
   MenuItem,
-  Tooltip,
 } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import React, { MouseEvent, useRef, useState } from "react";
 import { AccountBook, useAccountAPI } from "../account";
 import { useUpdateAccountModal } from "../account/components/UpdateAccountModal";
@@ -29,6 +28,8 @@ import { useFYWatch } from "../state";
 import { TransactionModal } from "../voucher";
 import { bookDetails, bookDetailsText, useCopy } from "./BookDetails";
 
+type AnchorProps = { anchor: HTMLElement | null; close: () => void };
+
 type MenuProps = {
   href: string;
   locked: boolean;
@@ -36,13 +37,11 @@ type MenuProps = {
   onToggleLock: () => void;
   onPreview?: () => void;
   bookForEntry: AccountBook | LedgerBook;
-};
+} & AnchorProps;
 
-function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry }: MenuProps) {
+function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry, anchor, close }: MenuProps) {
   const fy = useFYWatch();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const openEntry = useRef<(() => void) | null>(null);
-  const close = () => setAnchor(null);
   const stop = (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -68,20 +67,6 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
           return null;
         }}
       </TransactionModal>
-      <Tooltip title="Quick actions">
-        <IconButton
-          size="small"
-          aria-label="Quick actions"
-          onClick={(event) => {
-            stop(event);
-            setAnchor(event.currentTarget);
-          }}
-          onMouseDown={(event) => event.stopPropagation()}
-          sx={{ width: 28, height: 28, color: "text.secondary", "& svg": { fontSize: 18 } }}
-        >
-          <MoreVert />
-        </IconButton>
-      </Tooltip>
       <Menu
         anchorEl={anchor}
         open={!!anchor}
@@ -132,7 +117,7 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
   );
 }
 
-function AccountQuickMenu({ account, href }: { account: AccountBook; href: string }) {
+function AccountQuickMenu({ account, href, ...menu }: { account: AccountBook; href: string } & AnchorProps) {
   const { updateAccountState } = useAccountAPI();
   const { open, content } = useUpdateAccountModal(account);
   const preview = useStatementPreview();
@@ -140,6 +125,7 @@ function AccountQuickMenu({ account, href }: { account: AccountBook; href: strin
     <>
       {content}
       <QuickMenu
+        {...menu}
         href={href}
         locked={!!account.locked}
         bookForEntry={account}
@@ -153,7 +139,7 @@ function AccountQuickMenu({ account, href }: { account: AccountBook; href: strin
   );
 }
 
-function LedgerQuickMenu({ ledger, href }: { ledger: LedgerBook; href: string }) {
+function LedgerQuickMenu({ ledger, href, ...menu }: { ledger: LedgerBook; href: string } & AnchorProps) {
   const { updateLedgerState } = useLedgerAPI();
   const { open, content } = useUpdateLedgerModal(ledger);
   const preview = useStatementPreview();
@@ -161,6 +147,7 @@ function LedgerQuickMenu({ ledger, href }: { ledger: LedgerBook; href: string })
     <>
       {content}
       <QuickMenu
+        {...menu}
         href={href}
         locked={!!ledger.locked}
         bookForEntry={ledger}
@@ -174,15 +161,42 @@ function LedgerQuickMenu({ ledger, href }: { ledger: LedgerBook; href: string })
   );
 }
 
-/** "⋮" menu on a book card: new entry, preview, edit, lock — without opening the book. */
+/**
+ * "⋮" menu on a book row: new entry, preview, edit, lock — without opening the
+ * book. Its dialogs are made when it is first opened: a page has a hundred rows.
+ */
 export function BookQuickMenu({ kind, id }: { kind: "account" | "ledger"; id: string }) {
+  const [used, setUsed] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <IconButton
+        size="small"
+        title="Quick actions"
+        aria-label="Quick actions"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setUsed(true);
+          setAnchor(event.currentTarget);
+        }}
+        onMouseDown={(event) => event.stopPropagation()}
+        sx={{ width: 28, height: 28, color: "text.secondary", "& svg": { fontSize: 18 } }}
+      >
+        <MoreVert />
+      </IconButton>
+      {used ? <OpenedMenu kind={kind} id={id} anchor={anchor} close={() => setAnchor(null)} /> : null}
+    </>
+  );
+}
+
+function OpenedMenu({ kind, id, ...menu }: { kind: "account" | "ledger"; id: string } & AnchorProps) {
   const fy = useFYWatch();
   const href = `/company/${fy.id}/${kind}/${id}`;
   if (kind === "account") {
     const account = fy.accounts.find((row) => row.id === id);
-    return account ? <AccountQuickMenu account={account} href={href} /> : null;
+    return account ? <AccountQuickMenu account={account} href={href} {...menu} /> : null;
   }
   const ledger = fy.ledgers.find((row) => row.id === id);
-  return ledger ? <LedgerQuickMenu ledger={ledger} href={href} /> : null;
+  return ledger ? <LedgerQuickMenu ledger={ledger} href={href} {...menu} /> : null;
 }
-

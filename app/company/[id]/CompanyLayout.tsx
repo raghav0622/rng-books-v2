@@ -1,5 +1,7 @@
 "use client";
 
+import { MonthlyReminders } from "@/core/pwa/MonthlyReminders";
+import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { DownloadReport, ShortcutLinkButton } from "@/components/";
 import {
   DashboardLayout,
@@ -45,11 +47,12 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "@/core/navigation/useRouter";
 import React, { useEffect, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { saveLastYear } from "@/core/company/lastYear";
 
 type Section = "statements" | "accounts" | "ledgers" | "groups" | "transactions" | "monthly" | "parties" | "check";
 
@@ -180,7 +183,7 @@ function NewMenu({
               primaryTypographyProps={{ fontWeight: 700, fontSize: 14 }}
               secondaryTypographyProps={{ fontSize: 12 }}
             />
-            <Kbd>{item.kbd}</Kbd>
+            <KeyboardOnly><Kbd>{item.kbd}</Kbd></KeyboardOnly>
           </MenuItem>
         ))}
       </Menu>
@@ -328,6 +331,7 @@ function useCompanyNav(fyId: string): DashboardNavItem[] {
 function ReadyCompanyLayout({ children }: { children: React.ReactNode }) {
   const fy = useFYWatch();
   const nav = useCompanyNav(fy.id);
+  useEffect(() => saveLastYear(fy.id), [fy.id]);
   return (
     <DashboardLayout
       nav={nav}
@@ -371,6 +375,7 @@ function CompanyLayoutBody({ children, fyId }: { children: React.ReactNode; fyId
     return (
       <UndoDeleteProvider>
         <KeyboardProvider>
+          <MonthlyReminders />
           <ReadyCompanyLayout>{children}</ReadyCompanyLayout>
         </KeyboardProvider>
       </UndoDeleteProvider>

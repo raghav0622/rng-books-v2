@@ -1,11 +1,13 @@
 import type { Group } from "../group/_schema";
+import { groupedSide } from "../report/statementGroups";
 import { groupsThenBooks } from "../utils/sortOrder";
 import type { Book } from "../voucher/_schema";
 
 export type StatementItem = Book | Group;
 /** Old name, still used by the on-screen statement. */
 export type WatchBookOrGroup = StatementItem;
-export type Line = { name: string; balance: number; bold?: boolean };
+/** `level`: a group's heading (its subtotal is not added again) or a book under one. */
+export type Line = { name: string; balance: number; bold?: boolean; level?: "group" | "item" };
 
 /** Books of a statement: groups shown "as one total line" stay whole, others open up. */
 export function flatten(payload: StatementItem[]): StatementItem[] {
@@ -47,4 +49,39 @@ export function statementSides(
     total: Math.max(leftTotal, rightTotal),
     rows: Math.max(left.length, right.length),
   };
+}
+
+/**
+ * The same T-statement as the Statements page shows: books under their group's
+ * heading and subtotal. Books with nothing in them are left out. `force` also
+ * opens groups shown as one total line (a group's own statement).
+ */
+export function groupedStatementSides(
+  watch: StatementItem[],
+  options: { extra?: Line[]; crForwardLabel: string; drForwardLabel: string; net?: boolean; force?: boolean }
+) {
+  const { extra = [], crForwardLabel, drForwardLabel, net, force } = options;
+  const some = (line: { balance: number }) => Math.abs(line.balance) > 0.004;
+  const linesOf = (side: "cr" | "dr"): Line[] => [
+    ...extra.filter((l) => some(l) && (side === "cr" ? l.balance > 0 : l.balance < 0)),
+    ...groupedSide(watch, side, force).flatMap((section): Line[] => {
+      if (section.type === "line") {
+        const { name, balance, recordType } = section.item;
+        return some(section.item) ? [{ name, balance, bold: recordType === "group" }] : [];
+      }
+      const items = section.items.filter(some);
+      if (!items.length) return [];
+      return [
+        { name: section.group.name, balance: section.total, level: "group" },
+        ...items.map((item): Line => ({ name: item.name, balance: item.balance, level: "item" })),
+      ];
+    }),
+  ];
+  const sum = (lines: Line[]) => lines.reduce((total, l) => (l.level === "group" ? total : total + l.balance), 0);
+  const right = linesOf("cr");
+  const left = linesOf("dr");
+  const difference = sum(right) + sum(left);
+  if (!net && difference > 0.004) left.push({ name: crForwardLabel, balance: -difference, bold: true });
+  if (!net && difference < -0.004) right.push({ name: drForwardLabel, balance: -difference, bold: true });
+  return { left, right, difference, leftTotal: Math.abs(sum(left)), rightTotal: Math.abs(sum(right)) };
 }

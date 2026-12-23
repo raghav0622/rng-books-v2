@@ -14,8 +14,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
-import React, { createContext, ReactNode, useContext, useState } from "react";
+import Link from "@/core/navigation/Link";
+import React, { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Group } from "../group";
 import { useFYWatch } from "../state";
 import { balanceColor, drCr, kindOfRecord, money } from "../utils/drcr";
@@ -44,12 +44,22 @@ export const useStatementPreview = () => useContext(PreviewContext);
 export function StatementPreviewProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<PreviewTarget[]>([]);
   const current = stack[stack.length - 1];
+  const fy = useFYWatch();
+  // Its book or group was deleted: close every window, not just the last one.
+  const gone =
+    !!current &&
+    !(current.type === "group" ? fy.groups : current.recordType === "account-book" ? fy.accounts : fy.ledgers).some(
+      (row) => row.id === current.id
+    );
+  useEffect(() => {
+    if (gone) setStack([]);
+  }, [gone]);
 
   return (
     <PreviewContext.Provider value={(target) => setStack((prev) => [...prev, target])}>
       {children}
       <Dialog
-        open={!!current}
+        open={!!current && !gone}
         onClose={() => setStack([])}
         fullWidth
         maxWidth="sm"

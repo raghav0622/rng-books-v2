@@ -4,20 +4,20 @@ import { fireDate } from "@/schema-utils";
 import {
   AttachFile,
   ContentCopyRounded,
-  Delete,
   DeleteOutline,
-  Edit,
   EditOutlined,
   EventRepeatOutlined,
   HistoryOutlined,
   MoreVert,
 } from "@mui/icons-material";
 import {
+  Box,
   IconButton,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
+  Stack,
   Tooltip,
 } from "@mui/material";
 import dynamic from "next/dynamic";
@@ -74,17 +74,28 @@ function EditSpecial({ entry }: { entry: SpecialVoucher }) {
   );
 }
 
+/** One place in the row of buttons; it stays when its button is not there. */
+const Slot = ({ children }: { children?: ReactNode }) => (
+  <Box sx={{ width: 30, height: 30, display: "grid", placeItems: "center", flexShrink: 0 }}>{children}</Box>
+);
+
 /**
  * What you can do with one entry: edit, copy, repeat every month, bills, delete.
- * `menu` puts everything behind ⋮ (phones, entries list); `icons` keeps edit
- * and delete one click away (desktop statement).
+ * A click on the entry's row edits it. `menu` puts everything behind ⋮ (phones,
+ * entries list); `row` gives every button its own column, delete always last
+ * (a book's table), with `move` for the up and down arrows.
  */
 export function EntryActions({
   entry,
   variant = "menu",
+  move,
+  clickToEdit = true,
 }: {
   entry: Voucher | BookEntry;
-  variant?: "menu" | "icons";
+  variant?: "menu" | "row";
+  move?: { up?: ReactNode; down?: ReactNode };
+  /** False while a click on the row ticks it instead. */
+  clickToEdit?: boolean;
 }) {
   const fy = useFYWatch();
   const deleteEntry = useDeleteEntry();
@@ -143,13 +154,32 @@ export function EntryActions({
       run();
     }
   };
+  // A click anywhere on the row edits the entry, but not on a link or button in
+  // it, nor when text was being selected to copy.
+  const clickable = clickToEdit && !locked;
+  const onRowClick = useRef<(event: MouseEvent) => void>(() => undefined);
+  onRowClick.current = (event) => {
+    if (!clickable || event.defaultPrevented) return;
+    if ((event.target as HTMLElement).closest("a, button, input, label, [data-no-edit]")) return;
+    if (window.getSelection()?.toString()) return;
+    start("edit");
+  };
   useEffect(() => {
     const row = marker.current?.closest<HTMLElement>("[data-entry-row]");
     if (!row) return;
     const listener = (event: KeyboardEvent) => onRowKey.current(event);
+    const click = (event: MouseEvent) => onRowClick.current(event);
     row.addEventListener("keydown", listener);
-    return () => row.removeEventListener("keydown", listener);
+    row.addEventListener("click", click);
+    return () => {
+      row.removeEventListener("keydown", listener);
+      row.removeEventListener("click", click);
+    };
   }, []);
+  useEffect(() => {
+    const row = marker.current?.closest<HTMLElement>("[data-entry-row]");
+    if (row) row.style.cursor = clickable ? "pointer" : "";
+  }, [clickable]);
   const rowMarker = <span ref={marker} hidden />;
 
   const billsIcon = bills ? (
@@ -215,45 +245,54 @@ export function EntryActions({
     return (
       <>
         {rowMarker}
-        {billsIcon}
+        {variant === "row" ? <Stack direction="row" justifyContent="flex-end">{billsIcon}</Stack> : billsIcon}
         {dialog}
       </>
     );
   }
 
+  const more = (
+    <Tooltip title="More">
+      <IconButton
+        size="small"
+        aria-label="More actions"
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        <MoreVert fontSize="inherit" />
+      </IconButton>
+    </Tooltip>
+  );
+
   return (
     <>
       {rowMarker}
-      {billsIcon}
-      {variant === "icons" ? (
+      {variant === "row" ? (
+        <Stack direction="row" justifyContent="flex-end" data-no-edit sx={{ color: "text.secondary", "& .MuiIconButton-root": { color: "inherit" } }}>
+          <Slot>{billsIcon}</Slot>
+          <Slot>{move?.up}</Slot>
+          <Slot>{move?.down}</Slot>
+          <Slot>{more}</Slot>
+          <Slot>
+            {simple ? (
+              <Tooltip title="Delete entry">
+                <IconButton
+                  size="small"
+                  aria-label="Delete entry"
+                  onClick={() => void deleteEntry(entry)}
+                  sx={{ "&&:hover": { color: "error.main", bgcolor: "error.light" } }}
+                >
+                  <DeleteOutline fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            ) : null}
+          </Slot>
+        </Stack>
+      ) : (
         <>
-          <Tooltip title="Edit entry">
-            <IconButton size="small" aria-label="Edit entry" onClick={() => start("edit")}>
-              <Edit fontSize="inherit" />
-            </IconButton>
-          </Tooltip>
-          {simple ? (
-            <Tooltip title="Delete entry">
-              <IconButton
-                size="small"
-                aria-label="Delete entry"
-                onClick={() => void deleteEntry(entry)}
-              >
-                <Delete fontSize="inherit" />
-              </IconButton>
-            </Tooltip>
-          ) : null}
+          {billsIcon}
+          {more}
         </>
-      ) : null}
-      <Tooltip title="More">
-        <IconButton
-          size="small"
-          aria-label="More actions"
-          onClick={(event) => setAnchor(event.currentTarget)}
-        >
-          <MoreVert fontSize="inherit" />
-        </IconButton>
-      </Tooltip>
+      )}
       {anchor ? (
         <Menu
           anchorEl={anchor}
@@ -264,8 +303,7 @@ export function EntryActions({
           slotProps={{ paper: { sx: { minWidth: 200 } } }}
         >
           {[
-            variant === "menu" &&
-              item("Edit", <EditOutlined fontSize="small" />, () => start("edit")),
+            item("Edit", <EditOutlined fontSize="small" />, () => start("edit")),
             simple &&
               primary &&
               item("Copy entry", <ContentCopyRounded fontSize="small" />, () => start("copy")),

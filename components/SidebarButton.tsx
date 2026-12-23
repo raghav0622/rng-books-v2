@@ -6,6 +6,7 @@ import {
   Typography,
   styled,
 } from "@mui/material";
+import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 
 const Shortcut = styled("div")(({ theme }) => {
@@ -57,7 +58,7 @@ export const SidebarButton: React.FC<SidebarButtonProps> = ({
       <Stack direction={"row"} alignItems="center" flexGrow={1}>
         <Typography>{title}</Typography>
         <div style={{ flex: 1 }} />
-        {shortcut ? <Shortcut>{shortcut}</Shortcut> : null}
+        {shortcut ? <KeyboardOnly><Shortcut>{shortcut}</Shortcut></KeyboardOnly> : null}
       </Stack>
     </ListItemButton>
   ) : (
@@ -70,7 +71,7 @@ export const SidebarButton: React.FC<SidebarButtonProps> = ({
       <Stack direction={"row"} alignItems="center" flexGrow={1}>
         <Typography>{title}</Typography>
         <div style={{ flex: 1 }} />
-        {shortcut ? <Shortcut>{shortcut}</Shortcut> : null}
+        {shortcut ? <KeyboardOnly><Shortcut>{shortcut}</Shortcut></KeyboardOnly> : null}
       </Stack>
     </ListItemButton>
   );

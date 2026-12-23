@@ -11,7 +11,7 @@ import { ReportTable } from "@/core/report/ReportTableOld";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
 import { CalendarMonthOutlined, FactCheckOutlined, PeopleAltOutlined } from "@mui/icons-material";
 import { Box, Button, Container, Stack, Typography } from "@mui/material";
-import Link from "next/link";
+import Link from "@/core/navigation/Link";
 import { ReactNode } from "react";
 import { CapitalOpeningEditor } from "./CapitalOpening";
 

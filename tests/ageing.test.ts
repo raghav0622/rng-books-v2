@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookKind, groupKind } from "@/core/insights/classify";
-import { ageBalance, reminderText, whatsappLink, whatsappNumber } from "@/core/insights/parties";
+import { ageBalance } from "@/core/insights/ageing";
 
 const d = (m: number, day: number) => new Date(2026, m - 1, day);
 
@@ -59,22 +59,5 @@ describe("ageing of a party's balance", () => {
       d(2, 1)
     );
     expect(result).toEqual({ balance: 0, buckets: [0, 0, 0, 0], oldest: null, oldestDays: 0 });
-  });
-});
-
-describe("WhatsApp reminder", () => {
-  it("reads Indian mobile numbers", () => {
-    expect(whatsappNumber("98765 43210")).toBe("919876543210");
-    expect(whatsappNumber("+91-98765-43210")).toBe("919876543210");
-    expect(whatsappNumber("09876543210")).toBe("919876543210");
-    expect(whatsappNumber("12345")).toBeNull();
-    expect(whatsappNumber(undefined)).toBeNull();
-  });
-
-  it("writes the message and the link", () => {
-    const text = reminderText({ party: "Sharma Traders", company: "RNG & Co", amount: "₹20,000.00", since: d(2, 20) });
-    expect(text).toContain("₹20,000.00 is due from you (oldest from 20 Feb 2026)");
-    expect(whatsappLink("9876543210", "hi there")).toBe("https://wa.me/919876543210?text=hi%20there");
-    expect(whatsappLink(null, "hi")).toBe("https://wa.me/?text=hi");
   });
 });

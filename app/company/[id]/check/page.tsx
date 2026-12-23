@@ -8,10 +8,10 @@ import { CHECKS, CheckItem, Finding, checkBooks, openingMismatches } from "@/cor
 import { CheckNote, MUST_FIX, noteId, splitFine } from "@/core/insights/checkNotes";
 import { RecoverEntries } from "@/core/backup/RecoverEntries";
 import { bookKind } from "@/core/insights/classify";
-import { ageBalance } from "@/core/insights/parties";
+import { ageBalance } from "@/core/insights/ageing";
 import type { BookEntry } from "@/core/voucher/_schema";
 import { useYearContext } from "@/core/year";
-import { currency, fireDate } from "@/schema-utils";
+import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { ChatBubbleOutlineRounded, CheckCircle, CheckRounded, ErrorOutline, InfoOutlined, UndoRounded } from "@mui/icons-material";
 import { Alert, Box, Button, Checkbox, Container, IconButton, Link as MuiLink, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import Link from "@/core/navigation/Link";
@@ -29,6 +29,42 @@ type NoteActions = {
 
 const TICK = { p: 0.25, ml: -0.5, color: "#A1A1AA" };
 
+/** The entries behind one line, each to compare, open or delete. */
+function Pair({ entries }: { entries: BookEntry[] }) {
+  const fy = useFYWatch();
+  const name = (id?: string | null) => [...fy.accounts, ...fy.ledgers].find((book) => book.id === id)?.name;
+  return (
+    <Box sx={{ border: "1px solid #E4E4E7", borderRadius: 2, mb: 0.75, overflow: "hidden" }}>
+      {entries.map((entry, index) => {
+        const books = [name(entry.primaryBook), name(entry.secondaryBook)].filter(Boolean).join(" ↔ ");
+        const more = [entry.particular || "No narration", entry.reference ? `Ref ${entry.reference}` : ""].filter(Boolean).join(" · ");
+        return (
+          <Stack
+            key={entry.id}
+            data-entry-row
+            tabIndex={0}
+            aria-label={`Entry ${index + 1} of ${entries.length}, ${books}`}
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            sx={{ px: 1, py: 0.25, fontSize: 13, bgcolor: "#FAFAFA", "& + &": { borderTop: "1px solid #E4E4E7" }, "&:hover": { bgcolor: "#F4F4F5" } }}
+          >
+            <Box sx={{ color: "text.secondary", fontWeight: 700 }}>{index + 1}</Box>
+            <Box sx={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
+              {fireDateString(entry.date)} · {books}
+              <Box component="span" sx={{ color: "text.secondary" }}> · {more}</Box>
+            </Box>
+            <Box sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
+              {currency(entry.amount).trim()} {entry.type === "CR" ? "Cr" : "Dr"}
+            </Box>
+            <EntryActions entry={entry} />
+          </Stack>
+        );
+      })}
+    </Box>
+  );
+}
+
 function Items({ items, base, check, actions }: { items: CheckItem[]; base: string; check?: string; actions?: NoteActions }) {
   const [all, setAll] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
@@ -40,6 +76,8 @@ function Items({ items, base, check, actions }: { items: CheckItem[]; base: stri
         const id = check ? noteId(check, item) : "";
         const note = actions?.notes.get(id);
         const fine = !!note?.fine && note.sign === (item.sign ?? "");
+        const several = (item.entries?.length ?? 0) > 1 ? (item.entries as BookEntry[]) : null;
+        const single = several ? undefined : item.entry;
         const startWriting = () => {
           setText(note?.comment ?? "");
           setWriting(id);
@@ -52,11 +90,11 @@ function Items({ items, base, check, actions }: { items: CheckItem[]; base: stri
           <Box key={item.key ?? item.label + index} sx={{ "& + &": { borderTop: "1px solid #F4F4F5" } }}>
             <Stack
               // With an entry behind it, a click on the row opens it to fix.
-              {...(item.entry ? { "data-entry-row": true, tabIndex: 0, "aria-label": item.label } : {})}
+              {...(single ? { "data-entry-row": true, tabIndex: 0, "aria-label": item.label } : {})}
               direction="row"
               spacing={1}
               alignItems="center"
-              sx={{ py: item.entry || actions ? 0.1 : 0.4, minHeight: 28, fontSize: 13.5, "&[data-entry-row]:hover": { bgcolor: "#F4F4F5" } }}
+              sx={{ py: single || actions ? 0.1 : 0.4, minHeight: 28, fontSize: 13.5, "&[data-entry-row]:hover": { bgcolor: "#F4F4F5" } }}
             >
               {actions && check && items.length > 1 && !MUST_FIX.has(check) ? (
                 <Checkbox size="small" checked={actions.picked.has(id)} onChange={(event) => actions.pick([id], event.target.checked)} inputProps={{ "aria-label": `Select ${item.label}` }} sx={TICK} />
@@ -105,10 +143,11 @@ function Items({ items, base, check, actions }: { items: CheckItem[]; base: stri
                       <ChatBubbleOutlineRounded fontSize="inherit" />
                     </IconButton>
                   </Tooltip>
-                  {item.entry ? <EntryActions entry={item.entry as BookEntry} /> : null}
+                  {single ? <EntryActions entry={single as BookEntry} /> : null}
                 </Stack>
               ) : null}
             </Stack>
+            {several ? <Pair entries={several} /> : null}
             {writing === id && check ? (
               <Box
                 component="form"
@@ -321,11 +360,10 @@ export default function CheckBooksPage() {
   const oldDues = useMemo(() => {
     const end = fireDate(fy.fyEnd);
     const asOf = new Date() < end ? new Date() : end;
-    return fy.accounts.filter(
-      (book) =>
-        bookKind(book, fy.groups) === "debtors" &&
-        ageBalance(book.transactions as never, asOf).buckets[3] > 0
-    ).length;
+    return fy.accounts
+      .filter((book) => bookKind(book, fy.groups) === "debtors")
+      .map((book): CheckItem => ({ label: book.name, bookId: book.id, kind: "account", amount: ageBalance(book.transactions as never, asOf).buckets[3] }))
+      .filter((item) => (item.amount ?? 0) > 0);
   }, [fy.accounts, fy.groups, fy.fyEnd]);
   const previous = previousYearOf(company.fy ?? [], fy.fyStart);
   const base = `/company/${fy.id}`;
@@ -442,16 +480,14 @@ export default function CheckBooksPage() {
             <Step ok={null} title="Bank accounts matched with statements">
               Open each bank account and press Match bank with the last statement.
             </Step>
-            <Step ok={oldDues === 0} title="Old dues followed up">
-              {oldDues ? (
+            <Step ok={oldDues.length === 0} title="Old dues followed up">
+              {oldDues.length ? (
                 <>
-                  {oldDues} parties owe money for over 90 days.{" "}
-                  <MuiLink component={Link} href={`${base}/parties`}>
-                    See parties
-                  </MuiLink>
+                  Unpaid for over 90 days:
+                  <Items items={oldDues} base={base} />
                 </>
               ) : (
-                "No party owes for over 90 days."
+                "Nobody owes you for over 90 days."
               )}
             </Step>
             <Step

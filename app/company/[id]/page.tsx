@@ -9,7 +9,7 @@ import {
 } from "@/core";
 import { ReportTable } from "@/core/report/ReportTableOld";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
-import { CalendarMonthOutlined, FactCheckOutlined, PeopleAltOutlined } from "@mui/icons-material";
+import { CalendarMonthOutlined, FactCheckOutlined } from "@mui/icons-material";
 import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import Link from "@/core/navigation/Link";
 import { ReactNode } from "react";
@@ -54,9 +54,6 @@ export default function DashboardPage() {
       <Stack direction="row" spacing={1} sx={{ display: { md: "none" }, mb: 1, overflowX: "auto", "& > *": { flexShrink: 0 } }}>
         <Button component={Link} href={`/company/${fy.id}/monthly`} size="small" variant="outlined" startIcon={<CalendarMonthOutlined />}>
           Monthly
-        </Button>
-        <Button component={Link} href={`/company/${fy.id}/parties`} size="small" variant="outlined" startIcon={<PeopleAltOutlined />}>
-          Parties
         </Button>
         <Button component={Link} href={`/company/${fy.id}/check`} size="small" variant="outlined" startIcon={<FactCheckOutlined />}>
           Check books

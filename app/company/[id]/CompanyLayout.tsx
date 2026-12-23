@@ -26,7 +26,6 @@ import {
   ArrowBack,
   CalendarMonthOutlined,
   FactCheckOutlined,
-  PeopleAltOutlined,
   InsightsOutlined,
   KeyboardArrowDown,
   LockOutlined,
@@ -54,7 +53,7 @@ import React, { useEffect, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { saveLastYear } from "@/core/company/lastYear";
 
-type Section = "statements" | "accounts" | "ledgers" | "groups" | "transactions" | "monthly" | "parties" | "check";
+type Section = "statements" | "accounts" | "ledgers" | "groups" | "transactions" | "monthly" | "check";
 
 function useSection(base: string): Section {
   const pathname = usePathname();
@@ -68,11 +67,9 @@ function useSection(base: string): Section {
           ? "transactions"
           : pathname.startsWith(base + "/monthly")
             ? "monthly"
-            : pathname.startsWith(base + "/parties")
-              ? "parties"
-              : pathname.startsWith(base + "/check")
-                ? "check"
-                : "statements";
+            : pathname.startsWith(base + "/check")
+              ? "check"
+              : "statements";
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -323,8 +320,7 @@ function useCompanyNav(fyId: string): DashboardNavItem[] {
     { label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined />, active: section === "groups", shortcut: "shift+4" },
     { label: "Entries", href: base + "/transactions", icon: <ReceiptLongOutlined />, active: section === "transactions", shortcut: "shift+5" },
     { label: "Monthly", href: base + "/monthly", icon: <CalendarMonthOutlined />, active: section === "monthly", shortcut: "shift+6", desktopOnly: true },
-    { label: "Parties", href: base + "/parties", icon: <PeopleAltOutlined />, active: section === "parties", shortcut: "shift+7", desktopOnly: true },
-    { label: "Check books", href: base + "/check", icon: <FactCheckOutlined />, active: section === "check", shortcut: "shift+8", desktopOnly: true },
+    { label: "Check books", href: base + "/check", icon: <FactCheckOutlined />, active: section === "check", shortcut: "shift+7", desktopOnly: true },
   ];
 }
 

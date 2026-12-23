@@ -33,6 +33,8 @@ export type CheckItem = {
   amount?: number;
   /** The entry behind it, so it can be opened and fixed on the spot. */
   entry?: unknown;
+  /** All the entries it is about, when there is more than one: each is shown. */
+  entries?: unknown[];
   /** Names this line within its check, so a comment stays with it. */
   key?: string;
   /** What "fine" was said about; when it changes the line is shown again. */
@@ -75,6 +77,12 @@ const QUIET_BANK_DAYS = 45;
 /** Smaller amounts repeat too often to be worth asking about. */
 const MAYBE_TWICE_ABOVE = 1000;
 
+/** From here on a bank payment should carry its cheque or UPI number. */
+export const NO_REFERENCE_ABOVE = 50000;
+const STILL_DAYS = 180;
+const ASSET_WORDS = /\b(laptop|computer|printer|scanner|mobile|iphone|ipad|furniture|sofa|almirah|fridge|refrigerator|air conditioner|television|scooter|motorcycle|camera|generator|inverter|machinery)\b/i;
+const NOT_BUYING = /\b(repair|repairs|repairing|rent|service|servicing|emi|insurance|amc|maintenance|recharge|bill|interest)\b/i;
+
 /** Every check there is, in words for the "all fine" list. */
 export const CHECKS: { id: string; label: string }[] = [
   { id: "one-sided", label: "Every entry agrees in both its books" },
@@ -82,6 +90,8 @@ export const CHECKS: { id: string; label: string }[] = [
   { id: "balance", label: "Every balance agrees with its entries" },
   { id: "outside-year", label: "No date outside the year" },
   { id: "opening-twice", label: "One opening balance in each book" },
+  { id: "opening-date", label: "Openings dated on the first day" },
+  { id: "zero-amount", label: "Every entry has an amount" },
   { id: "suspense", label: "Suspense is zero" },
   { id: "negative-cash", label: "Cash and bank never below zero" },
   { id: "wrong-side", label: "Balances on their usual side" },
@@ -97,12 +107,20 @@ export const CHECKS: { id: string; label: string }[] = [
   { id: "reversed", label: "No entry and its reverse" },
   { id: "entry-side", label: "No entry on the unusual side" },
   { id: "other-ledger", label: "Narrations agree with their ledger" },
+  { id: "usual-ledger", label: "One narration, one ledger" },
   { id: "unusual-amount", label: "No amount far above the usual" },
   { id: "missed-month", label: "No month missed in regular entries" },
   { id: "quiet-days", label: "No long gap without entries" },
   { id: "bank-stale", label: "Every bank is up to date" },
+  { id: "bank-interest", label: "Bank interest entered" },
+  { id: "loan-interest", label: "Interest on loans entered" },
+  { id: "still-balance", label: "No loan or supplier forgotten" },
+  { id: "tiny-balance", label: "No few-rupee balances left" },
   { id: "depreciation", label: "Depreciation posted" },
   { id: "asset-bill", label: "Bills kept for assets bought" },
+  { id: "asset-expense", label: "No asset put as an expense" },
+  { id: "expense-bill", label: "Bills kept for big expenses" },
+  { id: "no-reference", label: "Big bank entries have a ref" },
   { id: "no-narration", label: "Big entries have a narration" },
   { id: "future", label: "Nothing dated after today" },
   { id: "same-name", label: "No two books with one name" },
@@ -235,7 +253,7 @@ export function checkBooks(
     items: books.flatMap((book) => {
       const openings = book.transactions.filter((row) => row.transacionCategory === "open");
       return openings.length > 1
-        ? [{ label: book.name, detail: `${openings.length} openings: ${openings.map((row) => rupees(row.amount)).join(", ")}`, sign: openings.map((row) => row.amount).join("|"), ...ref(book) }]
+        ? [{ label: book.name, detail: `${openings.length} openings: ${openings.map((row) => rupees(row.amount)).join(", ")}`, sign: openings.map((row) => row.amount).join("|"), entries: openings, ...ref(book) }]
         : [];
     }),
   });
@@ -327,7 +345,7 @@ export function checkBooks(
       .map(({ rows, total }) => {
         const other = rows[0].primaryBook && cash.has(rows[0].primaryBook) ? rows[0].secondaryBook : rows[0].primaryBook;
         const book = other ? byId.get(other) : undefined;
-        return { label: `${day(rows[0].date)} · ${name(other)}`, detail: `${rows.length} payments`, amount: total, key: `${day(rows[0].date)}|${other}`, sign: String(total), ...(book ? ref(book) : {}) };
+        return { label: `${day(rows[0].date)} · ${name(other)}`, detail: `${rows.length} payments`, amount: total, key: `${day(rows[0].date)}|${other}`, sign: String(total), entries: rows, ...(book ? ref(book) : {}) };
       }),
   });
   add({ id: "cash-loan", level: "warn", title: "Loan of ₹20,000 or more in cash", why: "Sections 269SS and 269T do not allow taking or repaying such a loan in cash; the penalty can equal the amount. Some cases, like close relatives, may be treated differently: ask your CA.", items: cashLoans });
@@ -385,6 +403,7 @@ export function checkBooks(
         key: rows.map((row) => row.id).sort().join("+"),
         // The last one is the likely extra.
         entry: rows[rows.length - 1],
+        entries: rows,
       })),
   });
 
@@ -429,7 +448,7 @@ export function checkBooks(
       // Same books: a day or two apart. Other books: only on the same day.
       if (same ? gap < 1 || gap > 2 : gap !== 0) return;
       told.add(row.id);
-      likely.push(entryItem(row, same ? `Same amount on ${day(before.date)}` : `Same day and amount as ${both(before)}`));
+      likely.push({ ...entryItem(row, same ? `Same amount on ${day(before.date)}` : `Same day and amount as ${both(before)}`), entries: [before, row] });
     });
   });
   add({ id: "maybe-twice", level: "info", title: "Looks like another entry", why: "Same amount within two days, or on the same day in another book. Maybe one payment entered twice.", items: likely });
@@ -445,7 +464,7 @@ export function checkBooks(
     const seen = byPair.get(key) ?? [];
     const at = seen.findIndex((old) => old.forward !== forward && dayjs(toDate(row.date)).diff(dayjs(toDate(old.row.date)), "day") <= 3);
     if (at >= 0) {
-      reversed.push(entryItem(row, `The other way on ${day(seen[at].row.date)}`));
+      reversed.push({ ...entryItem(row, `The other way on ${day(seen[at].row.date)}`), entries: [seen[at].row, row] });
       seen.splice(at, 1);
     } else {
       seen.push({ row, forward });
@@ -606,6 +625,136 @@ export function checkBooks(
       .filter((same) => same.length > 1)
       .flatMap((same) => same.map((book) => ({ label: book.name, detail: book.recordType === "account-book" ? "Account" : "Ledger", amount: book.balance, ...ref(book) }))),
   });
+
+  if (year) {
+    add({
+      id: "opening-date",
+      level: "warn",
+      title: "Opening not on the first day",
+      why: "An opening balance is what the book had when the year began. On a later date every balance before it is wrong.",
+      items: books.flatMap((book) =>
+        book.transactions
+          .filter((row) => row.transacionCategory === "open" && day(row.date) !== day(year.start))
+          .map((row) => ({ label: book.name, detail: `Opening is on ${day(row.date)}`, amount: row.amount, key: row.id, sign: day(row.date), ...ref(book) }))
+      ),
+    });
+  }
+  add({
+    id: "zero-amount",
+    level: "warn",
+    title: "Entry with no amount",
+    why: "It changes nothing in the books. Put the amount in, or delete it.",
+    items: entries.filter((row) => !(row.amount > 0)).map((row) => entryItem(row)),
+  });
+
+  // The ledger on either side of an entry, and whether it is an expense.
+  const ledgerOf = (row: Row) => [row.secondaryBook, row.primaryBook].map((id) => (id ? byId.get(id) : undefined)).find((book) => book?.recordType === "ledger-book");
+  const isExpense = (row: Row) => {
+    const book = ledgerOf(row);
+    return !!book && kindOf.get(book.id) === "expense";
+  };
+
+  // The same words three times in one ledger and once in another.
+  const byNarration = new Map<string, Map<string, Row[]>>();
+  entries.forEach((row) => {
+    const text = (row.particular ?? "").toLowerCase().replace(NOT_LETTERS, "").replace(/[0-9]/g, "");
+    const book = ledgerOf(row);
+    if (text.length < 4 || !book) return;
+    const used = byNarration.get(text) ?? new Map<string, Row[]>();
+    used.set(book.id, [...(used.get(book.id) ?? []), row]);
+    byNarration.set(text, used);
+  });
+  add({
+    id: "usual-ledger",
+    level: "info",
+    title: "Usually in another ledger",
+    why: "The same narration is in one ledger again and again, but here in a different one.",
+    items: Array.from(byNarration.values()).flatMap((used) => {
+      const [[usualId, most], ...others] = Array.from(used).sort((a, b) => b[1].length - a[1].length);
+      if (most.length < 3) return [];
+      return others.filter(([, rows]) => rows.length === 1).map(([id, [row]]) => entryItem(row, `"${row.particular}" is in ${name(id)}, ${most.length} times in ${name(usualId)}`));
+    }),
+  });
+
+  // Interest is easy to forget: nobody hands over a bill for it.
+  const INTEREST = /interest|\bint\b|ब्याज/i;
+  const since = (book: CheckBook) => (book.transactions.length ? lastDay.diff(dayjs(book.transactions.map((row) => toDate(row.date)).reduce((a, b) => (a < b ? a : b))).startOf("day"), "day") : 0);
+  add({
+    id: "bank-interest",
+    level: "info",
+    title: "No interest from the bank",
+    why: "A savings account gets interest every quarter, and it is income. Fine for a current account.",
+    items: accounts
+      .filter((book) => kindOf.get(book.id) === "bank" && since(book) >= STILL_DAYS)
+      .filter((book) => !book.transactions.some((row) => row.type === "CR" && (INTEREST.test(row.particular ?? "") || INTEREST.test(ledgerOf(row)?.name ?? ""))))
+      .map((book) => ({ label: book.name, ...ref(book) })),
+  });
+  if (!ledgers.some((book) => kindOf.get(book.id) !== "income" && INTEREST.test(book.name) && book.transactions.length)) {
+    add({
+      id: "loan-interest",
+      level: "info",
+      title: "Loan with no interest entered",
+      why: "An EMI is part loan and part interest; the interest is an expense. Fine if the loan has no interest.",
+      items: accounts
+        .filter((book) => kindOf.get(book.id) === "loans-taken" && Math.abs(book.balance) >= CASH_LOAN_LIMIT && since(book) >= STILL_DAYS)
+        .filter((book) => !book.transactions.some((row) => INTEREST.test(row.particular ?? "")))
+        .map((book) => ({ label: book.name, amount: book.balance, ...ref(book) })),
+    });
+  }
+
+  const OWED = new Set<GroupKind>(["creditors", "loans-given", "loans-taken"]);
+  add({
+    id: "still-balance",
+    level: "info",
+    title: "Nothing moved for six months",
+    why: "Money is still owed here but there is no entry for a long time. Ask for a confirmation, or a payment may be missing.",
+    items: accounts.flatMap((book) => {
+      if (!OWED.has(kindOf.get(book.id)!) || Math.abs(book.balance) < 10 || !book.transactions.length) return [];
+      const last = book.transactions.reduce((latest, row) => (toDate(row.date) > toDate(latest.date) ? row : latest));
+      if (lastDay.diff(dayjs(toDate(last.date)).startOf("day"), "day") < STILL_DAYS) return [];
+      return [{ label: book.name, detail: `Last entry on ${day(last.date)}`, amount: book.balance, sign: `${day(last.date)}|${book.balance}`, ...ref(book) }];
+    }),
+  });
+  add({
+    id: "tiny-balance",
+    level: "info",
+    title: "A few rupees left over",
+    why: "Usually a round-off or a small short payment. Post it to a Round off ledger and the account closes at zero.",
+    items: accounts
+      .filter((book) => (kindOf.get(book.id) === "debtors" || OWED.has(kindOf.get(book.id)!)) && Math.abs(book.balance) >= 0.005 && Math.abs(book.balance) < 10)
+      .map((book) => ({ label: book.name, amount: book.balance, sign: String(Math.round(book.balance * 100)), ...ref(book) })),
+  });
+
+  add({
+    id: "asset-expense",
+    level: "info",
+    title: "Maybe an asset, not an expense",
+    why: "Something used for years goes in a Fixed Assets account and gets depreciation.",
+    items: entries
+      .filter((row) => row.amount >= ASSET_BILL_ABOVE && isExpense(row) && ASSET_WORDS.test(row.particular ?? "") && !NOT_BUYING.test(`${row.particular} ${ledgerOf(row)?.name}`))
+      .map((row) => entryItem(row)),
+  });
+  // Only asked of someone who does keep bills, or notes references, here.
+  if (entries.some((row) => row.bills?.length && isExpense(row))) {
+    add({
+      id: "expense-bill",
+      level: "info",
+      title: "Big expense, no bill kept",
+      why: "Bills are kept with your other expenses. Use Add bill in the ⋮ menu.",
+      items: entries.filter((row) => row.amount >= ASSET_BILL_ABOVE && isExpense(row) && !row.bills?.length).map((row) => entryItem(row)),
+    });
+  }
+  if (entries.filter((row) => row.reference?.trim()).length >= 10) {
+    add({
+      id: "no-reference",
+      level: "info",
+      title: "Big bank entry with no cheque or UPI ref",
+      why: "The number makes it easy to match the entry with the bank statement.",
+      items: entries
+        .filter((row) => row.amount >= NO_REFERENCE_ABOVE && !row.reference?.trim() && [row.primaryBook, row.secondaryBook].some((id) => !!id && kindOf.get(id) === "bank"))
+        .map((row) => entryItem(row)),
+    });
+  }
 
   add({
     id: "no-group",

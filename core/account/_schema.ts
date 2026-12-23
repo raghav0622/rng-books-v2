@@ -37,7 +37,7 @@ export const AccountBookSchema = z.object({
   entriesStamp: z.string().optional(),
   accountNumber: optionalString,
   ifscCode: optionalString,
-  /** Party's mobile, for WhatsApp reminders. */
+  /** Party's mobile, saved earlier. Not shown any more, only kept. */
   phone: optionalString,
   group: string,
 });

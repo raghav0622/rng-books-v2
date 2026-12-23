@@ -16,7 +16,7 @@ export function pagesToKeep(lastYear: string | null): string[] {
   const pages = ["/", "/docs"];
   if (!lastYear) return pages;
   const base = `/company/${lastYear}`;
-  const sections = ["", "/accounts", "/accounts/transfers", "/ledgers", "/groups", "/transactions", "/monthly", "/parties", "/check"];
+  const sections = ["", "/accounts", "/accounts/transfers", "/ledgers", "/groups", "/transactions", "/monthly", "/check"];
   // Any id will do for the book pages; the service worker puts the right one in.
   return [...pages, ...sections.map((section) => base + section), `${base}/account/any-account-page`, `${base}/ledger/any-ledger-page`];
 }

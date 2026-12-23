@@ -8,7 +8,6 @@ import {
   Add,
   CalendarMonthOutlined,
   FactCheckOutlined,
-  PeopleAltOutlined,
   EventRepeatOutlined,
   FileDownloadOutlined,
   KeyboardOutlined,
@@ -56,7 +55,6 @@ export function useCompanySearchItems(actions: {
       { id: "groups", group: "Pages", label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined /> },
       { id: "entries", group: "Pages", label: "Entries", sublabel: "All vouchers of the year", href: base + "/transactions", icon: <ReceiptLongOutlined /> },
       { id: "monthly", group: "Pages", label: "Monthly", sublabel: "Money in and out, compare with last year", keywords: "month compare expense", href: base + "/monthly", icon: <CalendarMonthOutlined /> },
-      { id: "parties", group: "Pages", label: "Parties", sublabel: "Who owes you, for how long · WhatsApp reminders", keywords: "debtors creditors outstanding due ageing receivable payable remind", href: base + "/parties", icon: <PeopleAltOutlined /> },
       { id: "check", group: "Pages", label: "Check books", sublabel: "Mistakes and year-end checklist", keywords: "errors audit suspense close year 40a3 269st", href: base + "/check", icon: <FactCheckOutlined /> },
       { id: "docs", group: "Pages", label: "Help & docs", sublabel: "How the app and Indian accounts work", href: "/docs", icon: <MenuBookRounded /> },
     ];

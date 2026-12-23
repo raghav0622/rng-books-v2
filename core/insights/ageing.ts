@@ -12,14 +12,12 @@ const toDate = (value: Line["date"]) =>
 export type Ageing = {
   /** Signed like the book's balance: + is Dr for an account. */
   balance: number;
-  /** Still unpaid, by age in days on `asOf`. */
+  /** Still unpaid, by age in days on `asOf`: 0–30, 31–60, 61–90, over 90. */
   buckets: [number, number, number, number];
   /** Date of the oldest unpaid amount. */
   oldest: Date | null;
   oldestDays: number;
 };
-
-export const BUCKET_LABELS = ["0–30 days", "31–60 days", "61–90 days", "Over 90 days"] as const;
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -63,33 +61,4 @@ export function ageBalance(lines: Line[], asOf: Date): Ageing {
     oldest,
     oldestDays: oldest ? Math.max(0, end.diff(dayjs(oldest).startOf("day"), "day")) : 0,
   };
-}
-
-/** Indian mobile for wa.me: 10 digits become 91XXXXXXXXXX; anything else is dropped. */
-export function whatsappNumber(phone?: string | null): string | null {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  if (/^[6-9]\d{9}$/.test(digits)) return "91" + digits;
-  if (/^0[6-9]\d{9}$/.test(digits)) return "91" + digits.slice(1);
-  if (/^91[6-9]\d{9}$/.test(digits)) return digits;
-  return null;
-}
-
-export function reminderText(options: {
-  party: string;
-  company: string;
-  amount: string;
-  since: Date | null;
-}) {
-  const since = options.since ? ` (oldest from ${dayjs(options.since).format("DD MMM YYYY")})` : "";
-  return (
-    `Namaste ${options.party},\n\n` +
-    `As per our books, ${options.amount} is due from you${since}. ` +
-    `Kindly pay at the earliest. If already paid, please share the details.\n\n` +
-    `Thank you,\n${options.company}`
-  );
-}
-
-export function whatsappLink(phone: string | null | undefined, text: string) {
-  const number = whatsappNumber(phone);
-  return `https://wa.me/${number ?? ""}?text=${encodeURIComponent(text)}`;
 }

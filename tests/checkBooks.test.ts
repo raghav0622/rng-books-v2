@@ -53,6 +53,7 @@ describe("check books", () => {
     expect(byId["cash-269st"].items[0].amount).toBe(250000);
     expect(byId.suspense.items[0].label).toBe("Suspense");
     expect(byId.duplicates.items[0].detail).toBe("2 times");
+    expect(byId.duplicates.items[0].entries).toHaveLength(2);
     expect(byId.unused.items.map((i) => i.label)).toEqual(["Unused"]);
     expect(byId["no-narration"].items).toHaveLength(1);
   });
@@ -99,7 +100,7 @@ describe("more checks", () => {
   };
 
   it("is quiet on sound books", () => {
-    const found = run([{ on: [4, 5], amount: 500, to: "food" }, { on: [5, 5], amount: 800, to: "rent", from: "bank" }, { on: [6, 1], amount: 5000, to: "bank" }]);
+    const found = run([{ on: [4, 5], amount: 500, to: "food" }, { on: [5, 5], amount: 800, to: "rent", from: "bank" }, { on: [6, 1], amount: 5000, to: "bank", text: "Interest" }]);
     // The sample opens with much cash and has only three entries in the year.
     CHECKS.filter((check) => !["unused", "cash-high", "bank-stale"].includes(check.id)).forEach((check) => expect([check.id, found(check.id)]).toEqual([check.id, []]));
   });
@@ -160,6 +161,7 @@ describe("more checks", () => {
     ]);
     expect(found("entry-side").map((item) => [item.amount, item.detail])).toEqual([[300, "Cr in Food, the rest are Dr"]]);
     expect(found("reversed").map((item) => item.detail)).toEqual(["The other way on 01-05-24"]);
+    expect(found("reversed")[0].entries).toHaveLength(2);
     expect(found("other-ledger").map((item) => item.amount)).toEqual([450]);
   });
 
@@ -228,5 +230,63 @@ describe("marking fine and commenting", () => {
     expect(assembleYear(draft.data).checkNotes?.map((note) => note.comment)).toEqual(["post-dated", undefined]);
     draft.setCheckNotes([mark("future", { key: "a" }, false), mark("future", { key: "b" }, false)]);
     expect(headerIndexData(draft.data.header).checkNotes).toEqual([]);
+  });
+});
+
+describe("forgotten and misplaced", () => {
+  const kinds = [["Bank Accounts", "a"], ["Secured Loans", "a"], ["Sundry Creditors", "a"], ["Indirect Expenses", "l"]] as const;
+  const groupList = kinds.map(([name]) => ({ id: name, name }));
+  type Line = { id: string; date: Date; type: "CR" | "DR"; amount: number; [key: string]: unknown };
+  const book = (id: string, group: string, transactions: Line[], recordType = "account-book") => ({
+    id, name: id, group, recordType, transactions,
+    balance: transactions.reduce((sum, row) => sum + (row.type === "CR" ? row.amount : -row.amount), 0),
+  });
+  const on = (month: number, date: number) => new Date(2024, month - 1, date);
+  const open = (id: string, type: "CR" | "DR", amount: number, date = on(4, 1)): Line => ({ id, date, type, amount, transacionCategory: "open", primaryBook: id });
+  const run = (extra: Partial<Line>[], loanInterest = false) => {
+    const lines = extra.map((row, index) => ({ id: "e" + index, date: on(5, index + 1), type: "DR", amount: 100, primaryBook: "SBI", secondaryBook: "Office", ...row })) as Line[];
+    const of = (id: string) => lines.filter((row) => row.primaryBook === id || row.secondaryBook === id);
+    const accounts = [
+      book("SBI", "Bank Accounts", [open("o1", "CR", 900000), ...of("SBI")]),
+      book("Car loan", "Secured Loans", [open("o2", "DR", 300000)]),
+      book("Sharma", "Sundry Creditors", [open("o3", "DR", 4, on(6, 1))]),
+    ];
+    const ledgers = [book("Office", "Indirect Expenses", of("Office"), "ledger-book"), book("Travel", "Indirect Expenses", of("Travel"), "ledger-book")];
+    if (loanInterest) ledgers.push(book("Interest paid", "Indirect Expenses", [{ id: "i", date: on(5, 1), type: "DR", amount: 1, primaryBook: "SBI", secondaryBook: "Interest paid" }], "ledger-book"));
+    const all = checkBooks(accounts as never, ledgers as never, groupList, new Date(2025, 2, 31), { start: on(4, 1), end: new Date(2025, 2, 31) });
+    return (id: string) => all.find((finding) => finding.id === id)?.items ?? [];
+  };
+
+  it("finds forgotten interest, still and tiny balances, and a late opening", () => {
+    const found = run([{}]);
+    expect(found("bank-interest").map((item) => item.label)).toEqual(["SBI"]);
+    expect(found("loan-interest").map((item) => item.label)).toEqual(["Car loan"]);
+    expect(found("still-balance").map((item) => item.label)).toEqual(["Car loan"]);
+    expect(found("tiny-balance").map((item) => item.label)).toEqual(["Sharma"]);
+    expect(found("opening-date").map((item) => item.label)).toEqual(["Sharma"]);
+    expect(run([{ type: "CR", particular: "Interest Q1" }], true)("bank-interest")).toEqual([]);
+    expect(run([{}], true)("loan-interest")).toEqual([]);
+  });
+
+  it("finds an asset in expenses, an empty amount and an odd ledger", () => {
+    const petrol = { particular: "Petrol 12", secondaryBook: "Travel" };
+    const found = run([
+      { amount: 45000, particular: "Dell laptop" },
+      { amount: 45000, particular: "Laptop repair" },
+      { amount: 0 },
+      petrol, petrol, petrol,
+      { particular: "petrol" },
+    ]);
+    expect(found("asset-expense").map((item) => item.detail)).toEqual(["Dell laptop"]);
+    expect(found("zero-amount")).toHaveLength(1);
+    expect(found("usual-ledger").map((item) => item.detail)).toEqual(['"petrol" is in Office, 3 times in Travel']);
+  });
+
+  it("asks for bills and references only where they are kept", () => {
+    const big = { amount: 60000, particular: "Paint" };
+    expect(run([big])("expense-bill")).toEqual([]);
+    expect(run([big])("no-reference")).toEqual([]);
+    expect(run([big, { bills: [{}] }])("expense-bill")).toHaveLength(1);
+    expect(run([big, ...Array.from({ length: 10 }, (_, i) => ({ reference: "UTR99" + i * 7 }))])("no-reference")).toHaveLength(1);
   });
 });

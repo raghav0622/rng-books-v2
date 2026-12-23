@@ -12,18 +12,18 @@ dayjs.extend(customParseFormat);
 export const TRANSACTION_IMPORT_HEADERS = [
   "Date",
   "Book",
+  "Particular",
   "CR",
   "DR",
-  "Particular",
   "Link Book",
 ] as const;
 
 /** Import on one book: each row is posted on it. */
 export const ACCOUNT_TRANSACTION_IMPORT_HEADERS = [
   "Date",
+  "Particular",
   "CR",
   "DR",
-  "Particular",
   "Link Book",
 ] as const;
 
@@ -178,7 +178,8 @@ function matchEntryType(raw: string): "CR" | "DR" | null {
 }
 
 function parsePositiveAmount(raw: string): number | null {
-  const amount = Number(raw.replace(/,/g, ""));
+  // Excel sums can come as 474.91999999999996: keep paise only.
+  const amount = Math.round(Number(raw.replace(/,/g, "")) * 100) / 100;
   if (!Number.isFinite(amount) || amount <= 0) {
     return null;
   }
@@ -447,6 +448,27 @@ export function parseTransactionImportWorkbook(
   }
 
   const col = (header: string) => headerMap.get(header.toLowerCase());
+
+  // Columns pasted under the wrong headings: say so once, not on every row.
+  for (const header of hasCrDr ? ["CR", "DR"] : []) {
+    const filled: string[] = [];
+    sheet.eachRow((row, rowNumber) => {
+      const text = rowNumber > 1 ? cellText(row.getCell(col(header)!).value) : "";
+      if (text) filled.push(text);
+    });
+    const words = filled.filter((text) => !Number.isFinite(Number(text.replace(/,/g, ""))));
+    if (words.length >= 3 && words.length > filled.length / 2) {
+      return {
+        rows: [],
+        issues: [
+          {
+            rowNumber: 1,
+            message: `The ${header} column has words like "${words[0].slice(0, 30)}", not amounts. The headings in row 1 do not match the columns below them. Correct the headings and choose the file again.`,
+          },
+        ],
+      };
+    }
+  }
   const rows: TransactionImportRow[] = [];
   const issues: TransactionImportIssue[] = [];
 

@@ -8,30 +8,20 @@ import { BookType } from "./_schema";
 
 dayjs.extend(customParseFormat);
 
+/** Every entry is between Book and Link Book. New books are not made from the file. */
 export const TRANSACTION_IMPORT_HEADERS = [
   "Date",
   "Book",
-  "Book Type",
-  "If Book Missing",
-  "Book Group",
   "Link Book",
-  "Link Book Type",
-  "If Link Missing",
-  "Link Group",
   "CR",
   "DR",
   "Particular",
 ] as const;
 
-export const BOOK_TYPE_OPTIONS = ["Account Book", "Ledger Book"] as const;
-export const MISSING_BOOK_OPTIONS = ["Create", "Require existing"] as const;
-
+/** Import on one book: each row is posted on it. */
 export const ACCOUNT_TRANSACTION_IMPORT_HEADERS = [
   "Date",
   "Link Book",
-  "Link Book Type",
-  "If Link Missing",
-  "Link Group",
   "CR",
   "DR",
   "Particular",
@@ -46,12 +36,11 @@ export type TransactionImportRow = {
   rowNumber: number;
   date: Date;
   bookName: string;
-  bookType: BookType;
-  createBook: boolean;
+  /** Only from older templates that had a Book Type column. */
+  bookType?: BookType;
   bookGroupName?: string;
   linkBookName: string;
-  linkBookType: BookType;
-  createLinkBook: boolean;
+  linkBookType?: BookType;
   linkGroupName?: string;
   type: "CR" | "DR";
   amount: number;
@@ -67,6 +56,8 @@ export type ExistingBookOption = {
   id: string;
   name: string;
   recordType: BookType;
+  /** Shown beside the name in the template's Books sheet. */
+  groupName?: string;
 };
 
 export type ImportGroupOption = {
@@ -74,26 +65,54 @@ export type ImportGroupOption = {
   type: "Account" | "Ledger";
 };
 
-/** Blank means Create, so older templates keep working. */
-export function matchCreateChoice(raw: string): boolean | null {
-  const needle = raw.trim().toLowerCase();
-  if (!needle) {
-    return true;
-  }
-  if (needle === "create" || needle === "yes" || needle === "y" || needle === "new") {
-    return true;
-  }
-  if (
-    needle === "require existing" ||
-    needle === "existing" ||
-    needle === "no" ||
-    needle === "n" ||
-    needle === "skip" ||
-    needle === "must exist"
-  ) {
-    return false;
-  }
-  return null;
+const sameName = (left: string, right: string) =>
+  left.trim().toLowerCase() === right.trim().toLowerCase();
+
+/** The book a name in the file means: found, not in the books yet, or two books share the name. */
+export function findImportBook<T extends ExistingBookOption>(
+  name: string,
+  type: BookType | undefined,
+  books: T[]
+): { book: T } | { missing: true } | { ambiguous: true } {
+  const matches = books.filter(
+    (book) => sameName(book.name, name) && (!type || book.recordType === type)
+  );
+  if (matches.length === 1) return { book: matches[0] };
+  if (matches.length > 1) return { ambiguous: true };
+  return { missing: true };
+}
+
+export type MissingImportBook = {
+  name: string;
+  /** A type given by an older template, else unknown. */
+  type?: BookType;
+  /** A group name given by an older template. */
+  groupName?: string;
+  rows: number[];
+};
+
+/** Names in the file that are not books yet, once each, in the order they appear. */
+export function missingImportBooks(
+  rows: TransactionImportRow[],
+  books: ExistingBookOption[],
+  fixedBook?: FixedImportBook
+): MissingImportBook[] {
+  const out = new Map<string, MissingImportBook>();
+  const note = (name: string, type: BookType | undefined, groupName: string | undefined, row: number) => {
+    if (fixedBook && sameName(name, fixedBook.name)) return;
+    if (!("missing" in findImportBook(name, type, books))) return;
+    const key = name.trim().toLowerCase();
+    const item = out.get(key) ?? { name: name.trim(), type, groupName, rows: [] };
+    item.type ??= type;
+    item.groupName ??= groupName;
+    if (!item.rows.includes(row)) item.rows.push(row);
+    out.set(key, item);
+  };
+  rows.forEach((row) => {
+    if (!fixedBook) note(row.bookName, row.bookType, row.bookGroupName, row.rowNumber);
+    note(row.linkBookName, row.linkBookType, row.linkGroupName, row.rowNumber);
+  });
+  return Array.from(out.values());
 }
 
 function cellText(value: ExcelJS.CellValue | undefined): string {
@@ -222,251 +241,111 @@ function parseOpenDate(raw: string): Date | null {
   return parsed.isValid() ? parsed.toDate() : null;
 }
 
-export async function downloadTransactionImportTemplate(
+const TEMPLATE_ROWS = 1000;
+
+/** Builds the template: Transactions with a book dropdown, Books, Instructions. */
+export function buildTransactionImportTemplate(
   fyStart: Date,
   books: ExistingBookOption[],
-  groups: ImportGroupOption[] = [],
   fixedBook?: FixedImportBook
 ) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "RNG Books";
 
-  const sheet = workbook.addWorksheet("Transactions");
-  const headers = fixedBook
-    ? ACCOUNT_TRANSACTION_IMPORT_HEADERS
-    : TRANSACTION_IMPORT_HEADERS;
+  const sheet = workbook.addWorksheet("Transactions", { views: [{ state: "frozen", ySplit: 1 }] });
+  const headers = fixedBook ? ACCOUNT_TRANSACTION_IMPORT_HEADERS : TRANSACTION_IMPORT_HEADERS;
   sheet.columns = headers.map((header) => ({
     header,
     key: header,
-    width: header === "Particular" ? 28 : 18,
+    width: header === "Particular" ? 34 : header.includes("Book") ? 30 : header === "Date" ? 12 : 14,
   }));
-  sheet.getRow(1).font = { bold: true };
+  const head = sheet.getRow(1);
+  head.font = { bold: true };
+  head.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F4F5" } };
 
-  const sampleAccount =
-    books.find((book) => book.recordType === "account-book")?.name ||
-    "Cash Account";
-  const sampleLedger =
-    books.find((book) => book.recordType === "ledger-book")?.name ||
-    "Party Ledger";
+  // Every book of the year except the one the import is for, A to Z.
+  const listed = [...books]
+    .filter((book) => !fixedBook || !sameName(book.name, fixedBook.name))
+    .sort((left, right) => left.name.localeCompare(right.name));
 
-  const sampleAccountGroup =
-    groups.find((group) => group.type === "Account")?.name || "";
-  const sampleLedgerGroup =
-    groups.find((group) => group.type === "Ledger")?.name || "";
-
-  const linkIsAccount = fixedBook?.recordType === "ledger-book";
-  const sampleBook = sampleAccount;
-  const sampleBookType = "Account Book";
-  const sampleBookGroup = sampleAccountGroup;
-  let sampleLink = linkIsAccount ? sampleAccount : sampleLedger;
-  let sampleLinkType = linkIsAccount ? "Account Book" : "Ledger Book";
-  let sampleLinkGroup = linkIsAccount ? sampleAccountGroup : sampleLedgerGroup;
-  const sameName = (left: string, right: string) =>
-    left.toLowerCase() === right.toLowerCase();
-  if (fixedBook && sameName(sampleLink, fixedBook.name)) {
-    sampleLink = linkIsAccount ? "Cash Account" : "Party Ledger";
-    sampleLinkGroup = "";
-    if (sameName(sampleLink, fixedBook.name)) {
-      sampleLink = linkIsAccount ? "Bank Account" : "Other Ledger";
-    }
-  } else if (!fixedBook && sameName(sampleBook, sampleLink)) {
-    sampleLink = "Party Ledger";
-    sampleLinkType = "Ledger Book";
-    sampleLinkGroup = "";
-    if (sameName(sampleBook, sampleLink)) {
-      sampleLink = "Other Ledger";
-    }
-  }
+  const list = workbook.addWorksheet("Books");
+  list.columns = [
+    { header: "Name", key: "name", width: 34 },
+    { header: "Kind", key: "kind", width: 12 },
+    { header: "Group", key: "group", width: 26 },
+  ];
+  list.getRow(1).font = { bold: true };
+  listed.forEach((book) =>
+    list.addRow({
+      name: book.name,
+      kind: book.recordType === "account-book" ? "Account" : "Ledger",
+      group: book.groupName ?? "",
+    })
+  );
 
   const sampleDate = dayjs(fyStart).format("DD-MM-YY");
-  const sampleNote = "Remove sample rows before import";
-  const sampleAmounts: { CR: number | ""; DR: number | "" }[] = [
-    { CR: 1000, DR: "" },
-    { CR: "", DR: 1000 },
-  ];
-  for (const amounts of sampleAmounts) {
-    sheet.addRow(
-      fixedBook
-        ? {
-            Date: sampleDate,
-            "Link Book": sampleLink,
-            "Link Book Type": sampleLinkType,
-            "If Link Missing": "Create",
-            "Link Group": sampleLinkGroup,
-            CR: amounts.CR,
-            DR: amounts.DR,
-            Particular: sampleNote,
-          }
-        : {
-            Date: sampleDate,
-            Book: sampleBook,
-            "Book Type": sampleBookType,
-            "If Book Missing": "Create",
-            "Book Group": sampleBookGroup,
-            "Link Book": sampleLink,
-            "Link Book Type": sampleLinkType,
-            "If Link Missing": "Create",
-            "Link Group": sampleLinkGroup,
-            CR: amounts.CR,
-            DR: amounts.DR,
-            Particular: sampleNote,
-          }
-    );
+  const firstAccount = listed.find((book) => book.recordType === "account-book")?.name ?? "";
+  const firstLedger = listed.find((book) => book.recordType === "ledger-book")?.name ?? "";
+  const sample = fixedBook
+    ? { Date: sampleDate, "Link Book": firstLedger || firstAccount, CR: 1000, DR: "", Particular: "Sample row: delete before import" }
+    : { Date: sampleDate, Book: firstAccount, "Link Book": firstLedger, CR: 1000, DR: "", Particular: "Sample row: delete before import" };
+  sheet.addRow(sample);
+  sheet.getRow(2).font = { italic: true, color: { argb: "FF71717A" } };
+
+  const bookCols = fixedBook ? ["B"] : ["B", "C"];
+  const amountCols = fixedBook ? ["C", "D"] : ["D", "E"];
+  const listEnd = Math.max(listed.length + 1, 2);
+  for (let row = 2; row <= TEMPLATE_ROWS; row += 1) {
+    bookCols.forEach((column) => {
+      sheet.getCell(`${column}${row}`).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: [`Books!$A$2:$A$${listEnd}`],
+        showErrorMessage: true,
+        // A new name is allowed: the app asks for its group before importing.
+        errorStyle: "warning",
+        errorTitle: "Not in your books",
+        error: "This name is not a book yet. Keep it and the app will ask which group to create it in.",
+      };
+    });
+    amountCols.forEach((column) => {
+      sheet.getCell(`${column}${row}`).dataValidation = {
+        type: "decimal",
+        operator: "greaterThan",
+        allowBlank: true,
+        formulae: [0],
+        showErrorMessage: true,
+        errorTitle: "Amount",
+        error: "Write an amount greater than zero.",
+      };
+      sheet.getCell(`${column}${row}`).numFmt = "#,##,##0.00";
+    });
   }
-
-  const types = workbook.addWorksheet("Book Types");
-  types.columns = [{ header: "Book Type", key: "type", width: 18 }];
-  types.getRow(1).font = { bold: true };
-  BOOK_TYPE_OPTIONS.forEach((type) => types.addRow({ type }));
-
-  const existing = workbook.addWorksheet("Existing Books");
-  existing.columns = [
-    { header: "Name", key: "name", width: 28 },
-    { header: "Book Type", key: "type", width: 16 },
-  ];
-  existing.getRow(1).font = { bold: true };
-  [...books]
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .forEach((book) => {
-      existing.addRow({
-        name: book.name,
-        type:
-          book.recordType === "account-book" ? "Account Book" : "Ledger Book",
-      });
-    });
-
-  const missing = workbook.addWorksheet("Missing Actions");
-  missing.columns = [{ header: "If missing", key: "action", width: 20 }];
-  missing.getRow(1).font = { bold: true };
-  MISSING_BOOK_OPTIONS.forEach((action) => missing.addRow({ action }));
-
-  const groupSheet = workbook.addWorksheet("Groups");
-  groupSheet.columns = [
-    { header: "Name", key: "name", width: 28 },
-    { header: "Type", key: "type", width: 16 },
-  ];
-  groupSheet.getRow(1).font = { bold: true };
-  [...groups]
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .forEach((group) => {
-      groupSheet.addRow({
-        name: group.name,
-        type: group.type === "Account" ? "Account" : "Ledger",
-      });
-    });
-  const groupListEnd = Math.max(groups.length + 1, 2);
 
   const help = workbook.addWorksheet("Instructions");
   help.columns = [{ header: "How to fill", key: "line", width: 110 }];
   help.getRow(1).font = { bold: true };
-  const instructionLines = fixedBook
-    ? [
-        `Every row is posted on "${fixedBook.name}". The first two rows are samples. Delete the sample rows before importing.`,
-        `Write the amount in CR or in DR, and leave the other cell blank. CR is a credit on ${fixedBook.name}. DR is a debit.`,
-        "Link Book is the other side of the entry. It can be an account or a ledger.",
-        "If Link Missing: Create adds that book when the name is new. Require existing stops that row.",
-        "Link Group is used only when creating. Leave it blank to use Imported Accounts or Imported Ledgers.",
-        "A new group name is created under Balance Sheet or Capital A/c.",
-        "Date format is DD-MM-YY and must fall inside the financial year.",
-      ]
-    : [
-        "Use the Transactions sheet. The first two rows are samples. Delete the sample rows before importing.",
-        "Each row creates one transaction between Book and Link Book.",
-        "Write the amount in CR or in DR, and leave the other cell blank. CR is a credit on the Book column. DR is a debit.",
-        "Book Type / Link Book Type must be Account Book or Ledger Book. Use the dropdown.",
-        "If Book Missing / If Link Missing: Create adds the book when the name is new. Require existing stops that row.",
-        "Book Group / Link Group is used only when creating. Leave it blank to use Imported Accounts or Imported Ledgers.",
-        "A new group name is created under Balance Sheet or Capital A/c. An existing name must match the book type.",
-        "Existing Books sheet lists names already in this year. Groups sheet lists groups.",
-        "Date format is DD-MM-YY and must fall inside the financial year.",
-      ];
-  instructionLines.forEach((line) => help.addRow({ line }));
+  const lines = [
+    fixedBook
+      ? `Every row is posted on "${fixedBook.name}". Link Book is the other side of the entry.`
+      : "Every row is one entry between Book and Link Book.",
+    "Pick Book and Link Book from the dropdown. The Books sheet lists every book of this year with its group.",
+    `Write the amount in CR or in DR and leave the other blank. CR adds to ${fixedBook ? fixedBook.name : "the Book"}, DR takes away.`,
+    "Date: DD-MM-YY, inside the financial year.",
+    "Delete the grey sample row before importing.",
+    "A name that is not a book yet: the app lists it after you choose the file, you pick its group, and it is created before the entries.",
+  ];
+  lines.forEach((line) => help.addRow({ line }));
 
-  for (let row = 2; row <= 1000; row += 1) {
-    if (fixedBook) {
-      sheet.getCell(`C${row}`).dataValidation = {
-        type: "list",
-        allowBlank: false,
-        formulae: ["'Book Types'!$A$2:$A$3"],
-        showErrorMessage: true,
-        errorTitle: "Link Book Type",
-        error: "Pick Account Book or Ledger Book.",
-      };
-      sheet.getCell(`D${row}`).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: ["'Missing Actions'!$A$2:$A$3"],
-        showErrorMessage: true,
-        errorTitle: "If Link Missing",
-        error: "Pick Create or Require existing.",
-      };
-      if (groups.length > 0) {
-        sheet.getCell(`E${row}`).dataValidation = {
-          type: "list",
-          allowBlank: true,
-          formulae: [`Groups!$A$2:$A$${groupListEnd}`],
-          showErrorMessage: true,
-          errorStyle: "warning",
-          errorTitle: "Link Group",
-          error: "Pick a group, leave blank, or type a new group name.",
-        };
-      }
-      continue;
-    }
-    sheet.getCell(`C${row}`).dataValidation = {
-      type: "list",
-      allowBlank: false,
-      formulae: ["'Book Types'!$A$2:$A$3"],
-      showErrorMessage: true,
-      errorTitle: "Book Type",
-      error: "Pick Account Book or Ledger Book.",
-    };
-    sheet.getCell(`D${row}`).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ["'Missing Actions'!$A$2:$A$3"],
-      showErrorMessage: true,
-      errorTitle: "If Book Missing",
-      error: "Pick Create or Require existing.",
-    };
-    if (groups.length > 0) {
-      sheet.getCell(`E${row}`).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: [`Groups!$A$2:$A$${groupListEnd}`],
-        showErrorMessage: true,
-        errorStyle: "warning",
-        errorTitle: "Book Group",
-        error: "Pick a group, leave blank, or type a new group name.",
-      };
-      sheet.getCell(`I${row}`).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: [`Groups!$A$2:$A$${groupListEnd}`],
-        showErrorMessage: true,
-        errorStyle: "warning",
-        errorTitle: "Link Group",
-        error: "Pick a group, leave blank, or type a new group name.",
-      };
-    }
-    sheet.getCell(`G${row}`).dataValidation = {
-      type: "list",
-      allowBlank: false,
-      formulae: ["'Book Types'!$A$2:$A$3"],
-      showErrorMessage: true,
-      errorTitle: "Link Book Type",
-      error: "Pick Account Book or Ledger Book.",
-    };
-    sheet.getCell(`H${row}`).dataValidation = {
-      type: "list",
-      allowBlank: true,
-      formulae: ["'Missing Actions'!$A$2:$A$3"],
-      showErrorMessage: true,
-      errorTitle: "If Link Missing",
-      error: "Pick Create or Require existing.",
-    };
-  }
+  return workbook;
+}
 
+export async function downloadTransactionImportTemplate(
+  fyStart: Date,
+  books: ExistingBookOption[],
+  fixedBook?: FixedImportBook
+) {
+  const workbook = buildTransactionImportTemplate(fyStart, books, fixedBook);
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -500,6 +379,7 @@ export function parseTransactionImportWorkbook(
           "book types",
           "entry types",
           "existing books",
+          "books",
           "groups",
           "missing actions",
         ].includes(
@@ -525,14 +405,8 @@ export function parseTransactionImportWorkbook(
   const hasLegacy = headerMap.has("type") && headerMap.has("amount");
   const postedOnThisBook = Boolean(fixedBook) && !headerMap.has("book");
   const required = postedOnThisBook
-    ? (["Date", "Link Book", "Link Book Type"] as const)
-    : ([
-        "Date",
-        "Book",
-        "Book Type",
-        "Link Book",
-        "Link Book Type",
-      ] as const);
+    ? (["Date", "Link Book"] as const)
+    : (["Date", "Book", "Link Book"] as const);
   const missing: string[] = required.filter(
     (header) => !headerMap.has(header.toLowerCase())
   );
@@ -586,11 +460,9 @@ export function parseTransactionImportWorkbook(
     const dateRaw = read("Date");
     let bookName = read("Book");
     let bookTypeRaw = read("Book Type");
-    let createBookRaw = read("If Book Missing");
     const bookGroupName = read("Book Group") || undefined;
     const linkBookName = read("Link Book");
     const linkBookTypeRaw = read("Link Book Type");
-    const createLinkRaw = read("If Link Missing");
     const linkGroupName = read("Link Group") || undefined;
     const crRaw = read("CR");
     const drRaw = read("DR");
@@ -598,45 +470,22 @@ export function parseTransactionImportWorkbook(
     const amountRaw = read("Amount");
     const particular = read("Particular") || undefined;
 
-    if (
-      !dateRaw &&
-      !bookName &&
-      !bookTypeRaw &&
-      !createBookRaw &&
-      !bookGroupName &&
-      !linkBookName &&
-      !linkBookTypeRaw &&
-      !createLinkRaw &&
-      !linkGroupName &&
-      !crRaw &&
-      !drRaw &&
-      !typeRaw &&
-      !amountRaw &&
-      !particular
-    ) {
+    if (!dateRaw && !bookName && !linkBookName && !crRaw && !drRaw && !typeRaw && !amountRaw && !particular) {
       return;
     }
 
     if (fixedBook && !bookName) {
       bookName = fixedBook.name;
-      bookTypeRaw =
-        fixedBook.recordType === "account-book" ? "Account Book" : "Ledger Book";
-      createBookRaw = "Require existing";
+      bookTypeRaw = fixedBook.recordType === "account-book" ? "Account Book" : "Ledger Book";
     }
 
     const date = parseOpenDate(dateRaw);
     if (!date) {
-      issues.push({
-        rowNumber,
-        message: "Date is required. Use DD-MM-YY.",
-      });
+      issues.push({ rowNumber, message: "Date is required. Use DD-MM-YY." });
       return;
     }
     if (!isWithinDays(date, fireDate(fyStart), fireDate(fyEnd))) {
-      issues.push({
-        rowNumber,
-        message: "Date must fall inside this financial year.",
-      });
+      issues.push({ rowNumber, message: "Date must fall inside this financial year." });
       return;
     }
 
@@ -648,61 +497,24 @@ export function parseTransactionImportWorkbook(
       issues.push({ rowNumber, message: "Link Book is required." });
       return;
     }
-    if (bookName.toLowerCase() === linkBookName.toLowerCase()) {
-      issues.push({
-        rowNumber,
-        message: "Book and Link Book must be different.",
-      });
+    if (sameName(bookName, linkBookName)) {
+      issues.push({ rowNumber, message: "Book and Link Book must be different." });
+      return;
+    }
+    if (fixedBook && !sameName(bookName, fixedBook.name)) {
+      issues.push({ rowNumber, message: `This import is only for "${fixedBook.name}".` });
       return;
     }
 
-    const bookType = matchBookType(bookTypeRaw);
-    if (!bookType) {
-      issues.push({
-        rowNumber,
-        message: `Book Type must be Account Book or Ledger Book. Got "${bookTypeRaw}".`,
-      });
+    // Older templates name the kind of book; new ones leave it to the books themselves.
+    const bookType = bookTypeRaw ? matchBookType(bookTypeRaw) : undefined;
+    if (bookType === null) {
+      issues.push({ rowNumber, message: `Book Type must be Account Book or Ledger Book. Got "${bookTypeRaw}".` });
       return;
     }
-
-    let createBook = matchCreateChoice(createBookRaw);
-    if (
-      fixedBook &&
-      (bookName.toLowerCase() !== fixedBook.name.toLowerCase() ||
-        bookType !== fixedBook.recordType)
-    ) {
-      issues.push({
-        rowNumber,
-        message: `This import is only for "${fixedBook.name}".`,
-      });
-      return;
-    }
-    if (fixedBook) {
-      createBook = false;
-    }
-    if (createBook === null) {
-      issues.push({
-        rowNumber,
-        message: `If Book Missing must be Create or Require existing. Got "${createBookRaw}".`,
-      });
-      return;
-    }
-
-    const linkBookType = matchBookType(linkBookTypeRaw);
-    if (!linkBookType) {
-      issues.push({
-        rowNumber,
-        message: `Link Book Type must be Account Book or Ledger Book. Got "${linkBookTypeRaw}".`,
-      });
-      return;
-    }
-
-    const createLinkBook = matchCreateChoice(createLinkRaw);
-    if (createLinkBook === null) {
-      issues.push({
-        rowNumber,
-        message: `If Link Missing must be Create or Require existing. Got "${createLinkRaw}".`,
-      });
+    const linkBookType = linkBookTypeRaw ? matchBookType(linkBookTypeRaw) : undefined;
+    if (linkBookType === null) {
+      issues.push({ rowNumber, message: `Link Book Type must be Account Book or Ledger Book. Got "${linkBookTypeRaw}".` });
       return;
     }
 
@@ -727,12 +539,10 @@ export function parseTransactionImportWorkbook(
       rowNumber,
       date,
       bookName,
-      bookType,
-      createBook,
+      bookType: fixedBook ? fixedBook.recordType : bookType,
       bookGroupName,
       linkBookName,
       linkBookType,
-      createLinkBook,
       linkGroupName,
       type,
       amount,

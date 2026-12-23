@@ -1,30 +1,16 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import {
+  buildTransactionImportTemplate,
+  findImportBook,
   matchBookType,
-  matchCreateChoice,
+  missingImportBooks,
   parseTransactionImportWorkbook,
   resolveImportAmount,
   TRANSACTION_IMPORT_HEADERS,
 } from "@/core/voucher/importTransactionsExcel";
 
 describe("importTransactionsExcel helpers", () => {
-  describe("matchCreateChoice", () => {
-    it("treats blank as Create", () => {
-      expect(matchCreateChoice("")).toBe(true);
-      expect(matchCreateChoice("   ")).toBe(true);
-    });
-
-    it("parses require-existing synonyms", () => {
-      expect(matchCreateChoice("require existing")).toBe(false);
-      expect(matchCreateChoice("NO")).toBe(false);
-    });
-
-    it("returns null for unknown values", () => {
-      expect(matchCreateChoice("maybe")).toBeNull();
-    });
-  });
-
   describe("matchBookType", () => {
     it("normalizes common labels", () => {
       expect(matchBookType("Account Book")).toBe("account-book");
@@ -84,66 +70,93 @@ describe("parseTransactionImportWorkbook", () => {
   const fyStart = new Date(2024, 3, 1);
   const fyEnd = new Date(2025, 2, 31);
 
-  async function workbookFromRows(rows: string[][]) {
+  function workbookFromRows(headers: readonly string[], rows: string[][]) {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Transactions");
-    sheet.addRow([...TRANSACTION_IMPORT_HEADERS]);
+    sheet.addRow([...headers]);
     rows.forEach((row) => sheet.addRow(row));
     return workbook;
   }
 
-  it("parses a valid row from an in-memory workbook", async () => {
-    const workbook = await workbookFromRows([
-      [
-        "10-04-24",
-        "Cash",
-        "Account Book",
-        "Create",
-        "Balance Sheet",
-        "Party",
-        "Ledger Book",
-        "Create",
-        "Capital A/C",
-        "",
-        "500",
-        "Sale",
-      ],
-    ]);
-    const { rows, issues } = parseTransactionImportWorkbook(
-      workbook,
-      fyStart,
-      fyEnd
-    );
+  it("reads the new template: no book kind, the books decide", () => {
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Party", "", "500", "Sale"]]);
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
     expect(issues).toHaveLength(0);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].type).toBe("DR");
-    expect(rows[0].amount).toBe(500);
-    expect(rows[0].bookName).toBe("Cash");
+    expect(rows[0]).toMatchObject({ bookName: "Cash", linkBookName: "Party", type: "DR", amount: 500 });
+    expect(rows[0].bookType).toBeUndefined();
   });
 
-  it("reports a bad amount row", async () => {
-    const workbook = await workbookFromRows([
-      [
-        "10-04-24",
-        "Cash",
-        "Account Book",
-        "",
-        "",
-        "Party",
-        "Ledger Book",
-        "",
-        "",
-        "10",
-        "10",
-        "Both sides",
-      ],
+  it("still reads an old template with kinds and groups", () => {
+    const old = ["Date", "Book", "Book Type", "If Book Missing", "Book Group", "Link Book", "Link Book Type", "If Link Missing", "Link Group", "CR", "DR", "Particular"];
+    const workbook = workbookFromRows(old, [
+      ["10-04-24", "Cash", "Account Book", "Create", "", "Party", "Ledger Book", "Create", "Debtors", "", "500", "Sale"],
     ]);
-    const { rows, issues } = parseTransactionImportWorkbook(
-      workbook,
-      fyStart,
-      fyEnd
-    );
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
+    expect(issues).toHaveLength(0);
+    expect(rows[0]).toMatchObject({ bookType: "account-book", linkBookType: "ledger-book", linkGroupName: "Debtors" });
+  });
+
+  it("reports a bad amount row", () => {
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Party", "10", "10", "Both"]]);
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
     expect(rows).toHaveLength(0);
     expect(issues.some((item) => /CR or DR/i.test(item.message))).toBe(true);
+  });
+
+  it("posts every row on the fixed book", () => {
+    const workbook = workbookFromRows(["Date", "Link Book", "CR", "DR", "Particular"], [["10-04-24", "Rent", "", "900", ""]]);
+    const { rows } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd, { name: "Bank", recordType: "account-book" });
+    expect(rows[0]).toMatchObject({ bookName: "Bank", bookType: "account-book", linkBookName: "Rent" });
+  });
+});
+
+describe("books named in an import", () => {
+  const books = [
+    { id: "a", name: "Cash", recordType: "account-book" as const },
+    { id: "l", name: "Rent", recordType: "ledger-book" as const },
+    { id: "x", name: "Sharma", recordType: "account-book" as const },
+    { id: "y", name: "Sharma", recordType: "ledger-book" as const },
+  ];
+
+  it("finds a book by name, any case", () => {
+    expect(findImportBook(" cash ", undefined, books)).toEqual({ book: books[0] });
+    expect(findImportBook("Sharma", undefined, books)).toEqual({ ambiguous: true });
+    expect(findImportBook("Sharma", "ledger-book", books)).toEqual({ book: books[3] });
+    expect(findImportBook("Gupta", undefined, books)).toEqual({ missing: true });
+  });
+
+  it("lists each new name once with its rows", () => {
+    const row = (n: number, book: string, link: string) => ({ rowNumber: n, date: new Date(), bookName: book, linkBookName: link, type: "CR" as const, amount: 1 });
+    const missing = missingImportBooks([row(2, "Cash", "Gupta"), row(3, "gupta", "Rent"), row(4, "New Bank", "Rent")], books);
+    expect(missing.map((item) => [item.name, item.rows])).toEqual([
+      ["Gupta", [2, 3]],
+      ["New Bank", [4]],
+    ]);
+  });
+});
+
+describe("import template", () => {
+  it("has a book dropdown over the Books sheet and no create columns", () => {
+    const books = [
+      { id: "a", name: "Cash", recordType: "account-book" as const, groupName: "Cash-in-Hand" },
+      { id: "l", name: "Rent", recordType: "ledger-book" as const, groupName: "Expenses" },
+    ];
+    const workbook = buildTransactionImportTemplate(new Date(2024, 3, 1), books);
+    const sheet = workbook.getWorksheet("Transactions")!;
+    expect(sheet.getRow(1).values).toEqual([undefined, "Date", "Book", "Link Book", "CR", "DR", "Particular"]);
+    expect(sheet.getCell("C5").dataValidation).toMatchObject({ type: "list", formulae: ["Books!$A$2:$A$3"] });
+    expect(sheet.getCell("B5").dataValidation).toMatchObject({ type: "list" });
+    const list = workbook.getWorksheet("Books")!;
+    expect(list.getRow(2).values).toEqual([undefined, "Cash", "Account", "Cash-in-Hand"]);
+  });
+
+  it("leaves the fixed book out of its own dropdown", () => {
+    const books = [
+      { id: "a", name: "Bank", recordType: "account-book" as const },
+      { id: "l", name: "Rent", recordType: "ledger-book" as const },
+    ];
+    const workbook = buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" });
+    expect(workbook.getWorksheet("Transactions")!.getRow(1).values).toEqual([undefined, "Date", "Link Book", "CR", "DR", "Particular"]);
+    expect(workbook.getWorksheet("Books")!.rowCount).toBe(2);
   });
 });

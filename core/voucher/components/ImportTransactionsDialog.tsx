@@ -5,6 +5,8 @@ import { fireDate } from "@/schema-utils";
 import { UploadFile } from "@mui/icons-material";
 import {
   Box,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Alert,
   Button,
@@ -19,92 +21,20 @@ import {
 } from "@mui/material";
 import { useRef, useState } from "react";
 import { useAccountsList } from "../../account";
-import {
-  builtinGroupIdForType,
-  useGroupsList,
-} from "../../group";
+import { builtinGroupIdForType, useGroupsList } from "../../group";
 import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
 import { useYearContext } from "../../year/context";
-import { YearDraft } from "../../year/draft";
 import { BookType } from "../_schema";
 import { duplicateKey } from "../duplicates";
 import {
   TransactionImportIssue,
   TransactionImportRow,
   downloadTransactionImportTemplate,
+  findImportBook,
+  missingImportBooks,
   parseTransactionImportFile,
 } from "../importTransactionsExcel";
-
-function ensureGroupId(
-  bookType: BookType,
-  groups: { id: string; name: string; type: "Account" | "Ledger" }[],
-  draft: YearDraft,
-  cache: Map<string, string>
-) {
-  const kind = bookType === "account-book" ? "Account" : "Ledger";
-  const name =
-    bookType === "account-book" ? "Imported Accounts" : "Imported Ledgers";
-  const cached = cache.get(kind);
-  if (cached) {
-    return cached;
-  }
-  const existing = groups.find(
-    (group) =>
-      group.type === kind && group.name.toLowerCase() === name.toLowerCase()
-  );
-  if (existing) {
-    cache.set(kind, existing.id);
-    return existing.id;
-  }
-  const created = draft.createGroup({
-    name,
-    type: kind,
-    group: builtinGroupIdForType(kind),
-    summarize: false,
-    description: "Created during transaction import",
-  });
-  cache.set(kind, created.id);
-  return created.id;
-}
-
-function ensureNamedGroup(
-  bookType: BookType,
-  groupName: string,
-  groups: { id: string; name: string; type: "Account" | "Ledger" }[],
-  draft: YearDraft,
-  cache: Map<string, string>
-) {
-  const kind = bookType === "account-book" ? "Account" : "Ledger";
-  const key = `${kind}:${groupName.toLowerCase()}`;
-  const cached = cache.get(key);
-  if (cached) {
-    return cached;
-  }
-  const existing = groups.find(
-    (group) => group.name.toLowerCase() === groupName.toLowerCase()
-  );
-  if (existing) {
-    if (existing.type !== kind) {
-      throw new APIError(
-        `Group "${groupName}" is for ${
-          existing.type === "Account" ? "accounts" : "ledgers"
-        }.`
-      );
-    }
-    cache.set(key, existing.id);
-    return existing.id;
-  }
-  const created = draft.createGroup({
-    name: groupName,
-    type: kind,
-    group: builtinGroupIdForType(kind),
-    summarize: false,
-    description: "Created during transaction import",
-  });
-  cache.set(key, created.id);
-  return created.id;
-}
 
 export function ImportTransactionsButton({
   fixedBook,
@@ -131,23 +61,34 @@ export function ImportTransactionsButton({
   /** Row numbers of entries that are already in the books. */
   const [repeats, setRepeats] = useState<Set<number>>(new Set());
   const [skipRepeats, setSkipRepeats] = useState(true);
+  /** Account or ledger, picked for each new name (lower-case name → kind). */
+  const [kindFor, setKindFor] = useState<Record<string, BookType>>({});
 
   if (fy.locked || fixedBook?.locked) {
     return null;
   }
 
+  const groupName = (id: string) => groups.find((group) => group.id === id)?.name;
   const existingBooks = [
     ...accounts.map((book) => ({
       id: book.id,
       name: book.name,
       recordType: book.recordType as BookType,
+      groupName: groupName(book.group),
     })),
     ...ledgers.map((book) => ({
       id: book.id,
       name: book.name,
       recordType: book.recordType as BookType,
+      groupName: groupName(book.group),
     })),
   ];
+  const missing = missingImportBooks(rows, existingBooks, fixedBook);
+  // An older template may already say which kind it is.
+  const pickedKind = (item: { name: string; type?: BookType }) => kindFor[item.name.toLowerCase()] ?? item.type ?? null;
+  const setKinds = (names: string[], kind: BookType) =>
+    setKindFor((prev) => ({ ...prev, ...Object.fromEntries(names.map((name) => [name.toLowerCase(), kind])) }));
+  const readyCount = missing.filter((item) => pickedKind(item)).length;
 
   const reset = () => {
     setRows([]);
@@ -155,6 +96,7 @@ export function ImportTransactionsButton({
     setMessage(null);
     setRepeats(new Set());
     setSkipRepeats(true);
+    setKindFor({});
     if (inputRef.current) {
       inputRef.current.value = "";
     }
@@ -164,25 +106,25 @@ export function ImportTransactionsButton({
     // Importing needs the whole year anyway, so this adds no extra read.
     await ensureFullYear();
     const known = new Set((snapshotFy()?.transactions ?? []).map((entry) => duplicateKey(entry)));
-    const idOf = (name: string, type: BookType) =>
-      existingBooks.find(
-        (book) => book.recordType === type && book.name.toLowerCase() === name.toLowerCase()
-      )?.id;
+    const bookOf = (name: string, type?: BookType) => {
+      const found = findImportBook(name, type, existingBooks);
+      return "book" in found ? found.book : undefined;
+    };
     return new Set(
       parsed
         .filter((row) => {
-          const primaryBook = fixedBook?.id ?? idOf(row.bookName, row.bookType);
-          const secondaryBook = idOf(row.linkBookName, row.linkBookType);
-          if (!primaryBook || !secondaryBook) {
+          const primary = fixedBook ? { id: fixedBook.id, recordType: fixedBook.recordType } : bookOf(row.bookName, row.bookType);
+          const secondary = bookOf(row.linkBookName, row.linkBookType);
+          if (!primary || !secondary) {
             return false;
           }
           return known.has(
             duplicateKey({
               ...row,
-              primaryBook,
-              primaryBookType: fixedBook?.recordType ?? row.bookType,
-              secondaryBook,
-              secondaryBookType: row.linkBookType,
+              primaryBook: primary.id,
+              primaryBookType: primary.recordType,
+              secondaryBook: secondary.id,
+              secondaryBookType: secondary.recordType,
             })
           );
         })
@@ -224,77 +166,61 @@ export function ImportTransactionsButton({
     }
   };
 
-  const resolveBook = (
-    draft: YearDraft,
-    name: string,
-    bookType: BookType,
-    live: { id: string; name: string; recordType: BookType }[],
-    groupCache: Map<string, string>,
-    choice: { create: boolean; groupName?: string; rowNumber: number }
-  ) => {
-    const existing = live.find(
-      (book) =>
-        book.name.toLowerCase() === name.toLowerCase() &&
-        book.recordType === bookType
-    );
-    if (existing) {
-      return existing;
-    }
-
-    const sameName = live.find(
-      (book) => book.name.toLowerCase() === name.toLowerCase()
-    );
-    if (sameName) {
-      throw new APIError(
-        `Row ${choice.rowNumber}: "${name}" already exists as ${
-          sameName.recordType === "account-book" ? "an account" : "a ledger"
-        }.`
-      );
-    }
-
-    if (!choice.create) {
-      throw new APIError(
-        `Row ${choice.rowNumber}: "${name}" does not exist. Set If missing to Create to add it.`
-      );
-    }
-
-    const groupId = choice.groupName
-      ? ensureNamedGroup(
-          bookType,
-          choice.groupName,
-          groups,
-          draft,
-          groupCache
-        )
-      : ensureGroupId(bookType, groups, draft, groupCache);
-    if (bookType === "account-book") {
-      const created = draft.createAccount({
-        name,
-        group: groupId,
-        openDate: fireDate(fy.fyStart),
-        description: "Created during transaction import",
+  /**
+   * Creates the new names in one save: accounts in "Imported Accounts", ledgers
+   * in "Imported Ledgers" (made if needed). Move them to their real group later.
+   */
+  const createMissing = async () => {
+    const ready = missing.filter((item) => pickedKind(item));
+    if (ready.length === 0) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await mutate((draft) => {
+        const holding = new Map<BookType, string>();
+        const holdingGroup = (kind: BookType) => {
+          const type = kind === "account-book" ? "Account" : "Ledger";
+          const name = kind === "account-book" ? "Imported Accounts" : "Imported Ledgers";
+          let id =
+            holding.get(kind) ??
+            groups.find((group) => group.type === type && group.name.toLowerCase() === name.toLowerCase())?.id;
+          if (!id) {
+            id = draft.createGroup({
+              name,
+              type,
+              group: builtinGroupIdForType(type),
+              summarize: false,
+              description: "New books from an Excel import. Move each to its real group.",
+            }).id;
+          }
+          holding.set(kind, id);
+          return id;
+        };
+        ready.forEach((item) => {
+          const kind = pickedKind(item)!;
+          if (kind === "account-book") {
+            draft.createAccount({ name: item.name, group: holdingGroup(kind), openDate: fireDate(fy.fyStart) });
+          } else {
+            draft.createLedger({ name: item.name, group: holdingGroup(kind) });
+          }
+        });
       });
-      const next = {
-        id: created.id,
-        name: created.name,
-        recordType: created.recordType as BookType,
-      };
-      live.push(next);
-      return next;
+      // Repeats can only be found once every book exists.
+      setRepeats(await findRepeats(rows));
+    } catch (err) {
+      setMessage(err instanceof APIError ? err.message : "The books could not be created. Try again.");
+    } finally {
+      setBusy(false);
     }
+  };
 
-    const created = draft.createLedger({
-      name,
-      group: groupId,
-      description: "Created during transaction import",
-    });
-    const next = {
-      id: created.id,
-      name: created.name,
-      recordType: created.recordType as BookType,
-    };
-    live.push(next);
-    return next;
+  const resolveBook = (name: string, type: BookType | undefined, rowNumber: number) => {
+    const found = findImportBook(name, type, existingBooks);
+    if ("book" in found) return found.book;
+    if ("ambiguous" in found) {
+      throw new APIError(`Row ${rowNumber}: "${name}" is both an account and a ledger. Rename one of them.`);
+    }
+    throw new APIError(`Row ${rowNumber}: "${name}" is not a book yet.`);
   };
 
   const toImport = skipRepeats ? rows.filter((row) => !repeats.has(row.rowNumber)) : rows;
@@ -305,39 +231,11 @@ export function ImportTransactionsButton({
     try {
       let created = 0;
       await mutate((draft) => {
-        const live = [...existingBooks];
-        const groupCache = new Map<string, string>();
         toImport.forEach((row) => {
           const primary = fixedBook
-            ? {
-                id: fixedBook.id,
-                name: fixedBook.name,
-                recordType: fixedBook.recordType,
-              }
-            : resolveBook(
-                draft,
-                row.bookName,
-                row.bookType,
-                live,
-                groupCache,
-                {
-                  create: row.createBook,
-                  groupName: row.bookGroupName,
-                  rowNumber: row.rowNumber,
-                }
-              );
-          const secondary = resolveBook(
-            draft,
-            row.linkBookName,
-            row.linkBookType,
-            live,
-            groupCache,
-            {
-              create: row.createLinkBook,
-              groupName: row.linkGroupName,
-              rowNumber: row.rowNumber,
-            }
-          );
+            ? { id: fixedBook.id, recordType: fixedBook.recordType }
+            : resolveBook(row.bookName, row.bookType, row.rowNumber);
+          const secondary = resolveBook(row.linkBookName, row.linkBookType, row.rowNumber);
 
           draft.createSimpleVoucher({
             primaryBook: primary.id,
@@ -406,7 +304,6 @@ export function ImportTransactionsButton({
           downloadTransactionImportTemplate(
             fireDate(fy.fyStart),
             existingBooks,
-            groups.map((group) => ({ name: group.name, type: group.type })),
             fixedBook
           )
         }
@@ -431,10 +328,62 @@ export function ImportTransactionsButton({
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography color="text.secondary">
               {fixedBook
-                ? `Each row is posted on ${fixedBook.name}. Link Book is the other side. Create adds a missing link book. Import saves immediately.`
-                : "Each Excel row becomes a transaction between two books. If a name is new, set If Book Missing or If Link Missing to Create and pick a group. Require existing leaves unknown names alone. Import saves immediately."}
+                ? `Each row is posted on ${fixedBook.name}; Link Book is the other side. Import saves at once.`
+                : "Each row becomes an entry between Book and Link Book. Import saves at once."}
             </Typography>
-            {rows.length ? (
+            {missing.length ? (
+              <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, p: 1.5 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 14 }}>
+                  New books in this file ({missing.length})
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  Say which is an account and which a ledger. They go in Imported Accounts / Imported Ledgers; move each to
+                  its real group later with Edit. Or fix the names in Excel and choose the file again.
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+                  <Button size="small" variant="outlined" onClick={() => setKinds(missing.map((item) => item.name), "ledger-book")}>
+                    All ledgers
+                  </Button>
+                  <Button size="small" variant="outlined" onClick={() => setKinds(missing.map((item) => item.name), "account-book")}>
+                    All accounts
+                  </Button>
+                </Stack>
+                <Stack spacing={1}>
+                  {missing.map((item) => (
+                    <Stack key={item.name} direction="row" spacing={1} alignItems="center">
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>{item.name}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Row{item.rows.length === 1 ? "" : "s"} {item.rows.slice(0, 5).join(", ")}
+                          {item.rows.length > 5 ? ` and ${item.rows.length - 5} more` : ""}
+                        </Typography>
+                      </Box>
+                      <ToggleButtonGroup
+                        exclusive
+                        size="small"
+                        value={pickedKind(item)}
+                        onChange={(_, value: BookType | null) => value && setKinds([item.name], value)}
+                        aria-label={`Kind of ${item.name}`}
+                      >
+                        <ToggleButton value="account-book" sx={{ px: 1.25, fontWeight: 700 }}>Account</ToggleButton>
+                        <ToggleButton value="ledger-book" sx={{ px: 1.25, fontWeight: 700 }}>Ledger</ToggleButton>
+                      </ToggleButtonGroup>
+                    </Stack>
+                  ))}
+                </Stack>
+                <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.5 }}>
+                  <Button
+                    variant="contained"
+                    size="small"
+                    disabled={busy || readyCount === 0}
+                    onClick={() => void createMissing()}
+                  >
+                    {readyCount ? `Create ${readyCount} book${readyCount === 1 ? "" : "s"}` : "Create books"}
+                  </Button>
+                </Stack>
+              </Box>
+            ) : null}
+            {rows.length && !missing.length ? (
               <Alert severity="info">
                 Ready to import {toImport.length} transaction
                 {toImport.length === 1 ? "" : "s"}.
@@ -500,7 +449,7 @@ export function ImportTransactionsButton({
           </Button>
           <Button
             variant="contained"
-            disabled={busy || toImport.length === 0}
+            disabled={busy || toImport.length === 0 || missing.length > 0}
             onClick={importRows}
           >
             Import

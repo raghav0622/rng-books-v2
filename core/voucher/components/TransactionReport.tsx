@@ -41,6 +41,7 @@ import { Book, useBookEntryAPI } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { EntryActions } from "./EntryActions";
 import { MassEditTransactions } from "./MassEditTransactions";
+import { BookSummaryTable } from "../../book/BookSummaryTable";
 import { DeleteEntriesDialog } from "./DeleteEntriesDialog";
 import { ListFilter, rowMatches } from "../../keyboard/ListFilter";
 import { useFYWatch } from "../../state";
@@ -198,6 +199,13 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
     periodRows.length > 0
       ? periodRows[periodRows.length - 1].nextBalance
       : opening;
+  const summaryRows = useMemo(() => periodRows.filter((row) => row.transacionCategory !== "open"), [periodRows]);
+  const bookNames = useMemo(() => {
+    const names = new Map<string, string>();
+    year.accounts.forEach((b) => names.set(b.id, b.name));
+    year.ledgers.forEach((b) => names.set(b.id, b.name));
+    return names;
+  }, [year.accounts, year.ledgers]);
 
   // Indian columns: Dr first, then Cr. For an account a CR entry (money in)
   // is a Dr; for a ledger a DR entry is a Dr. Only labels move, not values.
@@ -257,6 +265,16 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
         ))}
       </Box>
 
+      {summaryRows.length > 0 ? (
+        <BookSummaryTable
+          bookId={book.id}
+          kind={kindOfRecord(book.recordType)}
+          entries={summaryRows}
+          opening={opening}
+          closing={closingBalance}
+          names={bookNames}
+        />
+      ) : null}
       {transactions.length === 0 ? (
         <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
           {filter ? `No entry matches “${filter}”.` : "No entries in this period."}

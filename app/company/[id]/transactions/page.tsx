@@ -19,6 +19,9 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TableSortLabel,
+  TextField,
+  MenuItem,
   Typography,
 } from "@mui/material";
 import Link from "next/link";
@@ -27,6 +30,17 @@ import { PageHeader } from "@/components";
 import { drCr, kindOfRecord } from "@/core/utils/drcr";
 import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
 import { useState } from "react";
+import { SortState, nextSort, sortRows } from "@/core/utils/sortRows";
+
+type SortKey = "date" | "kind" | "dr" | "cr" | "narration" | "amount";
+const SORT_LABELS: Record<SortKey, string> = {
+  date: "Date",
+  kind: "Kind",
+  dr: "Dr (To)",
+  cr: "Cr (By)",
+  narration: "Narration",
+  amount: "Amount",
+};
 
 const categoryLabel = {
   simple: "Entry",
@@ -67,7 +81,28 @@ export default function TransactionsPage() {
     const rightTime = fireDate(right.date).getTime();
     return leftTime - rightTime;
   });
-  const rows = filter
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: "date", dir: "asc" });
+  const sortValue = (row: (typeof allRows)[number], key: SortKey) => {
+    switch (key) {
+      case "date":
+        return fireDate(row.date).getTime();
+      case "kind":
+        return categoryLabel[row.transacionCategory];
+      case "dr": {
+        const { debit } = indianSides(row);
+        return bookName(debit.id, debit.type);
+      }
+      case "cr": {
+        const { credit } = indianSides(row);
+        return bookName(credit.id, credit.type);
+      }
+      case "narration":
+        return row.particular || row.reference || "";
+      case "amount":
+        return row.amount;
+    }
+  };
+  const filtered = filter
     ? allRows.filter((row) =>
         rowMatches(
           filter,
@@ -81,6 +116,17 @@ export default function TransactionsPage() {
         )
       )
     : allRows;
+  // Dates oldest first is the stored order; other columns sort a copy.
+  const rows =
+    sort.key === "date" && sort.dir === "asc" ? filtered : sortRows(filtered, sort, sortValue);
+  const sortBy = (key: SortKey) => setSort((current) => nextSort(current, key, key === "amount" ? "desc" : "asc"));
+  const head = (key: SortKey, align?: "right") => (
+    <TableCell align={align} sortDirection={sort.key === key ? sort.dir : false}>
+      <TableSortLabel active={sort.key === key} direction={sort.key === key ? sort.dir : "asc"} onClick={() => sortBy(key)}>
+        {SORT_LABELS[key]}
+      </TableSortLabel>
+    </TableCell>
+  );
 
   return (
     <Container
@@ -96,7 +142,13 @@ export default function TransactionsPage() {
         subtitle={
           allRows.length === 0
             ? "No entries yet. Import from Excel or post from a book."
-            : allRows.length.toLocaleString("en-IN") + " entries, oldest first"
+            : allRows.length.toLocaleString("en-IN") +
+              " entries, " +
+              (sort.key === "date"
+                ? sort.dir === "asc"
+                  ? "oldest first"
+                  : "newest first"
+                : `by ${SORT_LABELS[sort.key].toLowerCase()}, ${sort.dir === "asc" ? (sort.key === "amount" ? "smallest" : "A–Z") : sort.key === "amount" ? "largest" : "Z–A"} first`)
         }
         actions={
           <>
@@ -107,7 +159,30 @@ export default function TransactionsPage() {
       />
       {allRows.length > 0 ? (
         <Box sx={{ mb: 1.5 }}>
-          <ListFilter value={filter} onChange={setFilter} placeholder="Filter: book, narration, amount, date" count={rows.length} />
+          <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+            <ListFilter value={filter} onChange={setFilter} placeholder="Filter: book, narration, amount, date" count={rows.length} />
+            {/* Phones have no column headings: pick the order here. */}
+            <TextField
+              select
+              size="small"
+              label="Sort"
+              value={`${sort.key}:${sort.dir}`}
+              onChange={(event) => {
+                const [key, dir] = event.target.value.split(":") as [SortKey, "asc" | "desc"];
+                setSort({ key, dir });
+              }}
+              sx={{ display: { xs: "flex", md: "none" }, minWidth: 170 }}
+            >
+              <MenuItem value="date:asc">Date, oldest first</MenuItem>
+              <MenuItem value="date:desc">Date, newest first</MenuItem>
+              <MenuItem value="amount:desc">Amount, largest first</MenuItem>
+              <MenuItem value="amount:asc">Amount, smallest first</MenuItem>
+              <MenuItem value="dr:asc">Dr book, A–Z</MenuItem>
+              <MenuItem value="cr:asc">Cr book, A–Z</MenuItem>
+              <MenuItem value="narration:asc">Narration, A–Z</MenuItem>
+              <MenuItem value="kind:asc">Kind, A–Z</MenuItem>
+            </TextField>
+          </Stack>
         </Box>
       ) : null}
       {filter && rows.length === 0 ? (
@@ -203,12 +278,12 @@ export default function TransactionsPage() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Date</TableCell>
-                  <TableCell>Kind</TableCell>
-                  <TableCell>Dr (To)</TableCell>
-                  <TableCell>Cr (By)</TableCell>
-                  <TableCell>Narration</TableCell>
-                  <TableCell align="right">Amount</TableCell>
+                  {head("date")}
+                  {head("kind")}
+                  {head("dr")}
+                  {head("cr")}
+                  {head("narration")}
+                  {head("amount", "right")}
                   <TableCell align="right" width={84}>
                     Actions
                   </TableCell>

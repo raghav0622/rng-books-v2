@@ -1,6 +1,7 @@
 import { currency, logicalRender } from "@/schema-utils";
 import { Box, ButtonBase, Card, Grid, Stack, Typography } from "@mui/material";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React from "react";
 import { AccountBook } from "../account";
 import { FY } from "../fy";
@@ -197,6 +198,7 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction; muted?: boole
 }) => {
   const fy = useFYWatch();
   const openPreview = useStatementPreview();
+  const router = useRouter();
   const bold = "bold" in entry && !!entry.bold;
   const recordType = (entry as WatchBookOrGroup).recordType;
   const id = (entry as WatchBookOrGroup).id;
@@ -205,13 +207,18 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction; muted?: boole
     if (openPreview) {
       return (
         <ButtonBase
-          onClick={() =>
+          onClick={(event) => {
+            // Shift + click opens the book itself instead of the preview.
+            if (event.shiftKey && recordType !== "group") {
+              router.push(`/company/${fy.id}/${recordType === "account-book" ? "account" : "ledger"}/${id}`);
+              return;
+            }
             openPreview(
               recordType === "group"
                 ? { type: "group", id }
                 : { type: "book", id, recordType }
-            )
-          }
+            );
+          }}
           sx={rowSx(bold, true)}
         >
           <EntryBody name={entry.name} balance={entry.balance} bold={bold} muted={muted} />

@@ -8,7 +8,7 @@ import { useStatementPreview } from "./StatementPreview";
 import { currency, fireDateString } from "@/schema-utils";
 import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import React from "react";
 import { AccountBook } from "../account/_schema";
 import { Group, GroupsWatch } from "../group";
@@ -32,6 +32,7 @@ function BookFace({
   const href = `/company/${fyId}/${kind}/${id}`;
   const positive = balance >= 0;
   const openPreview = useStatementPreview();
+  const router = useRouter();
 
   return (
     <Box
@@ -50,6 +51,13 @@ function BookFace({
     >
     <ButtonBase
       onClick={(event) => {
+        // Ctrl / ⌘ + click: the browser opens a new tab. Shift + click: open the book here.
+        if (event.ctrlKey || event.metaKey) return;
+        if (event.shiftKey) {
+          event.preventDefault();
+          router.push(href);
+          return;
+        }
         if (openPreview) {
           event.preventDefault();
           openPreview({ type: "book", id, recordType: kind === "account" ? "account-book" : "ledger-book" });

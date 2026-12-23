@@ -1,8 +1,9 @@
 import dayjs from "dayjs";
 import { BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID } from "../group/_schema";
 import { GroupKind, bookKind } from "./classify";
+import { DEEP_CHECKS, deepChecks } from "./deepChecks";
 
-type Row = {
+export type Row = {
   id: string;
   date: Date | { toDate(): Date } | string;
   type: "CR" | "DR";
@@ -126,7 +127,10 @@ export const CHECKS: { id: string; label: string }[] = [
   { id: "same-name", label: "No two books with one name" },
   { id: "no-group", label: "Every book is in a group" },
   { id: "unused", label: "No empty books" },
+  ...DEEP_CHECKS,
 ];
+/** Of those above, the ones that look at each book by itself. */
+const PER_BOOK = ["balance", "opening-twice", "opening-date", "wrong-side", "same-name", "no-group", "unused"].length;
 
 /** Every entry once, from the book lines, with its books on both sides. */
 function uniqueEntries(books: CheckBook[]) {
@@ -144,15 +148,22 @@ function uniqueEntries(books: CheckBook[]) {
  * Things worth a second look in one year's books. Nothing is changed; each
  * finding names the books or entries so they can be opened and fixed.
  */
-export function checkBooks(
+export function checkBooks(...args: Parameters<typeof runChecks>): Finding[] {
+  return runChecks(...args).findings;
+}
+
+export type CheckRun = { findings: Finding[]; made: number; books: number; groups: number; months: number };
+
+/** All checks. `made` counts each rule once for every book, group or month it was tried on. */
+export function runChecks(
   accounts: CheckBook[],
   ledgers: CheckBook[],
-  groups: { id: string; name: string; group?: string }[],
+  groups: { id: string; name: string; group?: string; type?: string }[],
   today = new Date(),
   year?: { start: Date; end: Date },
   /** Every entry of the year, to find those no book has any more. */
   all: Row[] = []
-): Finding[] {
+): CheckRun {
   const books = [...accounts, ...ledgers];
   const byId = new Map(books.map((book) => [book.id, book]));
   const kindOf = new Map<string, GroupKind>(books.map((book) => [book.id, bookKind(book, groups)]));
@@ -776,7 +787,10 @@ export function checkBooks(
       .map((book) => ({ label: book.name, ...ref(book) })),
   });
 
-  return findings;
+  const deep = deepChecks(accounts, ledgers, groups, (book) => kindOf.get(book.id) ?? "other", toDate, lastDay.toDate());
+  deep.findings.forEach(add);
+  const made = CHECKS.length - DEEP_CHECKS.length + PER_BOOK * (books.length - 1) + deep.made;
+  return { findings, made, books: deep.books, groups: deep.groups, months: deep.months };
 }
 
 /** Opening of each account against last year's closing (ids carry across years). */

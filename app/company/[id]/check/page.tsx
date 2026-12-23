@@ -4,7 +4,7 @@ import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
 import { EntryActions, useCompanyWatch, useFYWatch } from "@/core";
 import { previousYearOf, useLoadYearAccountBalances } from "@/core/insights/_api";
-import { CHECKS, CheckItem, Finding, checkBooks, openingMismatches } from "@/core/insights/checks";
+import { CHECKS, CheckItem, Finding, openingMismatches, runChecks } from "@/core/insights/checks";
 import { CheckNote, MUST_FIX, noteId, splitFine } from "@/core/insights/checkNotes";
 import { RecoverEntries } from "@/core/backup/RecoverEntries";
 import { bookKind } from "@/core/insights/classify";
@@ -18,6 +18,8 @@ import Link from "@/core/navigation/Link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 
 const MAX_ITEMS = 12;
+/** The page has many cards: those that are only "good to look at" start short. */
+const MAX_INFO = 4;
 
 type NoteActions = {
   notes: Map<string, CheckNote>;
@@ -65,11 +67,11 @@ function Pair({ entries }: { entries: BookEntry[] }) {
   );
 }
 
-function Items({ items, base, check, actions }: { items: CheckItem[]; base: string; check?: string; actions?: NoteActions }) {
+function Items({ items, base, check, actions, max = MAX_ITEMS }: { items: CheckItem[]; base: string; check?: string; actions?: NoteActions; max?: number }) {
   const [all, setAll] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const shown = all ? items : items.slice(0, MAX_ITEMS);
+  const shown = all ? items : items.slice(0, max);
   return (
     <Box>
       {shown.map((item, index) => {
@@ -193,7 +195,7 @@ function Items({ items, base, check, actions }: { items: CheckItem[]; base: stri
           </Box>
         );
       })}
-      {items.length > MAX_ITEMS ? (
+      {items.length > max ? (
         <Button size="small" onClick={() => setAll((value) => !value)} sx={{ mt: 0.5 }}>
           {all ? "Show fewer" : `Show all ${items.length}`}
         </Button>
@@ -238,7 +240,7 @@ function FindingCard({ finding, base, actions }: { finding: Finding; base: strin
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, mb: 0.75 }}>
         {finding.why}
       </Typography>
-      <Items items={finding.items} base={base} check={finding.id} actions={actions} />
+      <Items items={finding.items} base={base} check={finding.id} actions={actions} max={warn ? MAX_ITEMS : MAX_INFO} />
     </Box>
   );
 }
@@ -310,12 +312,14 @@ export default function CheckBooksPage() {
     };
   }, [ensureVouchers, attempt]);
 
-  const findings = useMemo(
-    () => (state === "ready" ? checkBooks(fy.accounts as never, fy.ledgers as never, fy.groups, new Date(), { start: fireDate(fy.fyStart), end: fireDate(fy.fyEnd) }, fy.transactions as never) : []),
+  const result = useMemo(
+    () => (state === "ready" ? runChecks(fy.accounts as never, fy.ledgers as never, fy.groups, new Date(), { start: fireDate(fy.fyStart), end: fireDate(fy.fyEnd) }, fy.transactions as never) : null),
     [state, fy.accounts, fy.ledgers, fy.groups, fy.fyStart, fy.fyEnd, fy.transactions]
   );
+  const findings = useMemo(() => result?.findings ?? [], [result]);
   const { open, fine } = useMemo(() => splitFine(findings, fy.checkNotes ?? []), [findings, fy.checkNotes]);
   const has = (id: string) => open.some((finding) => finding.id === id);
+  const [allPassed, setAllPassed] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
   const notes = useMemo(() => new Map((fy.checkNotes ?? []).map((note) => [note.id, note])), [fy.checkNotes]);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -398,6 +402,11 @@ export default function CheckBooksPage() {
         <Box sx={{ display: "grid", gap: { xs: 2.5, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1.6fr) minmax(0,1fr)" }, alignItems: "start" }}>
           <Stack spacing={1.5}>
             {noteError ? <Alert severity="error" onClose={() => setNoteError(null)}>{noteError}</Alert> : null}
+            {result ? (
+              <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>
+                <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>{result.made.toLocaleString("en-IN")} checks</Box> made: {CHECKS.length} rules on {result.books} books, {result.groups} groups and {result.months} months
+              </Typography>
+            ) : null}
             <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
               <Typography sx={{ fontWeight: 800, fontSize: { xs: 16, md: 18 } }}>
                 {warnings.length ? `${warnings.length} ${warnings.length === 1 ? "thing" : "things"} to fix` : "Nothing to fix"}
@@ -445,16 +454,21 @@ export default function CheckBooksPage() {
             {passed.length ? (
               <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1.25 }}>
                 <Typography sx={{ fontWeight: 800, fontSize: 15, mb: 0.75 }}>
-                  Checked and fine · {passed.length} of {CHECKS.length}
+                  Rules with nothing found · {passed.length} of {CHECKS.length}
                 </Typography>
                 <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2, minmax(0,1fr))" }, columnGap: 2, rowGap: 0.4 }}>
-                  {passed.map((check) => (
+                  {(allPassed ? passed : passed.slice(0, MAX_ITEMS)).map((check) => (
                     <Stack key={check.id} direction="row" spacing={0.75} alignItems="center">
                       <CheckCircle sx={{ color: "success.main", fontSize: 16 }} />
                       <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{check.label}</Typography>
                     </Stack>
                   ))}
                 </Box>
+                {passed.length > MAX_ITEMS ? (
+                  <Button size="small" onClick={() => setAllPassed((value) => !value)} sx={{ mt: 0.5 }}>
+                    {allPassed ? "Show fewer" : `Show all ${passed.length}`}
+                  </Button>
+                ) : null}
               </Box>
             ) : null}
           </Stack>
@@ -466,7 +480,7 @@ export default function CheckBooksPage() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
               Clear these or mark them fine, then lock the year from ⋮ on the companies page. The next year can start only after that.
             </Typography>
-            <Step ok={!has("one-sided") && !has("balance") && !has("lost")} title="Dr and Cr agree in every book" />
+            <Step ok={!has("one-sided") && !has("balance") && !has("lost") && !has("running-balance") && !has("line-twice") && !has("month-agrees")} title="Dr and Cr agree in every book" />
             <Step ok={!has("outside-year")} title="Every date is in this year" />
             <Step ok={!has("opening-twice")} title="One opening balance in each book" />
             <Step ok={!has("suspense")} title="Suspense is zero" />

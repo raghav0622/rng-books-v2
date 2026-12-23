@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CHECKS, checkBooks, openingMismatches } from "@/core/insights/checks";
+import { CHECKS, checkBooks, openingMismatches, runChecks } from "@/core/insights/checks";
+import { nearlySame } from "@/core/insights/deepChecks";
 import { MUST_FIX, noteId, splitFine } from "@/core/insights/checkNotes";
 import { headerIndexData } from "@/core/year/io";
 import { assembleYear } from "@/core/year/watch";
@@ -288,5 +289,99 @@ describe("forgotten and misplaced", () => {
     expect(run([big])("no-reference")).toEqual([]);
     expect(run([big, { bills: [{}] }])("expense-bill")).toHaveLength(1);
     expect(run([big, ...Array.from({ length: 10 }, (_, i) => ({ reference: "UTR99" + i * 7 }))])("no-reference")).toHaveLength(1);
+  });
+});
+
+describe("rules on every book, group and month", () => {
+  type L = { id: string; date: Date; type: "CR" | "DR"; amount: number; [key: string]: unknown };
+  const tree = [
+    { id: "balance-sheet", name: "Balance Sheet", type: "Account" },
+    { id: "capital-account", name: "Capital Account", type: "Ledger" },
+    { id: "bank", name: "Bank Accounts", type: "Account", group: "balance-sheet" },
+    { id: "cash", name: "Cash in Hand", type: "Account", group: "balance-sheet" },
+    { id: "exp", name: "Expenses", type: "Ledger", group: "capital-account" },
+    { id: "office", name: "Office", type: "Ledger", group: "exp" },
+    { id: "deep", name: "Rooms", type: "Ledger", group: "office" },
+    { id: "lost", name: "Astray", type: "Ledger", group: "gone" },
+  ];
+  const run = (lines: Partial<L>[], extra: { name: string; group: string; type?: string }[] = [], groups = tree) => {
+    const rows = lines.map((row, index) => ({ id: "e" + index, date: new Date(2024, 4, 5), type: "DR", amount: 1000, particular: "x", primaryBook: "SBI", secondaryBook: "Rent", ...row })) as L[];
+    const book = (name: string, group: string, recordType: string) => {
+      let sum = 0;
+      const own = rows.filter((row) => row.primaryBook === name || row.secondaryBook === name).map((row) => ({ ...row, nextBalance: (sum += row.type === "CR" ? row.amount : -row.amount) }));
+      return { id: name, name, group, recordType, transactions: own, balance: sum };
+    };
+    const accounts = [book("SBI", "bank", "account-book"), book("Cash", "cash", "account-book")];
+    const ledgers = [book("Rent", "deep", "ledger-book"), ...extra.map((item) => book(item.name, item.group, item.type ?? "ledger-book"))];
+    const result = runChecks(accounts as never, ledgers as never, groups, new Date(2025, 2, 31), { start: new Date(2024, 3, 1), end: new Date(2025, 2, 31) });
+    return { ...result, found: (id: string) => result.findings.find((item) => item.id === id)?.items ?? [] };
+  };
+  const monthly = (count: number, change: (index: number) => Partial<L> = () => ({})) => Array.from({ length: count }, (_, index) => ({ date: new Date(2024, 3 + index, 5), ...change(index) }));
+
+  it("knows a name one letter apart", () => {
+    expect(nearlySame("sharma traders", "sharma trader")).toBe(true);
+    expect(nearlySame("sharma", "shamra")).toBe(true);
+    expect(nearlySame("sharma", "verma")).toBe(false);
+    const names = ["Sharma Traders", "Sharma Trader", "TDS 25-26", "TDS 26-27"].map((name) => ({ name, group: "exp" }));
+    expect(run([{}], names).found("near-name")).toHaveLength(1);
+  });
+
+  it("reads the words of a narration", () => {
+    const { found } = run([
+      { particular: "Rent by UPI", primaryBook: "Cash" },
+      { particular: "ATM withdrawal" },
+      { particular: "Refund of rent" },
+      { particular: "Received from Ram" },
+      { particular: "Paid to Ram", type: "CR" },
+      { particular: "Son birthday cake" },
+      { particular: "Advance tax Q2" },
+      { particular: "SIP HDFC" },
+      { particular: "Loan given to Ram" },
+      { particular: "Rent for November" },
+      { particular: "Paid 10,000" },
+      { particular: "Tea", amount: 10.5, primaryBook: "Cash" },
+    ]);
+    ["digital-cash", "cash-in-bank", "refund-side", "got-paid-out", "gave-paid-in", "personal", "own-tax", "saving-expense", "loan-expense", "month-name", "amount-said", "cash-paise"].forEach((id) =>
+      expect([id, found(id).length]).toEqual([id, 1])
+    );
+  });
+
+  it("watches monthly payments", () => {
+    expect(run(monthly(6, (index) => (index === 3 ? { amount: 100 } : {}))).found("amount-changed")).toHaveLength(1);
+    expect(run([...monthly(5), { date: new Date(2024, 5, 25) }]).found("month-twice")[0].entries).toHaveLength(2);
+    expect(run(monthly(7, (index) => (index === 3 ? { amount: 90000 } : {}))).found("month-high")).toHaveLength(1);
+    expect(run(monthly(7).filter((_, index) => index !== 3)).found("bank-month").map((item) => item.detail)).toEqual(["Nothing in Jul 2024"]);
+    expect(run(monthly(12)).findings.map((item) => item.id)).toEqual(["negative-cash", "bank-interest", "unused", "group-parent", "group-empty"]);
+  });
+
+  it("looks at each book in each month", () => {
+    const back = run([...monthly(5), { date: new Date(2024, 9, 5), type: "CR", amount: 700 }]);
+    expect(back.found("month-side").map((item) => item.detail)).toEqual(["₹700 Cr in Oct 2024"]);
+    const burst = run([...monthly(5), ...Array.from({ length: 12 }, (_, index) => ({ date: new Date(2024, 5, 6 + index), amount: 10 + index }))]);
+    expect(burst.found("month-burst").map((item) => item.detail)).toEqual(["13 in Jun 2024, usually about 1"]);
+    // Two months more, and only what applies to them is added.
+    expect(run(monthly(8)).made - run(monthly(6)).made).toBeGreaterThan(8);
+  });
+
+  it("goes through groups under groups", () => {
+    const { found } = run([{ type: "CR", amount: 9000 }], [{ name: "Paper", group: "office" }, { name: "Van", group: "exp", type: "account-book" }]);
+    // Rent is in Rooms, under Office, under Expenses: it counts for both above.
+    expect(found("group-side").map((item) => item.label)).toEqual(["Expenses", "Office"]);
+    expect(found("group-parent").map((item) => item.label)).toEqual(["Astray"]);
+    expect(found("group-empty").map((item) => item.label)).toEqual(["Astray"]);
+    expect(found("group-type").map((item) => item.label)).toEqual(["Van"]);
+    // A circle of groups does not hang it.
+    const circle = [...tree, { id: "a", name: "A", type: "Ledger", group: "b" }, { id: "b", name: "B", type: "Ledger", group: "a" }];
+    expect(run([{}], [], circle).found("group-parent")).toHaveLength(3);
+  });
+
+  it("makes over a thousand checks on a usual set of books, fast", () => {
+    const names = Array.from({ length: 80 }, (_, index) => ({ name: `Ledger ${String.fromCharCode(65 + (index % 26))}${index}`, group: index % 2 ? "exp" : "office" }));
+    const lines = Array.from({ length: 6000 }, (_, index) => ({ date: new Date(2024, 3 + (index % 12), 1 + (index % 28)), amount: 100 + index, secondaryBook: names[index % 80].name, particular: "Entry number " + index }));
+    const start = performance.now();
+    const result = run(lines, names);
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(result.made).toBeGreaterThan(1000);
+    expect(result.months).toBe(12);
   });
 });

@@ -12,7 +12,7 @@ export type CheckNote = {
 };
 
 /** These mean the books themselves do not add up, so they cannot be waved off. */
-export const MUST_FIX = new Set(["one-sided", "balance", "lost"]);
+export const MUST_FIX = new Set(["one-sided", "balance", "lost", "running-balance", "line-twice", "month-agrees"]);
 
 export const noteId = (check: string, item: CheckItem) => `${check}|${item.key ?? ""}`;
 

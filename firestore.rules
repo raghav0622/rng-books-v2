@@ -29,6 +29,12 @@ service cloud.firestore {
       return signedIn() && request.resource.data.userId == uid();
     }
 
+    // Delete: your own document, or one that is not there (deleting it does
+    // nothing; a book that never had an entry has no entries document).
+    function canDelete() {
+      return signedIn() && (resource == null || resource.data.userId == uid());
+    }
+
     // Update: both before and after belong to the caller, so a document can
     // neither be taken over nor handed to someone else.
     function ownsBoth() {
@@ -59,7 +65,9 @@ service cloud.firestore {
       match /{collection}/{docId} {
         allow get: if canGet()
           && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
-        allow list, delete: if ownsExisting()
+        allow list: if ownsExisting()
+          && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
+        allow delete: if canDelete()
           && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];
         allow create: if ownsIncoming()
           && collection in ['accounts', 'ledgers', 'groups', 'vouchers', 'entries'];

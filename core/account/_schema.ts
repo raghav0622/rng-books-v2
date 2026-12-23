@@ -52,12 +52,15 @@ export const NewAccountBookSchema = AccountBookSchema.pick({
   openDate: date.optional(),
   openParticular: optionalString,
   openBalance: optionalNumber,
+  /** CR: the opening balance adds to the book; DR: it takes away. */
+  openSide: z.enum(["CR", "DR"]).nullish(),
 });
 
 export type NewAccountBookPayload = z.infer<typeof NewAccountBookSchema>;
 
 export const UpdateAccountBookSchema = AccountBookSchema.pick({
   name: true,
+  group: true,
   description: true,
 
   accountNumber: true,

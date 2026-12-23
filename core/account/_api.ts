@@ -1,6 +1,7 @@
 "use client";
 
 import { useYearContext } from "../year/context";
+import { bookIdsForVoucher } from "../year/mutate-preload";
 import { useAccountsWatch } from "../year/hooks";
 import { AccountBook, NewAccountBookPayload } from "./_schema";
 
@@ -21,9 +22,17 @@ export const useAccountAPI = () => {
       });
       return created;
     },
-    deleteAccount: (id: string) => {
-      void mutate((draft) => draft.deleteAccount(id));
-    },
+    /** Deletes the book with all its entries in one save; throws if it fails. */
+    deleteAccount: (id: string) =>
+      mutate(
+        async (draft) => {
+          const rows = draft.data.entries[id] || [];
+          await draft.ensureEntries(Array.from(new Set(rows.flatMap(bookIdsForVoucher))));
+          rows.forEach((row) => draft.deleteVoucher(row));
+          draft.deleteAccount(id);
+        },
+        { books: [id] }
+      ),
     updateAccountState: (
       id: string,
       updater: (prev: AccountBook) => Partial<AccountBook>

@@ -1,14 +1,18 @@
 import { ifscHint } from "@/core/utils/ifsc";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
+import { createSelectProps } from "@/rng-form/components";
 import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
+import { useAccountGroupsList } from "../../group";
 import { useAccountAPI } from "../_api";
 import { AccountBook, UpdateAccountBookSchema } from "../_schema";
 
 export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
   const { updateAccountState } = useAccountAPI();
+  const groupOptions = useAccountGroupsList();
 
   const formProps = useCreateRNGForm(
     UpdateAccountBookSchema.pick({
+      group: true,
       name: true,
       accountNumber: true,
       ifscCode: true,
@@ -42,6 +46,16 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
           type: "text",
           label: "Name",
           autoFocus: true,
+        },
+        {
+          name: "group",
+          type: "select",
+          label: "Group",
+          ...createSelectProps(groupOptions, {
+            getOptionLabel: (option) => option.name,
+            optionModifier: (option) => option.id,
+            isOptionEqualToValue: (o, v) => o.id === v.id,
+          }),
         },
         {
           name: "description",

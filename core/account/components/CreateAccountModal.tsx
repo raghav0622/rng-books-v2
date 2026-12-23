@@ -1,7 +1,7 @@
 import { ifscHint } from "@/core/utils/ifsc";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 
-import { createSelectProps } from "@/rng-form/components";
+import { createSelectProps, createToggleButtonsProps } from "@/rng-form/components";
 import { fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import { useAccountGroupsList } from "../../group";
@@ -36,20 +36,23 @@ export const useCreateAccountModal = (): {
       openDate: fireDate(fy.fyStart),
 
       openBalance: undefined,
+      openSide: "CR",
       openParticular: "",
     },
-    onSubmit: async (values) => {
+    onSubmit: async ({ openSide, ...values }) => {
       const openDate = values.openDate || fireDate(fy.fyStart);
       const book = await createAccount({ ...values, openDate });
 
       if (values.openBalance) {
+        // A minus amount flips the side picked.
+        const side = openSide === "DR" ? -1 : 1;
+        const signed = values.openBalance * side;
         createSpecialVoucher({
           primaryBook: book.id,
           primaryBookType: book.recordType,
           transacionCategory: "open",
-          type: values.openBalance > 0 ? "CR" : "DR",
-          amount:
-            values.openBalance > 0 ? values.openBalance : -values.openBalance,
+          type: signed > 0 ? "CR" : "DR",
+          amount: Math.abs(signed),
           date: openDate,
           particular: values.openParticular || "Opening balance",
         });
@@ -57,10 +60,30 @@ export const useCreateAccountModal = (): {
     },
     uiSchema: [
       {
+        name: "openBalance",
+        type: "number",
+        label: "Opening balance (optional)",
+        autoFocus: true,
+        description: (() => "CR adds to the book, DR takes away") as never,
+        gridProps: { xs: 8, sm: 9 },
+      },
+      {
+        name: "openSide",
+        type: "toggle-button",
+        ...createToggleButtonsProps(
+          [
+            { value: "CR", label: "CR" },
+            { value: "DR", label: "DR" },
+          ],
+          { getOptionLabel: (option) => option.label, optionModifier: (option) => option.value }
+        ),
+        toggleButtonProps: { size: "small", sx: { height: 56 } },
+        gridProps: { xs: 4, sm: 3 },
+      },
+      {
         name: "group",
         type: "select",
         label: "Group",
-        autoFocus: true,
         ...createSelectProps(groupOptions, {
           getOptionLabel: (option) => option.name,
           optionModifier: (option) => option.id,
@@ -91,13 +114,7 @@ export const useCreateAccountModal = (): {
         label: "Opening Date (optional)",
         minDate: dayjs(fireDate(fy.fyStart)),
         maxDate: dayjs(fireDate(fy.fyEnd)),
-        gridProps: { xs: 12, sm: 6 },
-      },
-      {
-        name: "openBalance",
-        type: "number",
-        label: "Opening Balance (optional)",
-        gridProps: { xs: 12, sm: 6 },
+        gridProps: { xs: 12 },
       },
       {
         name: "openParticular",

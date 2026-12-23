@@ -6,7 +6,7 @@ import { AccountBook } from "../account/_schema";
 import { useUpdateAccountModal } from "../account/components/UpdateAccountModal";
 import { ConfirmPasswordModal } from "../auth";
 import { useFYWatch } from "../state";
-import { TransactionModal, useVoucherAPI } from "../voucher";
+import { TransactionModal } from "../voucher";
 import { ConvertBookButton } from "./ConvertBookDialog";
 
 export const AccountToolbar: React.FC<{
@@ -15,7 +15,6 @@ export const AccountToolbar: React.FC<{
   pushOnDelete?: boolean;
 }> = ({ account, shortcut, pushOnDelete }) => {
   const fy = useFYWatch();
-  const { deleteVoucher } = useVoucherAPI();
   const { deleteAccount, updateAccountState } = useAccountAPI();
   const { open: updateModalOpen, content: updateModalContent } =
     useUpdateAccountModal(account);
@@ -65,14 +64,7 @@ export const AccountToolbar: React.FC<{
       {updateModalContent}
       <ConfirmPasswordModal
         description={`Delete Account - ${account.name}`}
-        onSuccess={() => {
-          if (account.transactions.length > 0) {
-            account.transactions.forEach((i) => {
-              deleteVoucher(i);
-            });
-          }
-          deleteAccount(account.id);
-        }}
+        onSuccess={() => deleteAccount(account.id)}
         push={pushOnDelete ? "/company/" + fy.id : undefined}
       >
         {(open) => (

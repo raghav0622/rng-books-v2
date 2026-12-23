@@ -1,6 +1,7 @@
 "use client";
 
 import { useYearContext } from "../year/context";
+import { bookIdsForVoucher } from "../year/mutate-preload";
 import { useLedgersWatch } from "../year/hooks";
 import { LedgerBook, NewLedgerBookPayload } from "./_schema";
 
@@ -21,9 +22,17 @@ export const useLedgerAPI = () => {
       });
       return created;
     },
-    deleteLedger: (id: string) => {
-      void mutate((draft) => draft.deleteLedger(id));
-    },
+    /** Deletes the book with all its entries in one save; throws if it fails. */
+    deleteLedger: (id: string) =>
+      mutate(
+        async (draft) => {
+          const rows = draft.data.entries[id] || [];
+          await draft.ensureEntries(Array.from(new Set(rows.flatMap(bookIdsForVoucher))));
+          rows.forEach((row) => draft.deleteVoucher(row));
+          draft.deleteLedger(id);
+        },
+        { books: [id] }
+      ),
     updateLedgerState: (
       id: string,
       updater: (prev: LedgerBook) => Partial<LedgerBook>

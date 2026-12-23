@@ -4,7 +4,6 @@ import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
 import { ConfirmPasswordModal } from "../auth";
 import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useFYWatch } from "../state";
-import { useVoucherAPI } from "../voucher";
 import { ConvertBookButton } from "./ConvertBookDialog";
 import { MergeLedgersButton } from "./MergeLedgersDialog";
 
@@ -13,7 +12,6 @@ export const LedgerToolbar: React.FC<{
   pushOnDelete?: boolean;
 }> = ({ ledger, pushOnDelete }) => {
   const fy = useFYWatch();
-  const { deleteVoucher } = useVoucherAPI();
   const { deleteLedger, updateLedgerState } = useLedgerAPI();
   const { open: updateModalOpen, content: updateModalContent } =
     useUpdateLedgerModal(ledger);
@@ -51,14 +49,7 @@ export const LedgerToolbar: React.FC<{
       {updateModalContent}
       <ConfirmPasswordModal
         description={`Delete Ledger - ${ledger.name}`}
-        onSuccess={() => {
-          if (ledger.transactions.length > 0) {
-            ledger.transactions.forEach((i) => {
-              deleteVoucher(i);
-            });
-          }
-          deleteLedger(ledger.id);
-        }}
+        onSuccess={() => deleteLedger(ledger.id)}
         push={pushOnDelete ? "/company/" + fy.id : undefined}
       >
         {(open) => (

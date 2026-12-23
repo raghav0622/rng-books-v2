@@ -24,15 +24,14 @@ export const ConfirmPasswordModal: React.FC<{
       password: undefined,
     },
     onSubmit: async ({ password }) => {
-      if (!!push) {
-        router.push(push);
-      }
-
       const credential = EmailAuthProvider.credential(user.email, password);
 
       if (currentUser) {
         await reauthenticateWithCredential(currentUser, credential);
         await onSuccess();
+        if (push) {
+          router.push(push);
+        }
       }
     },
     uiSchema: [

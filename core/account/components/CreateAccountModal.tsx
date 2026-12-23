@@ -60,10 +60,21 @@ export const useCreateAccountModal = (): {
     },
     uiSchema: [
       {
+        name: "group",
+        type: "select",
+        label: "Group",
+        autoFocus: true,
+        ...createSelectProps(groupOptions, {
+          getOptionLabel: (option) => option.name,
+          optionModifier: (option) => option.id,
+          isOptionEqualToValue: (o, v) => o.id === v.id,
+        }),
+      },
+      { name: "name", type: "text", label: "Name" },
+      {
         name: "openBalance",
         type: "number",
         label: "Opening balance (optional)",
-        autoFocus: true,
         description: (() => "CR adds to the book, DR takes away") as never,
         gridProps: { xs: 8, sm: 9 },
       },
@@ -80,17 +91,6 @@ export const useCreateAccountModal = (): {
         toggleButtonProps: { size: "small", sx: { height: 56 } },
         gridProps: { xs: 4, sm: 3 },
       },
-      {
-        name: "group",
-        type: "select",
-        label: "Group",
-        ...createSelectProps(groupOptions, {
-          getOptionLabel: (option) => option.name,
-          optionModifier: (option) => option.id,
-          isOptionEqualToValue: (o, v) => o.id === v.id,
-        }),
-      },
-      { name: "name", type: "text", label: "Name" },
       {
         name: "description",
         type: "text",

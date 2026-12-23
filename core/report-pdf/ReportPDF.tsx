@@ -8,7 +8,7 @@ import {
   CAPITAL_ACCOUNT_GROUP_ID,
   statementWatch,
 } from "../group/_schema";
-import { drCr, kindOfRecord } from "../utils/drcr";
+import { drCr, kindOfRecord, toBy } from "../utils/drcr";
 import { ifscLabel } from "../utils/ifsc";
 import { alphabetical, byName, groupsThenBooks } from "../utils/sortOrder";
 import { Book, BookEntry } from "../voucher/_schema";
@@ -356,7 +356,7 @@ function BookStatement({ book, names, groupName, summary }: { book: Book; names:
                 <Text style={{ width: COLS.date, color: C.muted }}>{fireDateString(t.date)}</Text>
                 <View style={{ flexGrow: 1, flexShrink: 1, paddingRight: 6 }}>
                   <Text>
-                    <Text style={{ color: C.muted }}>{side === "Dr" ? "To " : "By "}</Text>
+                    <Text style={{ color: C.muted }}>{toBy(side) + " "}</Text>
                     <Text style={{ fontWeight: "bold" }}>{other || "—"}</Text>
                   </Text>
                   {t.particular ? <Text style={{ color: C.muted, fontSize: 7, marginTop: 1 }}>{t.particular}</Text> : null}

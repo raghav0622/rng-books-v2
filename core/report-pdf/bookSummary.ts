@@ -1,5 +1,5 @@
 import { byName } from "../utils/sortOrder";
-import { BookKind, drCr, kindOfRecord } from "../utils/drcr";
+import { BookKind, drCr, kindOfRecord, toBy } from "../utils/drcr";
 import type { Book, BookEntry } from "../voucher/_schema";
 import type { Line } from "./statementLines";
 
@@ -35,14 +35,14 @@ export function summarySides({ bookId, kind, entries, opening, closing, names }:
   const right: Line[] = [];
   if (opening) {
     const dr = drCr(opening, kind) === "Dr";
-    (dr ? left : right).push({ name: (dr ? "To " : "By ") + "Opening balance", balance: Math.abs(opening), bold: true });
+    (dr ? left : right).push({ name: `${toBy(dr ? "Dr" : "Cr")} Opening balance`, balance: Math.abs(opening), bold: true });
   }
-  left.push(...lines("Dr").map((l) => ({ ...l, name: "To " + l.name })));
-  right.push(...lines("Cr").map((l) => ({ ...l, name: "By " + l.name })));
+  left.push(...lines("Dr").map((l) => ({ ...l, name: `${toBy("Dr")} ${l.name}` })));
+  right.push(...lines("Cr").map((l) => ({ ...l, name: `${toBy("Cr")} ${l.name}` })));
   if (closing) {
     // A Dr balance closes on the Cr side, and the other way round.
     const dr = drCr(closing, kind) === "Dr";
-    (dr ? right : left).push({ name: (dr ? "By " : "To ") + "Closing balance", balance: Math.abs(closing), bold: true });
+    (dr ? right : left).push({ name: `${toBy(dr ? "Cr" : "Dr")} Closing balance`, balance: Math.abs(closing), bold: true });
   }
   const leftTotal = left.reduce((sum, l) => sum + l.balance, 0);
   const rightTotal = right.reduce((sum, l) => sum + l.balance, 0);

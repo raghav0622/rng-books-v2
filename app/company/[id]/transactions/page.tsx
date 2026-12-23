@@ -36,8 +36,8 @@ type SortKey = "date" | "kind" | "dr" | "cr" | "narration" | "amount";
 const SORT_LABELS: Record<SortKey, string> = {
   date: "Date",
   kind: "Kind",
-  dr: "Dr (To)",
-  cr: "Cr (By)",
+  dr: "Dr (By)",
+  cr: "Cr (To)",
   narration: "Narration",
   amount: "Amount",
 };

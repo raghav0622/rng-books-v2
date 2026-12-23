@@ -36,7 +36,7 @@ import { useAccountAPI } from "../../account";
 import { Company } from "../../company";
 import { FY } from "../../fy";
 import { useLedgerAPI } from "../../ledger";
-import { drCr, kindOfRecord, money } from "../../utils/drcr";
+import { drCr, kindOfRecord, money, toBy } from "../../utils/drcr";
 import { Book, useBookEntryAPI } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
 import { EntryActions } from "./EntryActions";
@@ -134,12 +134,11 @@ export const TransactionDetail: React.FC<{
   }
 
   const other = viewer.id === primaryBook.id ? secondaryBook : primaryBook;
-  // Indian ledger wording: the Dr side reads "To <account>", the Cr side "By <account>".
   const side = drCr(transaction.type === "CR" ? 1 : -1, kindOfRecord(viewer.recordType));
 
   return (
     <>
-      {side === "Dr" ? "To " : "By "}
+      {toBy(side) + " "}
       <b>{other.name}</b>
     </>
   );

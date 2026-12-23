@@ -22,12 +22,12 @@ describe("book summary as a T-account", () => {
     const names = new Map([...fy.accounts, ...fy.ledgers].map((b) => [b.id, b.name]));
     const sides = bookSummarySides(book as never, names);
     expect(sides.left).toEqual([
-      { name: "To Opening balance", balance: 1246, bold: true },
-      { name: "To Fees AEC", balance: 50000 },
+      { name: "By Opening balance", balance: 1246, bold: true },
+      { name: "By Fees AEC", balance: 50000 },
     ]);
     expect(sides.right).toEqual([
-      { name: "By Food", balance: 200 },
-      { name: "By Closing balance", balance: 51046, bold: true },
+      { name: "To Food", balance: 200 },
+      { name: "To Closing balance", balance: 51046, bold: true },
     ]);
     expect(sides.leftTotal).toBe(sides.rightTotal);
   });

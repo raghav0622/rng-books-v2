@@ -18,6 +18,14 @@ export function drCr(balance: number, kind: BookKind): "Dr" | "Cr" {
   return balance >= 0 ? "Cr" : "Dr";
 }
 
+/**
+ * The word before the other book's name in an entry. The owner reads it as
+ * "By" on the Dr side and "To" on the Cr side; change it here only.
+ */
+export function toBy(side: "Dr" | "Cr"): "To" | "By" {
+  return side === "Dr" ? "By" : "To";
+}
+
 export function kindOfRecord(recordType?: string): BookKind {
   return recordType === "account-book" ? "account" : "ledger";
 }

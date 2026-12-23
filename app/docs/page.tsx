@@ -159,10 +159,10 @@ function GoldenRules() {
 
 function SampleLedger() {
   const rows = [
-    { date: "01-04-25", text: "To Balance b/d", dr: "₹20,000.00", cr: "", bal: "₹20,000.00 Dr" },
-    { date: "05-04-25", text: "To Salary", dr: "₹75,000.00", cr: "", bal: "₹95,000.00 Dr" },
-    { date: "09-04-25", text: "By Electricity", dr: "", cr: "₹3,200.00", bal: "₹91,800.00 Dr" },
-    { date: "15-04-25", text: "By HDFC FD", dr: "", cr: "₹50,000.00", bal: "₹41,800.00 Dr" },
+    { date: "01-04-25", text: "By Balance b/d", dr: "₹20,000.00", cr: "", bal: "₹20,000.00 Dr" },
+    { date: "05-04-25", text: "By Salary", dr: "₹75,000.00", cr: "", bal: "₹95,000.00 Dr" },
+    { date: "09-04-25", text: "To Electricity", dr: "", cr: "₹3,200.00", bal: "₹91,800.00 Dr" },
+    { date: "15-04-25", text: "To HDFC FD", dr: "", cr: "₹50,000.00", bal: "₹41,800.00 Dr" },
   ];
   return (
     <Box sx={{ border: "1px solid #E4E4E7", borderRadius: 4, overflow: "hidden", bgcolor: "#fff", mt: 2.5, maxWidth: 760 }}>
@@ -419,7 +419,7 @@ export default function DocsPage() {
                 <Tag color="green">₹17,500.00 Cr</Tag> on an income ledger means income earned. Green shows a book that has gained, red one that has gone down.
               </P>
               <P>
-                Entries read the classic way: the Dr side says <b>To</b> the other book, the Cr side says <b>By</b> it. Book statements list
+                In entries the Dr side says <b>By</b> the other book, the Cr side says <b>To</b> it. Book statements list
                 <b> Debit (Dr)</b> before <b>Credit (Cr)</b>, with a running balance.
               </P>
               <SampleLedger />

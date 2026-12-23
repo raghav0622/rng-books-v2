@@ -209,7 +209,7 @@ function BookPreview({
           </Typography>
         ) : (
           last.map((row) => {
-            // Indian side of the entry for this book: Dr side reads "To", Cr side "By".
+            // Indian side of the entry for this book.
             const side = drCr(row.type === "CR" ? 1 : -1, kind);
             return (
               <Stack

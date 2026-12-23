@@ -15,6 +15,7 @@ import { Book, BookEntry } from "../voucher/_schema";
 import type { WatchBookOrGroup } from "./statementLines";
 import { notePdfIndexPage, pdfIndexPageLabel } from "./pdfIndex";
 import { Line, flatten, statementSides } from "./statementLines";
+import { bookSummarySides } from "./bookSummary";
 
 /** What goes into one PDF. Built by the download dialog. */
 export type ReportConfig = {
@@ -141,10 +142,11 @@ function Contents({ sections }: { sections: { title: string; entries: IndexEntry
       {visible.map((section) => (
         <View key={section.title} style={{ marginBottom: 6 }}>
           <Text style={{ fontSize: 6.5, color: C.muted, letterSpacing: 1, textTransform: "uppercase", marginBottom: 2 }}>{section.title}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14 }}>
           {section.entries.map((entry) => (
-            <Link key={entry.id} src={"#" + entry.id} style={{ textDecoration: "none", color: C.text }}>
+            <Link key={entry.id} src={"#" + entry.id} style={{ textDecoration: "none", color: C.text, width: "48%" }}>
               <View style={{ flexDirection: "row", alignItems: "flex-end", paddingVertical: 2 }} wrap={false}>
-                <Text style={{ maxWidth: "70%" }}>
+                <Text style={{ maxWidth: "75%" }}>
                   {entry.label}
                   {entry.note ? <Text style={{ color: C.muted }}>{"   " + entry.note}</Text> : null}
                 </Text>
@@ -154,6 +156,7 @@ function Contents({ sections }: { sections: { title: string; entries: IndexEntry
               </View>
             </Link>
           ))}
+          </View>
         </View>
       ))}
     </View>
@@ -247,7 +250,7 @@ function TStatement({
   });
 
   return (
-    <View style={{ marginBottom: 14 }} wrap={rows > 30}>
+    <View style={{ marginBottom: 14 }}>
       <SectionTitle id={id} eyebrow={eyebrow} title={title} />
       <TTable drHeading={drHeading} crHeading={crHeading} left={left} right={right} leftTotal={net ? leftTotal : total} rightTotal={net ? rightTotal : total} />
       {net ? (
@@ -279,7 +282,7 @@ function BookHeaderRow() {
   );
 }
 
-function BookStatement({ book, names, groupName }: { book: Book; names: Map<string, string>; groupName: string }) {
+function BookStatement({ book, names, groupName, summary }: { book: Book; names: Map<string, string>; groupName: string; summary?: boolean }) {
   const kind = kindOfRecord(book.recordType);
   const entries = book.transactions as BookEntry[];
   let dr = 0;
@@ -306,7 +309,7 @@ function BookStatement({ book, names, groupName }: { book: Book; names: Map<stri
   });
 
   return (
-    <View style={{ marginBottom: 14 }} wrap={entries.length > 22}>
+    <View style={{ marginBottom: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-end", borderBottomWidth: 1, borderBottomColor: C.faint, paddingBottom: 4, marginBottom: 4 }} wrap={false} minPresenceAhead={60}>
         <View style={{ flexGrow: 1, flexShrink: 1 }}>
           <Text style={{ fontSize: 6.5, color: C.muted, letterSpacing: 1, textTransform: "uppercase" }}>
@@ -329,6 +332,16 @@ function BookStatement({ book, names, groupName }: { book: Book; names: Map<stri
         {"accountNumber" in book && book.accountNumber ? <Text>A/c no. {String(book.accountNumber)}</Text> : null}
         {"ifscCode" in book && book.ifscCode ? <Text>IFSC {ifscLabel(String(book.ifscCode))}</Text> : null}
       </View>
+      {summary && entries.length > 0 ? (
+        <View style={{ marginBottom: 10 }}>
+          <Text style={{ fontSize: 6.5, color: C.muted, letterSpacing: 1, textTransform: "uppercase", marginBottom: 3 }}>Summary by book</Text>
+          {(() => {
+            const sides = bookSummarySides(book, names);
+            return <TTable drHeading="Dr" crHeading="Cr" left={sides.left} right={sides.right} leftTotal={sides.leftTotal} rightTotal={sides.rightTotal} />;
+          })()}
+          <Text style={{ fontSize: 6.5, color: C.muted, letterSpacing: 1, textTransform: "uppercase", marginTop: 10 }}>All entries</Text>
+        </View>
+      ) : null}
       {entries.length === 0 ? (
         <Text style={{ color: C.muted, paddingVertical: 6 }}>No entries in this year.</Text>
       ) : (
@@ -421,6 +434,12 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
   const accounts = alphabetical(fy.accounts.filter((b) => chosen.has(b.id))).sort((a, b) => byName({ name: groupName(a as Book) }, { name: groupName(b as Book) })) as Book[];
   const summaries = config.summaries ? alphabetical(fy.groups.filter((g) => g.summarize)) : [];
   const singleBook = !config.statements && !config.summaries && ledgers.length + accounts.length === 1;
+  if (!singleBook && config.entries) {
+    // A book with no entry and no balance only fills paper.
+    const hasSomething = (b: Book) => (b.transactions?.length ?? 0) > 0 || Math.abs(b.balance || 0) > 0.004;
+    ledgers.splice(0, ledgers.length, ...ledgers.filter(hasSomething));
+    accounts.splice(0, accounts.length, ...accounts.filter(hasSomething));
+  }
 
   const contents = [
     {
@@ -437,82 +456,95 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
     { title: "Accounts", entries: accounts.map((b) => ({ id: "book-" + b.id, label: b.name, note: groupName(b) })) },
   ];
 
+  // Each part starts on its own page; pages are never forced in between, so
+  // no page is left blank or half empty on purpose.
+  const frame = (key: string, children: React.ReactNode, bookmark?: string) => (
+    <Page
+      key={key}
+      wrap
+      size="A4"
+      style={{ paddingTop: 30, paddingBottom: 34, paddingHorizontal: 32, fontSize: 7.8, fontFamily: "Roboto", color: C.text, lineHeight: 1.3 }}
+      bookmark={bookmark}
+    >
+      {/* running header and footer */}
+      <View fixed style={{ position: "absolute", top: 12, left: 32, right: 32, flexDirection: "row", fontSize: 6.5, color: C.faint }}>
+        <Text style={{ flexGrow: 1 }} render={({ pageNumber }) => (pageNumber > 1 ? `${fy.company.name}  ·  FY ${fy.name}  ·  ${config.title}` : "")} />
+      </View>
+      <View fixed style={{ position: "absolute", top: 812, left: 32, right: 32, flexDirection: "row", fontSize: 6.5, color: C.faint, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 5 }}>
+        <Text style={{ flexGrow: 1 }}>Generated {generated} · Dr / Cr shown the Indian way · amounts in ₹</Text>
+        <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+      </View>
+      {children}
+    </Page>
+  );
+
+  const statements = config.statements ? (
+    <>
+      <TStatement
+        id="capital-account"
+        eyebrow="Statement"
+        title="Capital A/c"
+        watch={statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID) as WatchBookOrGroup[]}
+        extra={[{ name: "Opening capital", balance: fy.capitalBackForward, bold: true }]}
+        drHeading="Dr · Drawings & losses"
+        crHeading="Cr · Capital & income"
+        crForwardLabel="Trf. to Balance Sheet"
+        drForwardLabel="Trf. to Balance Sheet (deficit)"
+      />
+      <TStatement
+        id="balance-sheet"
+        eyebrow="Statement"
+        title="Balance Sheet"
+        watch={statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID) as WatchBookOrGroup[]}
+        extra={[{ name: "Capital A/c", balance: -fy.capitalCarryFoward, bold: true }]}
+        drHeading="Liabilities"
+        crHeading="Assets"
+        crForwardLabel="Surplus"
+        drForwardLabel="Short"
+      />
+    </>
+  ) : null;
+
+  const groupSummaries = summaries.map((g) => (
+    <TStatement
+      key={g.id}
+      id={"group-" + g.id}
+      eyebrow={g.type === "Account" ? "Balance Sheet group" : "Capital A/c group"}
+      title={g.name}
+      watch={(g.watch ?? []).map((w) => (w.recordType === "group" ? groups.get(w.id) : getBook(w.id))).filter(Boolean) as WatchBookOrGroup[]}
+      drHeading={g.type === "Account" ? "Liabilities · Cr" : "Dr"}
+      crHeading={g.type === "Account" ? "Assets · Dr" : "Cr"}
+      net={g.type === "Account" ? "account" : "ledger"}
+      crForwardLabel={g.type === "Account" ? "Trf. to Balance Sheet" : "Trf. to Capital A/c"}
+      drForwardLabel={g.type === "Account" ? "Trf. to Balance Sheet" : "Trf. to Capital A/c"}
+    />
+  ));
+
+  const bookPart = config.entries
+    ? [...ledgers, ...accounts].map((book) => (
+        <BookStatement key={book.id} book={book} names={names} groupName={groupName(book)} summary={singleBook} />
+      ))
+    : (
+        <>
+          <BalanceList id="list-ledgers" title="Ledgers" books={ledgers} groupName={groupName} />
+          <BalanceList id="list-accounts" title="Accounts" books={accounts} groupName={groupName} />
+        </>
+      );
+
+  if (singleBook) {
+    return (
+      <Document title={`${fy.company.name} · FY ${fy.name} · ${config.title}`} author="RNG Books">
+        {frame("all", <><Cover fy={fy} config={config} />{bookPart}</>, `${fy.company.name} / ${fy.name}`)}
+      </Document>
+    );
+  }
+
   return (
     <Document title={`${fy.company.name} · FY ${fy.name} · ${config.title}`} author="RNG Books">
-      <Page
-        wrap
-        size="A4"
-        style={{ paddingTop: 30, paddingBottom: 34, paddingHorizontal: 32, fontSize: 7.8, fontFamily: "Roboto", color: C.text, lineHeight: 1.3 }}
-        bookmark={`${fy.company.name} / ${fy.name}`}
-      >
-        {/* running header and footer */}
-        <View fixed style={{ position: "absolute", top: 12, left: 32, right: 32, flexDirection: "row", fontSize: 6.5, color: C.faint }}>
-          <Text style={{ flexGrow: 1 }} render={({ pageNumber }) => (pageNumber > 1 ? `${fy.company.name}  ·  FY ${fy.name}  ·  ${config.title}` : "")} />
-        </View>
-        <View fixed style={{ position: "absolute", top: 812, left: 32, right: 32, flexDirection: "row", fontSize: 6.5, color: C.faint, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 5 }}>
-          <Text style={{ flexGrow: 1 }}>Generated {generated} · Dr / Cr shown the Indian way · amounts in ₹</Text>
-          <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
-        </View>
-
-        <Cover fy={fy} config={config} />
-        {singleBook ? null : <Contents sections={contents} />}
-
-        {config.statements ? (
-          <View break={!singleBook}>
-            <TStatement
-              id="capital-account"
-              eyebrow="Statement"
-              title="Capital A/c"
-              watch={statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID) as WatchBookOrGroup[]}
-              extra={[{ name: "Opening capital", balance: fy.capitalBackForward, bold: true }]}
-              drHeading="Dr · Drawings & losses"
-              crHeading="Cr · Capital & income"
-              crForwardLabel="Trf. to Balance Sheet"
-              drForwardLabel="Trf. to Balance Sheet (deficit)"
-            />
-            <TStatement
-              id="balance-sheet"
-              eyebrow="Statement"
-              title="Balance Sheet"
-              watch={statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID) as WatchBookOrGroup[]}
-              extra={[{ name: "Capital A/c", balance: -fy.capitalCarryFoward, bold: true }]}
-              drHeading="Liabilities"
-              crHeading="Assets"
-              crForwardLabel="Surplus"
-              drForwardLabel="Short"
-            />
-          </View>
-        ) : null}
-
-        {summaries.map((g, index) => (
-          <View key={g.id} break={index === 0}>
-            <TStatement
-              id={"group-" + g.id}
-              eyebrow={g.type === "Account" ? "Balance Sheet group" : "Capital A/c group"}
-              title={g.name}
-              watch={(g.watch ?? []).map((w) => (w.recordType === "group" ? groups.get(w.id) : getBook(w.id))).filter(Boolean) as WatchBookOrGroup[]}
-              drHeading={g.type === "Account" ? "Liabilities · Cr" : "Dr"}
-              crHeading={g.type === "Account" ? "Assets · Dr" : "Cr"}
-              net={g.type === "Account" ? "account" : "ledger"}
-              crForwardLabel={g.type === "Account" ? "Trf. to Balance Sheet" : "Trf. to Capital A/c"}
-              drForwardLabel={g.type === "Account" ? "Trf. to Balance Sheet" : "Trf. to Capital A/c"}
-            />
-          </View>
-        ))}
-
-        {config.entries ? (
-          [...ledgers, ...accounts].map((book, index) => (
-            <View key={book.id} break={index === 0 && !singleBook}>
-              <BookStatement book={book} names={names} groupName={groupName(book)} />
-            </View>
-          ))
-        ) : (
-          <View break={!singleBook}>
-            <BalanceList id="list-ledgers" title="Ledgers" books={ledgers} groupName={groupName} />
-            <BalanceList id="list-accounts" title="Accounts" books={accounts} groupName={groupName} />
-          </View>
-        )}
-      </Page>
+      {frame("cover", <><Cover fy={fy} config={config} /><Contents sections={contents} /></>, `${fy.company.name} / ${fy.name}`)}
+      {statements ? frame("statements", statements, "Statements") : null}
+      {groupSummaries.length ? frame("summaries", groupSummaries, "Group summaries") : null}
+      {(config.entries ? ledgers.length + accounts.length > 0 : true) ? frame("books", bookPart, config.entries ? "Books" : "Balances") : null}
     </Document>
   );
 }

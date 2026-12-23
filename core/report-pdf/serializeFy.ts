@@ -24,16 +24,25 @@ function reviveValue(value: unknown): unknown {
 export function serializeFyForWorker(
   fy: FY & { company: Company }
 ): string {
-  return JSON.stringify(fy, (_key, value) => {
+  // JSON.stringify runs toJSON before the replacer, and a Firestore Timestamp
+  // turns into { seconds, nanoseconds } there. Look at the value as it was.
+  return JSON.stringify(fy, function (this: Record<string, unknown>, key, value) {
+    const raw = this[key] as unknown;
+    if (raw instanceof Date) {
+      return Number.isNaN(raw.getTime()) ? null : raw.toISOString();
+    }
+    if (raw && typeof raw === "object" && typeof (raw as { toDate?: unknown }).toDate === "function") {
+      return (raw as { toDate: () => Date }).toDate().toISOString();
+    }
     if (
       value &&
       typeof value === "object" &&
-      typeof (value as { toDate?: unknown }).toDate === "function"
+      typeof (value as { seconds?: unknown }).seconds === "number" &&
+      typeof (value as { nanoseconds?: unknown }).nanoseconds === "number" &&
+      Object.keys(value).every((k) => k === "seconds" || k === "nanoseconds" || k === "type")
     ) {
-      return (value as { toDate: () => Date }).toDate().toISOString();
-    }
-    if (value instanceof Date) {
-      return value.toISOString();
+      const { seconds, nanoseconds } = value as { seconds: number; nanoseconds: number };
+      return new Date(seconds * 1000 + Math.floor(nanoseconds / 1e6)).toISOString();
     }
     return value;
   });

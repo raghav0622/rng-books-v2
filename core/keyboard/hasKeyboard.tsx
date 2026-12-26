@@ -3,35 +3,22 @@
 import { ReactNode, useSyncExternalStore } from "react";
 
 /**
- * Whether to show keyboard hints. A computer has a mouse, so a keyboard too; a
- * phone or tablet has neither until a key only a real keyboard has is pressed.
+ * Whether to show keyboard hints: only where there is a mouse and a wide
+ * screen. A phone's on-screen keyboard sends arrow and Tab keys too, so a key
+ * press says nothing; the shortcuts themselves work everywhere.
  */
-let seen = false;
-const listeners = new Set<() => void>();
-const MOUSE = "(hover: hover) and (pointer: fine)";
-const REAL_KEYS = new Set(["Tab", "Escape", "Control", "Alt", "Meta", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const COMPUTER = "(hover: hover) and (pointer: fine) and (min-width: 900px)";
 
 function subscribe(listener: () => void) {
-  const mouse = window.matchMedia(MOUSE);
-  const onKey = (event: KeyboardEvent) => {
-    if (seen || !event.isTrusted || !REAL_KEYS.has(event.key)) return;
-    seen = true;
-    listeners.forEach((run) => run());
-  };
-  window.addEventListener("keydown", onKey, true);
-  listeners.add(listener);
-  mouse.addEventListener("change", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("keydown", onKey, true);
-    mouse.removeEventListener("change", listener);
-  };
+  const computer = window.matchMedia(COMPUTER);
+  computer.addEventListener("change", listener);
+  return () => computer.removeEventListener("change", listener);
 }
 
 export const useHasKeyboard = () =>
   useSyncExternalStore(
     subscribe,
-    () => seen || window.matchMedia(MOUSE).matches,
+    () => window.matchMedia(COMPUTER).matches,
     () => false
   );
 

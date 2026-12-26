@@ -19,13 +19,13 @@ import {
   MenuItem,
 } from "@mui/material";
 import Link from "@/core/navigation/Link";
-import React, { MouseEvent, useRef, useState } from "react";
+import React, { MouseEvent, useState } from "react";
+import { useKeyboard } from "../keyboard/keyboardContext";
 import { AccountBook, useAccountAPI } from "../account";
 import { useUpdateAccountModal } from "../account/components/UpdateAccountModal";
 import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useStatementPreview } from "../report/StatementPreview";
 import { useFYWatch } from "../state";
-import { TransactionModal } from "../voucher";
 import { bookDetails, bookDetailsText, useCopy } from "./BookDetails";
 
 type AnchorProps = { anchor: HTMLElement | null; close: () => void };
@@ -41,7 +41,7 @@ type MenuProps = {
 
 function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry, anchor, close }: MenuProps) {
   const fy = useFYWatch();
-  const openEntry = useRef<(() => void) | null>(null);
+  const openEntry = useKeyboard()?.openEntry;
   const stop = (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -61,12 +61,6 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
 
   return (
     <>
-      <TransactionModal book={bookForEntry}>
-        {(open) => {
-          openEntry.current = open ?? null;
-          return null;
-        }}
-      </TransactionModal>
       <Menu
         anchorEl={anchor}
         open={!!anchor}
@@ -77,7 +71,7 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
         slotProps={{ paper: { sx: { minWidth: 210 } } }}
       >
         {!editsLocked && !locked ? (
-          <MenuItem onClick={run(() => openEntry.current?.())}>
+          <MenuItem onClick={run(() => openEntry?.({ bookId: bookForEntry.id }))}>
             <ListItemIcon><NoteAddOutlined fontSize="small" /></ListItemIcon>
             <ListItemText>New entry</ListItemText>
           </MenuItem>
@@ -181,7 +175,7 @@ export function BookQuickMenu({ kind, id }: { kind: "account" | "ledger"; id: st
           setAnchor(event.currentTarget);
         }}
         onMouseDown={(event) => event.stopPropagation()}
-        sx={{ width: 28, height: 28, color: "text.secondary", "& svg": { fontSize: 18 } }}
+        sx={{ width: { xs: 38, md: 28 }, height: { xs: 42, md: 28 }, borderRadius: { xs: 1.5, md: "50%" }, color: "text.secondary", "& svg": { fontSize: { xs: 20, md: 18 } } }}
       >
         <MoreVert />
       </IconButton>

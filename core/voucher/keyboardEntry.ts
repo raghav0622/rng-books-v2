@@ -185,6 +185,26 @@ export function matchBooks<T extends { name: string }>(books: T[], words: string
   return [...found].sort((a, b) => a.name.length - b.name.length).slice(0, limit);
 }
 
+type SideRow = { type: "CR" | "DR"; primaryBook?: string; secondaryBook?: string };
+
+/**
+ * Books that are most often on the other side of `bookId`, from that book's own
+ * last entries: the ones used with this type (DR / CR) come first.
+ */
+export function usualBooks(rows: SideRow[], bookId: string, type: "CR" | "DR", limit = 6): string[] {
+  const seen = new Map<string, { same: number; all: number }>();
+  rows.slice(-400).forEach((row) => {
+    const other = row.primaryBook === bookId ? row.secondaryBook : row.primaryBook;
+    if (!other || other === bookId) return;
+    const count = seen.get(other) ?? { same: 0, all: 0 };
+    seen.set(other, { same: count.same + (row.type === type ? 1 : 0), all: count.all + 1 });
+  });
+  return Array.from(seen)
+    .sort(([, a], [, b]) => b.same - a.same || b.all - a.all)
+    .slice(0, limit)
+    .map(([id]) => id);
+}
+
 type NoteRow = {
   particular?: string | null;
   date: Date | { toDate(): Date } | string;

@@ -224,57 +224,62 @@ export function useRNGForm<Schema extends z.ZodTypeAny>({
                       </Alert>
                     )}
 
-                    {/* render actual form */}
-                    <Grid container spacing={2}>
-                      {uiSchema.map((formItem: RNGFormItem<Schema>, index) => {
-                        return renderFormItem<Schema>(
-                          formItem,
-                          `${name}.${formItem.name}`
-                        );
-                      })}
-                      <Grid xs={12}>
-                        <Stack
-                          direction={"row"}
-                          spacing={2}
-                          justifyContent={"flex-end"}
-                        >
-                          {ui?.resetButton ? (
-                            <>
-                              <Button
-                                {...ui?.resetsButtonProps}
-                                type="reset"
-                                disabled={
-                                  ctx.formState.isSubmitting ||
-                                  ui?.resetsButtonProps?.disabled
-                                }
-                                onClick={() => reset(initialValues)}
-                              >
-                                {ui?.resetText || "Reset"}
-                              </Button>
-                            </>
-                          ) : null}
-                          <Button
-                            {...ui?.submitButtonProps}
-                            type="submit"
-                            disabled={
-                              ctx.formState.isSubmitting ||
-                              ui?.submitButtonProps?.disabled
-                            }
-                            startIcon={
-                              ctx.formState.isSubmitting ? (
-                                <CircularProgress color="inherit" size={18} />
-                              ) : (
-                                ui?.submitButtonProps?.startIcon
-                              )
-                            }
+                    {/* In a box: right in the Stack the grid would lose its negative margin, and stand in from the title. */}
+                    <Box>
+                      <Grid container spacing={2}>
+                        {uiSchema.map((formItem: RNGFormItem<Schema>, index) => {
+                          return renderFormItem<Schema>(
+                            formItem,
+                            `${name}.${formItem.name}`
+                          );
+                        })}
+                        <Grid xs={12}>
+                          <Stack
+                            direction={"row"}
+                            spacing={2}
+                            justifyContent={"flex-end"}
                           >
-                            {ctx.formState.isSubmitting
-                              ? "In progress…"
-                              : ui?.submitText || "Submit"}
-                          </Button>
-                        </Stack>
+                            {ui?.resetButton ? (
+                              <>
+                                <Button
+                                  {...ui?.resetsButtonProps}
+                                  type="reset"
+                                  disabled={
+                                    ctx.formState.isSubmitting ||
+                                    ui?.resetsButtonProps?.disabled
+                                  }
+                                  onClick={() => reset(initialValues)}
+                                >
+                                  {ui?.resetText || "Reset"}
+                                </Button>
+                              </>
+                            ) : null}
+                            <Button
+                              variant="contained"
+                              fullWidth={modal}
+                              sx={{ minHeight: { xs: 44, sm: 0 } }}
+                              {...ui?.submitButtonProps}
+                              type="submit"
+                              disabled={
+                                ctx.formState.isSubmitting ||
+                                ui?.submitButtonProps?.disabled
+                              }
+                              startIcon={
+                                ctx.formState.isSubmitting ? (
+                                  <CircularProgress color="inherit" size={18} />
+                                ) : (
+                                  ui?.submitButtonProps?.startIcon
+                                )
+                              }
+                            >
+                              {ctx.formState.isSubmitting
+                                ? "In progress…"
+                                : ui?.submitText || "Save"}
+                            </Button>
+                          </Stack>
+                        </Grid>
                       </Grid>
-                    </Grid>
+                    </Box>
                   </Stack>
                 </Box>
               </FormProvider>

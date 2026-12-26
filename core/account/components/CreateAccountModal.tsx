@@ -8,9 +8,16 @@ import { useAccountGroupsList } from "../../group";
 import { useFYWatch } from "../../state";
 import { useVoucherAPI } from "../../voucher";
 import { useAccountAPI } from "../_api";
-import { NewAccountBookSchema } from "../_schema";
+import { AccountBook, NewAccountBookSchema } from "../_schema";
 
-export const useCreateAccountModal = (): {
+/** Two boxes to a line, but not on a phone. */
+const HALF = { xs: 12, sm: 6 };
+
+/** `name` is filled in to start with; `onCreated` gets the new account. */
+export const useCreateAccountModal = ({
+  name = "",
+  onCreated,
+}: { name?: string; onCreated?: (account: AccountBook) => void } = {}): {
   open: () => void;
   content: React.ReactNode;
 } => {
@@ -22,12 +29,12 @@ export const useCreateAccountModal = (): {
   const formProps = useCreateRNGForm(NewAccountBookSchema, {
     name: "create-new-account-modal",
     modal: true,
-    meta: { formTitle: "Create New Account" },
+    meta: { formTitle: "New account" },
 
     initialValues: {
       group: "",
 
-      name: "",
+      name,
       description: "",
 
       accountNumber: "",
@@ -57,6 +64,7 @@ export const useCreateAccountModal = (): {
           particular: values.openParticular || "Opening balance",
         });
       }
+      onCreated?.(book);
     },
     uiSchema: [
       {
@@ -70,11 +78,12 @@ export const useCreateAccountModal = (): {
           isOptionEqualToValue: (o, v) => o.id === v.id,
         }),
       },
-      { name: "name", type: "text", label: "Name" },
+      { name: "name", type: "text", label: "Name", inputProps: { autoCapitalize: "words" } },
       {
         name: "openBalance",
         type: "number",
         label: "Opening balance (optional)",
+        inputProps: { inputMode: "decimal" },
         description: (() => "CR adds to the book, DR takes away") as never,
         gridProps: { xs: 8, sm: 9 },
       },
@@ -99,30 +108,33 @@ export const useCreateAccountModal = (): {
       {
         name: "accountNumber",
         type: "text",
-        label: "Account Number (optional)",
+        label: "Account number (optional)",
+        gridProps: HALF,
       },
       {
         name: "ifscCode",
         type: "text",
-        label: "IFSC Code (optional)",
+        label: "IFSC code (optional)",
+        gridProps: HALF,
         description: ((value: unknown) => ifscHint(value)) as never,
-        inputProps: { style: { textTransform: "uppercase" }, maxLength: 14 },
+        inputProps: { style: { textTransform: "uppercase" }, maxLength: 14, autoCapitalize: "characters" },
       },
       {
         name: "openDate",
         type: "date",
-        label: "Opening Date (optional)",
+        label: "Opening date (optional)",
         minDate: dayjs(fireDate(fy.fyStart)),
         maxDate: dayjs(fireDate(fy.fyEnd)),
-        gridProps: { xs: 12 },
+        gridProps: HALF,
       },
       {
         name: "openParticular",
         type: "text",
-        label: "Opening Particular (optional)",
+        label: "Opening particular (optional)",
+        gridProps: HALF,
       },
     ],
-    ui: { submitButtonProps: { fullWidth: true } },
+    ui: { submitText: "Create account" },
   });
 
   const { content, open } = useRNGForm(formProps);

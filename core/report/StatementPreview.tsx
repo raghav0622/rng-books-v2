@@ -21,6 +21,10 @@ import { useFYWatch } from "../state";
 import { balanceColor, drCr, kindOfRecord, money } from "../utils/drcr";
 import { TransactionDetail } from "../voucher/components/TransactionReport";
 import { EntryActions } from "../voucher/components/EntryActions";
+import { usePhoneLayout } from "@/components/LongList";
+import { ShortcutIconButton } from "@/components/ShortcutIconButton";
+import { ToolbarMenu } from "@/components/ToolbarMenu";
+import { NewEntryButton } from "../voucher/components/NewEntryButton";
 import { AccountToolbar } from "../book/AccountToolbar";
 import { LedgerToolbar } from "../book/LedgerToolbar";
 import { BookQuickMenu } from "../book/BookQuickMenu";
@@ -65,11 +69,8 @@ export function StatementPreviewProvider({ children }: { children: ReactNode }) 
         maxWidth="sm"
         PaperProps={{
           sx: {
-            borderRadius: 4,
-            mt: { xs: 6, sm: 10 },
-            mx: { xs: 1.5, sm: 4 },
-            width: { xs: "calc(100% - 24px)", sm: undefined },
-            maxHeight: "calc(100vh - 120px)",
+            mt: { sm: 10 },
+            maxHeight: { sm: "calc(100vh - 120px)" },
             display: "flex",
             flexDirection: "column",
           },
@@ -105,9 +106,10 @@ function Header({
   label: string;
   onClose: () => void;
   onBack?: () => void;
-  /** Buttons under the balance (a book's new entry, lock, edit, delete). */
+  /** What can be done with it (lock, edit, delete): under the balance, or behind ⋮ on phones. */
   actions?: ReactNode;
 }) {
+  const phone = usePhoneLayout();
   return (
     <Stack
       direction="row"
@@ -132,16 +134,17 @@ function Header({
         <Typography sx={{ mt: 0.25, fontWeight: 800, fontSize: 15, color: balanceColor(balance) }}>
           {label}
         </Typography>
-        {actions ? (
+        {actions && !phone ? (
           <Stack direction="row" alignItems="center" spacing={0.25} sx={{ mt: 0.75, ml: -0.75, flexWrap: "wrap" }}>
             {actions}
           </Stack>
         ) : null}
       </Box>
+      {actions && phone ? <ToolbarMenu label="More">{actions}</ToolbarMenu> : null}
       <Tooltip title="Close">
-      <IconButton aria-label="Close" size="small" onClick={onClose} sx={{ mt: -0.5, mr: -0.75 }}>
-        <Close fontSize="small" />
-      </IconButton>
+        <IconButton aria-label="Close" onClick={onClose} sx={{ mr: "-6px !important", ml: { xs: "4px !important" } }}>
+          <Close />
+        </IconButton>
       </Tooltip>
     </Stack>
   );
@@ -295,19 +298,21 @@ function BookPreview({
         spacing={1}
         sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA" }}
       >
-        <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ flex: 1, display: { xs: "none", sm: "block" } }}>
           {entries.length} {entries.length === 1 ? "entry" : "entries"} in FY {fy.name}
         </Typography>
         <Button
           component={Link}
           href={href}
           onClick={onClose}
-          variant="contained"
+          variant="outlined"
           size="small"
           endIcon={<ArrowForward />}
+          sx={{ height: 40, flex: { xs: 1, sm: "none" }, whiteSpace: "nowrap" }}
         >
           Full statement
         </Button>
+        {book.locked ? null : <NewEntryButton bookId={book.id} sx={{ flex: { xs: 1, sm: "none" } }} />}
       </Stack>
     </>
   );
@@ -353,11 +358,9 @@ function GroupPreview({
           <>
             <GroupToolbar group={group} />
             {fy.locked ? null : (
-              <Tooltip title={`Create many ${kind === "account" ? "accounts" : "ledgers"} in this group`}>
-                <IconButton size="small" aria-label="Create many books" onClick={() => many.open(group.id)}>
-                  <PlaylistAddOutlined fontSize="inherit" />
-                </IconButton>
-              </Tooltip>
+              <ShortcutIconButton size="small" title={`Create many ${kind === "account" ? "accounts" : "ledgers"} here`} onClick={() => many.open(group.id)}>
+                <PlaylistAddOutlined fontSize="inherit" />
+              </ShortcutIconButton>
             )}
             {many.content}
           </>

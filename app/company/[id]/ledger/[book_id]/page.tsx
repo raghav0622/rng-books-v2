@@ -32,7 +32,7 @@ export default function DashboardLedgerPage() {
       <BookPageHeader kind="Ledger" name={book.name} balance={book.balance} details={bookDetails(book, fy.groups.find((g) => g.id === book.group)?.name)}>
         <LedgerToolbar pushOnDelete ledger={book} />
       </BookPageHeader>
-      <Container maxWidth="xl" sx={{ my: 2 }}>
+      <Container maxWidth="xl" sx={{ my: { xs: 1, md: 2 }, px: { xs: 1, sm: 2, md: 3 } }}>
         <TransactionReport fy={fy} book={book} />
       </Container>
     </>

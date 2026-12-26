@@ -115,7 +115,7 @@ function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup |
                 <Typography sx={{ fontWeight: 800 }}>{backup.company.name}</Typography>
                 <Typography variant="body2" color="text.secondary">
                   {counts.years} {counts.years === 1 ? "year" : "years"} · {counts.books} books ·{" "}
-                  {counts.entries.toLocaleString("en-IN")} entries
+                  {counts.entries.toLocaleString("en-IN")} {counts.entries === 1 ? "entry" : "entries"}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   Backup of {dayjs(backup.exportedAt).format("DD MMM YYYY, hh:mm A")}
@@ -125,7 +125,7 @@ function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup |
             {backup && !done ? (
               <Typography variant="body2" color="text.secondary">
                 It is added as a new company. Companies you already have are not changed.
-                Bill photos are not part of a backup.
+                Attachments are not part of a backup.
               </Typography>
             ) : null}
             {step ? (
@@ -219,6 +219,7 @@ export function AutoBackupRunner({ companies }: { companies: Company[] }) {
 export function CloudBackupsButton({ company }: { company: Company }) {
   const { list, read, runIfDue } = useAutoBackup();
   const [open, setOpen] = useState(false);
+  // Null until the list is read: only then is it known whether today has a copy to replace.
   const [items, setItems] = useState<CloudBackup[] | null>(null);
   const [replacing, setReplacing] = useState(false);
   const todays = items?.find((item) => item.name === `${new Date().toISOString().slice(0, 10)}.json`);
@@ -230,8 +231,7 @@ export function CloudBackupsButton({ company }: { company: Company }) {
     try {
       setItems(await list(company.id));
     } catch {
-      setItems([]);
-      setError("The saved copies could not be read.");
+      setError("The saved copies could not be read. Check the connection and try again.");
     }
   };
 
@@ -276,7 +276,7 @@ export function CloudBackupsButton({ company }: { company: Company }) {
             year, open the year, then Check books, then Get entries back.
           </Typography>
           {items === null ? (
-            <LinearProgress />
+            error ? null : <LinearProgress />
           ) : items.length ? (
             <Stack>
               {items.map((item) => (
@@ -307,7 +307,11 @@ export function CloudBackupsButton({ company }: { company: Company }) {
           </Box>
           {restoring ? <RestoreDialog backup={restoring} onClose={() => setRestoring(null)} /> : null}
           {error ? (
-            <Alert severity="error" sx={{ mt: 1 }}>
+            <Alert
+              severity="error"
+              sx={{ mt: 1 }}
+              action={items === null ? <Button size="small" color="inherit" onClick={() => void load()}>Try again</Button> : undefined}
+            >
               {error}
             </Alert>
           ) : null}

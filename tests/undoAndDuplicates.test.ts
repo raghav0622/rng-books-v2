@@ -98,6 +98,23 @@ describe("recurring", () => {
 });
 
 describe("bills", () => {
+  it("sent with a new entry are on it and in both books, under the id they were sent with", () => {
+    const { draft, a, b } = books();
+    const bill = { path: "bills/u/f/new-entry/x.pdf", name: "x.pdf", size: 1, contentType: "application/pdf" };
+    const payload = {
+      amount: 10, date: new Date(2024, 4, 1), type: "DR" as const, particular: "Chair",
+      primaryBook: a.id, primaryBookType: "account-book" as const,
+      secondaryBook: b.id, secondaryBookType: "account-book" as const,
+    };
+    const made = draft.createSimpleVoucher(payload, "new-entry", [bill]);
+    expect(made).toMatchObject({ id: "new-entry", bills: [bill] });
+    expect(draft.getVoucher("new-entry")!.bills).toEqual([bill]);
+    expect(draft.accountView(a.id)!.transactions[0].bills).toEqual([bill]);
+    expect(draft.accountView(b.id)!.transactions[0].bills).toEqual([bill]);
+    // Without any, nothing empty is stored.
+    expect("bills" in draft.createSimpleVoucher({ ...payload, amount: 11 }, undefined, [])).toBe(false);
+  });
+
   it("stay on the entry and both books through an edit", () => {
     const { draft, a, b, l, post } = books();
     const v = post(90, "b");

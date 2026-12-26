@@ -15,6 +15,7 @@ import {
   Switch,
   TextField,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import { ReactNode } from "react";
 
@@ -27,6 +28,8 @@ export type CustomReport = {
   accounts: boolean;
   /** The chosen books as one, a table for each book, and every entry. All off: only closing balances. */
   combined: boolean;
+  /** Every entry under its head in the combined summary. */
+  nested: boolean;
   separate: boolean;
   entries: boolean;
   /** What "This book" shows. */
@@ -45,6 +48,7 @@ export const DEFAULT_CUSTOM: CustomReport = {
   ledgers: true,
   accounts: true,
   combined: true,
+  nested: true,
   separate: true,
   entries: false,
   thisBook: "entries",
@@ -92,7 +96,7 @@ export function buildConfig(
       statements: custom.statements,
       summaries: custom.summaries,
       entries: custom.entries,
-      ...(anySummary ? { bookSummary: { separate: custom.separate, combined } } : {}),
+      ...(anySummary ? { bookSummary: { separate: custom.separate, combined, nested: combined && custom.nested } } : {}),
       bookIds: chosen.map((b) => b.id),
       index: custom.index,
       transfers: custom.transfers && chosen.some((b) => b.kind === "Account"),
@@ -180,10 +184,11 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 
 function Toggle({ label, hint, checked, onChange, disabled }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 0.75, opacity: disabled ? 0.45 : 1 }}>
+    // A label: a press anywhere on the line switches it.
+    <Stack component="label" direction="row" alignItems="center" spacing={1} sx={{ py: 0.75, opacity: disabled ? 0.45 : 1, cursor: disabled ? "default" : "pointer" }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{label}</Typography>
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{hint}</Typography>
+        <Typography sx={{ fontSize: { xs: 12.5, sm: 12 }, color: "text.secondary" }}>{hint}</Typography>
       </Box>
       <Switch size="small" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </Stack>
@@ -205,6 +210,7 @@ export function ReportConfigPanel({
   books: BookOption[];
   currentBook: BookOption | null;
 }) {
+  const phone = useMediaQuery("(max-width:599.95px)", { noSsr: true });
   const set = (patch: Partial<CustomReport>) => setCustom({ ...custom, ...patch });
   const combinable = canCombine(customBooks(custom, books));
   const picked = books.filter((b) => custom.onlyBooks.includes(b.id));
@@ -213,14 +219,16 @@ export function ReportConfigPanel({
     <Box>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
         <PresetCard active={preset === "full"} onClick={() => setPreset("full")} icon={<DescriptionOutlined />} title="Full report" text="Statements, summaries and every book with entries." />
-        <PresetCard
-          active={preset === "book"}
-          onClick={() => setPreset("book")}
-          disabled={!currentBook}
-          icon={<MenuBookOutlined />}
-          title="This book"
-          text={currentBook ? currentBook.name : "Open a book to print it alone."}
-        />
+        {currentBook || !phone ? (
+          <PresetCard
+            active={preset === "book"}
+            onClick={() => setPreset("book")}
+            disabled={!currentBook}
+            icon={<MenuBookOutlined />}
+            title="This book"
+            text={currentBook ? currentBook.name : "Open a book to print it alone."}
+          />
+        ) : null}
         <PresetCard active={preset === "custom"} onClick={() => setPreset("custom")} icon={<TuneOutlined />} title="Custom" text="Choose sections and books." />
       </Stack>
 
@@ -250,6 +258,13 @@ export function ReportConfigPanel({
             checked={custom.combined && combinable}
             disabled={!combinable}
             onChange={(v) => set({ combined: v })}
+          />
+          <Toggle
+            label="Entries under each head"
+            hint="In the combined summary: date, which book, amount"
+            checked={custom.nested && custom.combined && combinable}
+            disabled={!custom.combined || !combinable}
+            onChange={(v) => set({ nested: v })}
           />
           <Toggle label="Separate summaries" hint="One Dr / Cr table for each book, all together" checked={custom.separate} onChange={(v) => set({ separate: v })} />
           <Toggle

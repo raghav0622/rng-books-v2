@@ -16,7 +16,8 @@ import { UndoDeleteProvider } from "@/core/voucher/UndoDelete";
 import { YearProvider, useYearContext } from "@/core/year";
 import { SearchPalette } from "@/core/search/SearchPalette";
 import { useManyBooksDialog } from "@/core/book/ManyBooksDialog";
-import { KeyboardProvider } from "@/core/keyboard/KeyboardProvider";
+import { KeyboardProvider, useKeyboard } from "@/core/keyboard/KeyboardProvider";
+import { NewEntryButton } from "@/core/voucher/components/NewEntryButton";
 import { useCompanySearchItems, useQuickEntryItems } from "@/core/search/companySearch";
 import {
   AccountBalanceWalletOutlined,
@@ -30,6 +31,7 @@ import {
   KeyboardArrowDown,
   LockOutlined,
   MenuBookOutlined,
+  PostAddOutlined,
   ReceiptLongOutlined,
   SwapHoriz,
 } from "@mui/icons-material";
@@ -94,7 +96,7 @@ function Kbd({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** One "New" button for accounts, ledgers and groups; keeps their shortcuts. */
+/** What can be made here. Entry is first: this button stays in view when the page is scrolled. */
 function NewMenu({
   openAccount,
   openLedger,
@@ -113,7 +115,9 @@ function NewMenu({
   useHotkeys("shift+g", (e) => (e.preventDefault(), openGroup()));
   useHotkeys("shift+m", (e) => (e.preventDefault(), openMany()));
 
+  const openEntry = useKeyboard()?.openEntry;
   const items = [
+    { label: "Entry", hint: "Payment, receipt, transfer", icon: <PostAddOutlined />, kbd: "N", run: () => openEntry?.() },
     { label: "Account", hint: "Cash, bank, FD", icon: <AccountBalanceWalletOutlined />, kbd: "Shift + A", run: openAccount },
     { label: "Ledger", hint: "Party, expense, income", icon: <MenuBookOutlined />, kbd: "Shift + L", run: openLedger },
     { label: "Group", hint: "Organise books", icon: <AccountTreeOutlined />, kbd: "Shift + G", run: openGroup },
@@ -123,7 +127,7 @@ function NewMenu({
   return (
     <>
       <Button
-        variant="contained"
+        variant="outlined"
         size="small"
         aria-label="New"
         startIcon={<Add />}
@@ -279,7 +283,7 @@ export const CompanyToolbar: React.FC = () => {
     newMany: openMany,
   });
   return (
-    <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+    <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={1} sx={{ flex: 1, minWidth: 0 }}>
       {accountModal}
       {ledgerModal}
       {groupModal}
@@ -298,6 +302,8 @@ export const CompanyToolbar: React.FC = () => {
       {fy.locked ? null : (
         <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} openMany={openMany} />
       )}
+      {/* Phones have it beside the page's title. */}
+      <NewEntryButton sx={{ height: 36, display: { xs: "none", md: "inline-flex" } }} />
     </Stack>
   );
 };

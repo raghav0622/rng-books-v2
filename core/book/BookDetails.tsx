@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckRounded, ContentCopyRounded } from "@mui/icons-material";
-import { Box, Button, IconButton, Snackbar, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, ButtonBase, Snackbar, Stack, Tooltip, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import { BookDetail, bookDetailsText } from "./bookInfo";
 
@@ -45,45 +45,39 @@ export function useCopy() {
   return { copy, snackbar };
 }
 
-/** One detail with its own copy button. */
+/** One detail; a press anywhere on it copies it. */
 function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail) => void }) {
   const [done, setDone] = useState(false);
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={0.5}
-      sx={{
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 2,
-        pl: 1,
-        pr: 0.25,
-        py: 0.125,
-        bgcolor: "#fff",
-        minWidth: 0,
-        maxWidth: "100%",
-      }}
-    >
-      <Typography sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}>{row.label}</Typography>
-      <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600, minWidth: 0, fontVariantNumeric: "tabular-nums" }}>
-        {row.display ?? row.value}
-      </Typography>
-      <Tooltip title={`Copy ${row.label}`}>
-        <IconButton
-          size="small"
-          aria-label={`Copy ${row.label}`}
-          onClick={() => {
-            onCopy(row);
-            setDone(true);
-            window.setTimeout(() => setDone(false), 1500);
-          }}
-          sx={{ width: 24, height: 24, "& svg": { fontSize: 14 } }}
-        >
-          {done ? <CheckRounded color="success" /> : <ContentCopyRounded />}
-        </IconButton>
-      </Tooltip>
-    </Stack>
+    <Tooltip title={`Copy ${row.label}`}>
+      <ButtonBase
+        aria-label={`Copy ${row.label}, ${row.display ?? row.value}`}
+        onClick={() => {
+          onCopy(row);
+          setDone(true);
+          window.setTimeout(() => setDone(false), 1500);
+        }}
+        sx={{
+          gap: 0.75,
+          height: { xs: 34, md: 28 },
+          px: 1,
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 2,
+          bgcolor: "#fff",
+          minWidth: 0,
+          maxWidth: "100%",
+          "&:hover": { borderColor: "#A1A1AA" },
+          "& svg": { fontSize: 14, color: "text.secondary" },
+        }}
+      >
+        <Typography sx={{ fontSize: { xs: 12, md: 11 }, color: "text.secondary", whiteSpace: "nowrap" }}>{row.label}</Typography>
+        <Typography noWrap sx={{ fontSize: { xs: 13.5, md: 12.5 }, fontWeight: 600, minWidth: 0, fontVariantNumeric: "tabular-nums" }}>
+          {row.display ?? row.value}
+        </Typography>
+        {done ? <CheckRounded color="success" /> : <ContentCopyRounded />}
+      </ButtonBase>
+    </Tooltip>
   );
 }
 

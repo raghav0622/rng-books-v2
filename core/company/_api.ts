@@ -157,12 +157,14 @@ export const useCompanyFYList = (id: string) => {
   return data;
 };
 
+const PAN = { maxLength: 14, autoCapitalize: "characters", spellCheck: false, style: { textTransform: "uppercase" } } as const;
+
 export function useUpdateCompanyModal(company: Company): UseModalForm {
   const update = useUpdateCompany();
   const formProps = useCreateRNGForm(CreateOrUpdateCompanySchema, {
     name: "update-company-modal",
     modal: true,
-    meta: { formTitle: "update Company Data" },
+    meta: { formTitle: "Edit company" },
     initialValues: {
       name: company.name,
       panCard: company.panCard,
@@ -175,10 +177,9 @@ export function useUpdateCompanyModal(company: Company): UseModalForm {
       await update(values, company.id);
     },
     uiSchema: [
-      { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "panCard", type: "text", label: "Pan Card" },
+      { name: "name", type: "text", label: "Name", autoFocus: true, inputProps: { autoCapitalize: "words" } },
+      { name: "panCard", type: "text", label: "PAN", inputProps: PAN },
     ],
-    ui: { submitText: "Update Data" },
   });
 
   const content = useRNGForm(formProps);
@@ -192,7 +193,7 @@ export function useCreateCompanyModal(): UseModalForm {
   const formProps = useCreateRNGForm(CreateOrUpdateCompanySchema, {
     name: "create-company-modal",
     modal: true,
-    meta: { formTitle: "Create New Company" },
+    meta: { formTitle: "New company" },
 
     initialValues: {
       name: undefined,
@@ -202,10 +203,10 @@ export function useCreateCompanyModal(): UseModalForm {
       await createCompany(values);
     },
     uiSchema: [
-      { name: "name", type: "text", label: "Name", autoFocus: true },
-      { name: "panCard", type: "text", label: "Pan Card" },
+      { name: "name", type: "text", label: "Name", autoFocus: true, inputProps: { autoCapitalize: "words" } },
+      { name: "panCard", type: "text", label: "PAN", inputProps: PAN },
     ],
-    ui: { submitText: "Create Company" },
+    ui: { submitText: "Create company" },
   });
 
   const result = useRNGForm(formProps);
@@ -222,7 +223,7 @@ export function useAddFYModal(company: Company): UseModalForm {
   const formProps = useCreateRNGForm(CreateFYSchema, {
     name: "create-fy-modal",
     modal: true,
-    meta: { formTitle: "Initiate Comapny Financial Year" },
+    meta: { formTitle: "New financial year" },
     initialValues: {
       startYear: undefined,
     },
@@ -238,7 +239,8 @@ export function useAddFYModal(company: Company): UseModalForm {
       {
         name: "startYear",
         type: "number",
-        label: "Starting Financial Year",
+        label: "Starts in, e.g. 2026",
+        inputProps: { inputMode: "numeric" },
         autoFocus: true,
       },
       {
@@ -247,7 +249,7 @@ export function useAddFYModal(company: Company): UseModalForm {
         label: "Opening capital",
       },
     ],
-    ui: { submitText: "Add FY" },
+    ui: { submitText: "Start year" },
   });
 
   return useRNGForm(formProps);

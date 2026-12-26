@@ -21,7 +21,7 @@ export const GroupToolbar: React.FC<{
   return (
     <>
       <ShortcutIconButton
-        title="Edit Group Data"
+        title="Edit group"
         color="info"
         size="small"
         shortcut={shortcut ? "SHIFT+E" : undefined}
@@ -32,7 +32,8 @@ export const GroupToolbar: React.FC<{
 
       {updateModalContent}
       <ConfirmPasswordModal
-        description={`Delete Group - ${group.name}`}
+        title={`Delete ${group.name}?`}
+        note="Its books and groups stay: they move to the group above it."
         onSuccess={() => {
           deleteGroup(group.id);
         }}
@@ -40,7 +41,7 @@ export const GroupToolbar: React.FC<{
       >
         {(open) => (
           <ShortcutIconButton
-            title="Delete Group"
+            title="Delete group"
             shortcut={shortcut ? "SHIFT+DELETE" : undefined}
             color="error"
             size="small"

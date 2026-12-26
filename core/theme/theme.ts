@@ -3,6 +3,7 @@
 import AppFont from "@/app/fonts/fonts";
 import { alpha, createTheme } from "@mui/material/styles";
 import { focusFirstField } from "../utils/focusFirstField";
+import { DialogTransition, MenuTransition } from "./dialogTransition";
 
 const fontFamily = AppFont.style.fontFamily;
 
@@ -26,6 +27,9 @@ export const tokens = {
   shadowMd: "0 4px 14px -4px rgba(16,24,64,.12), 0 2px 4px rgba(16,24,64,.04)",
   shadowLg: "0 18px 40px -12px rgba(0,0,0,.18)",
 };
+
+/** A finger, not a mouse: small buttons are still big enough to hit. */
+const TOUCH = "@media (pointer: coarse)";
 
 const defaultTheme = createTheme({
   palette: {
@@ -60,6 +64,13 @@ const defaultTheme = createTheme({
           WebkitFontSmoothing: "antialiased",
         },
         "::selection": { background: alpha(tokens.iris, 0.18) },
+        // Pulling down inside an open window must not reload the page.
+        "html:has(.MuiDialog-root)": { overscrollBehavior: "none" },
+        // iPhones zoom into a box whose letters are smaller than this.
+        [TOUCH]: { "input, textarea, select": { fontSize: "16px !important" } },
+        // Small arrows in a number box change an amount by one rupee.
+        "input[type=number]": { MozAppearance: "textfield" },
+        "input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button": { WebkitAppearance: "none", margin: 0 },
         // A clear ring for keyboard users only (mouse clicks show none).
         ":focus-visible": { outline: "2px solid #3F3F46", outlineOffset: 2 },
         "[data-entry-row]": { outline: "none", scrollMarginBlock: 72 },
@@ -87,6 +98,8 @@ const defaultTheme = createTheme({
         },
       },
     },
+    // Browsers give a button its own font; words put straight into one keep the app's.
+    MuiButtonBase: { styleOverrides: { root: { fontFamily: "inherit" } } },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
@@ -107,11 +120,11 @@ const defaultTheme = createTheme({
           color: tokens.text,
           "&:hover": { borderColor: alpha(tokens.iris, 0.4), backgroundColor: alpha(tokens.iris, 0.04) },
         },
-        sizeSmall: { padding: "5px 12px" },
+        sizeSmall: { padding: "5px 12px", [TOUCH]: { minHeight: 38 } },
       },
     },
     MuiIconButton: {
-      styleOverrides: { root: { borderRadius: 10 } },
+      styleOverrides: { root: { borderRadius: 10 }, sizeSmall: { [TOUCH]: { minWidth: 36, minHeight: 36 } } },
     },
     MuiCard: {
       styleOverrides: {
@@ -141,26 +154,37 @@ const defaultTheme = createTheme({
     },
     MuiMenuItem: {
       styleOverrides: {
-        root: { borderRadius: 8, margin: "2px 6px", fontWeight: 500, fontSize: 14 },
+        root: { borderRadius: 8, margin: "2px 6px", fontWeight: 500, fontSize: 14, [TOUCH]: { fontSize: 15 } },
       },
     },
     MuiDialog: {
       // Every form opens with the cursor in its first box.
-      defaultProps: { TransitionProps: { onEntered: (node: HTMLElement) => focusFirstField(node) } },
+      defaultProps: {
+        TransitionComponent: DialogTransition,
+        TransitionProps: { onEntered: (node: HTMLElement) => focusFirstField(node) },
+      },
       styleOverrides: {
-        container: { alignItems: "flex-start" },
+        container: {
+          alignItems: "flex-start",
+          // Phones: a sheet at the bottom, where the thumb is, above the keyboard.
+          "@media (max-width: 599.95px)": {
+            alignItems: "flex-end",
+            position: "relative",
+            top: "var(--seen-top, 0px)",
+            height: "var(--seen-height, 100%)",
+          },
+        },
         paper: {
           borderRadius: 20,
           marginTop: 48,
           boxShadow: "0 30px 80px -20px rgba(11,16,32,.45)",
-          // Phones: use nearly the whole screen instead of a 32px gap on every side.
           "@media (max-width: 599.95px)": {
-            margin: 10,
-            marginTop: 16,
-            width: "calc(100% - 20px)",
-            maxWidth: "calc(100% - 20px) !important",
-            maxHeight: "calc(100% - 26px)",
-            borderRadius: 16,
+            margin: 0,
+            width: "100%",
+            maxWidth: "100% !important",
+            maxHeight: "calc(100% - 20px)",
+            borderRadius: "18px 18px 0 0",
+            paddingBottom: "env(safe-area-inset-bottom)",
           },
           // Phone on its side: little height, so start at the top.
           "@media (orientation: landscape) and (max-height: 500px)": {
@@ -177,9 +201,18 @@ const defaultTheme = createTheme({
     },
     MuiDialogActions: {
       styleOverrides: {
-        root: { "@media (max-width: 599.95px)": { paddingLeft: 14, paddingRight: 14 } },
+        root: {
+          "@media (max-width: 599.95px)": {
+            padding: "10px 14px 14px",
+            gap: 8,
+            flexWrap: "wrap",
+            "& > *": { marginLeft: "0 !important" },
+            "& > .MuiButton-root": { flex: "1 1 auto", minHeight: 44 },
+          },
+        },
       },
     },
+    MuiPopover: { defaultProps: { TransitionComponent: MenuTransition } },
     MuiBackdrop: {
       styleOverrides: {
         root: {
@@ -215,6 +248,7 @@ const defaultTheme = createTheme({
     MuiChip: {
       styleOverrides: {
         root: { fontWeight: 600, borderRadius: 8 },
+        clickable: { [TOUCH]: { height: 34, fontSize: 14, "& .MuiChip-label": { paddingLeft: 11, paddingRight: 11 } } },
         outlined: { borderColor: tokens.line, backgroundColor: "#fff" },
       },
     },
@@ -230,7 +264,7 @@ const defaultTheme = createTheme({
       },
     },
     MuiAlert: {
-      styleOverrides: { root: { borderRadius: 12 } },
+      styleOverrides: { root: { borderRadius: 12 }, action: { whiteSpace: "nowrap" } },
     },
     MuiTableHead: {
       styleOverrides: {

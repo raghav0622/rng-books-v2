@@ -35,7 +35,7 @@ export function DeleteEntriesDialog({
   const removeMany = useDeleteEntries();
   const [busy, setBusy] = useState(false);
   const count = entries.length;
-  const linked = entries.filter((row) => !!row.secondaryBook).length;
+  const linked = entries.some((row) => !!row.secondaryBook);
 
   const confirm = async () => {
     setBusy(true);
@@ -54,14 +54,9 @@ export function DeleteEntriesDialog({
         <Typography variant="body2">
           {count === 0
             ? "There is no entry to delete."
-            : `${count} ${count === 1 ? "entry" : "entries"} will be deleted.`}
+            : `${count} ${count === 1 ? "entry" : "entries"} will be deleted${linked ? ", also from the other books" : ""}.`}
           {note ? ` ${note}` : ""}
         </Typography>
-        {linked > 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {linked} of them also leave the other book they were made with.
-          </Typography>
-        ) : null}
         {count > 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             You can press Undo for a few seconds after.
@@ -73,7 +68,7 @@ export function DeleteEntriesDialog({
           Cancel
         </Button>
         <Button variant="contained" color="error" onClick={confirm} disabled={busy || count === 0}>
-          {busy ? "Deleting..." : `Delete ${count}`}
+          {busy ? "Deleting…" : `Delete ${count}`}
         </Button>
       </DialogActions>
     </Dialog>

@@ -21,7 +21,7 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
     {
       name: "update-account-data-modal",
       modal: true,
-      meta: { formTitle: `Account Data - ${account.name}` },
+      meta: { formTitle: `Edit ${account.name}` },
       initialValues: {
         ...account,
         accountNumber: account.accountNumber ?? "",
@@ -63,17 +63,18 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
         {
           name: "accountNumber",
           type: "text",
-          label: "Account Number (optional)",
+          label: "Account number (optional)",
+          gridProps: { xs: 12, sm: 6 },
         },
         {
           name: "ifscCode",
           type: "text",
-          label: "IFSC Code (optional)",
-        description: ((value: unknown) => ifscHint(value)) as never,
-        inputProps: { style: { textTransform: "uppercase" }, maxLength: 14 },
+          label: "IFSC code (optional)",
+          gridProps: { xs: 12, sm: 6 },
+          description: ((value: unknown) => ifscHint(value)) as never,
+          inputProps: { style: { textTransform: "uppercase" }, maxLength: 14, autoCapitalize: "characters" },
         },
       ],
-      ui: { submitButtonProps: { fullWidth: true } },
     }
   );
   const { open, content } = useRNGForm(formProps);

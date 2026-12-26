@@ -83,7 +83,7 @@ const rowSx = (bold: boolean, clickable: boolean) => ({
   ...(bold ? { "& .row-name": { fontWeight: 700 } } : {}),
 });
 
-/** `muted`: a book inside a group heading; its amount is lighter so the group subtotal leads. */
+/** `muted`: a book inside a group heading; its amount is a little lighter so the group subtotal leads. */
 const EntryBody: React.FC<{ name: string; balance: number; bold: boolean; muted?: boolean }> = ({
   name,
   balance,
@@ -97,7 +97,7 @@ const EntryBody: React.FC<{ name: string; balance: number; bold: boolean; muted?
         flexGrow: 1,
         minWidth: 0,
         pr: { xs: 0, sm: 1 },
-        fontSize: { xs: 12, sm: 13.5 },
+        fontSize: { xs: 13, sm: 13.5 },
         color: "text.primary",
         overflowWrap: "anywhere",
         lineHeight: 1.35,
@@ -116,10 +116,10 @@ const EntryBody: React.FC<{ name: string; balance: number; bold: boolean; muted?
         flexShrink: 0,
         whiteSpace: "nowrap",
         textAlign: { xs: "left", sm: "right" },
-        fontSize: { xs: 12, sm: 13.5 },
+        fontSize: { xs: 13, sm: 13.5 },
         fontWeight: bold ? 700 : 600,
         color: balance >= 0 ? "success.main" : "error.main",
-        opacity: muted ? 0.55 : 1,
+        opacity: muted ? 0.8 : 1,
         fontVariantNumeric: "tabular-nums",
         pt: { xs: 0.3, sm: 0 },
         borderTop: { xs: "1px dashed #E4E4E7", sm: "none" },
@@ -156,12 +156,12 @@ const GroupHeading: React.FC<{ group: Group; total: number }> = ({ group, total 
       <Typography
         noWrap
         className="group-name"
-        sx={{ minWidth: 0, fontSize: { xs: 10.5, sm: 11.5 }, fontWeight: 700, letterSpacing: { xs: 0.3, sm: 0.7 }, textTransform: "uppercase", color: "text.secondary" }}
+        sx={{ minWidth: 0, fontSize: { xs: 12.5, sm: 11.5 }, fontWeight: 700, letterSpacing: { xs: 0, sm: 0.7 }, textTransform: { xs: "none", sm: "uppercase" }, color: "text.secondary" }}
       >
         {group.name}
       </Typography>
       <Typography
-        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 11, sm: 13.5 }, fontWeight: 800, color: total >= 0 ? "success.main" : "error.main", fontVariantNumeric: "tabular-nums" }}
+        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 13, sm: 13.5 }, fontWeight: 800, color: total >= 0 ? "success.main" : "error.main", fontVariantNumeric: "tabular-nums" }}
       >
         {currency(total)}
       </Typography>
@@ -186,7 +186,7 @@ const TotalRow: React.FC<{ balance: number }> = ({ balance }) => (
     <Typography sx={{ flex: 1, fontSize: { xs: 10.5, sm: 12 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
       Total
     </Typography>
-    <Typography sx={{ fontSize: { xs: 12.5, sm: 14.5 }, fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: balance >= 0 ? "success.main" : "error.main" }}>
+    <Typography sx={{ fontSize: { xs: 13, sm: 14.5 }, fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: balance >= 0 ? "success.main" : "error.main" }}>
       {currency(balance)}
     </Typography>
   </Box>

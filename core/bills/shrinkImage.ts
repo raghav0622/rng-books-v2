@@ -3,6 +3,14 @@ import { APIError } from "@/rng-resource";
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 1600;
 
+/** Why a file cannot be attached, or null when it can. */
+export function attachmentProblem(file: Pick<File, "name" | "size" | "type">): string | null {
+  if (file.type === "application/pdf") {
+    return file.size > MAX_PDF_BYTES ? `${file.name} is over 5 MB.` : null;
+  }
+  return file.type.startsWith("image/") ? null : `${file.name} is not a photo or a PDF.`;
+}
+
 /** Longest side 1600px, never enlarged. */
 export function fitWithin(width: number, height: number, max = MAX_SIDE) {
   const scale = Math.min(1, max / Math.max(width, height));

@@ -75,3 +75,13 @@ describe("breaking lines", () => {
     out.join("").split("\n").forEach((line) => expect(textWidth(line, 7.6)).toBeLessThanOrEqual(90));
   });
 });
+
+it("leaves room for the line break itself, which the PDF library draws as wide as a letter", () => {
+  const line = "By Professional Fees in HDFC Current";
+  const wide = textWidth(line, 7.2);
+  // One line needs no line break: it may fill the column.
+  expect(breakLines(line, 7.2, wide + 1).join("")).toBe(line);
+  // The same words with more after them: without the room, "Current" and then "A/c" would fall off the row.
+  expect(breakLines(line + " A/c", 7.2, wide + 2).join("")).toBe("By Professional Fees in HDFC\nCurrent A/c");
+  expect(breakLines(line + " A/c", 7.2, wide + 4).join("")).toBe(line + "\nA/c");
+});

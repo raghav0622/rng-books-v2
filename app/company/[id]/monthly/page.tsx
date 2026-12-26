@@ -47,7 +47,8 @@ const signed = (value: number) =>
 
 /** Phone screens are narrow: smaller figures and tighter cells keep all columns in view. */
 const tableSx = {
-  "& td, & th": { px: { xs: 0.75, sm: 2 }, py: { xs: 0.75, sm: 1 }, fontSize: { xs: 11.5, sm: 13.5 } },
+  "& td, & th": { px: { xs: 0.5, sm: 2 }, py: { xs: 0.75, sm: 1 }, fontSize: { xs: 11.5, sm: 13.5 } },
+  "& td:first-of-type, & th:first-of-type": { pl: { xs: 1, sm: 2 } },
   "@media (max-width: 359px)": {
     "& td, & th": { px: 0.4, fontSize: 10, letterSpacing: 0 },
   },
@@ -350,7 +351,7 @@ export default function MonthlyPage() {
             <MonthTable rows={rows} />
           </Stack>
 
-          <Box sx={{ display: "grid", gap: { xs: 2, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1fr) minmax(0,1fr)" }, alignItems: "start" }}>
+          <Box sx={{ display: "grid", gap: { xs: 2, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1fr) minmax(0,1fr)" }, alignItems: "start" }}>
             <Stack spacing={1.25}>
               <Heading title="Where the money went" hint={spends?.total ? `Biggest expenses this year, of ${plain(spends.total)} in all.` : "No expenses yet."} />
               {spends?.total ? <SpendBars {...spends} base={`/company/${fy.id}`} /> : null}

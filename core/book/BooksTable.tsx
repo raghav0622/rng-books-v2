@@ -12,6 +12,8 @@ import { useRouter } from "../navigation/useRouter";
 import { useStatementPreview } from "../report/StatementPreview";
 import { useFYWatch } from "../state";
 import { balanceColor, drCr, money } from "../utils/drcr";
+import { usePhoneLayout } from "@/components/LongList";
+import { SortButton } from "@/components/SortButton";
 import { BookQuickMenu } from "./BookQuickMenu";
 import { BookInfo, BooksSort, BooksTableRow, BooksSortKey, booksTableRows } from "./bookTableRows";
 import { booksCards, masonry } from "./masonry";
@@ -23,16 +25,30 @@ const SORTS: { key: BooksSortKey; label: string }[] = [
   { key: "entries", label: "Entries" },
 ];
 
-const ROW = 28;
+/** The same orders for phones, where one button holds them all. */
+const SORT_CHOICES: [`${BooksSortKey}:${"asc" | "desc"}`, string][] = [
+  ["name:asc", "Name, A–Z"],
+  ["name:desc", "Name, Z–A"],
+  ["balance:desc", "Balance, highest first"],
+  ["balance:asc", "Balance, lowest first"],
+  ["last:desc", "Last entry, newest first"],
+  ["last:asc", "Last entry, oldest first"],
+  ["entries:desc", "Entries, most first"],
+  ["entries:asc", "Entries, fewest first"],
+];
+
+/** Height of a line: easy to press on a phone, close together on a wide screen. */
+const ROW = { xs: 42, md: 28 };
 const row = {
   display: "flex",
   alignItems: "center",
   height: ROW,
-  pr: 0.5,
+  pr: { xs: 0, md: 0.5 },
   "&:hover": { bgcolor: "#F4F4F5" },
-  // The buttons stay out of the way until the row is pointed at; phones always show them.
-  // Hidden they take no room, so long names show in full.
-  "& .row-action": { opacity: { xs: 0.55, md: 0 }, maxWidth: { md: 0 }, minWidth: 0, overflow: "hidden", p: { md: 0 } },
+  // On phones the buttons are always there, one under the other at the right end.
+  // On wide screens they show when the row is pointed at; hidden they take no
+  // room, so long names show in full.
+  "& .row-action": { order: { xs: 1, md: 0 }, opacity: { md: 0 }, maxWidth: { md: 0 }, minWidth: 0, overflow: "hidden", p: { md: 0 } },
   "&:hover .row-action, &:focus-within .row-action": { opacity: 1, maxWidth: 40 },
 } as const;
 
@@ -62,6 +78,8 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
   const fy = useFYWatch();
   const router = useRouter();
   const hasKeyboard = useHasKeyboard();
+  const phone = usePhoneLayout();
+  const rowHeight = phone ? ROW.xs : ROW.md;
   const openPreview = useStatementPreview();
   const storeKey = `rng-books:closed-${kind}-groups`;
   const [filter, setFilter] = useState("");
@@ -134,8 +152,8 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
   const { ref: grid, width } = useWidth();
   const columnCount = Math.max(1, Math.min(5, Math.floor((width + CARD_GAP) / (CARD_WIDTH + CARD_GAP))));
   const columns = useMemo(
-    () => masonry(booksCards(rows), columnCount, (card) => (card.rows.length + (card.kind === "group" ? 0 : 1)) * ROW + 10 + CARD_GAP),
-    [rows, columnCount]
+    () => masonry(booksCards(rows), columnCount, (card) => (card.rows.length + (card.kind === "group" ? 0 : 1)) * rowHeight + 10 + CARD_GAP),
+    [rows, columnCount, rowHeight]
   );
   const line = (item: BooksTableRow) =>
             item.type === "group" ? (
@@ -147,21 +165,21 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
                   sx={{ flex: 1, minWidth: 0, height: "100%", justifyContent: "flex-start", pl: `${2 + item.depth * 14}px` }}
                 >
                   {item.open ? <ExpandMore sx={{ fontSize: 16, color: "text.secondary" }} /> : <ChevronRight sx={{ fontSize: 16, color: "text.secondary" }} />}
-                  <Typography noWrap sx={{ fontWeight: 800, fontSize: 12.75, ml: 0.25 }}>{item.name}</Typography>
-                  <Typography sx={{ fontSize: 11, color: "text.disabled", fontWeight: 700, ml: 0.75 }}>{item.books}</Typography>
+                  <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 14.5, md: 12.75 }, ml: 0.25 }}>{item.name}</Typography>
+                  <Typography sx={{ fontSize: { xs: 12.5, md: 11 }, color: "text.disabled", fontWeight: 700, ml: 0.75 }}>{item.books}</Typography>
                 </ButtonBase>
                 {openPreview ? (
-                  <IconButton className="row-action" size="small" aria-label={`Preview ${item.name}`} title="Preview group" onClick={() => openPreview({ type: "group", id: item.id })} sx={{ "&&": { py: 0.25 } }}>
-                    <VisibilityOutlined sx={{ fontSize: 15 }} />
+                  <IconButton className="row-action" size="small" aria-label={`Preview ${item.name}`} title="Preview group" onClick={() => openPreview({ type: "group", id: item.id })} sx={{ width: { xs: 38 }, height: { xs: "100%", md: "auto" }, borderRadius: 1.5, "&&": { py: { md: 0.25 } } }}>
+                    <VisibilityOutlined sx={{ fontSize: { xs: 19, md: 15 } }} />
                   </IconButton>
                 ) : null}
-                <Typography sx={{ fontWeight: 800, fontSize: 12.5, color: "text.secondary", whiteSpace: "nowrap", ml: 0.5, pr: 0.5 }}>{money(item.balance, kind)}</Typography>
+                <Typography sx={{ fontWeight: 800, fontSize: { xs: 14, md: 12.5 }, color: "text.secondary", whiteSpace: "nowrap", ml: 0.5, pr: { md: 0.5 } }}>{money(item.balance, kind)}</Typography>
               </Box>
             ) : (
               <Box
                 key={"b-" + item.id}
                 onClick={(event) => openBook(event, item.id)}
-                title={`${item.name}\n${item.entries ? `${item.entries} entries, last ${item.last ? fireDateString(item.last) : "—"}` : "No entries"}${hasKeyboard ? "\nClick: preview · Shift + click: open · Ctrl + click: new tab" : ""}`}
+                title={`${item.name}\n${item.entries ? `${item.entries} ${item.entries === 1 ? "entry" : "entries"}, last ${item.last ? fireDateString(item.last) : "—"}` : "No entries"}${hasKeyboard ? "\nClick: preview · Shift + click: open · Ctrl + click: new tab" : ""}`}
                 sx={{ ...row, cursor: "pointer", borderRadius: 1.5, pl: `${item.depth * 14 + (item.depth ? 6 : 4)}px` }}
               >
                 <Typography
@@ -169,30 +187,52 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
                   href={hrefOf(item.id)}
                   onClick={(event: React.MouseEvent) => event.preventDefault()}
                   noWrap
-                  sx={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 13, color: "text.primary", textDecoration: "none" }}
+                  sx={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: { xs: 14.5, md: 13 }, color: "text.primary", textDecoration: "none" }}
                 >
                   {item.name}
                 </Typography>
                 {/* Only what the list is sorted by; the rest is in the tooltip. */}
                 {sort.key === "last" || sort.key === "entries" ? (
-                  <Typography sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap", ml: 0.75 }}>
+                  <Typography sx={{ fontSize: { xs: 12.5, md: 11 }, color: "text.secondary", whiteSpace: "nowrap", ml: 0.75 }}>
                     {sort.key === "entries" ? item.entries || "—" : item.last ? fireDateString(item.last) : "—"}
                   </Typography>
                 ) : null}
-                <Box className="row-action" onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0, "& .MuiIconButton-root": { p: 0.25 }, "& svg": { fontSize: 16 } }}>
+                <Box className="row-action" onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0, "& .MuiIconButton-root": { p: 0.25 }, "& svg": { fontSize: { xs: 20, md: 16 } } }}>
                   <BookQuickMenu kind={kind} id={item.id} />
                 </Box>
-                <Typography sx={{ fontWeight: 700, fontSize: 12.75, whiteSpace: "nowrap", ml: 0.5, pr: 0.5, fontVariantNumeric: "tabular-nums", color: item.balance === 0 ? "text.disabled" : balanceColor(item.balance) }}>
+                <Typography sx={{ fontWeight: 700, fontSize: { xs: 14.5, md: 12.75 }, whiteSpace: "nowrap", ml: 0.5, pr: { md: 0.5 }, fontVariantNumeric: "tabular-nums", color: item.balance === 0 ? "text.disabled" : balanceColor(item.balance) }}>
                   {money(item.balance, kind)}
                 </Typography>
               </Box>
             );
 
+  const totalsLine = (
+    <Stack
+      direction="row"
+      columnGap={1.5}
+      flexWrap="wrap"
+      justifyContent={phone && actions ? "flex-end" : "flex-start"}
+      sx={{ ml: { md: "auto" }, "& p": { fontSize: { xs: 13.5, md: 12.5 }, fontWeight: 700, whiteSpace: "nowrap" } }}
+    >
+      {phone && actions ? null : <Typography color="text.secondary">{list.length} books</Typography>}
+      <Typography color={balanceColor(1)}>{money(gain, kind)}</Typography>
+      <Typography color={balanceColor(-1)}>{currency(loss).trim()} {drCr(-1, kind)}</Typography>
+    </Stack>
+  );
+
   return (
     <Stack gap={1}>
-      <Stack direction="row" columnGap={1.5} rowGap={0.75} alignItems="center" flexWrap="wrap">
+      <Stack direction="row" columnGap={{ xs: 1, md: 1.5 }} rowGap={0.75} alignItems="center" flexWrap={{ xs: "nowrap", md: "wrap" }}>
         <ListFilter value={filter} onChange={setFilter} placeholder="Filter: book or group" count={rows.filter((r) => r.type === "book").length} />
-        <Stack direction="row" alignItems="center" role="group" aria-label="Sort by" sx={{ border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", overflow: "hidden" }}>
+        <SortButton
+          options={SORT_CHOICES}
+          value={`${sort.key}:${sort.dir}`}
+          onChange={(value) => {
+            const [key, dir] = value.split(":") as [BooksSortKey, "asc" | "desc"];
+            setSort({ key, dir });
+          }}
+        />
+        <Stack direction="row" alignItems="center" role="group" aria-label="Sort by" sx={{ display: { xs: "none", md: "flex" }, border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", overflow: "hidden" }}>
           {SORTS.map(({ key, label }) => {
             const active = sort.key === key;
             const Arrow = sort.dir === "asc" ? ArrowUpward : ArrowDownward;
@@ -216,18 +256,21 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
               disabled={!!filter || !groupIds.length}
               aria-label={allClosed ? "Open all groups" : "Close all groups"}
               onClick={() => saveClosed(new Set(allClosed ? [] : groupIds))}
+              sx={{ width: { xs: 40, md: "auto" }, height: { xs: 40, md: "auto" }, border: { xs: 1, md: 0 }, borderColor: { xs: "divider" }, bgcolor: { xs: "#fff", md: "transparent" }, color: { xs: "text.primary", md: "action.active" } }}
             >
               {allClosed ? <UnfoldMore fontSize="small" /> : <UnfoldLess fontSize="small" />}
             </IconButton>
           </span>
         </Tooltip>
-        {actions}
-        <Stack direction="row" gap={1.5} sx={{ ml: { md: "auto" }, "& p": { fontSize: 12.5, fontWeight: 700, whiteSpace: "nowrap" } }}>
-          <Typography color="text.secondary">{list.length} books</Typography>
-          <Typography color={balanceColor(1)}>{money(gain, kind)}</Typography>
-          <Typography color={balanceColor(-1)}>{currency(loss).trim()} {drCr(-1, kind)}</Typography>
-        </Stack>
+        {phone ? null : actions}
+        {phone ? null : totalsLine}
       </Stack>
+      {phone ? (
+        <Stack direction="row" gap={1} alignItems="center" justifyContent="space-between">
+          {actions}
+          {totalsLine}
+        </Stack>
+      ) : null}
 
       {rows.length === 0 ? (
         <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
@@ -243,7 +286,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
                   sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", p: 0.5, transition: "box-shadow .15s", "&:hover": { boxShadow: "0 6px 18px -10px rgba(0,0,0,.25)" } }}
                 >
                   {card.kind === "group" ? null : (
-                    <Typography sx={{ height: ROW, lineHeight: `${ROW}px`, px: 1, fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+                    <Typography sx={{ height: ROW, lineHeight: `${rowHeight}px`, px: 1, fontSize: { xs: 13, md: 12 }, fontWeight: 700, color: "text.secondary" }}>
                       {card.kind === "loose" ? "Not in a group" : "Groups with no books"}
                     </Typography>
                   )}

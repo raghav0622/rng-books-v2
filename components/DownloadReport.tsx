@@ -5,6 +5,7 @@ import { useFYWatch } from "@/core";
 import { useYearContext } from "@/core/year";
 import { serializeFyForWorker } from "@/core/report-pdf/serializeFy";
 import { alphabetical } from "@/core/utils/sortOrder";
+import { PeriodChips } from "@/core/book/PeriodChips";
 import { fyPeriodChips, periodBounds } from "@/core/book/periodFilter";
 import { yearForPeriod } from "@/core/report/periodYear";
 import { fireDate } from "@/schema-utils";
@@ -20,7 +21,6 @@ import {
 import {
   Box,
   Button,
-  Chip,
   Dialog,
   LinearProgress,
   Snackbar,
@@ -142,7 +142,7 @@ export const DownloadReport = () => {
   const workerRef = useRef<Worker | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState(0);
-  const [label, setLabel] = useState("Preparing the statement...");
+  const [label, setLabel] = useState("Preparing the statement…");
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
@@ -192,7 +192,7 @@ export const DownloadReport = () => {
     setPhase("running");
     setError(null);
     setProgress(0.02);
-    setLabel("Loading every entry of the year...");
+    setLabel("Loading every entry of the year…");
 
     try {
       // Read only what the report prints: the year's balances need no extra
@@ -229,7 +229,7 @@ export const DownloadReport = () => {
     if (as === "excel") {
       try {
         setProgress(0.4);
-        setLabel("Writing the Excel sheets...");
+        setLabel("Writing the Excel sheets…");
         const { reportExcelBlob } = await import("@/core/report-excel/buildWorkbook");
         const blob = await reportExcelBlob(snapshot, config);
         const file = new File([blob], `${baseName}.xlsx`, { type: blob.type });
@@ -247,7 +247,7 @@ export const DownloadReport = () => {
     }
 
     setProgress(0.04);
-    setLabel("Starting the PDF engine...");
+    setLabel("Starting the PDF engine…");
 
     stopWorker();
     let worker: Worker;
@@ -352,7 +352,7 @@ export const DownloadReport = () => {
         onClose={phase === "running" ? undefined : close}
         fullWidth
         maxWidth={phase === "configure" ? "md" : "xs"}
-        PaperProps={{ sx: { borderRadius: 4, m: { xs: 1, sm: 2 }, width: { xs: "calc(100% - 16px)", sm: undefined }, maxHeight: { xs: "calc(100% - 16px)", sm: "calc(100% - 32px)" } } }}
+        PaperProps={{ sx: { m: { sm: 2 }, maxHeight: { sm: "calc(100% - 32px)" } } }}
       >
         {phase === "configure" ? (
           <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
@@ -361,23 +361,13 @@ export const DownloadReport = () => {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {fy.company?.name} · FY {fy.name}
             </Typography>
-            <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary", mb: 0.75 }}>Period</Typography>
-            <Stack direction="row" gap={0.75} flexWrap="wrap" sx={{ mb: 2 }}>
-              {chips.map((chip) => (
-                <Chip
-                  key={chip.id}
-                  label={chip.label}
-                  size="small"
-                  clickable
-                  onClick={() => setPeriodId(chip.id)}
-                  color={chip.id === periodId ? "primary" : "default"}
-                  variant={chip.id === periodId ? "filled" : "outlined"}
-                  sx={{ fontWeight: 700 }}
-                />
-              ))}
-            </Stack>
+            <Typography sx={{ fontSize: { xs: 13, sm: 12 }, fontWeight: 700, color: "text.secondary", mb: 0.75 }}>Period</Typography>
+            {/* To the very edge on phones, so a cut-off month shows there are more. */}
+            <Box sx={{ mb: 1.5, mr: { xs: -2, sm: 0 } }}>
+              <PeriodChips chips={chips} value={periodChip.period} onChange={(period) => setPeriodId(period.id)} />
+            </Box>
             {periodLabel ? (
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: -1.25, mb: 2 }}>
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: -1, mb: 2 }}>
                 Entries of {periodLabel} only. Balance Sheet and balances as on {
                   periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd)).end.format("DD-MM-YY")
                 }.

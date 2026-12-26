@@ -115,9 +115,11 @@ const isOpening = (row: BookEntry) => row.transacionCategory === "open";
 /** Debit and credit of the period. The opening balance entry is the Opening, not a debit or credit. */
 export function periodDebitCredit(transactions: BookEntry[]) {
   const rows = transactions.filter((row) => !isOpening(row));
-  const debit = rows.reduce((sum, row) => (row.type === "DR" ? sum + row.amount : sum), 0);
-  const credit = rows.reduce((sum, row) => (row.type === "CR" ? sum + row.amount : sum), 0);
-  return { debit, credit, balance: credit - debit, count: rows.length };
+  const sum = (type: BookEntry["type"]) => rows.reduce((total, row) => (row.type === type ? total + row.amount : total), 0);
+  const debits = rows.filter((row) => row.type === "DR").length;
+  const debit = sum("DR");
+  const credit = sum("CR");
+  return { debit, credit, balance: credit - debit, debits, credits: rows.length - debits };
 }
 
 /**

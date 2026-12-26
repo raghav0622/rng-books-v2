@@ -1,8 +1,9 @@
 "use client";
 
+import { ToolbarRow, useInToolbarMenu } from "@/components/ToolbarMenu";
 import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
-import { UploadFile } from "@mui/icons-material";
+import { DescriptionOutlined, UploadFile } from "@mui/icons-material";
 import {
   Box,
   ToggleButton,
@@ -47,6 +48,7 @@ export function ImportTransactionsButton({
   };
 } = {}) {
   const fy = useFYWatch();
+  const inMenu = useInToolbarMenu();
   const inputRef = useRef<HTMLInputElement>(null);
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
@@ -266,6 +268,8 @@ export function ImportTransactionsButton({
     }
   };
 
+  const template = () => downloadTransactionImportTemplate(fireDate(fy.fyStart), existingBooks, fixedBook);
+
   return (
     <>
       <input
@@ -275,42 +279,32 @@ export function ImportTransactionsButton({
         hidden
         onChange={(event) => onPick(event.target.files?.[0] ?? null)}
       />
-      <Tooltip title="Import entries from an Excel file">
-      <Button
-        size="small"
-        variant="outlined"
-        startIcon={<UploadFile />}
-        disabled={busy}
-        onClick={() => inputRef.current?.click()}
-        sx={{
-          height: 34,
-          minWidth: 0,
-          px: { xs: 1, sm: 1.5 },
-          "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.75 }, ml: { xs: 0, sm: -0.5 } },
-        }}
-      >
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          Import Excel
-        </Box>
-      </Button>
-      </Tooltip>
-      <Tooltip title="Download a blank Excel template with your books">
-      <Button
-        size="small"
-        variant="text"
-        disabled={busy}
-        sx={{ height: 34, minWidth: 0, px: 1, whiteSpace: "nowrap" }}
-        onClick={() =>
-          downloadTransactionImportTemplate(
-            fireDate(fy.fyStart),
-            existingBooks,
-            fixedBook
-          )
-        }
-      >
-        Template
-      </Button>
-      </Tooltip>
+      {inMenu ? (
+        <>
+          <ToolbarRow icon={<UploadFile />} label="Import Excel" disabled={busy} onClick={() => inputRef.current?.click()} />
+          <ToolbarRow icon={<DescriptionOutlined />} label="Blank Excel template" disabled={busy} onClick={template} />
+        </>
+      ) : (
+        <>
+          <Tooltip title="Import entries from an Excel file">
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<UploadFile />}
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+              sx={{ height: 36, whiteSpace: "nowrap" }}
+            >
+              Import Excel
+            </Button>
+          </Tooltip>
+          <Tooltip title="Download a blank Excel template with your books">
+            <Button size="small" variant="text" disabled={busy} sx={{ height: 36, minWidth: 0, px: 1, whiteSpace: "nowrap" }} onClick={template}>
+              Template
+            </Button>
+          </Tooltip>
+        </>
+      )}
 
       <Dialog
         open={open}

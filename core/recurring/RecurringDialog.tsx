@@ -238,6 +238,7 @@ export function RecurringDialog({
           size="small"
           type="number"
           label="Amount"
+          inputProps={{ inputMode: "decimal" }}
           value={draft.amount}
           onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
         />
@@ -259,7 +260,7 @@ export function RecurringDialog({
             label="Day of month"
             value={draft.day}
             sx={{ flex: 1 }}
-            inputProps={{ min: 1, max: 31 }}
+            inputProps={{ min: 1, max: 31, inputMode: "numeric" }}
             onChange={(e) => setDraft({ ...draft, day: e.target.value })}
           />
         </Stack>

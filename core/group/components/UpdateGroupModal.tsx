@@ -22,7 +22,7 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
   const formProps = useCreateRNGForm(UpdateGroupSchema, {
     name: "update-Group-data-modal",
     modal: true,
-    meta: { formTitle: `Group Data - ${group.name}` },
+    meta: { formTitle: `Edit ${group.name}` },
     initialValues: {
       ...group,
     },
@@ -90,7 +90,6 @@ export const useUpdateGroupModal = (group: Group): UseModalForm => {
         ),
       },
     ],
-    ui: { submitButtonProps: { fullWidth: true } },
   });
   const { open, content } = useRNGForm(formProps);
 

@@ -20,7 +20,7 @@ import {
 } from "@mui/icons-material";
 import { useCallback } from "react";
 import { useKeyboard } from "../keyboard/KeyboardProvider";
-import { lastEntryBookId } from "../voucher/components/CreateVoucher";
+import { lastEntryBookId } from "../voucher/components/useEntryForm";
 import { guessEntryType, matchBooks, parseQuickEntry } from "../voucher/keyboardEntry";
 import { useFYWatch } from "../state";
 import { balanceColor, money } from "../utils/drcr";
@@ -62,11 +62,11 @@ export function useCompanySearchItems(actions: {
     const actionItems: SearchItem[] = fy.locked
       ? []
       : [
+          keys && { id: "new-entry", group: "Actions", label: "New entry", sublabel: key("N · or type “rent 45000”", "Or type “rent 45000”"), keywords: "create add voucher post payment receipt", onSelect: () => keys.openEntry(), icon: <PostAddOutlined /> },
           actions.newAccount && { id: "new-account", group: "Actions", label: "New account", sublabel: key("Shift + A"), keywords: "create add", onSelect: actions.newAccount, icon: <Add /> },
           actions.newLedger && { id: "new-ledger", group: "Actions", label: "New ledger", sublabel: key("Shift + L"), keywords: "create add", onSelect: actions.newLedger, icon: <Add /> },
-          actions.newMany && { id: "new-many", group: "Actions", label: "Create many ledgers", sublabel: key("Shift + M · a list in one group", "A list in one group"), keywords: "bulk mass multiple add create accounts ledgers", onSelect: actions.newMany, icon: <Add /> },
+          actions.newMany && { id: "new-many", group: "Actions", label: "Many ledgers", sublabel: key("Shift + M · a list in one group", "A list in one group"), keywords: "bulk mass multiple add create accounts ledgers", onSelect: actions.newMany, icon: <Add /> },
           actions.newGroup && { id: "new-group", group: "Actions", label: "New group", sublabel: key("Shift + G"), keywords: "create add", onSelect: actions.newGroup, icon: <Add /> },
-          keys && { id: "new-entry", group: "Actions", label: "New entry", sublabel: key("N · or type “rent 45000”", "Or type “rent 45000”"), keywords: "create add voucher post payment receipt", onSelect: () => keys.openEntry(), icon: <PostAddOutlined /> },
           keys && { id: "monthly-entries", group: "Actions", label: "Monthly entries", sublabel: "Rent, salary, EMI every month", keywords: "recurring repeat emi salary rent", onSelect: keys.openRecurring, icon: <EventRepeatOutlined /> },
         ].filter(Boolean) as SearchItem[];
     const reportItems: SearchItem[] = keys
@@ -143,7 +143,7 @@ export function useQuickEntryItems() {
       const quick = parseQuickEntry(query);
       if (!quick) return [];
       const books = [...fy.accounts, ...fy.ledgers].filter((book) => !book.locked);
-      const primaryId = keys.currentBookId ?? lastEntryBookId() ?? null;
+      const primaryId = keys.currentBookId ?? lastEntryBookId(fy.id) ?? null;
       const primary = books.find((book) => book.id === primaryId);
       const amount = currency(quick.amount).trim();
       return matchBooks(books, quick.words).map((linked) => {

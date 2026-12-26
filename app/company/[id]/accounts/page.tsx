@@ -28,7 +28,7 @@ export default function AccountsPage() {
           kind="account"
           roots={groups}
           actions={
-            <Button component={Link} href={`/company/${fy.id}/accounts/transfers`} size="small" variant="outlined" startIcon={<SwapHorizOutlined />} sx={{ height: 32 }}>
+            <Button component={Link} href={`/company/${fy.id}/accounts/transfers`} size="small" variant="outlined" startIcon={<SwapHorizOutlined />} sx={{ height: { xs: 38, md: 32 }, flexShrink: 0 }}>
               Account to account
             </Button>
           }

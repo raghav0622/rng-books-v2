@@ -23,7 +23,7 @@ export const useCreateGroupModal = (): {
   const formProps = useCreateRNGForm(CreateGroupSchema, {
     name: "create-new-group-modal",
     modal: true,
-    meta: { formTitle: "Create New Group" },
+    meta: { formTitle: "New group" },
 
     initialValues: {
       group: CAPITAL_ACCOUNT_GROUP_ID,
@@ -63,7 +63,7 @@ export const useCreateGroupModal = (): {
           }
         ),
       },
-      { name: "name", type: "text", label: "Name" },
+      { name: "name", type: "text", label: "Name", inputProps: { autoCapitalize: "words" } },
       { name: "description", type: "text", label: "Description (optional)" },
       {
         name: "summarize",
@@ -77,7 +77,7 @@ export const useCreateGroupModal = (): {
             : "Each book of this group gets its own line in Balance Sheet / Capital A/c. No separate statement.") as never,
       },
     ],
-    ui: { submitButtonProps: { fullWidth: true } },
+    ui: { submitText: "Create group" },
   });
 
   const { content, open } = useRNGForm(formProps);

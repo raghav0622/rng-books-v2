@@ -3,18 +3,19 @@
 import { reportSaveFailed } from "@/core/year/saveQueue";
 import { useYearContext } from "../year/context";
 import { useGroupsWatch } from "../year/hooks";
+import { alphabetical } from "../utils/sortOrder";
 import { CreateGroupPayload, Group } from "./_schema";
 
 export const useGroupsList = () => useGroupsWatch();
 
 export const useAccountGroupsList = () => {
   const { groups } = useGroupsList();
-  return groups.filter((group) => group.type === "Account");
+  return alphabetical(groups.filter((group) => group.type === "Account"));
 };
 
 export const useNewGroupGroupOptions = () => {
   const { groups } = useGroupsList();
-  return groups.filter((group) => group.type === "Ledger") as Group[];
+  return alphabetical(groups.filter((group) => group.type === "Ledger") as Group[]);
 };
 
 export const useGroupAPI = () => {

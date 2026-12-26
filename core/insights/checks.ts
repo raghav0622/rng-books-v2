@@ -607,7 +607,7 @@ export function runChecks(
     id: "asset-bill",
     level: "info",
     title: "Asset bought, no bill kept",
-    why: "The bill is needed for depreciation and when the asset is sold. Use Add bill in the ⋮ menu.",
+    why: "The bill is needed for depreciation and when the asset is sold. Use Add attachment in the ⋮ menu.",
     items: entries
       .filter((row) => {
         if (row.amount < ASSET_BILL_ABOVE || row.bills?.length) return false;
@@ -769,7 +769,7 @@ export function runChecks(
       id: "expense-bill",
       level: "info",
       title: "Big expense, no bill kept",
-      why: "Bills are kept with your other expenses. Use Add bill in the ⋮ menu.",
+      why: "Bills are kept with your other expenses. Use Add attachment in the ⋮ menu.",
       items: entries.filter((row) => row.amount >= ASSET_BILL_ABOVE && isExpense(row) && !row.bills?.length).map((row) => entryItem(row)),
     });
   }

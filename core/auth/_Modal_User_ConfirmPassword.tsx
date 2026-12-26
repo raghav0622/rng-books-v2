@@ -7,19 +7,22 @@ import { useAuth } from "reactfire";
 import { z } from "zod";
 import { useCurrentUserStrict } from "./_context";
 
+/** Deleting a book, group, year or company asks for the password first. */
 export const ConfirmPasswordModal: React.FC<{
   onSuccess: () => Promise<void> | void;
   children: (open: () => void) => React.ReactNode;
   push?: string;
-  description?: string;
-}> = ({ onSuccess, children, push, description }) => {
+  title: string;
+  /** What else goes with it, or what stays. */
+  note?: string;
+}> = ({ onSuccess, children, push, title, note }) => {
   const user = useCurrentUserStrict();
   const { currentUser } = useAuth();
   const router = useRouter();
   const formProps = useCreateRNGForm(z.object({ password: string }), {
     name: "confirm-password-modal",
     modal: true,
-    meta: { formTitle: description || "Confirm Password" },
+    meta: { formTitle: title, formDescription: note },
     initialValues: {
       password: undefined,
     },
@@ -38,11 +41,12 @@ export const ConfirmPasswordModal: React.FC<{
       {
         name: "password",
         type: "password",
-        label: "Please Confirm your password",
+        label: "Your password",
+        autoComplete: "current-password",
         autoFocus: true,
       },
     ],
-    ui: { submitText: "Confirm" },
+    ui: { submitText: "Delete", submitButtonProps: { color: "error" } },
   });
 
   const { content, open } = useRNGForm(formProps);

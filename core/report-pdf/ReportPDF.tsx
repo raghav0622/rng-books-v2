@@ -15,9 +15,10 @@ import { alphabetical, byName } from "../utils/sortOrder";
 import { Book, BookEntry } from "../voucher/_schema";
 import type { WatchBookOrGroup } from "./statementLines";
 import { notePdfIndexPage, pdfIndexPageLabel } from "./pdfIndex";
-import { Line, flatten, groupedStatementSides } from "./statementLines";
-import { GAP, Row, Section, fillColumns, fillRegions, breakLines, lineCount, sectionHeight, textWidth } from "./pageFill";
-import { bookSummarySides, combinedParts, combinedSummary } from "./bookSummary";
+import { HeadEntry, Line, flatten, groupedStatementSides } from "./statementLines";
+import { CardSection, fillCards } from "./cardFill";
+import { GAP, Region, Row, Section, fillColumns, fillRegions, breakLines, lineCount, sectionHeight, textWidth } from "./pageFill";
+import { bookSummarySides, combinedParts, combinedSummary, entryWords } from "./bookSummary";
 
 /** What goes into one PDF. Built by the download dialog. */
 export type ReportConfig = {
@@ -30,8 +31,11 @@ export type ReportConfig = {
   bookIds: string[];
   /** true: every entry of each book. false: one closing-balance list. */
   entries: boolean;
-  /** T-accounts before the entries: all books as one (combined), then one for each book (separate). */
-  bookSummary?: { separate: boolean; combined: boolean };
+  /**
+   * T-accounts before the entries: all books as one (combined), then one for each
+   * book (separate). `nested`: every entry under its head in the combined ones.
+   */
+  bookSummary?: { separate: boolean; combined: boolean; nested?: boolean };
   /** Contents with page numbers; left out only when false. */
   index?: boolean;
   /** Entries between accounts, for the accounts in `bookIds`, at the end. */
@@ -71,6 +75,7 @@ const amount = (value: number) =>
     signDisplay: "never",
   }).format(value);
 
+const entryCount = (entries: unknown[]) => `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`;
 const sided = (value: number, kind: "account" | "ledger") => `${amount(value)} ${drCr(value, kind)}`;
 const sideColor = (value: number) => (value >= 0 ? C.green : C.red);
 
@@ -216,7 +221,7 @@ function contentsSection(sections: { title: string; entries: IndexEntry[] }[]): 
 /* ------------------------------------------------------------------ */
 
 type TextLook = { fontWeight?: "bold" | "normal"; color?: string; fontSize?: number; letterSpacing?: number; textTransform?: "uppercase" };
-const Divider = () => <View style={{ width: 1, height: "100%", backgroundColor: C.line }} />;
+const Divider = ({ strong }: { strong?: boolean }) => <View style={{ width: 1, height: "100%", backgroundColor: strong ? C.outline : C.line }} />;
 const sideBorders = { flexDirection: "row" as const, height: "100%", borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.line };
 /** Amounts of a group's books stand this far left of the subtotals. */
 const INSET = 58;
@@ -225,8 +230,8 @@ const SIDE = (FULL - 3) / 2;
 /** A line with nothing in it only takes paper. */
 const withAmount = (lines: Line[]) => lines.filter((line) => Math.abs(line.balance) > 0.004);
 
-/** Both sides are drawn row by row, so lines and totals always line up. */
-function tTable({ drHeading, crHeading, left, right, leftTotal, rightTotal }: { drHeading: string; crHeading: string; left: Line[]; right: Line[]; leftTotal: number; rightTotal: number }): R[] {
+/** Both sides are drawn row by row, so lines and totals always line up. `strong`: a strong line around and between them. */
+function tTable({ drHeading, crHeading, left, right, leftTotal, rightTotal, strong = false }: { drHeading: string; crHeading: string; left: Line[]; right: Line[]; leftTotal: number; rightTotal: number; strong?: boolean }): R[] {
   const cell = (style: object, name: string, value: string, text: TextLook) => (
     <View style={{ flexDirection: "row", width: SIDE, paddingHorizontal: 6, ...style }}>
       <Text style={{ flex: 1, paddingRight: 6, ...text }}>{name}</Text>
@@ -249,19 +254,20 @@ function tTable({ drHeading, crHeading, left, right, leftTotal, rightTotal }: { 
     HEAD,
     <View style={{ ...sideBorders, backgroundColor: C.soft, borderTopWidth: 1 }}>
       {cell({ paddingTop: 3 }, drHeading, "Amount ₹", headText)}
-      <Divider />
+      <Divider strong={strong} />
       {cell({ paddingTop: 3 }, crHeading, "Amount ₹", headText)}
-    </View>
+    </View>,
+    { box: strong }
   );
   const rows = Array.from({ length: Math.max(left.length, right.length) }, (_, i) =>
     strip(
       rowHeight(Math.max(linesOf(left[i]), linesOf(right[i]))),
       <View style={{ ...sideBorders, borderBottomWidth: 0.5 }}>
         {lineCell(left[i])}
-        <Divider />
+        <Divider strong={strong} />
         {lineCell(right[i])}
       </View>,
-      { head }
+      { head, box: strong }
     )
   );
   const bold = { fontWeight: "bold" as const, color: C.ink };
@@ -270,10 +276,10 @@ function tTable({ drHeading, crHeading, left, right, leftTotal, rightTotal }: { 
       TOTAL,
       <View style={{ ...sideBorders, borderTopWidth: 0.8, borderTopColor: C.faint, borderBottomWidth: 1.4, borderBottomColor: C.faint }}>
         {cell({ paddingTop: 2.5 }, "Total", amount(leftTotal), bold)}
-        <Divider />
+        <Divider strong={strong} />
         {cell({ paddingTop: 2.5 }, "Total", amount(rightTotal), bold)}
       </View>,
-      { head }
+      { head, box: strong }
     )
   );
   return rows;
@@ -360,7 +366,7 @@ function bookTitle(book: Book, groupName: string, id: string, width: number): R 
     `Opening ${sided(opening, kind)}`,
     `Debits ${amount(dr)}`,
     `Credits ${amount(cr)}`,
-    `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`,
+    entryCount(entries),
     "accountNumber" in book && book.accountNumber ? `A/c no. ${String(book.accountNumber)}` : "",
     "ifscCode" in book && book.ifscCode ? `IFSC ${ifscLabel(String(book.ifscCode))}` : "",
   ].filter(Boolean).join("   ");
@@ -411,7 +417,7 @@ function bookEntriesSection(book: Book, names: Map<string, string>, groupName: s
   const balanceWidth = widest([...entries.map((t) => sided(t.nextBalance, kind)), sided(opening, kind)], 48);
   // The entry's number in its book, as on screen.
   const numberWidth = Math.max(8, ...entries.map((t) => textWidth(String(t.serial), FONT))) + 5;
-  const textSpace = COLUMN - 10 - numberWidth - DATE - amountWidth - balanceWidth - 4;
+  const textSpace = COLUMN - 10 - numberWidth - DATE - amountWidth - balanceWidth;
 
   const head = strip(
     HEAD,
@@ -502,9 +508,11 @@ function bookEntriesSection(book: Book, names: Map<string, string>, groupName: s
   return { ...section, keep: sectionHeight(section) <= SHORT_BOOK };
 }
 
-/** Several books as one: the T-account first, then what each book brought to it. */
-function combinedSection({ id, title, kind, books, names }: { id: string; title: string; kind: "account" | "ledger"; books: Book[]; names: Map<string, string> }): S {
-  const { left, right, leftTotal, rightTotal, rows, total, transfers } = combinedSummary(books, kind, names);
+type Combined = { id: string; title: string; kind: "account" | "ledger"; books: Book[]; names: Map<string, string> };
+const combinedTitle = ({ id, title, books }: Combined) => ({ id, eyebrow: "Combined summary", title, right: `${books.length} books as one` });
+
+/** What each book brought to a combined summary; the total line has the opening and closing balance of all. */
+function combinedBooks(kind: "account" | "ledger", { rows, total }: Pick<ReturnType<typeof combinedSummary>, "rows" | "total">): R[] {
   const width = 84;
   const line = (row: { name: string; opening: number; dr: number; cr: number; closing: number }, bold: boolean) => {
     const weight = { fontWeight: bold ? ("bold" as const) : ("normal" as const) };
@@ -519,38 +527,136 @@ function combinedSection({ id, title, kind, books, names }: { id: string; title:
     );
   };
   const head = strip(
-    HEAD + 8,
-    <View style={{ paddingTop: 8 }}>
-      <View style={{ ...headLine, height: HEAD }}>
-        {["Book", "Opening", "Debit (Dr)", "Credit (Cr)", "Closing"].map((h, i) => (
-          <Text key={h} style={{ ...headText, ...(i === 0 ? { flex: 1 } : { width, textAlign: "right" as const }) }}>{h}</Text>
-        ))}
-      </View>
-    </View>
+    HEAD,
+    <View style={headLine}>
+      {["Book", "Opening", "Debit (Dr)", "Credit (Cr)", "Closing"].map((h, i) => (
+        <Text key={h} style={{ ...headText, ...(i === 0 ? { flex: 1 } : { width, textAlign: "right" as const }) }}>{h}</Text>
+      ))}
+    </View>,
+    { box: true }
   );
-  const table = tTable({ drHeading: "Dr · net amounts", crHeading: "Cr · net amounts", left: withAmount(left), right: withAmount(right), leftTotal, rightTotal });
-  return {
-    ...titles({ id, eyebrow: "Combined summary", title, right: `${books.length} books as one` }),
-    keep: true,
-    rows: [
-      ...table,
-      ...(transfers
-        ? [
-            strip(
-              12,
-              <Text style={{ fontSize: 6.8, color: C.muted, marginTop: 3 }}>
-                Entries between these books (₹ {amount(transfers)}) cancel out and are not in the table above. Debit and Credit below include them.
-              </Text>,
-              { head: table[0].head }
-            ),
-          ]
-        : []),
-      ...rows.map((row, index) =>
-        strip(rowHeight(1), <View style={{ ...rowLine, backgroundColor: index % 2 ? C.zebra : "#fff" }}>{line(row, false)}</View>, { head })
-      ),
-      strip(TOTAL, <View style={totalLine}>{line({ name: "Total", ...total }, true)}</View>, { head }),
-    ],
+  return [
+    ...rows.map((row, index) =>
+      strip(rowHeight(1), <View style={{ ...rowLine, backgroundColor: index % 2 ? C.zebra : "#fff" }}>{line(row, false)}</View>, { head, box: true })
+    ),
+    strip(TOTAL, <View style={totalLine}>{line({ name: "Total", ...total }, true)}</View>, { head, box: true }),
+  ];
+}
+
+/** In a strip lower than LINE + 3 the PDF library leaves the words out. */
+const cancelOut = (transfers: number, words: string, head?: R): R[] =>
+  transfers
+    ? [strip(LINE + 5, <Text style={{ fontSize: 6.8, color: C.muted, marginTop: 3 }}>{`Entries between these books (₹ ${amount(transfers)}) cancel out${words}`}</Text>, { head })]
+    : [];
+
+/** Several books as one: the T-account first, then what each book brought to it. */
+function combinedSection(part: Combined): S {
+  const all = combinedSummary(part.books, part.kind, part.names);
+  const { leftTotal, rightTotal } = all;
+  const table = tTable({ drHeading: "Dr · net amounts", crHeading: "Cr · net amounts", left: withAmount(all.left), right: withAmount(all.right), leftTotal, rightTotal, strong: true });
+  const note = cancelOut(all.transfers, " and are not in the table above. Debit and Credit below include them.", table[0].head);
+  return { ...titles(combinedTitle(part)), keep: true, rows: [...table, ...note, strip(8, null), ...combinedBooks(part.kind, all)] };
+}
+
+/** The text if it fits on one line, else its beginning. */
+function oneLine(text: string, size: number, width: number) {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (textWidth(line, size) <= width) return line;
+  let end = line.length;
+  while (end > 0 && textWidth(line.slice(0, end), size) + size * 0.8 > width) end -= 1;
+  return line.slice(0, end).trimEnd() + "…";
+}
+
+/** The entries stand this far in from their head's name, their amounts from its total. */
+const INDENT = 6;
+const INNER = 14;
+const HEAD_SIZE = 8.6;
+const HEAD_ROW = 16;
+/** The strong line around and inside the cards. */
+const EDGE = 1.1;
+
+/**
+ * The same with every entry under its head: each head a card with a strong
+ * outline, in two columns, first the Dr side and then the Cr side. The books
+ * come first, as they explain the opening and closing balance.
+ */
+function combinedWithEntries(part: Combined): Part[] {
+  const all = combinedSummary(part.books, part.kind, part.names, true);
+  const signed = (value: number) => (value < 0 ? "-" : "") + amount(value);
+  const heads = [...withAmount(all.left), ...withAmount(all.right)];
+  const entries = heads.flatMap((line) => line.entries ?? []);
+  const amountWidth = entries.reduce((most, entry) => Math.max(most, textWidth(signed(entry.amount), FONT)), 36) + 6;
+  const wordsWidth = COLUMN - 12 - DATE - amountWidth - INDENT - INNER;
+
+  const headRow = (line: Line, goesOn = false): R => {
+    const lines = lineCount(line.name, HEAD_SIZE, COLUMN - 12 - 60, line.name.length);
+    return strip(
+      HEAD_ROW + (lines - 1) * HEAD_SIZE * (LINE / FONT),
+      <View style={{ height: "100%", flexDirection: "row", paddingHorizontal: 6, paddingTop: 2.4, backgroundColor: C.soft, fontSize: HEAD_SIZE, borderBottomWidth: line.entries?.length ? 0.8 : 0, borderBottomColor: C.outline }}>
+        <Text style={{ flex: 1, fontWeight: "bold", color: C.ink }}>
+          {line.name}
+          {goesOn ? <Text style={{ fontWeight: "normal", color: C.muted }}> continued</Text> : null}
+        </Text>
+        <Text style={{ fontWeight: "bold", color: C.ink }}>{goesOn ? "" : amount(line.balance)}</Text>
+      </View>,
+      { box: true }
+    );
   };
+  const entryRow = (entry: HeadEntry): R => {
+    const words = entryWords(entry);
+    // The book it was made in stands out: that is what the reader looks for.
+    const at = entry.side === "Cr" ? 5 : words.length - entry.book.length;
+    const end = at + entry.book.length;
+    const text = breakLines(words, FONT, wordsWidth, end, at);
+    const cut = (from: number, to?: number) => text.slice(from, to).join("");
+    const lines = cut(0).split("\n");
+    const note = entry.narration.trim();
+    const beside = note && textWidth(`${lines[lines.length - 1]} · ${note}`, FONT, true) < wordsWidth;
+    return strip(
+      rowHeight(lines.length + (note && !beside ? 1 : 0)),
+      // The line is at its top, so none is left hanging under the last entry.
+      <View style={{ height: "100%", flexDirection: "row", paddingTop: 2, paddingLeft: 6 + INDENT, paddingRight: 6 + INNER, borderTopWidth: 0.5, borderTopColor: C.line }}>
+        <Text style={{ width: DATE, color: C.muted }}>{fireDateString(entry.date)}</Text>
+        <View style={{ flex: 1 }}>
+          <Text>
+            {cut(0, at)}
+            <Text style={{ fontWeight: "bold", color: C.ink }}>{cut(at, end)}</Text>
+            {cut(end)}
+            {beside ? <Text style={{ color: C.muted }}>{" · " + note}</Text> : null}
+          </Text>
+          {note && !beside ? <Text style={{ color: C.muted }}>{oneLine(note, FONT, wordsWidth - 2)}</Text> : null}
+        </View>
+        <Text style={{ width: amountWidth, textAlign: "right", color: entry.amount < 0 ? C.red : C.text }}>{signed(entry.amount)}</Text>
+      </View>,
+      { box: true }
+    );
+  };
+
+  const side = (label: "Dr" | "Cr", lines: Line[], sum: number): CardSection<React.ReactNode> => {
+    const caption = (text: string) => strip(18, <Text style={{ fontSize: 10, fontWeight: "bold", color: C.ink }}>{text}</Text>);
+    return {
+      title: caption(`${label} side`),
+      onTop: caption(`${part.title} · ${label} side`),
+      again: caption(`${part.title} · ${label} side (continued)`),
+      cards: lines.map((line) => {
+        const list = line.entries ?? [];
+        return { title: headRow(line), again: headRow(line, true), rows: list.map(entryRow) };
+      }),
+      foot: strip(
+        18,
+        <View style={{ height: 18, flexDirection: "row", paddingHorizontal: 6 - EDGE, paddingTop: 3, borderWidth: EDGE, borderColor: C.outline, fontSize: HEAD_SIZE }}>
+          <Text style={{ flex: 1, fontWeight: "bold", color: C.ink }}>{`Total ${label} side`}</Text>
+          <Text style={{ fontWeight: "bold", color: C.ink }}>{amount(sum)}</Text>
+        </View>
+      ),
+    };
+  };
+
+  const note = cancelOut(all.transfers, ": they are in Debit and Credit above, not under the heads below.");
+  return [
+    { sections: [{ ...titles(combinedTitle(part)), keep: all.rows.length < 12, rows: [...combinedBooks(part.kind, all), ...note] }] },
+    ...[side("Dr", withAmount(all.left), all.leftTotal), side("Cr", withAmount(all.right), all.rightTotal)].filter((s) => s.cards.length).map((cards) => ({ cards })),
+  ];
 }
 
 /** Money moved between accounts: totals for each pair, then every entry. */
@@ -571,7 +677,7 @@ function transferSections(transfers: AccountTransfer[], names: Map<string, strin
       <Text style={{ ...headText, ...right }}>Cr ₹</Text>
     </View>
   );
-  const heading = { id: "account-transfers", eyebrow: "Money moved between accounts", title: "Account to account", right: `${transfers.length} entries` };
+  const heading = { id: "account-transfers", eyebrow: "Money moved between accounts", title: "Account to account", right: entryCount(transfers) };
   return [
     {
       ...titles(heading),
@@ -681,14 +787,39 @@ function BoxedStrips({ rows }: { rows: R[] }) {
         <View key={index}>
           <Strips rows={run.rows} />
           {/* Drawn over the table, so it takes no room of its own. */}
-          {run.box ? <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderWidth: 1.1, borderColor: C.outline }} /> : null}
+          {run.box ? <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderWidth: EDGE, borderColor: C.outline }} /> : null}
         </View>
       ))}
     </>
   );
 }
 
-type Part = { sections: S[]; columns?: boolean; newPage?: boolean };
+/** Two columns of cards, each with its outline. */
+const cardsBeside = (left: R[], right: R[]) => (
+  <View style={{ flexDirection: "row", gap: GUTTER }}>
+    <View style={{ width: COLUMN }}><BoxedStrips rows={left} /></View>
+    <View style={{ width: COLUMN }}><BoxedStrips rows={right} /></View>
+  </View>
+);
+
+/** One card over the whole width, its entries in two columns with a line between. */
+const cardOver = (title: R, left: R[], right: R[]) => (
+  <View style={{ height: "100%" }}>
+    <Strips rows={[title]} />
+    {right.length ? (
+      <View style={{ flexDirection: "row" }}>
+        <View style={{ width: FULL / 2 }}><Strips rows={left} /></View>
+        <View style={{ width: FULL / 2 }}><Strips rows={right} /></View>
+      </View>
+    ) : (
+      <Strips rows={left} />
+    )}
+    {right.length ? <View style={{ position: "absolute", top: title.h, bottom: 0, left: FULL / 2 - EDGE / 2, width: EDGE, backgroundColor: C.outline }} /> : null}
+    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderWidth: EDGE, borderColor: C.outline }} />
+  </View>
+);
+
+type Part = { sections?: S[]; cards?: CardSection<React.ReactNode>; columns?: boolean; newPage?: boolean };
 
 function layPages(parts: Part[]): React.ReactNode[][] {
   const pages: React.ReactNode[][] = [];
@@ -712,11 +843,12 @@ function layPages(parts: Part[]): React.ReactNode[][] {
     if (room() < 110) used = PAGE_HEIGHT;
     return used >= PAGE_HEIGHT ? PAGE_HEIGHT : room();
   };
-  const full = (sections: S[], first: number) =>
-    fillRegions(sections, (region) => (region ? PAGE_HEIGHT : first), { fillGaps: true }).forEach((region, index) => {
-      if (region.rows.length) place(index, <Strips rows={region.rows} />, region.used);
+  const lay = (regions: Region<React.ReactNode>[]) =>
+    regions.forEach((region, index) => {
+      if (region.rows.length) place(index, <BoxedStrips rows={region.rows} />, region.used);
       else if (index === 0) used = PAGE_HEIGHT;
     });
+  const full = (sections: S[], first: number) => lay(fillRegions(sections, (region) => (region ? PAGE_HEIGHT : first), { fillGaps: true }));
 
   const newspaper = (sections: S[], first: number) =>
     fillColumns(sections, first, PAGE_HEIGHT).forEach(({ left, right, height }, index) => {
@@ -733,10 +865,12 @@ function layPages(parts: Part[]): React.ReactNode[][] {
         height
       );
     });
-  parts.forEach(({ sections, columns, newPage }) => {
-    if (!sections.length) return;
+  parts.forEach(({ sections = [], cards, columns, newPage }) => {
+    if (!sections.length && !cards) return;
     if (newPage) used = PAGE_HEIGHT;
-    (columns ? newspaper : full)(sections, startIfLow());
+    const first = startIfLow();
+    if (cards) lay(fillCards(cards, first, PAGE_HEIGHT, { beside: cardsBeside, wide: cardOver }));
+    else (columns ? newspaper : full)(sections, first);
   });
   return pages;
 }
@@ -806,7 +940,7 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
           : separate.map((b) => ({ id: "summary-" + b.id, label: b.name, note: groupName(b) })),
     },
     { title: "Accounts", entries: config.entries || balancesOnly ? accounts.map((b) => ({ id: "book-" + b.id, label: b.name, note: groupName(b) })) : [] },
-    { title: "Between accounts", entries: transfers.length ? [{ id: "account-transfers", label: "Account to account", note: `${transfers.length} entries` }] : [] },
+    { title: "Between accounts", entries: transfers.length ? [{ id: "account-transfers", label: "Account to account", note: entryCount(transfers) }] : [] },
     { title: "Ledgers", entries: config.entries || balancesOnly ? ledgers.map((b) => ({ id: "book-" + b.id, label: b.name, note: groupName(b) })) : [] },
   ];
 
@@ -851,13 +985,15 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
   );
 
   const lines = contents.reduce((sum, section) => sum + section.entries.length, 0);
-  // Entries begin on a page of their own; one book's stay under its summary.
-  const entriesOf = (some: Book[]): Part => ({
+  const index = config.index !== false && lines > 3;
+  // Nothing on page one but the name at its top: the entries go right under it.
+  const bare = !index && !statements.length && !summaries.length && !combined.length && !separate.length;
+  // Else entries begin on a page of their own; one book's stay under its summary.
+  const entriesOf = (some: Book[], first: boolean): Part => ({
     sections: config.entries ? some.filter((book) => !onTop || book.transactions.length).map((book) => bookEntriesSection(book, names, groupName(book), onTop)) : [],
     columns: true,
-    newPage: !singleBook,
+    newPage: !singleBook && !(bare && first),
   });
-  const index = config.index !== false && lines > 3;
   const summaryOf = (book: Book) => bookSummarySection(book, names, groupName(book), "summary-" + book.id);
   const pages = layPages([
     { sections: [cover(fy, config), ...(index ? [contentsSection(contents)] : [])] },
@@ -865,7 +1001,10 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
     // its groups come after it and never fill a gap before it.
     { sections: [...statements.slice(0, 1), ...groupSummaries("Account")], newPage: index },
     { sections: [...statements.slice(1), ...groupSummaries("Ledger")], newPage: index && !statements.length && !summaries.some((g) => g.type === "Account") },
-    { newPage: index && !statements.length && !summaries.length, sections: combined.map((part) => combinedSection({ ...part, names })) },
+    ...(config.bookSummary?.nested
+      ? combined.flatMap((part) => combinedWithEntries({ ...part, names }))
+      : [{ sections: combined.map((part) => combinedSection({ ...part, names })) }]
+    ).map((part, at) => (at ? part : { ...part, newPage: index && !statements.length && !summaries.length })),
     // Accounts first, then ledgers: one never fills a gap among the other.
     { newPage: index && !statements.length && !summaries.length && !combined.length, sections: separate.filter((book) => kindOfRecord(book.recordType) === "account").map(summaryOf) },
     { newPage: index && !statements.length && !summaries.length && !combined.length && !accounts.length, sections: separate.filter((book) => kindOfRecord(book.recordType) === "ledger").map(summaryOf) },
@@ -875,9 +1014,9 @@ export function ReportDocument({ fy, config }: { fy: FullFY; config: ReportConfi
         ? [...balanceList("list-accounts", "Accounts", accounts, groupName), ...balanceList("list-ledgers", "Ledgers", ledgers, groupName)]
         : []),
     ] },
-    entriesOf(accounts),
+    entriesOf(accounts, true),
     { sections: transfers.length ? transferSections(transfers, names) : [] },
-    entriesOf(ledgers),
+    entriesOf(ledgers, !accounts.length && !transfers.length),
   ]);
   return (
     <Document title={`${fy.company.name} · FY ${fy.name} · ${config.title}`} author="RNG Books">

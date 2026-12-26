@@ -47,7 +47,11 @@ function DeleteYearRow({ year }: { year: FYLink }) {
         FY {year.name}
         {year.locked ? <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}> · closed</Typography> : null}
       </Typography>
-      <ConfirmPasswordModal onSuccess={async () => await deleteYear()}>
+      <ConfirmPasswordModal
+        title={`Delete FY ${year.name} and all its entries?`}
+        note="Download a backup first if you may need it: this cannot be undone."
+        onSuccess={async () => await deleteYear()}
+      >
         {(open) => (
           <Button size="small" color="error" startIcon={<DeleteOutline />} onClick={open}>
             Delete
@@ -68,6 +72,7 @@ export function CompanyRow({ company }: { company: Company }) {
   const count = (company.fy ?? []).length;
   const start = latest ? fireDate(latest.fyStart).getFullYear() + 1 : 0;
   const nextName = latest ? `${start}-${String(start + 1).slice(-2)}` : "";
+  const ended = !!latest && fireDate(latest.fyEnd) < new Date();
   const [menuAt, setMenuAt] = useState<HTMLElement | null>(null);
   const [yearsOpen, setYearsOpen] = useState(false);
   const [carryOpen, setCarryOpen] = useState(false);
@@ -80,18 +85,13 @@ export function CompanyRow({ company }: { company: Company }) {
     action();
   };
 
+  const startNext = () => {
+    if (!latest) return openYear();
+    setCarryError(null);
+    setCarryOpen(true);
+  };
   const addYear = (
-    <Button
-      size="small"
-      variant={latest ? "text" : "contained"}
-      startIcon={<Add />}
-      sx={{ whiteSpace: "nowrap" }}
-      onClick={() => {
-        if (!latest) return openYear();
-        setCarryError(null);
-        setCarryOpen(true);
-      }}
-    >
+    <Button size="small" variant={latest ? "text" : "contained"} startIcon={<Add />} sx={{ whiteSpace: "nowrap", minHeight: { xs: 38, md: 0 } }} onClick={startNext}>
       {latest ? nextName : "Add year"}
     </Button>
   );
@@ -116,7 +116,13 @@ export function CompanyRow({ company }: { company: Company }) {
           {company.name?.[0]?.toUpperCase()}
         </Box>
         <Box sx={{ minWidth: 0 }}>
-          <Typography noWrap title={company.name} sx={{ fontWeight: 800, fontSize: 15, letterSpacing: -0.2 }}>{company.name}</Typography>
+          {/* A long name takes a second line on a phone, one line elsewhere. */}
+          <Typography
+            title={company.name}
+            sx={{ fontWeight: 800, fontSize: 15, letterSpacing: -0.2, lineHeight: 1.3, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: { xs: 2, md: 1 }, overflowWrap: "anywhere" }}
+          >
+            {company.name}
+          </Typography>
           <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>PAN {company.panCard}</Typography>
         </Box>
       </Stack>
@@ -124,16 +130,21 @@ export function CompanyRow({ company }: { company: Company }) {
       <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75} sx={{ gridArea: "years" }}>
         {latest ? (
           <>
-            <Button component={Link} href={"/company/" + latest.id} variant="contained" size="small" endIcon={latest.locked ? <LockOutlined /> : <ArrowForward />} sx={{ height: 32 }}>
+            <Button component={Link} href={"/company/" + latest.id} variant="contained" size="small" endIcon={latest.locked ? <LockOutlined /> : <ArrowForward />} sx={{ height: { xs: 38, md: 32 } }}>
               {latest.name}
             </Button>
+            {latest.locked ? null : (
+              <Button component={Link} href={`/company/${latest.id}?do=entry`} variant="outlined" size="small" startIcon={<Add />} sx={{ height: { xs: 38, md: 32 }, whiteSpace: "nowrap", "& .MuiButton-startIcon": { mr: 0.5 } }}>
+                New entry
+              </Button>
+            )}
             {older.map((year) => (
               <ButtonBase
                 key={year.id}
                 component={Link}
                 href={"/company/" + year.id}
                 title={year.locked ? "Closed year" : undefined}
-                sx={{ height: 32, px: 1.25, gap: 0.5, borderRadius: 2, border: "1px solid #E4E4E7", bgcolor: "#fff", fontSize: 13, fontWeight: 700, "&:hover": { borderColor: "#A1A1AA" } }}
+                sx={{ height: { xs: 38, md: 32 }, px: 1.25, gap: 0.5, borderRadius: 2.5, border: "1px solid #E4E4E7", bgcolor: "#fff", fontSize: 13, fontWeight: 700, "&:hover": { borderColor: "#A1A1AA" } }}
               >
                 {year.name}
                 {year.locked ? <LockOutlined sx={{ fontSize: 13, color: "text.disabled" }} /> : null}
@@ -143,11 +154,11 @@ export function CompanyRow({ company }: { company: Company }) {
         ) : (
           <Typography sx={{ fontSize: 13, color: "text.secondary" }}>No year yet. Add one to start posting.</Typography>
         )}
-        {/* Phones: beside the years, so the name has room. */}
-        <Box sx={{ display: { xs: "block", md: "none" } }}>{addYear}</Box>
+        {/* Phones: only when it is time for it; before that it is in the ⋮ menu. */}
+        {!latest || ended ? <Box sx={{ display: { xs: "block", md: "none" } }}>{addYear}</Box> : null}
       </Stack>
 
-      <Stack direction="row" alignItems="center" gap={0.75} sx={{ gridArea: "tools" }}>
+      <Stack direction="row" alignItems="center" gap={0.75} sx={{ gridArea: "tools", "& .MuiIconButton-root": { width: { xs: 38, md: 32 }, height: { xs: 38, md: 32 } } }}>
         <Box sx={{ display: { xs: "none", md: "block" } }}>{addYear}</Box>
         <BackupButton company={company} />
         <CloudBackupsButton company={company} />
@@ -159,7 +170,8 @@ export function CompanyRow({ company }: { company: Company }) {
       </Stack>
 
       <ConfirmPasswordModal
-        description={`Delete ${company.name}${count ? ` and its ${count} ${count === 1 ? "year" : "years"}` : ""}? Download a backup first if you may need it: this cannot be undone.`}
+        title={`Delete ${company.name}${count ? ` and its ${count} ${count === 1 ? "year" : "years"}` : ""}?`}
+        note="Download a backup first if you may need it: this cannot be undone."
         onSuccess={async () => {
           await deleteCompany(company.id);
         }}
@@ -169,6 +181,11 @@ export function CompanyRow({ company }: { company: Company }) {
             <MenuItem onClick={pick(openEdit)}>
               <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>Edit name or PAN
             </MenuItem>
+            {latest && !ended ? (
+              <MenuItem onClick={pick(startNext)} sx={{ display: { md: "none" } }}>
+                <ListItemIcon><Add fontSize="small" /></ListItemIcon>Start {nextName}
+              </MenuItem>
+            ) : null}
             {latest ? (
               <MenuItem
                 onClick={pick(() => {

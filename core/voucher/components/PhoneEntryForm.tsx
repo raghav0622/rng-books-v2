@@ -1,0 +1,304 @@
+"use client";
+
+import { AttachmentPicker } from "@/core/bills/AttachmentPicker";
+import { currency } from "@/schema-utils";
+import { ChevronLeft, ChevronRight } from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  ButtonBase,
+  Chip,
+  CircularProgress,
+  DialogActions,
+  DialogContent,
+  IconButton,
+  InputBase,
+  Stack,
+  Typography,
+} from "@mui/material";
+import dayjs from "dayjs";
+import { ReactNode, useRef, useState } from "react";
+import { BookSheet } from "./BookSheet";
+import { EntryAttachments } from "./EntryAttachments";
+import type { EntryForm } from "./useEntryForm";
+
+const LABEL = { width: 104, flexShrink: 0, fontSize: 14, color: "text.secondary" };
+const CARD = {
+  border: 1,
+  borderColor: "divider",
+  borderRadius: 3,
+  overflow: "hidden",
+  "&& > * + *": { borderTop: "1px solid #EBEBED" },
+};
+
+/** "Today" and "24 Dec 2026", or "1 Apr 2026" and "Wed": side by side, one under the other on a small phone. */
+function DayName({ date }: { date: Date }) {
+  const day = dayjs(date);
+  const away = dayjs().startOf("day").diff(day.startOf("day"), "day");
+  const full = day.format("D MMM YYYY");
+  const near = away === 0 ? "Today" : away === 1 ? "Yesterday" : null;
+  return (
+    <Stack direction="row" flexWrap="wrap" alignItems="baseline" columnGap={0.75}>
+      <Typography noWrap sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{near ?? full}</Typography>
+      <Typography noWrap sx={{ fontSize: 13.5, color: "text.secondary", lineHeight: 1.25 }}>{near ? full : day.format("ddd")}</Typography>
+    </Stack>
+  );
+}
+
+/** One line of the form that opens a list. */
+function PickRow({ label, value, problem, onClick }: { label: string; value?: string; problem: string | null; onClick: () => void }) {
+  return (
+    <ButtonBase onClick={onClick} sx={{ width: "100%", minHeight: 50, pl: 1.75, pr: 1.25, py: 0.75, justifyContent: "flex-start", textAlign: "left" }}>
+      <Typography sx={LABEL}>{label}</Typography>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography
+          sx={{ fontSize: 16, fontWeight: value ? 600 : 400, lineHeight: 1.25, color: value ? "text.primary" : problem ? "error.main" : "text.secondary" }}
+        >
+          {value ?? problem ?? "Pick a book"}
+        </Typography>
+        {value && problem ? <Typography sx={{ fontSize: 13, color: "error.main" }}>{problem}</Typography> : null}
+      </Box>
+      <ChevronRight sx={{ fontSize: 20, color: "text.secondary" }} />
+    </ButtonBase>
+  );
+}
+
+/** One tap instead of a search or typing; the row slides sideways. */
+function Suggestions({ label, items, onPick }: { label: string; items: { id: string; text: string }[]; onPick: (id: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <Stack
+      direction="row"
+      role="group"
+      aria-label={label}
+      gap={0.75}
+      sx={{ px: 1.25, pb: 1.25, borderTop: "0 !important", overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}
+    >
+      {items.map((item) => (
+        <Chip key={item.id} label={item.text} variant="outlined" onClick={() => onPick(item.id)} sx={{ height: 36, maxWidth: 230, flexShrink: 0, fontSize: 14, borderRadius: 2.5, borderColor: "#D4D4D8" }} />
+      ))}
+    </Stack>
+  );
+}
+
+function TextRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Stack component="label" direction="row" alignItems="center" sx={{ minHeight: 50, pl: 1.75, pr: 1.25 }}>
+      <Typography component="span" sx={LABEL}>
+        {label}
+      </Typography>
+      {children}
+    </Stack>
+  );
+}
+
+/**
+ * An entry on a phone: the amount first, then DR or CR in words, then the two
+ * books. Most entries are an amount, one tap on a usual book, and Save.
+ */
+export function PhoneEntryForm({ form }: { form: EntryForm }) {
+  const { book, linked, date, amount, type, problem, busy, editing } = form;
+  const [picking, setPicking] = useState<"book" | "linked" | null>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const sending = busy && form.files.length > 0;
+
+  const save = async (another: boolean) => {
+    // Back to the amount within this tap, or an iPhone would close its keyboard.
+    if (another && !form.firstProblem && !form.files.length) amountRef.current?.focus();
+    if (form.firstProblem) content.current?.scrollTo({ top: 0, behavior: "smooth" });
+    if ((await form.save(another)) && another) {
+      content.current?.scrollTo({ top: 0 });
+      amountRef.current?.focus();
+    }
+  };
+  const done = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    (event.target as HTMLElement).blur();
+  };
+
+  return (
+    <>
+      <DialogContent ref={content} sx={{ pt: "2px !important", pb: 1.5, ...(sending ? { opacity: 0.5, pointerEvents: "none" } : null) }}>
+        <Stack gap={1.25}>
+          {form.saved ? (
+            <Alert severity="success" sx={{ py: 0 }}>
+              Saved {form.saved.text}
+              {form.saved.count > 1 ? `. ${form.saved.count} entries so far` : ""}
+            </Alert>
+          ) : null}
+
+          <Box>
+            <Stack
+              direction="row"
+              alignItems="center"
+              sx={{ px: 1.75, border: 1, borderColor: problem("amount") ? "error.main" : "divider", borderRadius: 3, "&:focus-within": { borderColor: "primary.main", boxShadow: "0 0 0 3px rgba(82,82,91,.12)" } }}
+            >
+              <Typography aria-hidden sx={{ mr: 0.75, fontSize: 24, fontWeight: 700, color: "text.secondary" }}>
+                ₹
+              </Typography>
+              <InputBase
+                autoFocus
+                inputRef={amountRef}
+                value={form.amountText}
+                onChange={(event) => form.setAmountText(event.target.value)}
+                onKeyDown={(event) => {
+                  done(event);
+                  if (event.key === "Enter" && !linked) setPicking("linked");
+                }}
+                placeholder="0"
+                inputProps={{ inputMode: "decimal", enterKeyHint: "next", autoComplete: "off", "aria-label": "Amount" }}
+                sx={{ flex: 1, "& input": { py: 1, fontSize: "28px !important", fontWeight: 800, letterSpacing: -0.5 } }}
+              />
+              {/* With commas: a zero too many shows at once. */}
+              {amount !== null && amount >= 1000 ? (
+                <Typography sx={{ ml: 1, fontSize: 13, fontWeight: 600, color: "text.secondary" }}>{currency(amount).trim()}</Typography>
+              ) : null}
+            </Stack>
+            {problem("amount") ? <Typography sx={{ mt: 0.25, ml: 0.5, fontSize: 13, color: "error.main" }}>{problem("amount")}</Typography> : null}
+          </Box>
+
+          <Box role="radiogroup" aria-label="Type" sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
+            {(["DR", "CR"] as const).map((value) => {
+              const on = type === value;
+              const color = value === "CR" ? "success" : "error";
+              return (
+                <ButtonBase
+                  key={value}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => form.setType(value)}
+                  sx={{ minHeight: 54, px: 1.25, py: 0.75, flexDirection: "column", borderRadius: 3, border: "1.5px solid", borderColor: on ? `${color}.main` : "divider", bgcolor: on ? `${color}.light` : "#fff", color: on ? `${color}.main` : "text.primary" }}
+                >
+                  <Typography sx={{ fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{value}</Typography>
+                  {/* A long name is cut short, never the word up or down. */}
+                  <Stack component="span" direction="row" gap={0.5} sx={{ maxWidth: "100%", fontSize: 13, fontWeight: 500, color: on ? "inherit" : "text.secondary" }}>
+                    <Typography component="span" noWrap sx={{ fontSize: "inherit", fontWeight: "inherit" }}>{book?.name ?? "Book"}</Typography>
+                    <Box component="span" sx={{ flexShrink: 0 }}>goes {value === "CR" ? "up" : "down"}</Box>
+                  </Stack>
+                </ButtonBase>
+              );
+            })}
+          </Box>
+
+          <Box sx={CARD}>
+            <PickRow label="Book" value={book?.name} problem={problem("book")} onClick={() => setPicking("book")} />
+            <PickRow label="Linked book" value={linked?.name} problem={problem("linked")} onClick={() => setPicking("linked")} />
+            {linked ? null : (
+              <Suggestions
+                label={`Often used with ${book?.name}`}
+                items={form.usual.map((item) => ({ id: item.id, text: item.name }))}
+                onPick={(id) => form.setLinked(form.usual.find((item) => item.id === id) ?? null)}
+              />
+            )}
+            <Stack direction="row" alignItems="center" sx={{ minHeight: 50, pl: 1.75, pr: 0.5 }}>
+              <Typography sx={LABEL}>Date</Typography>
+              <Box sx={{ position: "relative", flex: 1, minWidth: 0, py: 0.75, borderRadius: 2, "&:focus-within": { outline: "2px solid #A1A1AA" } }}>
+                {date ? <DayName date={date} /> : <Typography sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{form.dateText}</Typography>}
+                {problem("date") ? <Typography sx={{ fontSize: 13, color: "error.main" }}>{problem("date")}</Typography> : null}
+                {/* The phone's own calendar opens on a tap anywhere on the date. */}
+                <input
+                  type="date"
+                  aria-label="Date"
+                  value={date ? dayjs(date).format("YYYY-MM-DD") : ""}
+                  min={dayjs(form.fyStart).format("YYYY-MM-DD")}
+                  max={dayjs(form.fyEnd).format("YYYY-MM-DD")}
+                  onChange={(event) => event.target.value && form.setDate(dayjs(event.target.value).toDate())}
+                  onClick={(event) => {
+                    try {
+                      event.currentTarget.showPicker();
+                    } catch {
+                      // Opens by itself where it cannot be asked to.
+                    }
+                  }}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, border: 0, cursor: "pointer" }}
+                />
+              </Box>
+              <IconButton aria-label="Day before" onClick={() => form.shiftDate(-1)} sx={{ width: 44, height: 44 }}>
+                <ChevronLeft />
+              </IconButton>
+              <IconButton aria-label="Day after" onClick={() => form.shiftDate(1)} sx={{ width: 44, height: 44 }}>
+                <ChevronRight />
+              </IconButton>
+            </Stack>
+          </Box>
+
+          <Box sx={CARD}>
+            <TextRow label="Narration">
+              <InputBase
+                value={form.particular}
+                onChange={(event) => form.setParticular(event.target.value)}
+                onKeyDown={done}
+                placeholder="Optional"
+                inputProps={{ enterKeyHint: "done", autoComplete: "off" }}
+                sx={{ flex: 1 }}
+              />
+            </TextRow>
+            {form.particular.trim() ? null : (
+              <Suggestions
+                label="Narrations used before"
+                items={form.pastNotes.slice(0, 5).map((text) => ({ id: text, text }))}
+                onPick={form.setParticular}
+              />
+            )}
+            <TextRow label="Cheque / UPI">
+              <InputBase
+                value={form.reference}
+                onChange={(event) => form.setReference(event.target.value)}
+                onKeyDown={done}
+                placeholder="Reference number"
+                inputProps={{ maxLength: 40, enterKeyHint: "done", autoComplete: "off" }}
+                sx={{ flex: 1 }}
+              />
+            </TextRow>
+          </Box>
+
+          {editing ? (
+            <EntryAttachments entry={editing} sx={{ height: 44 }} />
+          ) : (
+            <AttachmentPicker files={form.files} onAdd={form.addFiles} onRemove={form.removeFile} buttonSx={{ height: 44, flex: "1 1 auto" }} />
+          )}
+        </Stack>
+      </DialogContent>
+
+      {form.error ? (
+        <Alert severity="error" sx={{ mx: 1.75, mb: 0.5, flexShrink: 0 }}>
+          {form.error}
+        </Alert>
+      ) : null}
+      <DialogActions sx={{ borderTop: 1, borderColor: "divider" }}>
+        {editing ? null : (
+          <Button variant="outlined" disabled={busy} onClick={() => void save(true)}>
+            Save and add next
+          </Button>
+        )}
+        <Button
+          variant="contained"
+          disabled={busy}
+          onClick={() => void save(false)}
+          startIcon={sending ? <CircularProgress color="inherit" size={16} /> : undefined}
+        >
+          {sending ? "Sending…" : "Save entry"}
+        </Button>
+      </DialogActions>
+
+      {picking ? (
+        <BookSheet
+          title={picking === "book" ? "Book" : "Linked book"}
+          books={form.books.filter((row) => !row.locked && (picking === "book" || row.id !== book?.id))}
+          usual={picking === "linked" ? form.usual : undefined}
+          usualLabel={`Often used with ${book?.name}`}
+          chosenId={(picking === "book" ? book : linked)?.id}
+          onPick={(row) => {
+            if (picking === "book") form.setBook(row);
+            else form.setLinked(row);
+            setPicking(null);
+          }}
+          onClose={() => setPicking(null)}
+        />
+      ) : null}
+    </>
+  );
+}

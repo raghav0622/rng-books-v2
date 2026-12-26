@@ -3,9 +3,13 @@ import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { createSelectProps } from "@/rng-form/components";
 import { useNewGroupGroupOptions } from "../../group";
 import { useLedgerAPI } from "../_api";
-import { NewLedgerBookSchema } from "../_schema";
+import { LedgerBook, NewLedgerBookSchema } from "../_schema";
 
-export const useCreateLedgerModal = (): {
+/** `name` is filled in to start with; `onCreated` gets the new ledger. */
+export const useCreateLedgerModal = ({
+  name = "",
+  onCreated,
+}: { name?: string; onCreated?: (ledger: LedgerBook) => void } = {}): {
   open: () => void;
   content: React.ReactNode;
 } => {
@@ -15,16 +19,17 @@ export const useCreateLedgerModal = (): {
   const formProps = useCreateRNGForm(NewLedgerBookSchema, {
     name: "create-new-ledger-modal",
     modal: true,
-    meta: { formTitle: "Create New Ledger" },
+    meta: { formTitle: "New ledger" },
 
     initialValues: {
       group: "",
 
-      name: "",
+      name,
       description: "",
     },
-    onSubmit: (values) => {
-      createLedger(values);
+    onSubmit: async (values) => {
+      const ledger = await createLedger(values);
+      onCreated?.(ledger);
     },
     uiSchema: [
       {
@@ -38,14 +43,14 @@ export const useCreateLedgerModal = (): {
           isOptionEqualToValue: (o, v) => o.id === v.id,
         }),
       },
-      { name: "name", type: "text", label: "Name" },
+      { name: "name", type: "text", label: "Name", inputProps: { autoCapitalize: "words" } },
       {
         name: "description",
         type: "text",
         label: "Description (optional)",
       },
     ],
-    ui: { submitButtonProps: { fullWidth: true } },
+    ui: { submitText: "Create ledger" },
   });
 
   const { content, open } = useRNGForm(formProps);

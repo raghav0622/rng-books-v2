@@ -31,7 +31,7 @@ export default function DashboardBookPage() {
   return (
     <>
       <BookPageHeader kind="Account" name={book.name} balance={book.balance} details={bookDetails(book, fy.groups.find((g) => g.id === book.group)?.name)}>
-        <AccountToolbar pushOnDelete shortcut account={book} />
+        <AccountToolbar pushOnDelete account={book} />
         <BankMatchButton account={book} />
         <ImportTransactionsButton
           fixedBook={{
@@ -42,7 +42,7 @@ export default function DashboardBookPage() {
           }}
         />
       </BookPageHeader>
-      <Container maxWidth="xl" sx={{ my: 2 }}>
+      <Container maxWidth="xl" sx={{ my: { xs: 1, md: 2 }, px: { xs: 1, sm: 2, md: 3 } }}>
         <TransactionReport fy={fy} book={book} />
       </Container>
     </>

@@ -1,13 +1,18 @@
 "use client";
 
+import { Button, Snackbar } from "@mui/material";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "@/core/navigation/useRouter";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";
-import { EntryDialog, EntryPrefill, lastEntryBookId } from "../voucher/components/CreateVoucher";
+import { EntryDialog } from "../voucher/components/EntryDialog";
+import { EntryPrefill, lastEntryBookId } from "../voucher/components/useEntryForm";
+import { KeyboardContext, KeyboardValue } from "./keyboardContext";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+
+export { useKeyboard } from "./keyboardContext";
 
 const RecurringDialog = dynamic(
   () => import("../recurring/RecurringDialog").then((m) => m.RecurringDialog),
@@ -18,19 +23,6 @@ export const OPEN_REPORT_EVENT = "rng:open-report";
 export const OPEN_SHORTCUTS_EVENT = "rng:shortcuts";
 
 type EntryRequest = { key: number; bookId?: string | null; prefill?: EntryPrefill };
-
-type KeyboardValue = {
-  /** New entry from anywhere; the book of the open page is chosen first. */
-  openEntry: (options?: { bookId?: string | null; prefill?: EntryPrefill }) => void;
-  openRecurring: () => void;
-  openReport: (format?: "pdf" | "excel") => void;
-  openShortcuts: () => void;
-  /** Book of the page that is open, if a book page is open. */
-  currentBookId: string | null;
-};
-
-const KeyboardContext = createContext<KeyboardValue | null>(null);
-export const useKeyboard = () => useContext(KeyboardContext);
 
 /** Typing in a box, or a dialog or menu on top: page shortcuts stay quiet. */
 export function shortcutsBlocked(target: EventTarget | null) {
@@ -75,6 +67,8 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [entry, setEntry] = useState<EntryRequest | null>(null);
+  /** What was entered last: the form is closed by then, and the page may not show that book. */
+  const [saved, setSaved] = useState<{ text: string; bookId: string } | null>(null);
   const [recurring, setRecurring] = useState(false);
   const [help, setHelp] = useState(false);
 
@@ -87,13 +81,15 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   const openEntry = useCallback<KeyboardValue["openEntry"]>(
     (options) => {
       if (fy.locked) return;
+      // The open book, unless it is locked: then the one used last.
+      const open = [...fy.accounts, ...fy.ledgers].find((book) => book.id === currentBookId);
       setEntry((prev) => ({
         key: (prev?.key ?? 0) + 1,
-        bookId: options?.bookId !== undefined ? options.bookId : currentBookId ?? lastEntryBookId() ?? null,
+        bookId: options?.bookId !== undefined ? options.bookId : open && !open.locked ? open.id : lastEntryBookId(fy.id) ?? null,
         prefill: options?.prefill,
       }));
     },
-    [currentBookId, fy.locked]
+    [currentBookId, fy.accounts, fy.id, fy.ledgers, fy.locked]
   );
   const openRecurring = useCallback(() => setRecurring(true), []);
   const openShortcuts = useCallback(() => setHelp(true), []);
@@ -138,6 +134,9 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
         if (event.shiftKey || fy.locked) return;
         event.preventDefault();
         openEntry();
+      } else if (event.key === "T" && page && !fy.locked) {
+        event.preventDefault();
+        openEntry();
       } else if (event.key === "[" || event.key === "]") {
         event.preventDefault();
         stepBook(event.key === "]" ? 1 : -1);
@@ -156,9 +155,11 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [fy.accounts, fy.id, fy.ledgers, fy.locked, openEntry, page, router]);
 
+  const savedBook = saved ? [...fy.accounts, ...fy.ledgers].find((book) => book.id === saved.bookId) : undefined;
+  const canAddEntry = !fy.locked;
   const value = useMemo(
-    () => ({ openEntry, openRecurring, openReport, openShortcuts, currentBookId }),
-    [currentBookId, openEntry, openRecurring, openReport, openShortcuts]
+    () => ({ canAddEntry, openEntry, openRecurring, openReport, openShortcuts, currentBookId }),
+    [canAddEntry, currentBookId, openEntry, openRecurring, openReport, openShortcuts]
   );
 
   return (
@@ -170,8 +171,31 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
           defaultBookId={entry.bookId}
           prefill={entry.prefill}
           onClose={() => setEntry(null)}
+          onSaved={setSaved}
         />
       ) : null}
+      <Snackbar
+        open={!!saved}
+        autoHideDuration={4000}
+        onClose={() => setSaved(null)}
+        message={saved ? `Saved ${saved.text}` : ""}
+        action={
+          savedBook && savedBook.id !== currentBookId ? (
+            <Button
+              size="small"
+              sx={{ color: "inherit", fontWeight: 800 }}
+              onClick={() => {
+                setSaved(null);
+                router.push(`/company/${fy.id}/${savedBook.recordType === "account-book" ? "account" : "ledger"}/${savedBook.id}`);
+              }}
+            >
+              Open {savedBook.name}
+            </Button>
+          ) : undefined
+        }
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        sx={{ bottom: { xs: "calc(80px + env(safe-area-inset-bottom))", md: 24 } }}
+      />
       {recurring ? <RecurringDialog onClose={() => setRecurring(false)} /> : null}
       {help ? <ShortcutsHelp onClose={() => setHelp(false)} bookPage={!!page} /> : null}
     </KeyboardContext.Provider>

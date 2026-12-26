@@ -28,27 +28,15 @@ export function ListSkeleton({ rows = 8 }: { rows?: number }) {
   );
 }
 
-/** Page-shaped placeholder: title, optional stat tiles, a list. */
-export function PageSkeleton({ stats = false, rows = 8 }: { stats?: boolean; rows?: number }) {
+/** Page-shaped placeholder: title and "New entry" (wide screens have them in the top bar), a filter, a list. */
+export function PageSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <Box sx={{ maxWidth: 1536, mx: "auto", py: { xs: 2, md: 3 }, px: { xs: 1.5, sm: 2, md: 3 } }}>
-      <Skeleton width={90} height={12} sx={bone} />
-      <Skeleton width={220} height={30} sx={{ ...bone, mt: 1 }} />
-      <Skeleton width={260} height={14} sx={{ ...bone, mt: 1, mb: 2.5 }} />
-      {stats ? (
-        <Box
-          sx={{
-            display: "grid",
-            gap: { xs: 1, md: 1.5 },
-            gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", md: "repeat(4, minmax(0,1fr))" },
-            mb: 2.5,
-          }}
-        >
-          {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} variant="rounded" height={68} sx={{ ...bone, borderRadius: 3 }} />
-          ))}
-        </Box>
-      ) : null}
+    <Box sx={{ maxWidth: 1536, mx: "auto", py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ display: { md: "none" }, mb: 1 }}>
+        <Skeleton variant="rounded" width={130} height={24} sx={bone} />
+        <Skeleton variant="rounded" width={112} height={40} sx={{ ...bone, borderRadius: 2.5 }} />
+      </Stack>
+      <Skeleton variant="rounded" height={40} sx={{ ...bone, borderRadius: 3, width: { xs: "100%", sm: 320 }, mb: 1 }} />
       <ListSkeleton rows={rows} />
     </Box>
   );
@@ -58,23 +46,24 @@ export function PageSkeleton({ stats = false, rows = 8 }: { stats?: boolean; row
 export function BookSkeleton() {
   return (
     <>
-      <Box sx={{ px: { xs: 1.5, sm: 2, md: 3 }, py: 1.25, borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
-        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ maxWidth: 1536, mx: "auto" }}>
-          <Skeleton variant="rounded" width={40} height={40} sx={{ ...bone, borderRadius: 2.5 }} />
+      <Box sx={{ px: { xs: 1, sm: 2, md: 3 }, py: { xs: 0.9, md: 1.25 }, borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+        <Stack direction="row" spacing={{ xs: 0.75, md: 1.25 }} alignItems="center" sx={{ maxWidth: 1536, mx: "auto" }}>
+          <Skeleton variant="rounded" width={40} height={40} sx={{ ...bone, borderRadius: 2.5, display: { xs: "none", md: "block" } }} />
           <Box sx={{ flex: 1 }}>
-            <Skeleton width={60} height={10} sx={bone} />
-            <Skeleton width={160} height={18} sx={{ ...bone, mt: 0.75 }} />
+            <Skeleton width={130} height={16} sx={bone} />
+            <Skeleton width={90} height={14} sx={{ ...bone, mt: 0.75 }} />
           </Box>
-          <Skeleton width={110} height={22} sx={bone} />
+          <Skeleton variant="rounded" width={112} height={40} sx={{ ...bone, borderRadius: 2.5 }} />
+          <Skeleton variant="rounded" width={40} height={40} sx={{ ...bone, borderRadius: 2.5, display: { md: "none" } }} />
         </Stack>
       </Box>
-      <Box sx={{ maxWidth: 1536, mx: "auto", px: { xs: 1.5, sm: 2, md: 3 }, py: 2 }}>
-        <Stack direction="row" spacing={0.75} sx={{ mb: 1.5 }}>
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} variant="rounded" width={44} height={24} sx={{ ...bone, borderRadius: 3 }} />
+      <Box sx={{ maxWidth: 1536, mx: "auto", px: { xs: 1, sm: 2, md: 3 }, py: { xs: 1, md: 2 } }}>
+        <Stack direction="row" spacing={0.5} sx={{ mb: 1.5, overflow: "hidden" }}>
+          {Array.from({ length: 7 }).map((_, index) => (
+            <Skeleton key={index} variant="rounded" width={52} sx={{ ...bone, height: { xs: 34, md: 24 }, borderRadius: 3, flexShrink: 0 }} />
           ))}
         </Stack>
-        <Skeleton variant="rounded" height={58} sx={{ ...bone, borderRadius: 3, mb: 1.5 }} />
+        <Skeleton variant="rounded" sx={{ ...bone, height: { xs: 116, md: 58 }, borderRadius: 3, mb: 1.5 }} />
         <ListSkeleton rows={10} />
       </Box>
     </>
@@ -88,7 +77,7 @@ export function BookSkeleton() {
 export function AppShellSkeleton() {
   const line = "1px solid #E4E4E7";
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#F6F6F7", display: "flex" }}>
+    <Box sx={{ minHeight: "100dvh", bgcolor: "#F6F6F7", display: "flex" }}>
       <Box
         sx={{
           display: { xs: "none", md: "flex" },
@@ -120,7 +109,7 @@ export function AppShellSkeleton() {
           direction="row"
           alignItems="center"
           spacing={1}
-          sx={{ height: 64, px: { xs: 1.5, md: 3 }, borderBottom: line, bgcolor: "rgba(255,255,255,.8)" }}
+          sx={{ height: 64, px: { xs: 1, md: 3 }, borderBottom: line, bgcolor: "rgba(255,255,255,.8)" }}
         >
           <Skeleton variant="rounded" width={34} height={34} sx={{ ...bone, borderRadius: 2.5, display: { md: "none" } }} />
           <Skeleton width={140} height={18} sx={bone} />

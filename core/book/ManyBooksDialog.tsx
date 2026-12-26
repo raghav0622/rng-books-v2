@@ -69,7 +69,7 @@ function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: string | nul
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Create many books</DialogTitle>
+      <DialogTitle>Many {word}s</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Autocomplete

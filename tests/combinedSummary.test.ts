@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { accountTransfers, transferAccounts, transferPairs, transfersOf } from "@/core/book/accountTransfers";
 import { fillWorkbook } from "@/core/report-excel/buildWorkbook";
-import { bookSummarySides, combinedParts, combinedSummary, summarySides } from "@/core/report-pdf/bookSummary";
+import { bookSummarySides, combinedParts, combinedSummary, entryWords, summarySides } from "@/core/report-pdf/bookSummary";
 import { yearForPeriod } from "@/core/report/periodYear";
 import { assembleYear } from "@/core/year/watch";
 import { BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID, makeDraft } from "./helpers/yearFixture";
@@ -60,6 +60,49 @@ describe("several books as one", () => {
   });
 });
 
+describe("entries under each head", () => {
+  const short = (line: { entries?: { date: Date; amount: number }[] }) =>
+    line.entries?.map((entry) => [entry.date.getMonth() + 1, entryWords(entry as never), entry.amount]);
+
+  it("says which book each entry is of", () => {
+    const { fy, names } = sample();
+    const all = combinedSummary(fy.accounts as never, "account", names, true);
+    // The opening and closing balances are not made of entries.
+    expect(all.left.map(short)).toEqual([undefined, [[4, "By Fees in Bank", 5000]]]);
+    expect(all.right.map(short)).toEqual([[[4, "From Cash to Food", 200], [5, "From Bank to Food", 300]], undefined]);
+    const ledgers = combinedSummary(fy.ledgers as never, "ledger", names, true);
+    expect(ledgers.left.map(short)).toEqual([[[4, "By Cash in Food", 200]], undefined]);
+    // Bank got the fees and paid for food: one head, its net.
+    expect(ledgers.right.map(short)).toEqual([[[4, "From Fees to Bank", 5000], [5, "By Bank in Food", -300]]]);
+  });
+
+  it("takes away an entry that went the other way", () => {
+    const { cash, bank, food, names } = sample();
+    const entry = (from: string, type: "CR" | "DR", amount: number, day: number) =>
+      ({ primaryBook: from, primaryBookType: "account-book", secondaryBook: food.id, secondaryBookType: "ledger-book", transacionCategory: "simple", type, amount, date: new Date(2026, 0, day) });
+    const sides = summarySides({
+      bookId: "", kind: "account", names, opening: 0, closing: -100, withEntries: true,
+      entries: [entry(bank.id, "DR", 200, 9), entry(cash.id, "CR", 100, 3)] as never,
+    });
+    expect(sides.right.map((line) => [line.name, line.balance, short(line)])).toEqual([
+      ["To Food", 100, [[1, "By Food in Cash", -100], [1, "From Bank to Food", 200]]],
+    ]);
+  });
+
+  it("adds up to the head's amount for every head, the whole year and one month", () => {
+    const { fy, names } = sample();
+    const may = yearForPeriod(fy as never, new Date(2024, 4, 1), new Date(2024, 4, 31));
+    for (const year of [fy, may]) {
+      for (const part of combinedParts(year.accounts as never, year.ledgers as never)) {
+        const all = combinedSummary(part.books, part.kind, names, true);
+        const heads = [...all.left, ...all.right].filter((line) => line.entries);
+        expect(heads.length).toBeGreaterThan(0);
+        heads.forEach((line) => expect(line.entries!.reduce((sum, entry) => sum + entry.amount, 0)).toBeCloseTo(line.balance, 2));
+      }
+    }
+  });
+});
+
 describe("net amounts", () => {
   it("shows a book with entries both ways once, and drops one that comes to nil", () => {
     const { fy, cash, bank, food, names } = sample();
@@ -108,5 +151,30 @@ describe("Excel, only summary", () => {
       bookIds: [...fy.accounts, ...fy.ledgers].map((b) => b.id),
     });
     expect(book.worksheets.map((s) => s.name)).toEqual(["Accounts combined", "Ledgers combined", "Book summaries", "Account to account"]);
+  });
+
+  it("puts the entries under their head, their amounts one column in", () => {
+    const { fy } = sample();
+    const book = fillWorkbook(new ExcelJS.Workbook(), fy as never, {
+      title: "Summary", statements: false, summaries: false, entries: false,
+      bookSummary: { separate: false, combined: true, nested: true },
+      bookIds: fy.accounts.map((b) => b.id),
+    });
+    const sheet = book.getWorksheet("Accounts combined")!;
+    const row = (at: number) => Array.from({ length: 5 }, (_, i) => sheet.getRow(at).getCell(i + 1).value ?? "");
+    const day = (month: number) => new Date(Date.UTC(2024, month, 5));
+    expect(row(4)).toEqual(["Date", "Entry", "Narration", "Amount", "Total"]);
+    expect(row(5)).toEqual(["Dr side", "", "", "", ""]);
+    expect(row(6)).toEqual(["By Opening balance", "", "", "", 1000]);
+    expect(row(7)).toEqual(["By Fees", "", "", "", 5000]);
+    expect(row(8)).toEqual([day(3), "By Fees in Bank", "", 5000, ""]);
+    expect(row(9)).toEqual(["Total", "", "", "", 6000]);
+    expect(row(11)).toEqual(["Cr side", "", "", "", ""]);
+    expect(row(12)).toEqual(["To Food", "", "", "", 500]);
+    expect(row(13)).toEqual([day(3), "From Cash to Food", "", 200, ""]);
+    expect(row(14)).toEqual([day(4), "From Bank to Food", "", 300, ""]);
+    expect(row(15)).toEqual(["To Closing balance", "", "", "", 5500]);
+    expect(row(16)).toEqual(["Total", "", "", "", 6000]);
+    expect([12, 13, 14, 15].map((at) => sheet.getRow(at).outlineLevel || 0)).toEqual([0, 1, 1, 0]);
   });
 });

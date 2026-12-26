@@ -10,6 +10,9 @@ const AHEAD = "1600px 0px";
 /** True on phones and small tablets, where entries are cards and not a table. */
 export const usePhoneLayout = () => useMediaQuery("(max-width:899.95px)", { noSsr: true });
 
+/** Also true on a tablet on its side or in a small window: the sidebar leaves little room there. */
+export const useTightLayout = () => useMediaQuery("(max-width:1199.95px)", { noSsr: true });
+
 /**
  * How many rows of a long list to draw. A year has hundreds of entries; drawing
  * them all at once froze the page for seconds. Put `end` right after the list.

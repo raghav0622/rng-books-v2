@@ -1,20 +1,19 @@
 "use client";
 import { ShortcutIconButton } from "@/components";
-import { Delete, Edit, Lock, LockOpen, NoteAdd } from "@mui/icons-material";
+import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
 import { useAccountAPI } from "../account/_api";
 import { AccountBook } from "../account/_schema";
 import { useUpdateAccountModal } from "../account/components/UpdateAccountModal";
 import { ConfirmPasswordModal } from "../auth";
 import { useFYWatch } from "../state";
-import { TransactionModal } from "../voucher";
 import { ConvertBookButton } from "./ConvertBookDialog";
+import { deleteBookNote } from "./deleteBookNote";
 import { ClearBookEntriesButton } from "../voucher/components/DeleteEntriesDialog";
 
 export const AccountToolbar: React.FC<{
   account: AccountBook;
-  shortcut?: boolean;
   pushOnDelete?: boolean;
-}> = ({ account, shortcut, pushOnDelete }) => {
+}> = ({ account, pushOnDelete }) => {
   const fy = useFYWatch();
   const { deleteAccount, updateAccountState } = useAccountAPI();
   const { open: updateModalOpen, content: updateModalContent } =
@@ -26,21 +25,8 @@ export const AccountToolbar: React.FC<{
 
   return (
     <>
-      <TransactionModal book={account}>
-        {(open) => (
-          <ShortcutIconButton
-            title={"Transact"}
-            color="info"
-            size="small"
-            shortcut={shortcut ? "SHIFT+T" : undefined}
-            onClick={open}
-          >
-            <NoteAdd fontSize="inherit" />
-          </ShortcutIconButton>
-        )}
-      </TransactionModal>
       <ShortcutIconButton
-        title={account.locked ? "Unlock Account" : "Lock Account"}
+        title={account.locked ? "Unlock account" : "Lock account"}
         color="info"
         size="small"
         onClick={() =>
@@ -55,7 +41,7 @@ export const AccountToolbar: React.FC<{
       </ShortcutIconButton>
       <ConvertBookButton book={account} />
       <ShortcutIconButton
-        title="Edit Account Data"
+        title="Edit details"
         color="info"
         size="small"
         onClick={updateModalOpen}
@@ -65,13 +51,14 @@ export const AccountToolbar: React.FC<{
       {updateModalContent}
       <ClearBookEntriesButton book={account} />
       <ConfirmPasswordModal
-        description={`Delete Account - ${account.name}`}
+        title={`Delete ${account.name}?`}
+        note={deleteBookNote(account.transactionCount)}
         onSuccess={() => deleteAccount(account.id)}
         push={pushOnDelete ? "/company/" + fy.id : undefined}
       >
         {(open) => (
           <ShortcutIconButton
-            title="Delete Account"
+            title="Delete account"
             color="error"
             size="small"
             onClick={open}

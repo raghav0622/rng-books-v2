@@ -2,8 +2,8 @@
 
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
-import { KeyboardReturn, Search } from "@mui/icons-material";
-import { Box, ButtonBase, Dialog, InputBase, Stack, Typography } from "@mui/material";
+import { Close, KeyboardReturn, Search } from "@mui/icons-material";
+import { Box, ButtonBase, Dialog, IconButton, InputBase, Stack, Typography } from "@mui/material";
 import { useRouter } from "@/core/navigation/useRouter";
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -121,7 +121,12 @@ export function SearchPalette({
         aria-label="Search"
         sx={{
           height: { xs: 36, sm: 38 },
-          width: { xs: 36, sm: 180, md: 220, lg: 320 },
+          // Takes the room the top bar has left, down to its icon.
+          width: { xs: 36, sm: "auto" },
+          flex: { xs: "none", sm: "1 1 45px" },
+          minWidth: { xs: 36, sm: 45, lg: 180 },
+          maxWidth: { sm: 180, md: 220, lg: 320 },
+          containerType: { sm: "inline-size" },
           px: { xs: 0, sm: 1.5 },
           gap: 1,
           justifyContent: { xs: "center", sm: "flex-start" },
@@ -131,20 +136,19 @@ export function SearchPalette({
           bgcolor: "background.paper",
           color: "text.secondary",
           fontSize: 14,
-          flexShrink: 1,
-          minWidth: 36,
           transition: "border-color .15s",
           "&:hover": { borderColor: "#A1A1AA" },
         }}
       >
         <Search sx={{ fontSize: 19 }} />
-        <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, flex: 1, textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, "@container (max-width: 80px)": { display: "none" }, flex: 1, textAlign: "left", whiteSpace: "nowrap" }}>
           Search…
         </Box>
         <Box
           component="span"
           sx={{
             display: { xs: "none", md: hasKeyboard ? "inline" : "none" },
+            "@container (max-width: 140px)": { display: "none" },
             fontSize: 11,
             fontWeight: 700,
             border: 1,
@@ -164,7 +168,7 @@ export function SearchPalette({
         onClose={() => setOpen(false)}
         fullWidth
         maxWidth="sm"
-        PaperProps={{ sx: { borderRadius: 4, mt: { xs: 2, sm: 10 }, mx: { xs: 1.5, sm: 4 }, width: { xs: "calc(100% - 24px)" }, overflow: "hidden" } }}
+        PaperProps={{ sx: { mt: { sm: 10 }, height: { xs: "100%", sm: "auto" }, overflow: "hidden" } }}
       >
         <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 2, py: 1.25, borderBottom: 1, borderColor: "divider" }}>
           <Search sx={{ color: "text.secondary" }} />
@@ -188,11 +192,17 @@ export function SearchPalette({
             }}
             sx={{ fontSize: 16, fontWeight: 500 }}
           />
-          <Box component="span" sx={{ display: hasKeyboard ? "inline" : "none", fontSize: 11, fontWeight: 700, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: 1, px: 0.6 }}>
-            Esc
-          </Box>
+          {hasKeyboard ? (
+            <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: 1, px: 0.6 }}>
+              Esc
+            </Box>
+          ) : (
+            <IconButton aria-label="Close" onClick={() => setOpen(false)} sx={{ mr: -1 }}>
+              <Close />
+            </IconButton>
+          )}
         </Stack>
-        <Box ref={listRef} sx={{ maxHeight: { xs: "60vh", sm: 440 }, overflowY: "auto", py: 0.5 }}>
+        <Box ref={listRef} sx={{ maxHeight: { sm: 440 }, flex: { xs: 1, sm: "none" }, minHeight: 0, overflowY: "auto", py: 0.5 }}>
           {results.length === 0 ? (
             <Typography color="text.secondary" sx={{ py: 5, textAlign: "center", fontSize: 14 }}>
               Nothing matches “{query}”.
@@ -265,8 +275,8 @@ export function SearchPalette({
         <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA", fontSize: 12, color: "text.secondary" }}>
           {hasKeyboard ? <span>↑ ↓ to move</span> : null}
           {hasKeyboard ? <span>Enter to open</span> : null}
-          <Box component="span" sx={{ display: { xs: hasKeyboard ? "none" : "inline", sm: "inline" } }}>Try “rent 45000” to post</Box>
-          {hasKeyboard ? <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: "auto !important" }}>? all shortcuts</Box> : null}
+          <span>Try “rent 45000” to post</span>
+          {hasKeyboard ? <Box component="span" sx={{ ml: "auto !important" }}>? all shortcuts</Box> : null}
         </Stack>
       </Dialog>
     </>

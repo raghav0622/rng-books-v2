@@ -2,6 +2,8 @@
 
 import { currency, fireDate, fireDateString } from "@/schema-utils";
 import {
+  ArrowDownward,
+  ArrowUpward,
   AttachFile,
   ContentCopyRounded,
   DeleteOutline,
@@ -9,6 +11,7 @@ import {
   EventRepeatOutlined,
   HistoryOutlined,
   MoreVert,
+  OpenInNew,
 } from "@mui/icons-material";
 import {
   Box,
@@ -25,16 +28,14 @@ import {
   Stack,
   Tooltip,
 } from "@mui/material";
+import { useRouter } from "@/core/navigation/useRouter";
 import dynamic from "next/dynamic";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useFYWatch } from "../../state";
 import { useDeleteEntry } from "../UndoDelete";
 import { BookEntry, SimpleVoucher, SpecialVoucher, Voucher } from "../_schema";
-import { CreateVoucherModal } from "./CreateVoucher";
-import {
-  useUpdateSpecialTransactionModal,
-  useUpdateTransactionModal,
-} from "./UpdateSimpleVoucher";
+import { EntryDialog } from "./EntryDialog";
+import { useUpdateSpecialTransactionModal } from "./UpdateSimpleVoucher";
 
 // Opened now and then, so they are not part of every page's first load.
 const BillsDialog = dynamic(
@@ -59,16 +60,6 @@ function OpenOnMount({ open }: { open: () => void }) {
   return null;
 }
 
-function EditSimple({ entry }: { entry: SimpleVoucher }) {
-  const { open, content } = useUpdateTransactionModal(entry);
-  return (
-    <>
-      {content}
-      <OpenOnMount open={open} />
-    </>
-  );
-}
-
 function EditSpecial({ entry }: { entry: SpecialVoucher }) {
   const { open, content } = useUpdateSpecialTransactionModal(entry);
   return (
@@ -79,30 +70,37 @@ function EditSpecial({ entry }: { entry: SpecialVoucher }) {
   );
 }
 
+/** Easy to press with a thumb, as tall as the entry's line. */
+const TOUCH = { width: { xs: 38, md: 28 }, height: { xs: 44, md: 28 }, "& svg": { fontSize: { xs: 21, md: 18 } } };
+
 /** One place in the row of buttons; it stays when its button is not there. */
 const Slot = ({ children }: { children?: ReactNode }) => (
   <Box sx={{ width: 30, height: 30, display: "grid", placeItems: "center", flexShrink: 0 }}>{children}</Box>
 );
 
 /**
- * What you can do with one entry: edit, copy, repeat every month, bills, delete.
+ * What you can do with one entry: edit, copy, repeat every month, attachments, delete.
  * A click on the entry's row edits it. `menu` puts everything behind ⋮ (phones,
  * entries list); `row` gives every button its own column, delete always last
- * (a book's table), with `move` for the up and down arrows.
+ * (a book's table). `move` swaps it with the entry of the same date above or below.
  */
 export function EntryActions({
   entry,
   variant = "menu",
   move,
   clickToEdit = true,
+  openBooks,
 }: {
   entry: Voucher | BookEntry;
   variant?: "menu" | "row";
-  move?: { up?: ReactNode; down?: ReactNode };
+  move?: { up?: () => void; down?: () => void };
   /** False while a click on the row ticks it instead. */
   clickToEdit?: boolean;
+  /** The menu also opens the entry's two books: for a list whose rows have no links. */
+  openBooks?: boolean;
 }) {
   const fy = useFYWatch();
+  const router = useRouter();
   const deleteEntry = useDeleteEntry();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [asking, setAsking] = useState<(() => void) | null>(null);
@@ -125,7 +123,7 @@ export function EntryActions({
   const close = () => setActive(null);
 
   // Keys on the entry's row (it has data-entry-row): Enter edit, Delete,
-  // C copy, B bills, R repeat, M menu. Read through a ref so the listener
+  // C copy, B attachments, R repeat, M menu. Read through a ref so the listener
   // always sees this render's entry.
   const marker = useRef<HTMLSpanElement>(null);
   const onRowKey = useRef<(event: KeyboardEvent) => void>(() => undefined);
@@ -192,8 +190,8 @@ export function EntryActions({
   const rowMarker = <span ref={marker} hidden />;
 
   const billsIcon = bills ? (
-    <Tooltip title={bills === 1 ? "See the bill" : `See ${bills} bills`}>
-      <IconButton size="small" aria-label="See bills" onClick={() => start("bills")}>
+    <Tooltip title={bills === 1 ? "See the attachment" : `See ${bills} attachments`}>
+      <IconButton size="small" aria-label="See attachments" onClick={() => start("bills")} sx={TOUCH}>
         <AttachFile fontSize="inherit" />
       </IconButton>
     </Tooltip>
@@ -205,19 +203,24 @@ export function EntryActions({
       <ListItemText>{label}</ListItemText>
     </MenuItem>
   );
+  const moves = [
+    { label: "Move up", Icon: ArrowUpward, run: move?.up },
+    { label: "Move down", Icon: ArrowDownward, run: move?.down },
+  ];
 
   let dialog: ReactNode = null;
   if (active?.action === "edit") {
     dialog = simple ? (
-      <EditSimple key={active.key} entry={entry as SimpleVoucher} />
+      <EntryDialog key={active.key} editing={entry as SimpleVoucher} onClose={close} />
     ) : (
       <EditSpecial key={active.key} entry={entry as SpecialVoucher} />
     );
   } else if (active?.action === "copy" && primary) {
     dialog = (
-      <CreateVoucherModal
+      <EntryDialog
         key={active.key}
-        book={primary}
+        defaultBookId={primary.id}
+        onClose={close}
         prefill={{
           date: fireDate(entry.date),
           secondaryBook: entry.secondaryBook,
@@ -225,9 +228,7 @@ export function EntryActions({
           type: entry.type,
           particular: entry.particular,
         }}
-      >
-        {(open) => <OpenOnMount open={open} />}
-      </CreateVoucherModal>
+      />
     );
   } else if (active?.action === "repeat" && entry.secondaryBook) {
     dialog = (
@@ -254,7 +255,8 @@ export function EntryActions({
     return (
       <>
         {rowMarker}
-        {variant === "row" ? <Stack direction="row" justifyContent="flex-end">{billsIcon}</Stack> : billsIcon}
+        {/* Lists leave less room at the end for the ⋮ button: without it the amount would touch the edge. */}
+        {variant === "row" ? <Stack direction="row" justifyContent="flex-end">{billsIcon}</Stack> : billsIcon ?? <Box sx={{ width: 12 }} />}
         {dialog}
       </>
     );
@@ -266,6 +268,7 @@ export function EntryActions({
         size="small"
         aria-label="More actions"
         onClick={(event) => setAnchor(event.currentTarget)}
+        sx={TOUCH}
       >
         <MoreVert fontSize="inherit" />
       </IconButton>
@@ -278,8 +281,17 @@ export function EntryActions({
       {variant === "row" ? (
         <Stack direction="row" justifyContent="flex-end" data-no-edit sx={{ color: "text.secondary", "& .MuiIconButton-root": { color: "inherit" } }}>
           <Slot>{billsIcon}</Slot>
-          <Slot>{move?.up}</Slot>
-          <Slot>{move?.down}</Slot>
+          {moves.map(({ label, Icon, run }) => (
+            <Slot key={label}>
+              {run ? (
+                <Tooltip title={`${label} (same date)`}>
+                  <IconButton size="small" aria-label={`${label} (same date)`} onClick={run}>
+                    <Icon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
+              ) : null}
+            </Slot>
+          ))}
           <Slot>{more}</Slot>
           <Slot>
             {simple ? (
@@ -320,10 +332,26 @@ export function EntryActions({
               item("Repeat every month", <EventRepeatOutlined fontSize="small" />, () =>
                 start("repeat")
               ),
-            item(bills ? "Bills" : "Add bill", <AttachFile fontSize="small" />, () =>
+            item(bills ? "Attachments" : "Add attachment", <AttachFile fontSize="small" />, () =>
               start("bills")
             ),
             item("History", <HistoryOutlined fontSize="small" />, () => start("history")),
+            ...moves.map(
+              ({ label, Icon, run }) =>
+                variant === "menu" &&
+                run &&
+                item(label, <Icon fontSize="small" />, () => {
+                  setAnchor(null);
+                  run();
+                })
+            ),
+            ...(openBooks ? [primary, secondary] : []).map((book) =>
+              book
+                ? item(`Open ${book.name}`, <OpenInNew fontSize="small" />, () =>
+                    router.push(`/company/${fy.id}/${book.recordType === "account-book" ? "account" : "ledger"}/${book.id}`)
+                  )
+                : null
+            ),
             variant === "menu" &&
               simple &&
               item("Delete", <DeleteOutline fontSize="small" />, () => {

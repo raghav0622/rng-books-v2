@@ -401,7 +401,7 @@ export class YearDraft {
       payload.accountNumber &&
       accounts.some((account) => account.accountNumber === payload.accountNumber)
     ) {
-      throw new APIError("Account Number must be unique.");
+      throw new APIError("Another account already has this account number.");
     }
     const openDate = payload.openDate ?? new Date();
     const account = cleanEmpty({
@@ -746,14 +746,18 @@ export class YearDraft {
     return entry;
   }
 
-  /** `id` is set only for recurring entries: one fixed id per month, so a month cannot be posted twice. */
-  createSimpleVoucher(payload: NewSimpleVoucerPayload, id?: string) {
+  /**
+   * `id` is set when it must be known before: a recurring entry has one fixed id
+   * per month, so a month cannot be posted twice, and an entry with `bills` has
+   * their files under its id already.
+   */
+  createSimpleVoucher(payload: NewSimpleVoucerPayload, id?: string, bills?: Bill[]) {
     this.touch();
     if (id && this.data.header.transactionIds.includes(id)) {
       throw new APIError("This entry is already posted.");
     }
     const draft = this.validateSimple(payload);
-    const voucher = id ? { ...draft, id } : draft;
+    const voucher: SimpleVoucher = { ...draft, ...(id ? { id } : null), ...(bills?.length ? { bills } : null) };
     const primary = this.requireBook(voucher.primaryBook, voucher.primaryBookType);
     const secondary = this.requireBook(
       voucher.secondaryBook,
@@ -1016,7 +1020,11 @@ export class YearDraft {
     const rows = [...(this.data.entries[bookId] || [])];
     const index = transaction.serial - 1;
     const swap = index + direction;
-    if (index < 0 || swap < 0 || swap >= rows.length) {
+    if (!rows[index] || !rows[swap]) {
+      return;
+    }
+    // The opening balance stays above the entries.
+    if (rows[Math.min(index, swap)].transacionCategory === "open") {
       return;
     }
     const temp = rows[swap];
@@ -1046,7 +1054,7 @@ export class YearDraft {
         (account) => !!account.accountNumber && account.accountNumber === accountNumber
       )
     ) {
-      throw new APIError("Account Number must be unique.");
+      throw new APIError("Another account already has this account number.");
     }
     const convertedTransactions = (ledger.transactions || []).map((entry) =>
       retagBookTypes(entry, ledger.id, "account-book")

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToolbarRow, useInToolbarMenu } from "@/components/ToolbarMenu";
 import { CompareArrows } from "@mui/icons-material";
 import { Button, Tooltip } from "@mui/material";
 import dynamic from "next/dynamic";
@@ -12,19 +13,24 @@ const BankMatchDialog = dynamic(() => import("./BankMatch").then((m) => m.BankMa
 
 export function BankMatchButton({ account }: { account: AccountBook }) {
   const [open, setOpen] = useState(false);
+  const inMenu = useInToolbarMenu();
   return (
     <>
-      <Tooltip title="Compare with the statement from your bank">
-        <Button
-          size="small"
-          variant="text"
-          startIcon={<CompareArrows />}
-          onClick={() => setOpen(true)}
-          sx={{ height: 34, px: 1, whiteSpace: "nowrap" }}
-        >
-          Match bank
-        </Button>
-      </Tooltip>
+      {inMenu ? (
+        <ToolbarRow icon={<CompareArrows />} label="Match bank statement" onClick={() => setOpen(true)} />
+      ) : (
+        <Tooltip title="Compare with the statement from your bank">
+          <Button
+            size="small"
+            variant="text"
+            startIcon={<CompareArrows />}
+            onClick={() => setOpen(true)}
+            sx={{ height: 34, px: 1, whiteSpace: "nowrap" }}
+          >
+            Match bank
+          </Button>
+        </Tooltip>
+      )}
       {open ? <BankMatchDialog account={account} onClose={() => setOpen(false)} /> : null}
     </>
   );

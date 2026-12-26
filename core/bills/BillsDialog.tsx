@@ -2,11 +2,10 @@
 
 import { APIError } from "@/rng-resource";
 import { currency, fireDateString } from "@/schema-utils";
-import { AddAPhotoOutlined, DeleteOutline, PictureAsPdfOutlined } from "@mui/icons-material";
+import { AttachFile, Close, DeleteOutline, PictureAsPdfOutlined } from "@mui/icons-material";
 import {
   Alert,
   Box,
-  Button,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -19,6 +18,7 @@ import {
 } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { Bill, BookEntry, Voucher } from "../voucher/_schema";
+import { AttachmentButtons } from "./AttachmentPicker";
 import { MAX_BILLS, useEntryBills } from "./_api";
 
 const messageOf = (error: unknown) =>
@@ -108,7 +108,6 @@ export function BillsDialog({
   onClose: () => void;
 }) {
   const { bills, add, remove, url } = useEntryBills(entry);
-  const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,15 +123,25 @@ export function BillsDialog({
     }
   };
 
+  // One after another, so each file is on the entry before the next is sent.
+  const addAll = async (files: File[]) => {
+    const room = MAX_BILLS - bills.length;
+    for (const file of files.slice(0, room)) await add(file);
+    if (files.length > room) throw new APIError(`An entry can have ${MAX_BILLS} attachments.`);
+  };
+
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        Bills
+        Attachments
         <Typography variant="body2" color="text.secondary">
           {fireDateString(entry.date)} · {currency(entry.amount).trim()}
           {entry.particular ? ` · ${entry.particular}` : ""}
         </Typography>
       </DialogTitle>
+      <IconButton aria-label="Close" onClick={onClose} disabled={busy} sx={{ position: "absolute", right: 10, top: 10 }}>
+        <Close />
+      </IconButton>
       <DialogContent>
         <Stack spacing={1.5}>
           {error ? <Alert severity="error">{error}</Alert> : null}
@@ -155,41 +164,22 @@ export function BillsDialog({
             </Box>
           ) : (
             <Typography variant="body2" color="text.secondary">
-              No bill yet. Add a photo or a PDF of it.
+              Nothing attached yet. Add a photo or a PDF of the bill, receipt or cheque.
             </Typography>
           )}
         </Stack>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*,application/pdf"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) {
-              void run(() => add(file));
-            }
-          }}
-        />
       </DialogContent>
-      <DialogActions>
-        <Button color="inherit" onClick={onClose} disabled={busy}>
-          Close
-        </Button>
-        {readOnly ? null : (
-          <Button
+      {readOnly ? null : (
+        <DialogActions>
+          <AttachmentButtons
             variant="contained"
-            startIcon={
-              busy ? <CircularProgress size={16} color="inherit" /> : <AddAPhotoOutlined />
-            }
+            icon={busy ? <CircularProgress size={16} color="inherit" /> : <AttachFile />}
+            label={busy ? "Sending…" : "Add attachment"}
             disabled={busy || bills.length >= MAX_BILLS}
-            onClick={() => inputRef.current?.click()}
-          >
-            {busy ? "Saving…" : "Add bill"}
-          </Button>
-        )}
-      </DialogActions>
+            onPick={(files) => void run(() => addAll(files))}
+          />
+        </DialogActions>
+      )}
     </Dialog>
   );
 }

@@ -17,7 +17,7 @@ import { useCurrentUserStrict } from "../auth/_context";
 import { useYearContext } from "../year/context";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { Bill, BookEntry, Voucher } from "../voucher/_schema";
-import { MAX_PDF_BYTES, shrinkImage } from "./shrinkImage";
+import { attachmentProblem, shrinkImage } from "./shrinkImage";
 
 export const MAX_BILLS = 5;
 
@@ -39,8 +39,35 @@ function storageError(error: unknown): APIError {
     return new APIError("This file is no longer there.");
   }
   return new APIError(
-    "The file could not reach Firebase Storage. Check the connection, and that Storage is switched on in the Firebase console."
+    "The attachment could not be sent. Check the connection, and that Storage is switched on in the Firebase console."
   );
+}
+
+/** Sends one photo or PDF. It shows on the entry once the entry has what this returns. */
+export function useSendBill() {
+  const storage = useBillStorage();
+  const user = useCurrentUserStrict();
+  const { fy } = useYearContext();
+
+  return async (entryId: string, file: File): Promise<Bill> => {
+    if (!fy) {
+      throw new APIError("The books are still opening.");
+    }
+    const problem = attachmentProblem(file);
+    if (problem) {
+      throw new APIError(problem);
+    }
+    const isPdf = file.type === "application/pdf";
+    const body = isPdf ? file : await shrinkImage(file);
+    const contentType = isPdf ? "application/pdf" : "image/jpeg";
+    const path = `bills/${user.id}/${fy.id}/${entryId}/${uuidv4()}.${isPdf ? "pdf" : "jpg"}`;
+    try {
+      await uploadBytes(ref(storage, path), body, { contentType });
+    } catch (error) {
+      throw storageError(error);
+    }
+    return { path, name: file.name || (isPdf ? "Attachment.pdf" : "Photo.jpg"), size: body.size, contentType };
+  };
 }
 
 /** Best effort: a file that stays behind must never stop the books from saving. */
@@ -66,8 +93,8 @@ export async function deleteYearBills(storage: FirebaseStorage, userId: string, 
 
 export function useEntryBills(entry: Voucher | BookEntry) {
   const storage = useBillStorage();
-  const user = useCurrentUserStrict();
-  const { mutate, whenSaved, fy } = useYearContext();
+  const send = useSendBill();
+  const { mutate, whenSaved } = useYearContext();
   const bills = entry.bills ?? [];
 
   const save = (change: (current: Bill[]) => Bill[]) =>
@@ -81,29 +108,7 @@ export function useEntryBills(entry: Voucher | BookEntry) {
     );
 
   const add = async (file: File) => {
-    if (!fy) {
-      throw new APIError("The books are still opening.");
-    }
-    const isPdf = file.type === "application/pdf";
-    if (!isPdf && !file.type.startsWith("image/")) {
-      throw new APIError("Pick a photo or a PDF.");
-    }
-    if (isPdf && file.size > MAX_PDF_BYTES) {
-      throw new APIError("This PDF is over 5 MB.");
-    }
-    const body = isPdf ? file : await shrinkImage(file);
-    const contentType = isPdf ? "application/pdf" : "image/jpeg";
-    const bill: Bill = {
-      path: `bills/${user.id}/${fy.id}/${entry.id}/${uuidv4()}.${isPdf ? "pdf" : "jpg"}`,
-      name: file.name || (isPdf ? "Bill.pdf" : "Bill.jpg"),
-      size: body.size,
-      contentType,
-    };
-    try {
-      await uploadBytes(ref(storage, bill.path), body, { contentType });
-    } catch (error) {
-      throw storageError(error);
-    }
+    const bill = await send(entry.id, file);
     try {
       await save((current) => [...current, bill]);
     } catch (error) {

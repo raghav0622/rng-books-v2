@@ -1,7 +1,7 @@
 "use client";
 
 import { currency, fireDate, fireDateString } from "@/schema-utils";
-import { ArrowDownward, ArrowUpward, Check } from "@mui/icons-material";
+import { Check, Close, DeleteOutline } from "@mui/icons-material";
 import {
   Alert,
   Box,
@@ -9,7 +9,6 @@ import {
   ButtonBase,
   Checkbox,
   IconButton,
-  MenuItem,
   Paper,
   Stack,
   Table,
@@ -19,13 +18,13 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
-  TextField,
   Tooltip,
   Typography,
   styled,
 } from "@mui/material";
 import Link from "@/core/navigation/Link";
-import { RowChunks, usePhoneLayout, useRowWindow } from "@/components/LongList";
+import { RowChunks, usePhoneLayout, useRowWindow, useTightLayout } from "@/components/LongList";
+import { SortButton } from "@/components/SortButton";
 import dayjs from "dayjs";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -52,67 +51,22 @@ import { useFYWatch } from "../../state";
 import { EntrySortKey, SERIAL_ORDER, isSerialOrder, sortEntries } from "../../book/sortEntries";
 import { nextSort } from "../../utils/sortRows";
 
+const SORTS: [`${EntrySortKey}:${"asc" | "desc"}`, string][] = [
+  ["serial:asc", "Serial, first to last"],
+  ["serial:desc", "Serial, last to first"],
+  ["date:asc", "Date, oldest first"],
+  ["date:desc", "Date, newest first"],
+  ["book:asc", "Book, A–Z"],
+  ["book:desc", "Book, Z–A"],
+  ["dr:desc", "Debit, largest first"],
+  ["dr:asc", "Debit, smallest first"],
+  ["cr:desc", "Credit, largest first"],
+  ["cr:asc", "Credit, smallest first"],
+  ["balance:desc", "Balance, highest first"],
+  ["balance:asc", "Balance, lowest first"],
+];
+
 type BasicTableProps = { book: Book; fy: FY & { company: Company } };
-const MoveUpTransaction: React.FC<{
-  book: Book;
-  transaction: BookEntry;
-}> = ({ book, transaction }) => {
-  const { moveEntryUp: mutate } = useBookEntryAPI();
-  const openTrans = transaction.serial === 1;
-  const currentTransDate = fireDate(transaction.date);
-  const prevTransDate =
-    !openTrans && fireDate(book.transactions[transaction.serial - 2].date);
-  const prevAndCurrentSame =
-    prevTransDate && dayjs(currentTransDate).isSame(prevTransDate);
-  const primaryLock = book.locked;
-
-  if (primaryLock || openTrans || !prevAndCurrentSame) {
-    return null;
-  }
-  return (
-    <Tooltip title="Move up (same date)">
-    <IconButton aria-label="Move up (same date)"
-      onClick={async () => {
-        mutate(book, transaction);
-      }}
-      size="small"
-    >
-      <ArrowUpward fontSize="inherit" />
-    </IconButton>
-    </Tooltip>
-  );
-};
-
-const MoveDownTransaction: React.FC<{
-  book: Book;
-  transaction: BookEntry;
-}> = ({ book, transaction }) => {
-  const { moveEntryDown: mutate } = useBookEntryAPI();
-  const lastTransaction = transaction.serial === book.transactionCount;
-  const currentTransDate = fireDate(transaction.date);
-  const nextTransDate =
-    !lastTransaction && fireDate(book.transactions[transaction.serial].date);
-  const prevAndCurrentSame =
-    nextTransDate && dayjs(currentTransDate).isSame(nextTransDate);
-  const primaryLock = book.locked;
-
-  if (primaryLock || lastTransaction || !prevAndCurrentSame) {
-    return null;
-  }
-  return (
-    <Tooltip title="Move down (same date)">
-    <IconButton aria-label="Move down (same date)"
-      onClick={async () => {
-        mutate(book, transaction);
-      }}
-      size="small"
-    >
-      <ArrowDownward fontSize="inherit" />
-    </IconButton>
-    </Tooltip>
-  );
-};
-
 const StyledTableRow = styled(TableRow)(({ theme }) => ({
   "&&:hover": { backgroundColor: theme.palette.action.selected },
   "&:nth-of-type(even)": {
@@ -222,7 +176,10 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
   const crType = kind === "account" ? "DR" : "CR";
   const drTotal = kind === "account" ? totals.credit : totals.debit;
   const crTotal = kind === "account" ? totals.debit : totals.credit;
+  const drCount = kind === "account" ? totals.credits : totals.debits;
+  const crCount = kind === "account" ? totals.debits : totals.credits;
   const phone = usePhoneLayout();
+  const tight = useTightLayout();
   const { count, end } = useRowWindow(transactions.length, `${book.id}:${period.kind}:${period.id}:${filter}:${sort.key}:${sort.dir}`);
   const sortBy = (key: EntrySortKey) =>
     setSort((current) => nextSort(current, key, key === "dr" || key === "cr" ? "desc" : "asc"));
@@ -233,13 +190,27 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
         direction={sort.key === key ? sort.dir : "asc"}
         onClick={() => sortBy(key)}
         // The arrow is faint on every column, so it is clear they can be sorted.
-        sx={{ "& .MuiTableSortLabel-icon": { opacity: sort.key === key ? 1 : 0.35 } }}
+        sx={{ "& .MuiTableSortLabel-icon": { opacity: sort.key === key ? 1 : 0.35, display: tight && sort.key !== key ? "none" : undefined } }}
       >
         {label}
       </TableSortLabel>
     </TableCell>
   );
   const inOrder = isSerialOrder(sort);
+  const { moveEntryUp, moveEntryDown } = useBookEntryAPI();
+  /** Two entries of one date can change places, while the list shows that order. None goes above the opening balance. */
+  const movesOf = (row: BookEntry) => {
+    if (editsLocked || !inOrder || row.transacionCategory !== "simple") return undefined;
+    const sameDate = (serial: number) => {
+      const other = book.transactions[serial - 1];
+      return !!other && dayjs(fireDate(other.date)).isSame(fireDate(row.date));
+    };
+    const afterOpening = book.transactions[row.serial - 2]?.transacionCategory === "open";
+    return {
+      up: !afterOpening && sameDate(row.serial - 1) ? () => moveEntryUp(book, row) : undefined,
+      down: sameDate(row.serial + 1) ? () => moveEntryDown(book, row) : undefined,
+    };
+  };
   const toggle = (id: string) =>
     setSelectedIds((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
   const typeColor = (type: string) => (type === "CR" ? "success.main" : "error.main");
@@ -248,41 +219,16 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
     <Stack gap={1.5}>
       <PeriodChips chips={chips} value={period} onChange={setPeriod} />
       {allTransactions.length > 0 ? (
-        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+        <Stack direction="row" gap={1} alignItems="center">
           <ListFilter value={filter} onChange={setFilter} placeholder="Filter: narration, book, amount" count={transactions.length} />
-          {/* Phones have no column headings: pick the order here. */}
-          <TextField
-            select
-            size="small"
-            label="Sort"
+          <SortButton
+            options={SORTS}
             value={`${sort.key}:${sort.dir}`}
-            onChange={(event) => {
-              const [key, dir] = event.target.value.split(":") as [EntrySortKey, "asc" | "desc"];
+            onChange={(value) => {
+              const [key, dir] = value.split(":") as [EntrySortKey, "asc" | "desc"];
               setSort({ key, dir });
             }}
-            sx={{ display: { xs: "flex", md: "none" }, minWidth: 170 }}
-          >
-            {(
-              [
-                ["serial:asc", "Serial, first to last"],
-                ["serial:desc", "Serial, last to first"],
-                ["date:asc", "Date, oldest first"],
-                ["date:desc", "Date, newest first"],
-                ["book:asc", "Book, A–Z"],
-                ["book:desc", "Book, Z–A"],
-                ["dr:desc", "Debit, largest first"],
-                ["dr:asc", "Debit, smallest first"],
-                ["cr:desc", "Credit, largest first"],
-                ["cr:asc", "Credit, smallest first"],
-                ["balance:desc", "Balance, highest first"],
-                ["balance:asc", "Balance, lowest first"],
-              ] as const
-            ).map(([value, label]) => (
-              <MenuItem key={value} value={value}>
-                {label}
-              </MenuItem>
-            ))}
-          </TextField>
+          />
         </Stack>
       ) : null}
 
@@ -299,8 +245,8 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
       >
         {[
           { label: "Opening", value: money(opening, kind), color: opening >= 0 ? "success.main" : "error.main" },
-          { label: "Debit", value: currency(drTotal), color: typeColor(drType) },
-          { label: "Credit", value: currency(crTotal), color: typeColor(crType) },
+          { label: "Debit", count: drCount, value: currency(drTotal), color: typeColor(drType) },
+          { label: "Credit", count: crCount, value: currency(crTotal), color: typeColor(crType) },
           { label: "Closing", value: money(closingBalance, kind), color: closingBalance >= 0 ? "success.main" : "error.main" },
         ].map((stat, index) => (
           <Box
@@ -313,15 +259,15 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               minWidth: 0,
             }}
           >
-            <Typography sx={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+            <Typography sx={{ fontSize: { xs: 12, md: 11 }, fontWeight: 600, color: "text.secondary" }}>
               {stat.label}
-              {stat.label === "Debit" || stat.label === "Credit" ? (
+              {stat.count !== undefined ? (
                 <Box component="span" sx={{ ml: 0.5, color: "text.disabled" }}>
-                  · {totals.count}
+                  · {stat.count}
                 </Box>
               ) : null}
             </Typography>
-            <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 14, md: 16 }, color: stat.color, letterSpacing: -0.2 }}>
+            <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 15, md: 16 }, color: stat.color, letterSpacing: -0.2 }}>
               {stat.value}
             </Typography>
           </Box>
@@ -356,7 +302,6 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
             alignSelf: "center",
             px: 1,
             py: 0.75,
-            pl: 2,
             borderRadius: 99,
             color: "#27272A",
             bgcolor: "rgba(255,255,255,.96)",
@@ -368,6 +313,11 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
             "& > *": { flexShrink: 0 },
           }}
         >
+          <Tooltip title="Clear the selection">
+            <IconButton size="small" aria-label="Clear the selection" onClick={() => setSelectedIds([])}>
+              <Close fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <Typography sx={{ fontWeight: 700, fontSize: 13.5, pr: 0.5 }}>
             {selected.length} selected
           </Typography>
@@ -379,9 +329,6 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
           >
             All
           </Button>
-          <Button size="small" sx={{ color: "#52525B" }} onClick={() => setSelectedIds([])}>
-            Clear
-          </Button>
           <MassEditTransactions
             book={book}
             selected={selected}
@@ -390,8 +337,9 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               setNotice(message);
             }}
           />
-          <Button size="small" color="error" onClick={() => setAskDelete(true)}>
-            Delete
+          <Button size="small" color="error" aria-label="Delete the selected entries" onClick={() => setAskDelete(true)} sx={{ minWidth: 0, px: 1 }}>
+            <DeleteOutline sx={{ display: { sm: "none" }, fontSize: 21 }} />
+            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Delete</Box>
           </Button>
           <DeleteEntriesDialog
             open={askDelete}
@@ -446,8 +394,8 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                     toggle(row.id);
                   }}
                   sx={{
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     flexShrink: 0,
                     borderRadius: 2,
                     display: "grid",
@@ -461,14 +409,14 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   {isSelected ? <Check sx={{ fontSize: 18 }} /> : drCr(row.type === "CR" ? 1 : -1, kind)}
                 </ButtonBase>
                 <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                  <Typography noWrap sx={{ fontSize: 14.5, fontWeight: 600 }}>
                     {row.secondaryBook ? (
                       <TransactionDetail viewer={book} transaction={row} />
                     ) : (
                       row.particular || "Entry #" + row.serial
                     )}
                   </Typography>
-                  <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+                  <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
                     #{row.serial} · {fireDateString(row.date)}
                     {row.secondaryBook && row.particular ? " · " + row.particular : ""}
                     {row.reference ? " · Ref " + row.reference : ""}
@@ -477,7 +425,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                 <Box sx={{ textAlign: "right", flexShrink: 0 }}>
                   <Typography
                     sx={{
-                      fontSize: 13.5,
+                      fontSize: 14.5,
                       fontWeight: 800,
                       whiteSpace: "nowrap",
                       color: row.type === "CR" ? "success.main" : "error.main",
@@ -485,12 +433,12 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   >
                     {currency(row.amount)}
                   </Typography>
-                  <Typography sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}>
+                  <Typography sx={{ fontSize: 12, color: "text.secondary", whiteSpace: "nowrap" }}>
                     Bal {money(row.nextBalance, kind)}
                   </Typography>
                 </Box>
-                <Box onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0, ml: -0.5 }}>
-                  <EntryActions entry={row} clickToEdit={!selectedIds.length} />
+                <Box onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0, display: "flex", ml: "0 !important", mr: "-8px !important" }}>
+                  <EntryActions entry={row} move={movesOf(row)} clickToEdit={!selectedIds.length} />
                 </Box>
               </Stack>
             );
@@ -503,8 +451,9 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
         sx={{
           borderRadius: 3,
           borderColor: "divider",
-          "& .MuiTableCell-root": { py: 0.6, fontSize: 13.25 },
-          "& .MuiTableCell-head": { py: 0.9, fontSize: 11 },
+          "& .MuiTableCell-root": { py: 0.6, px: tight ? 0.75 : 1.25, fontSize: 13.25 },
+          "& .MuiTableCell-head": { py: 0.9, fontSize: 11, whiteSpace: "nowrap" },
+          "& .MuiTableCell-paddingCheckbox": tight ? { width: 34, px: 0 } : {},
           "& .MuiIconButton-root": { p: 0.5 },
         }}
       >
@@ -531,11 +480,11 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               {head("dr", "Debit (Dr)", "right")}
               {head("cr", "Credit (Cr)", "right")}
               {head("balance", "Balance", "right")}
-              <TableCell align="right" sx={{ width: 170 }}>Actions</TableCell>
+              <TableCell align="right" sx={{ width: tight ? "1%" : 170 }}>{tight ? null : "Actions"}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            <RowChunks rows={transactions} count={count} deps={[year, book, selectedIds, editsLocked, inOrder]} render={(row: BookEntry) => (
+            <RowChunks rows={transactions} count={count} deps={[year, book, selectedIds, editsLocked, inOrder, tight]} render={(row: BookEntry) => (
               <StyledTableRow
                 key={row.id}
                 data-entry-row
@@ -561,10 +510,10 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                 <TableCell component="td" scope="row">
                   {row.serial}
                 </TableCell>
-                <TableCell component="td" scope="row">
+                <TableCell component="td" scope="row" sx={{ whiteSpace: "nowrap" }}>
                   {fireDateString(row.date)}
                 </TableCell>
-                <TableCell component="td" scope="row">
+                <TableCell component="td" scope="row" sx={{ overflowWrap: "anywhere" }}>
                   {row.secondaryBook && (
                     <TransactionDetail viewer={book} transaction={row} />
                   )}
@@ -604,20 +553,8 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                 >
                   {money(row.nextBalance, kind)}
                 </TableCell>
-                <TableCell component="td" scope="row">
-                  <EntryActions
-                    entry={row}
-                    variant="row"
-                    move={
-                      // Up and down change the kept order, so only while that order is shown.
-                      editsLocked || !inOrder || row.transacionCategory !== "simple"
-                        ? undefined
-                        : {
-                            up: <MoveUpTransaction book={book} transaction={row} />,
-                            down: <MoveDownTransaction book={book} transaction={row} />,
-                          }
-                    }
-                  />
+                <TableCell component="td" scope="row" align="right" sx={{ whiteSpace: "nowrap" }}>
+                  <EntryActions entry={row} variant={tight ? "menu" : "row"} move={movesOf(row)} />
                 </TableCell>
               </StyledTableRow>
             )} />

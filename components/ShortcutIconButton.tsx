@@ -4,6 +4,7 @@ import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "./formatShortcut";
+import { ToolbarRow, useInToolbarMenu } from "./ToolbarMenu";
 
 export type ShortcutIconButtonProps = {
   onClick?: () => Promise<void> | void;
@@ -20,6 +21,7 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
   ...rest
 }) => {
   const hasKeyboard = useHasKeyboard();
+  const inMenu = useInToolbarMenu();
   useHotkeys(shortcut || "", (e) => {
     (async function () {
       if (typeof shortcut !== "undefined" && typeof onClick !== "undefined") {
@@ -28,6 +30,10 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
       }
     })();
   });
+
+  if (inMenu) {
+    return <ToolbarRow icon={children} label={title} danger={rest.color === "error"} disabled={rest.disabled} onClick={onClick} />;
+  }
 
   return (
     <Tooltip title={shortcut && hasKeyboard ? `${title} (${formatShortcut(shortcut)})` : title}>

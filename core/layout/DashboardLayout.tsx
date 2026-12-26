@@ -49,14 +49,14 @@ function HeaderTitleView({ value }: { value: HeaderTitle }) {
         {value.eyebrow ? (
           <Typography
             noWrap
-            sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "text.secondary" }}
+            sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "text.secondary" }}
           >
             {value.eyebrow}
           </Typography>
         ) : null}
       </Stack>
       {value.subtitle ? (
-        <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
+        <Typography noWrap sx={{ display: { xs: "none", lg: "block" }, fontSize: 12.5, color: "text.secondary" }}>
           {value.subtitle}
         </Typography>
       ) : null}
@@ -404,7 +404,7 @@ export function DashboardLayout({
 
   return (
     <HeaderTitleContext.Provider value={setHeaderTitle}>
-    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
+    <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
       {hasNav ? (
         <Box
           component="aside"
@@ -419,18 +419,9 @@ export function DashboardLayout({
             px: 1.5,
             py: 2.25,
             zIndex: 1200,
-            overflow: "hidden",
-            "&::after": {
-              content: '""',
-              position: "absolute",
-              width: 260,
-              height: 260,
-              borderRadius: "50%",
-              right: -140,
-              top: -110,
-              background: "none",
-              pointerEvents: "none",
-            },
+            // On a phone held sideways the screen is lower than the menu.
+            overflowX: "hidden",
+            overflowY: "auto",
           }}
         >
           <Box sx={{ px: 1, mb: 3 }}>
@@ -522,7 +513,8 @@ export function DashboardLayout({
           <Box
             sx={{
               flex: 1,
-              minWidth: 0,
+              // A long title is cut before a button is.
+              minWidth: { xs: 0, md: "min-content" },
               display: "flex",
               alignItems: "center",
               justifyContent: "flex-end",

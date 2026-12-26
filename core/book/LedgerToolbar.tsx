@@ -5,6 +5,7 @@ import { ConfirmPasswordModal } from "../auth";
 import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useFYWatch } from "../state";
 import { ConvertBookButton } from "./ConvertBookDialog";
+import { deleteBookNote } from "./deleteBookNote";
 import { ClearBookEntriesButton } from "../voucher/components/DeleteEntriesDialog";
 import { MergeLedgersButton } from "./MergeLedgersDialog";
 
@@ -24,7 +25,7 @@ export const LedgerToolbar: React.FC<{
   return (
     <>
       <ShortcutIconButton
-        title={ledger.locked ? "Unlock Ledger" : "Lock Ledger"}
+        title={ledger.locked ? "Unlock ledger" : "Lock ledger"}
         color="info"
         size="small"
         onClick={() =>
@@ -40,7 +41,7 @@ export const LedgerToolbar: React.FC<{
       <ConvertBookButton book={ledger} />
       <MergeLedgersButton ledger={ledger} />
       <ShortcutIconButton
-        title="Edit Ledger Data"
+        title="Edit details"
         color="info"
         size="small"
         onClick={updateModalOpen}
@@ -50,13 +51,14 @@ export const LedgerToolbar: React.FC<{
       {updateModalContent}
       <ClearBookEntriesButton book={ledger} />
       <ConfirmPasswordModal
-        description={`Delete Ledger - ${ledger.name}`}
+        title={`Delete ${ledger.name}?`}
+        note={deleteBookNote(ledger.transactionCount)}
         onSuccess={() => deleteLedger(ledger.id)}
         push={pushOnDelete ? "/company/" + fy.id : undefined}
       >
         {(open) => (
           <ShortcutIconButton
-            title="Delete Ledger"
+            title="Delete ledger"
             color="error"
             size="small"
             onClick={open}

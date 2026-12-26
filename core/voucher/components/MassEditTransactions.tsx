@@ -5,19 +5,21 @@ import { DesktopDatePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import {
   Alert,
   Autocomplete,
+  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
-  Stack,
   Switch,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import dayjs, { Dayjs } from "dayjs";
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { AccountBook, useAccountAPI, useAccountsList } from "../../account";
 import { LedgerBook, useLedgerAPI, useLedgersList } from "../../ledger";
 import { fireDate, isWithinDays } from "@/schema-utils";
@@ -39,6 +41,36 @@ function typeOnThisBook(
     return chosen === "CR" ? "DR" : "CR";
   }
   return chosen;
+}
+
+/** One thing that can be changed: its field shows once it is switched on, below it on a phone. */
+function Field({
+  label,
+  on,
+  onSwitch,
+  children,
+}: {
+  label: string;
+  on: boolean;
+  onSwitch: (on: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        alignItems: "center",
+        gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "170px minmax(0, 1fr)" },
+        minHeight: 52,
+        py: 0.75,
+        rowGap: 0.75,
+        "& + &": { borderTop: "1px solid #F0F0F2" },
+      }}
+    >
+      <FormControlLabel control={<Switch checked={on} onChange={(event) => onSwitch(event.target.checked)} />} label={label} />
+      {on ? children : null}
+    </Box>
+  );
 }
 
 export function MassEditTransactions({
@@ -219,145 +251,82 @@ export function MassEditTransactions({
 
   return (
     <>
-      <Button
-        size="small"
-        variant="contained"
-        disabled={selected.length === 0}
-        onClick={() => setOpen(true)}
-      >
-        Mass edit{selected.length > 0 ? ` (${selected.length})` : ""}
+      <Button size="small" variant="contained" disabled={selected.length === 0} onClick={() => setOpen(true)}>
+        Mass edit
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Mass edit {selected.length} transactions</DialogTitle>
+        <DialogTitle>
+          Mass edit {selected.length} {selected.length === 1 ? "entry" : "entries"}
+        </DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant="body2" color="text.secondary">
-              Turn on a field to replace it on every selected entry. Other
-              fields stay as they are. Changes save immediately.
-            </Typography>
-            {error ? <Alert severity="warning">{error}</Alert> : null}
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Switch on what should be the same on all of them. The rest stays as it is.
+          </Typography>
+          {error ? <Alert severity="warning" sx={{ mb: 1 }}>{error}</Alert> : null}
+          <Field label="Date" on={changeDate} onSwitch={setChangeDate}>
             <LocalizationProvider dateAdapter={AdapterDayjs}>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={changeDate}
-                      onChange={(event) => setChangeDate(event.target.checked)}
-                    />
-                  }
-                  label="Date"
-                />
-                <DesktopDatePicker
-                  disabled={!changeDate}
-                  value={date}
-                  onChange={setDate}
-                  format="DD-MM-YY"
-                  minDate={dayjs(fireDate(fyStart))}
-                  maxDate={dayjs(fireDate(fyEnd))}
-                  slotProps={{ textField: { size: "small", fullWidth: true } }}
-                />
-              </Stack>
+              <DesktopDatePicker
+                value={date}
+                onChange={setDate}
+                format="DD-MM-YY"
+                minDate={dayjs(fireDate(fyStart))}
+                maxDate={dayjs(fireDate(fyEnd))}
+                slotProps={{ textField: { size: "small", fullWidth: true, autoFocus: true } }}
+              />
             </LocalizationProvider>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={changeAmount}
-                    onChange={(event) => setChangeAmount(event.target.checked)}
-                  />
-                }
-                label="Amount"
-              />
-              <TextField
-                size="small"
-                fullWidth
-                type="number"
-                disabled={!changeAmount}
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                error={changeAmount && !amountReady}
-                helperText={
-                  changeAmount && !amountReady ? "Enter an amount above zero." : " "
-                }
-              />
-            </Stack>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={changeType}
-                    onChange={(event) => setChangeType(event.target.checked)}
-                  />
-                }
-                label="Type"
-              />
-              <Autocomplete
-                disabled={!changeType}
-                fullWidth
-                options={["DR", "CR"] as const}
-                value={type}
-                onChange={(_, value) => {
-                  if (value) {
-                    setType(value);
-                  }
-                }}
-                renderInput={(params) => (
-                  <TextField {...params} size="small" label="DR or CR" />
-                )}
-              />
-            </Stack>
-            <Stack direction="row" spacing={2} alignItems="center">
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={changeBook}
-                    onChange={(event) => setChangeBook(event.target.checked)}
-                  />
-                }
-                label="Linked book"
-              />
-              <Autocomplete
-                disabled={!changeBook}
-                fullWidth
-                options={books}
-                groupBy={(option) =>
-                  option.recordType === "account-book" ? "Accounts" : "Ledgers"
-                }
-                getOptionLabel={(option) => option.name}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
-                value={linked}
-                onChange={(_, value) => setLinked(value)}
-                renderInput={(params) => (
-                  <TextField {...params} size="small" label="Account or ledger" />
-                )}
-              />
-            </Stack>
-            <Stack direction="row" spacing={2} alignItems="flex-start">
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={changeNote}
-                    onChange={(event) => setChangeNote(event.target.checked)}
-                  />
-                }
-                label="Note"
-                sx={{ mt: 1 }}
-              />
-              <TextField
-                size="small"
-                fullWidth
-                disabled={!changeNote}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="Leave empty to clear the note"
-              />
-            </Stack>
-          </Stack>
+          </Field>
+          <Field label="Amount" on={changeAmount} onSwitch={setChangeAmount}>
+            <TextField
+              size="small"
+              fullWidth
+              autoFocus
+              type="number"
+              inputProps={{ inputMode: "decimal" }}
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              error={amount.trim() !== "" && !amountReady}
+              helperText={amount.trim() !== "" && !amountReady ? "Enter an amount above zero." : undefined}
+            />
+          </Field>
+          <Field label="DR or CR" on={changeType} onSwitch={setChangeType}>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={type}
+              onChange={(_, value: "CR" | "DR" | null) => value && setType(value)}
+            >
+              <ToggleButton value="DR">DR</ToggleButton>
+              <ToggleButton value="CR">CR</ToggleButton>
+            </ToggleButtonGroup>
+          </Field>
+          <Field label="Linked book" on={changeBook} onSwitch={setChangeBook}>
+            <Autocomplete
+              fullWidth
+              options={books}
+              groupBy={(option) => (option.recordType === "account-book" ? "Accounts" : "Ledgers")}
+              getOptionLabel={(option) => option.name}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              value={linked}
+              onChange={(_, value) => setLinked(value)}
+              renderInput={(params) => <TextField {...params} autoFocus size="small" placeholder="Account or ledger" />}
+            />
+          </Field>
+          <Field label="Narration" on={changeNote} onSwitch={setChangeNote}>
+            <TextField
+              size="small"
+              fullWidth
+              autoFocus
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Leave empty to clear it"
+            />
+          </Field>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpen(false)}>Cancel</Button>
+          <Button color="inherit" onClick={() => setOpen(false)}>Cancel</Button>
           <Button variant="contained" disabled={!canApply} onClick={apply}>
-            Apply
+            Change {selected.length}
           </Button>
         </DialogActions>
       </Dialog>

@@ -9,6 +9,7 @@ import {
 import { useVouchersWatch } from "../year/hooks";
 import { findDuplicate } from "./duplicates";
 import {
+  Bill,
   NewSimpleVoucerPayload,
   NewSpecialVoucerPayload,
   SimpleVoucher,
@@ -39,11 +40,11 @@ export const useVoucherAPI = () => {
   return {
     getVoucherState,
     findDuplicateEntry,
-    /** Settles when the entry is on screen; throws if it is not allowed. */
-    createSimpleVoucher: (payload: NewSimpleVoucerPayload) =>
+    /** Settles when the entry is on screen; throws if it is not allowed. `sent`: files already kept under its id. */
+    createSimpleVoucher: (payload: NewSimpleVoucerPayload, sent?: { id: string; bills: Bill[] }) =>
       mutate(
         (draft) => {
-          draft.createSimpleVoucher(payload);
+          draft.createSimpleVoucher(payload, sent?.id, sent?.bills);
         },
         { books: bookIdsForSimplePayload(payload) }
       ),

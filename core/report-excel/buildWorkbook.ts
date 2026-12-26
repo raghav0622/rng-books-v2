@@ -8,7 +8,7 @@ import {
   statementWatch,
 } from "../group/_schema";
 import { transfersOf } from "../book/accountTransfers";
-import { bookSummarySides, combinedParts, combinedSummary } from "../report-pdf/bookSummary";
+import { bookSummarySides, combinedParts, combinedSummary, entryWords } from "../report-pdf/bookSummary";
 import type { ReportConfig } from "../report-pdf/ReportPDF";
 import { Line, StatementItem, statementSides } from "../report-pdf/statementLines";
 import { BookKind, drCr, kindOfRecord } from "../utils/drcr";
@@ -116,7 +116,7 @@ function addBookSummaries(
   workbook: Workbook,
   fy: FullFY,
   used: Set<string>,
-  want: { separate: boolean; combined: boolean },
+  want: { separate: boolean; combined: boolean; nested?: boolean },
   accounts: Book[],
   ledgers: Book[]
 ) {
@@ -130,6 +130,33 @@ function addBookSummaries(
     }
     sheet.addRow([book, "Total", paise(sides.leftTotal), "Total", paise(sides.rightTotal)]).font = { bold: true };
   };
+  /** One list, as in the PDF: each head with its total, under it its entries, their amounts one column in. */
+  const addHeads = (sheet: Worksheet, label: string, lines: Line[], sum: number) => {
+    if (!lines.length) return;
+    sheet.addRow([label]).font = { bold: true, size: 12 };
+    lines.forEach((line) => {
+      const head = sheet.addRow([line.name, null, null, null, paise(line.balance)]);
+      for (let at = 1; at <= nestedColumns.length; at += 1) {
+        head.getCell(at).font = { bold: true };
+        head.getCell(at).fill = GREY;
+      }
+      line.entries?.forEach((entry) => {
+        const row = sheet.addRow([excelDate(entry.date), entryWords(entry), entry.narration, paise(entry.amount)]);
+        // Excel can fold these away with the - beside the head.
+        row.outlineLevel = 1;
+        row.getCell(1).alignment = { horizontal: "right" };
+      });
+    });
+    sheet.addRow(["Total", null, null, null, paise(sum)]).font = { bold: true };
+    sheet.addRow([]);
+  };
+  const nestedColumns = [
+    { head: "Date", width: 13, date: true },
+    { head: "Entry", width: 46 },
+    { head: "Narration", width: 36 },
+    { head: "Amount", width: 16, money: true },
+    { head: "Total", width: 18, money: true },
+  ];
   const columns = [
     { head: "Book", width: 30 },
     { head: "Dr", width: 36 },
@@ -141,17 +168,31 @@ function addBookSummaries(
   if (want.combined) {
     combinedParts(accounts, ledgers).forEach((part) => {
       const sheet = workbook.addWorksheet(sheetName(part.title, used));
-      startSheet(sheet, fy, part.title, columns);
-      const all = combinedSummary(part.books, part.kind, names);
-      addSides(sheet, `${part.books.length} books as one`, all);
-      if (all.transfers) sheet.addRow(["", "Between these books (left out above)", all.transfers]);
-      sheet.addRow([]);
-      const head = sheet.addRow(["Book", "Opening", "Debit", "Closing", "Credit"]);
-      head.font = { bold: true };
-      const closing = (value: number) => (value ? `${paise(Math.abs(value)).toLocaleString("en-IN", { minimumFractionDigits: 2 })} ${drCr(value, part.kind)}` : "");
-      [...all.rows, { name: "Total", ...all.total }].forEach((row) =>
-        sheet.addRow([row.name, closing(row.opening), row.dr || null, closing(row.closing), row.cr || null])
-      );
+      const all = combinedSummary(part.books, part.kind, names, want.nested);
+      const balance = (value: number) => (value ? `${paise(Math.abs(value)).toLocaleString("en-IN", { minimumFractionDigits: 2 })} ${drCr(value, part.kind)}` : "");
+      const rows = [...all.rows, { name: "Total", ...all.total }];
+      if (want.nested) {
+        startSheet(sheet, fy, part.title, nestedColumns);
+        // The head stands above its entries, not below.
+        sheet.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
+        sheet.getColumn(6).width = 20;
+        addHeads(sheet, "Dr side", all.left, all.leftTotal);
+        addHeads(sheet, "Cr side", all.right, all.rightTotal);
+        if (all.transfers) sheet.addRow(["", "Between these books (left out above)", "", all.transfers]);
+        const heading = sheet.addRow(["", "Book", "Opening", "Debit", "Credit", "Closing"]);
+        heading.font = { bold: true };
+        rows.forEach((row) => sheet.addRow(["", row.name, balance(row.opening), row.dr || null, row.cr || null, balance(row.closing)]));
+        for (let at = heading.number; at <= sheet.rowCount; at += 1) {
+          [3, 4, 5, 6].forEach((cell) => (sheet.getRow(at).getCell(cell).alignment = { horizontal: "right" }));
+        }
+      } else {
+        startSheet(sheet, fy, part.title, columns);
+        addSides(sheet, `${part.books.length} books as one`, all);
+        if (all.transfers) sheet.addRow(["", "Between these books (left out above)", all.transfers]);
+        sheet.addRow([]);
+        sheet.addRow(["Book", "Opening", "Debit", "Closing", "Credit"]).font = { bold: true };
+        rows.forEach((row) => sheet.addRow([row.name, balance(row.opening), row.dr || null, balance(row.closing), row.cr || null]));
+      }
       sheet.lastRow!.font = { bold: true };
     });
   }

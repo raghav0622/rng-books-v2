@@ -33,12 +33,12 @@ function registerFonts() {
 
 ctx.onmessage = async (event: MessageEvent<{ fyJson: string; fileName: string; config: ReportConfig }>) => {
   try {
-    postProgress(0.08, "Opening books...");
+    postProgress(0.08, "Opening books…");
     registerFonts();
-    postProgress(0.18, "Preparing report data...");
+    postProgress(0.18, "Preparing report data…");
 
     const fy = reviveFyFromWorker(event.data.fyJson);
-    postProgress(0.32, "Laying out statements...");
+    postProgress(0.32, "Laying out statements…");
 
     resetPdfIndexPages();
     const document = createElement(ReportDocument, {
@@ -57,7 +57,7 @@ ctx.onmessage = async (event: MessageEvent<{ fyJson: string; fileName: string; c
     await pdf(document as Parameters<typeof pdf>[0]).toBlob();
     const blob = await pdf(document as Parameters<typeof pdf>[0]).toBlob();
     ctx.clearInterval(timer);
-    postProgress(0.96, "Packaging download...");
+    postProgress(0.96, "Packaging download…");
 
     const buffer = await blob.arrayBuffer();
     ctx.postMessage(

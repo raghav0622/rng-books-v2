@@ -12,14 +12,14 @@ import {
   useCreateCompanyModal,
   useCurrentUserStrict,
 } from "@/core";
-import { Add, ArrowForward, History, MenuBookRounded } from "@mui/icons-material";
+import { Add, ArrowForward, MenuBookRounded } from "@mui/icons-material";
 import { AutoBackupRunner, RestoreButton } from "@/core/backup/BackupUI";
 import { SearchItem, SearchPalette } from "@/core/search/SearchPalette";
 import { readLastYear } from "@/core/company/lastYear";
 import Link from "@/core/navigation/Link";
 import { useCallback, useEffect, useState } from "react";
 import AddBusinessOutlinedIcon from "@mui/icons-material/AddBusinessOutlined";
-import { Box, ButtonBase, Container, Typography } from "@mui/material";
+import { Box, Button, ButtonBase, Container, Stack, Typography } from "@mui/material";
 
 function greeting() {
   const hour = new Date().getHours();
@@ -38,14 +38,16 @@ export default function UserDashboardPage() {
   const lastOpen = compaines
     .flatMap((company) => (company.fy ?? []).map((year) => ({ company, year })))
     .find(({ year }) => year.id === lastYear);
-  // From the installed app's icon menu or a notification: go on to the last year.
+  // From the installed app's icon menu or a notification: go on to the last
+  // year, or on a new device to the only one that is open.
   const router = useRouter();
-  const lastOpenId = lastOpen?.year.id;
+  const openYears = compaines.flatMap((company) => (company.fy ?? []).filter((year) => !year.locked));
+  const wantedYear = lastOpen?.year.id ?? (openYears.length === 1 ? openYears[0].id : undefined);
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("do");
-    if (!wanted || !lastOpenId) return;
-    router.replace(`/company/${lastOpenId}` + (wanted === "entries" ? "/transactions" : `?do=${wanted}`));
-  }, [lastOpenId, router]);
+    if (!wanted || !wantedYear) return;
+    router.replace(`/company/${wantedYear}` + (wanted === "entries" ? "/transactions" : `?do=${wanted}`));
+  }, [wantedYear, router]);
   const hasKeyboard = useHasKeyboard();
   const getItems = useCallback(
     (): SearchItem[] => [
@@ -85,12 +87,12 @@ export default function UserDashboardPage() {
         <>
           <SearchPalette getItems={getItems} placeholder="Search companies and years…" />
           <ShortcutButton
-            title="Create Company"
+            title="New company"
             onClick={openCreateCompanyModal}
             shortcut={"shift + n"}
-            variant="contained"
+            variant="outlined"
             size="small"
-            startIcon={<Add />}
+            startIcon={<AddBusinessOutlinedIcon />}
             aria-label="New company"
             sx={{
               height: 36,
@@ -121,20 +123,29 @@ export default function UserDashboardPage() {
           <>
             <InstallBar />
             {lastOpen ? (
-              <ButtonBase
-                component={Link}
-                href={"/company/" + lastOpen.year.id}
-                sx={{ display: "flex", width: "100%", justifyContent: "flex-start", gap: 1.5, px: { xs: 1.5, sm: 2 }, py: 1.25, mb: 1.25, borderRadius: 3, textAlign: "left", bgcolor: "#52525B", color: "#fff", "&:hover": { bgcolor: "#3F3F46" } }}
-              >
-                <History sx={{ opacity: 0.8 }} />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 11.5, fontWeight: 600, opacity: 0.8 }}>Continue where you left off</Typography>
-                  <Typography noWrap sx={{ fontWeight: 800, fontSize: 16 }}>
-                    {lastOpen.company.name} · FY {lastOpen.year.name}
-                  </Typography>
-                </Box>
-                <ArrowForward />
-              </ButtonBase>
+              <Stack direction="row" alignItems="center" sx={{ mb: 1.25, borderRadius: 3, bgcolor: "#52525B", color: "#fff", overflow: "hidden" }}>
+                <ButtonBase
+                  component={Link}
+                  href={"/company/" + lastOpen.year.id}
+                  sx={{ flex: 1, minWidth: 0, justifyContent: "flex-start", gap: 1, px: { xs: 1.5, sm: 2 }, py: 1.25, textAlign: "left", "&:hover": { bgcolor: "#3F3F46" }, "&.Mui-focusVisible": { outlineOffset: -4, outlineColor: "#fff" } }}
+                >
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography noWrap sx={{ fontSize: 12, fontWeight: 600, opacity: 0.8 }}>Continue · FY {lastOpen.year.name}</Typography>
+                    <Typography noWrap sx={{ fontWeight: 800, fontSize: 16 }}>{lastOpen.company.name}</Typography>
+                  </Box>
+                  <ArrowForward sx={{ fontSize: 20, opacity: 0.8 }} />
+                </ButtonBase>
+                {lastOpen.year.locked ? null : (
+                  <Button
+                    component={Link}
+                    href={`/company/${lastOpen.year.id}?do=entry`}
+                    startIcon={<Add />}
+                    sx={{ height: 40, mx: 1.25, px: 1.75, flexShrink: 0, whiteSpace: "nowrap", bgcolor: "#fff", color: "#27272A", "&:hover": { bgcolor: "#EDEDEF" }, "& .MuiButton-startIcon": { mr: 0.5 } }}
+                  >
+                    New entry
+                  </Button>
+                )}
+              </Stack>
             ) : null}
             <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", overflow: "hidden" }}>
               {compaines.map((c) => (
@@ -148,7 +159,7 @@ export default function UserDashboardPage() {
             title="No companies yet"
             action={
               <ShortcutButton
-                title="Create Company"
+                title="New company"
                 onClick={openCreateCompanyModal}
                 shortcut={"shift + n"}
                 variant="contained"

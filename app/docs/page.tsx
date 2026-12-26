@@ -212,7 +212,7 @@ function DefaultGroupsGrid() {
           <Card key={side.side}>
             <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "baseline" }} spacing={0.5} sx={{ mb: 1.5 }}>
               <Typography sx={{ fontWeight: 800, fontSize: 18 }}>{side.title}</Typography>
-              <Stack direction="row" spacing={1}>
+              <Stack direction="row" flexWrap="wrap" gap={0.75}>
                 <Tag>{side.where}</Tag>
                 <Tag color={side.note.includes("Dr") ? "red" : "green"}>{side.note}</Tag>
               </Stack>
@@ -275,6 +275,7 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
 
 export default function DocsPage() {
   const hasKeyboard = useHasKeyboard();
+  const sections = SECTIONS.filter((section) => hasKeyboard || section.id !== "shortcuts");
   const [active, setActive] = useState(SECTIONS[0].id);
 
   useEffect(() => {
@@ -293,7 +294,7 @@ export default function DocsPage() {
   }, []);
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#F6F6F7" }}>
+    <Box sx={{ minHeight: "100dvh", bgcolor: "#F6F6F7" }}>
       {/* Hero */}
       <Box sx={{ background: "linear-gradient(180deg, #F4F4F5 0%, #ECECEE 100%)", color: "#27272A", borderBottom: "1px solid #E4E4E7", position: "relative", overflow: "hidden" }}>
         <Box sx={{ position: "absolute", width: 600, height: 600, right: -200, top: -260, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,255,255,.8), transparent 65%)" }} />
@@ -301,10 +302,10 @@ export default function DocsPage() {
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: { xs: 4, md: 7 } }}>
             <Stack direction="row" spacing={1.25} alignItems="center" component={Link} href="/" sx={{ color: "#27272A", textDecoration: "none" }}>
               <BrandMark size={36} />
-              <Typography sx={{ fontWeight: 800, fontSize: 17 }}>RNG Books</Typography>
-              <Box component="span" sx={{ ml: 1, px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12, fontWeight: 700, bgcolor: "#fff", border: "1px solid #E4E4E7" }}>Docs</Box>
+              <Typography noWrap sx={{ fontWeight: 800, fontSize: 17 }}>RNG Books</Typography>
+              <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: 1, px: 1, py: 0.25, borderRadius: 1.5, fontSize: 12, fontWeight: 700, bgcolor: "#fff", border: "1px solid #E4E4E7" }}>Docs</Box>
             </Stack>
-            <Button component={Link} href="/" startIcon={<ArrowBack />} sx={{ color: "#52525B" }}>
+            <Button component={Link} href="/" startIcon={<ArrowBack />} sx={{ color: "#52525B", whiteSpace: "nowrap", flexShrink: 0 }}>
               Open the app
             </Button>
           </Stack>
@@ -317,11 +318,17 @@ export default function DocsPage() {
           <Typography sx={{ mt: 2, fontSize: { xs: 16, md: 19 }, color: "#52525B", maxWidth: 620, lineHeight: 1.6 }}>
             How RNG Books is laid out, what Dr and Cr mean on every screen, the standard groups it sets up, and the golden rules behind them.
           </Typography>
-          <Stack direction="row" spacing={1} sx={{ mt: 3.5, flexWrap: "wrap", gap: 1 }}>
-            {["Personal · Real · Nominal", "Golden rules", "17 standard groups", "Shortcuts"].map((chip) => (
-              <Box key={chip} sx={{ px: 1.5, py: 0.6, borderRadius: 99, fontSize: 13, fontWeight: 600, border: "1px solid #D4D4D8", bgcolor: "#fff", color: "#3F3F46" }}>
-                {chip}
-              </Box>
+          {/* Wide screens have the list of sections beside the text. */}
+          <Stack component="nav" aria-label="On this page" direction="row" sx={{ display: { md: "none" }, mt: 3, flexWrap: "wrap", gap: 1 }}>
+            {sections.map((section) => (
+              <ButtonBase
+                key={section.id}
+                component="a"
+                href={"#" + section.id}
+                sx={{ px: 1.5, height: 38, borderRadius: 99, fontSize: 13.5, fontWeight: 600, border: "1px solid #D4D4D8", bgcolor: "#fff", color: "#3F3F46" }}
+              >
+                {section.label}
+              </ButtonBase>
             ))}
           </Stack>
         </Container>
@@ -336,7 +343,7 @@ export default function DocsPage() {
                 On this page
               </Typography>
               <Stack spacing={0.25}>
-                {SECTIONS.map((section) => (
+                {sections.map((section) => (
                   <ButtonBase
                     key={section.id}
                     component="a"
@@ -461,17 +468,17 @@ export default function DocsPage() {
               <Box sx={{ maxWidth: 760 }}>
                 <Task n={1} title="Start a company and year">From Companies press New company, then Add year. Later years come from the + button with the next year on it, which asks you to lock the old year first and then carries every closing balance forward.</Task>
                 <Task n={2} title="Add books">Use New → Account for cash, bank and assets, New → Ledger for incomes, expenses and parties. Pick a standard group for each, then the opening balance: CR adds to the book, DR takes away. For a whole list at once use New → Many ledgers, or the list button on a group&apos;s preview: pick the group and paste the names, one per line. To move a book to another group later, press its pencil (Edit) and pick the group. Accounts and Ledgers list every group with its books and balances in columns. Use the sort buttons for name, balance, entries or last entry, type in the filter to find a book, and click a group to open or close it. Account to account lists money moved between your own accounts, each as a double entry (the account that got the money Dr, To the one it left), with the net balance of each account; the net of all of them is always zero. Clicking a book shows a quick preview with a button for the whole book<KeyboardOnly>; Shift + click opens the book itself</KeyboardOnly>. A book page shows a summary by book on top, each book once with its net amount: Dr on the left, Cr on the right.</Task>
-                <Task n={3} title="Post an entry">Press New entry in a book<KeyboardOnly>, or N on any page. Enter moves to the next box and Ctrl + Enter saves</KeyboardOnly>. Dates can be typed short: 5 is the 5th of this month, 5/4 is 5 April, T is today. The amount can be a sum like 1250*12. <KeyboardOnly>+ or C makes it CR, − or D makes it DR; in the amount box, Shift + ↑ makes it CR and Shift + ↓ makes it DR. </KeyboardOnly>With Next entry ticked the form stays open for the next one. In search you can type “rent 45000” to post straight away. In a book and on Entries, click a column heading to sort by it.</Task>
+                <Task n={3} title="Post an entry">Press New entry: it is on every page, and beside each open year on Companies, so an entry is one press away. On a phone type the amount, choose DR or CR, then tap the linked book; the books you use most with that account come first, and a book that is not there yet can be made on the spot<KeyboardOnly>. N opens the form on any page. Enter moves to the next box and Ctrl + Enter saves</KeyboardOnly>. Dates can be typed short: 5 is the 5th of this month, 5/4 is 5 April, T is today. The amount can be a sum like 1250*12. <KeyboardOnly>+ or C makes it CR, − or D makes it DR; in the amount box, Shift + ↑ makes it CR and Shift + ↓ makes it DR. </KeyboardOnly>With Next entry ticked the form stays open for the next one. In search you can type “rent 45000” to post straight away. In a book and on Entries, click a column heading to sort by it.</Task>
                 <Task n={4} title="Fix an entry">Click an entry (tap it on a phone). You can change both books, the date, the amount, the type and the narration. It keeps its serial number; it moves only when the new date belongs somewhere else. In a book on a phone, tap the Dr / Cr box of an entry to select it.</Task>
                 <Task n={5} title="Import from Excel">Download the template from Entries (or from a book), pick Book and Link Book from the dropdown, write the amount in CR or DR, then Import Excel. If the file has a name that is not a book yet, the import lists it: say Account or Ledger and press Create. It goes in Imported Accounts or Imported Ledgers; move it to its real group later with Edit.</Task>
-                <Task n={6} title="Get a PDF or Excel">Press Report, pick the period (the whole year, a quarter or a month), choose the full year, this book or your own mix, then PDF or Excel. In your own mix, Combined summary, Separate summary and Every entry are separate choices, and so are the index page and the account to account list. The PDF shows statements with books under their groups, then the accounts, the account to account list and the ledgers. Entries are in two columns, and every page shows the dates. For a quarter or month, books show only that period&apos;s entries with the balance brought forward, and the Balance Sheet is as on its last day. The Excel file has the Balance Sheet, Trial Balance and every entry, ready for your CA.</Task>
+                <Task n={6} title="Get a PDF or Excel">Press Report, pick the period (the whole year, a quarter or a month), choose the full year, this book or your own mix, then PDF or Excel. In your own mix, Combined summary, Separate summary and Every entry are separate choices, and so are the index page and the account to account list. With Entries under each head on, the combined summary shows how each total is made: the Dr side and then the Cr side, every head in a box of its own with its total and the entries that make it. Each entry has its date, both books (From IOB to Food, By Fees in IOB) and narration, and a minus if it went the other way. The PDF shows statements with books under their groups, then the accounts, the account to account list and the ledgers. Entries are in two columns, and every page shows the dates. For a quarter or month, books show only that period&apos;s entries with the balance brought forward, and the Balance Sheet is as on its last day. The Excel file has the Balance Sheet, Trial Balance and every entry, ready for your CA.</Task>
                 <Task n={7} title="Send a party its statement">Open the party&apos;s ledger, press Report, make the PDF, then Share on WhatsApp. On a phone the file itself is shared; on a computer WhatsApp opens and you attach the file from downloads.</Task>
-                <Task n={8} title="Copy, delete and undo">The ⋮ menu of an entry has Copy entry, Repeat every month, Add bill and Delete. After a delete you have 8 seconds to press Undo. To delete many at once, tick them in a book and press Delete in the bar below. The red sweep button in a book&apos;s toolbar deletes every entry of that book except its opening balance. Undo works for these too. If you save an entry that is already in the books, the app asks once more.</Task>
+                <Task n={8} title="Copy, delete and undo">The ⋮ menu of an entry has Copy entry, Repeat every month, Add attachment and Delete. After a delete you have 8 seconds to press Undo. To delete many at once, tick them in a book and press Delete in the bar below. The red sweep button in a book&apos;s toolbar deletes every entry of that book except its opening balance. Undo works for these too. If you save an entry that is already in the books, the app asks once more.</Task>
                 <Task n={9} title="Post rent, salary or EMI every month">On Entries press Monthly entries and add each one once. Every month pick the month and press Add. A month that is already posted cannot be posted twice.</Task>
                 <Task n={10} title="Match with the bank">Open the bank account and press Match bank. Choose the Excel or CSV statement from your bank. You see what matches, what is missing in your books, and where the amount differs. Pick the other book for the missing lines and add them together. The file stays on your device. Below the match, the Bank reconciliation (BRS) on the statement&apos;s last day explains the gap: cheques not yet presented, deposits not yet credited, bank charges and interest not in books. Press PDF to keep it. Put the cheque or UPI number in the Cheque / UPI ref box of an entry and the match pairs it even when dates differ.</Task>
                 <Task n={11} title="See months and compare years">Monthly shows money in and out for each month, for all accounts or one. Compare with last year lists the ledgers that changed the most. Where the money went shows the five biggest expenses, and Cash flow splits cash and bank into day-to-day, assets, and loans and drawings.</Task>
-                <Task n={12} title="Keep a bill with an entry">Choose Add bill on an entry and take a photo or pick a PDF (up to 5 per entry).</Task>
-                <Task n={13} title="Take a backup">On Companies press Backup on a company to save all its years in one file. Restore adds that file as a new company and never overwrites anything. Bill photos are not part of the file. Besides this, a copy of every company is saved in the cloud once a week when you open the app; the clock button on a company lists the last four with their time, to open or restore, and uploads a downloaded file too. To bring back only some entries, open the year, then Check books, then Get entries back.</Task>
+                <Task n={12} title="Keep the bill or receipt with an entry">Press Take photo or Add attachment while making the entry, or choose Add attachment in the ⋮ menu of an entry made before. Photos and PDFs, up to 5 per entry. Sending them needs the internet.</Task>
+                <Task n={13} title="Take a backup">On Companies press Backup on a company to save all its years in one file. Restore adds that file as a new company and never overwrites anything. Attachments are not part of the file. Besides this, a copy of every company is saved in the cloud once a week when you open the app; the clock button on a company lists the last four with their time, to open or restore, and uploads a downloaded file too. To bring back only some entries, open the year, then Check books, then Get entries back.</Task>
                 <Task n={14} title="Install on your phone">Open your account menu (the round letter, top right) and choose Install app. RNG Books then opens full screen from your home screen, also without internet, and new versions come by themselves. Press and hold its icon for New entry and Entries.</Task>
                 <Task n={15} title="Check the books before closing the year">Check books tries its rules on every book, every group with the groups under it, and every month, often over a thousand checks, and lists likely mistakes: an entry that does not agree in its two books, a Balance Sheet that does not agree, dates outside the year, suspense not cleared, cash below zero, balances on the wrong side, cash over the tax limits (from April 2026 s.36(4), 185, 186 and 188; before that s.40A(3), 269SS, 269ST and 269T), rent and fees to look at for TDS, entries posted twice or with the same cheque or UPI ref, an amount far above the usual or with its digits mixed up, a cheque number missing in between, a month missed in rent, EMI, SIP or your monthly entries, a narration that names another ledger, an entry with CR and DR swapped, days or banks with nothing entered, bank or loan interest not entered, depreciation not posted, an asset, a deposit or a whole EMI put as an expense, assets with no bill, a wrong PAN or IFSC, big entries with no narration and more. Click an entry in the list to fix it there. If a line is right as it is, press ✓ to mark it fine, or write a comment on it; marked lines move to a list below and come back if the entry changes. The year-end checklist beside it shows what is still open.</Task>
                 <Task n={16} title="See past changes of an entry">The ⋮ menu of an entry has History: each earlier version, with what changed highlighted. The last 10 changes are kept.</Task>

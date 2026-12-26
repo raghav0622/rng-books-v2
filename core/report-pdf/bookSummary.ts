@@ -1,7 +1,8 @@
+import { fireDate } from "@/schema-utils";
 import { byName } from "../utils/sortOrder";
 import { BookKind, drCr, kindOfRecord, toBy } from "../utils/drcr";
 import type { Book, BookEntry } from "../voucher/_schema";
-import type { Line } from "./statementLines";
+import type { HeadEntry, Line } from "./statementLines";
 
 const paise = (value: number) => Math.round(value * 100) / 100;
 
@@ -14,16 +15,22 @@ export type SummaryInput = {
   opening: number;
   closing: number;
   names: Map<string, string>;
+  /** Also gives the entries behind each amount (`Line.entries`). */
+  withEntries?: boolean;
 };
+
+/** An entry with both its books, so it is clear in which one it was made: "From IOB to Shadi", "By Fees in IOB". */
+export const entryWords = ({ side, book, other }: Pick<HeadEntry, "side" | "book" | "other">) =>
+  side === "Cr" ? `From ${book} to ${other}` : `By ${other} in ${book}`;
 
 /**
  * Entries as a T-account: Dr on the left, Cr on the right, one line per other
  * book with its net amount, the opening balance first and the closing balance
  * on the short side so both totals agree.
  */
-export function summarySides({ bookId, kind, entries, opening, closing, names }: SummaryInput) {
+export function summarySides({ bookId, kind, entries, opening, closing, names, withEntries }: SummaryInput) {
   // Dr adds, Cr takes away: a book with entries both ways shows once, with its net.
-  const nets = new Map<string, { name: string; net: number }>();
+  const nets = new Map<string, { name: string; net: number; entries: HeadEntry[] }>();
   entries.forEach((t) => {
     const side = drCr(t.type === "CR" ? 1 : -1, kind);
     const otherId = !bookId || t.primaryBook === bookId ? t.secondaryBook : t.primaryBook;
@@ -31,15 +38,24 @@ export function summarySides({ bookId, kind, entries, opening, closing, names }:
     const name = known || (t.primaryBookType === "capital" ? "Capital A/c" : t.particular || "Other");
     // By id, so two books with the same name are not set off against each other.
     const key = known ? "id:" + otherId : "name:" + name;
-    const line = nets.get(key) ?? { name, net: 0 };
-    line.net += side === "Dr" ? t.amount : -t.amount;
+    const line = nets.get(key) ?? { name, net: 0, entries: [] };
+    const value = side === "Dr" ? t.amount : -t.amount;
+    line.net += value;
+    if (withEntries) {
+      line.entries.push({ date: fireDate(t.date), side, book: names.get(bookId || t.primaryBook) ?? "", other: name, amount: value, narration: t.particular ?? "" });
+    }
     nets.set(key, line);
   });
   const lines = (side: "Dr" | "Cr"): Line[] =>
     Array.from(nets.values())
-      .map(({ name, net }) => ({ name, balance: paise(side === "Dr" ? net : -net) }))
+      .map(({ name, net, entries }): Line => ({
+        name,
+        balance: paise(side === "Dr" ? net : -net),
+        ...(withEntries ? { entries: entries.map((entry) => ({ ...entry, amount: side === "Dr" ? entry.amount : -entry.amount })) } : {}),
+      }))
       .filter((line) => line.balance > 0)
       .sort(byName);
+  nets.forEach((line) => line.entries.sort((a, b) => a.date.getTime() - b.date.getTime()));
 
   const left: Line[] = [];
   const right: Line[] = [];
@@ -89,7 +105,7 @@ export function bookSummarySides(book: Book, names: Map<string, string>) {
  * them (cash put in the bank) moves nothing in or out of the whole, so it is
  * left out of the T-account and given as `transfers`.
  */
-export function combinedSummary(books: Book[], kind: BookKind, names: Map<string, string>) {
+export function combinedSummary(books: Book[], kind: BookKind, names: Map<string, string>, withEntries = false) {
   const ids = new Set(books.map((book) => book.id));
   const outside: BookEntry[] = [];
   let transfers = 0;
@@ -114,7 +130,7 @@ export function combinedSummary(books: Book[], kind: BookKind, names: Map<string
   });
   const sum = (key: "opening" | "dr" | "cr" | "closing") => paise(rows.reduce((total, row) => total + row[key], 0));
   const total = { opening: sum("opening"), dr: sum("dr"), cr: sum("cr"), closing: sum("closing") };
-  const sides = summarySides({ bookId: "", kind, entries: outside, opening: total.opening, closing: total.closing, names });
+  const sides = summarySides({ bookId: "", kind, entries: outside, opening: total.opening, closing: total.closing, names, withEntries });
   return { ...sides, rows, total, transfers: paise(transfers) };
 }
 

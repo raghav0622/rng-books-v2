@@ -43,7 +43,7 @@ export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = 
       [["Enter"], "Edit the entry"],
       [["Delete"], "Delete it (Undo for 8 seconds)"],
       [["C"], "Copy entry"],
-      [["B"], "Bills"],
+      [["B"], "Attachments"],
       [["R"], "Repeat every month"],
       [["H"], "History of edits"],
       [["Space"], "Tick it for Edit selected"],

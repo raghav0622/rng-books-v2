@@ -326,6 +326,38 @@ describe("YearDraft", () => {
     ).toThrow("This year is locked.");
   });
 
+  it("moveEntry keeps the opening balance first", () => {
+    const draft = makeDraft();
+    const account = draft.createAccount({ name: "Cash", group: BALANCE_SHEET_GROUP_ID });
+    const ledger = draft.createLedger({ name: "Party", group: CAPITAL_ACCOUNT_GROUP_ID });
+    const date = new Date(2024, 3, 1);
+    draft.createSpecialVoucher({
+      primaryBook: account.id,
+      primaryBookType: "account-book",
+      transacionCategory: "open",
+      type: "CR",
+      amount: 100,
+      date,
+      particular: "Opening balance",
+    });
+    draft.createSimpleVoucher({
+      amount: 10,
+      date,
+      type: "CR",
+      particular: "one",
+      primaryBook: account.id,
+      primaryBookType: "account-book",
+      secondaryBook: ledger.id,
+      secondaryBookType: "ledger-book",
+    });
+    const names = () => draft.accountView(account.id)!.transactions.map((row) => row.particular);
+    expect(names()).toEqual(["Opening balance", "one"]);
+    draft.moveEntry(account.id, "account-book", draft.accountView(account.id)!.transactions[1], -1);
+    expect(names()).toEqual(["Opening balance", "one"]);
+    draft.moveEntry(account.id, "account-book", draft.accountView(account.id)!.transactions[0], 1);
+    expect(names()).toEqual(["Opening balance", "one"]);
+  });
+
   it("moveEntry ignores out-of-bounds swaps", () => {
     const draft = makeDraft();
     const account = draft.createAccount({ name: "Cash", group: BALANCE_SHEET_GROUP_ID });

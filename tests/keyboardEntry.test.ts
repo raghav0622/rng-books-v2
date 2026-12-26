@@ -5,6 +5,7 @@ import {
   parseQuickEntry,
   parseSmartDate,
   typeFromKey,
+  usualBooks,
 } from "@/core/voucher/keyboardEntry";
 
 const year = { fyStart: new Date(2026, 3, 1), fyEnd: new Date(2027, 2, 31) };
@@ -112,5 +113,28 @@ describe("narrations used before", () => {
     expect(pastNarrations(rows, "rent")).toEqual(["Rent for May", "rent for april"]);
     expect(pastNarrations(rows, "salary")).toEqual(["Salary"]);
     expect(pastNarrations(rows, "none")).toEqual([]);
+  });
+});
+
+describe("books offered first on a phone", () => {
+  const row = (type: "CR" | "DR", primaryBook: string, secondaryBook?: string) => ({ type, primaryBook, secondaryBook });
+
+  it("puts the ones used most with this type first, from either side of the entry", () => {
+    const rows = [
+      row("DR", "bank", "rent"),
+      row("DR", "bank", "food"),
+      row("DR", "food", "bank"),
+      row("CR", "bank", "fees"),
+      row("CR", "bank", "fees"),
+      row("CR", "bank", "fees"),
+      row("CR", "bank", "rent"),
+    ];
+    expect(usualBooks(rows, "bank", "DR")).toEqual(["food", "rent", "fees"]);
+    expect(usualBooks(rows, "bank", "CR")).toEqual(["fees", "rent", "food"]);
+    expect(usualBooks(rows, "bank", "DR", 1)).toEqual(["food"]);
+  });
+
+  it("leaves out entries with no other book, and the book itself", () => {
+    expect(usualBooks([row("DR", "bank"), row("DR", "bank", "bank")], "bank", "DR")).toEqual([]);
   });
 });

@@ -6,8 +6,13 @@ import type { Book } from "../voucher/_schema";
 export type StatementItem = Book | Group;
 /** Old name, still used by the on-screen statement. */
 export type WatchBookOrGroup = StatementItem;
-/** `level`: a group's heading (its subtotal is not added again) or a book under one. */
-export type Line = { name: string; balance: number; bold?: boolean; level?: "group" | "item" };
+/** One entry of the books in a summary; `amount` is what it adds to its head (minus: takes away). */
+export type HeadEntry = { date: Date; side: "Dr" | "Cr"; book: string; other: string; amount: number; narration: string };
+/**
+ * `level`: a group's heading (its subtotal is not added again) or a book under one.
+ * `entries`: what a summary's amount is made of, by date.
+ */
+export type Line = { name: string; balance: number; bold?: boolean; level?: "group" | "item"; entries?: HeadEntry[] };
 
 /** Books of a statement: groups shown "as one total line" stay whole, others open up. */
 export function flatten(payload: StatementItem[]): StatementItem[] {

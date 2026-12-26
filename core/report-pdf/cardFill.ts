@@ -1,0 +1,193 @@
+import { Region, Row, sum } from "./pageFill";
+
+/** A heading with its rows, all as wide as one of two columns. Without rows it is a line over the whole width. */
+export type Card<N = unknown> = { title: Row<N>; again: Row<N>; rows: Row<N>[] };
+
+/** Its three headings are of one height. */
+export type CardSection<N = unknown> = {
+  title: Row<N>;
+  /** Heading when the section begins at the top of a page. */
+  onTop: Row<N>;
+  /** Heading of the pages after that. */
+  again: Row<N>;
+  cards: Card<N>[];
+  foot: Row<N>;
+};
+
+export type CardDrawing<N> = {
+  /** Cards one under another in two columns. */
+  beside: (left: Row<N>[], right: Row<N>[]) => N;
+  /** One card over the whole width, its rows in two columns. */
+  wide: (title: Row<N>, left: Row<N>[], right: Row<N>[]) => N;
+};
+
+/** Space between two cards. */
+export const CARD_GAP = 7;
+/** Two columns are the rule. A card this long goes over the whole width when that saves a little paper, a shorter one only when it saves a lot. */
+const LONG = 10;
+const wideCost = (rows: number) => (!rows ? 0 : rows < LONG ? 60 : 12);
+/** A card taller than a page begins only where this many of its rows fit. */
+const CUT_ROWS = 12;
+/** So much empty paper at the end of a page is worth changing the order for. */
+const LOOSE = 130;
+
+/** How many of the rows stand in the left column when both are to be about equal. */
+function halfway(rows: Row[]) {
+  const all = sum(rows);
+  let at = 0;
+  let left = 0;
+  while (at < rows.length && left < all - left) left += rows[at++].h;
+  // One row fewer only if that is really shorter, not by a rounding of the heights.
+  return at > 1 && all - left + rows[at - 1].h < left - 0.1 ? at - 1 : at;
+}
+
+/**
+ * Puts cards on pages in their order: down the left column, then down the right,
+ * or one card over the whole width where that takes less paper. No card is cut,
+ * unless it is taller than a whole page; the room a tall one leaves at the end
+ * of a page goes to a later card that fits. `first` is the room left on the page
+ * already begun; its region stays empty when nothing fits there.
+ */
+export function fillCards<N>(section: CardSection<N>, first: number, page: number, draw: CardDrawing<N>): Region<N>[] {
+  const { title, again, foot } = section;
+  type Band = { page: number; h: number; node: () => N };
+  type Spot = {
+    page: number;
+    y: number;
+    cost: number;
+    /** How many cards are placed so far. */
+    done: number;
+    /** This page has its two columns; a second pair below them would only confuse the order. */
+    columns: boolean;
+    bands: Band[];
+    before?: Spot;
+  };
+  const start: Spot = { page: 0, y: 0, cost: 0, done: 0, columns: false, bands: [] };
+  const gap = (): Row<N> => ({ h: CARD_GAP, node: null as N });
+  const heightOf = (at: number) => (at ? page : first);
+  const after = (last: boolean) => (last ? CARD_GAP + foot.h : 0);
+  /** Below what is there already, else on the next page under its heading. */
+  const places = (spot: Spot) => [
+    { page: spot.page, top: spot === start ? title.h : spot.y + CARD_GAP },
+    { page: spot.page + 1, top: spot === start ? title.h : again.h },
+  ];
+  const fits = (where: { page: number; top: number }, h: number) => where.top + h <= heightOf(where.page);
+  const wide = (heading: Row<N>, rows: Row<N>[], at: number, on: number): Band => {
+    const left = rows.slice(0, at);
+    const right = rows.slice(at);
+    return { page: on, h: heading.h + Math.max(sum(left), sum(right)), node: () => draw.wide(heading, left, right) };
+  };
+
+  /** A card taller than a page goes on from page to page. */
+  const cut = (spot: Spot, card: Card<N>, last: boolean) => {
+    const bands: Band[] = [];
+    const [here, next] = places(spot);
+    let where = here;
+    let heading = card.title;
+    let rows = card.rows;
+    for (;;) {
+      const room = heightOf(where.page) - where.top - heading.h;
+      const fill = (from: number) => {
+        let at = from;
+        for (let used = 0; at < rows.length && used + rows[at].h <= room; at += 1) used += rows[at].h;
+        return at;
+      };
+      const half = fill(0);
+      let count = fill(half);
+      const band = wide(heading, rows, halfway(rows), where.page);
+      if (fits(where, band.h + after(last))) return { bands: [...bands, band], page: where.page, y: where.top + band.h };
+      if (where === here && count < CUT_ROWS) {
+        where = next;
+        continue;
+      }
+      // The total never stands alone on a page.
+      if (count === rows.length) count -= 4;
+      count = Math.max(1, count);
+      bands.push(wide(heading, rows.slice(0, count), Math.min(half, count), where.page));
+      rows = rows.slice(count);
+      heading = card.again;
+      where = { page: where.page + 1, top: again.h };
+    }
+  };
+
+  const arrange = (cards: Card<N>[]): Spot => {
+    /** The heights of the first n cards, each with the gap after it. */
+    const until = [0];
+    cards.forEach((card, i) => until.push(until[i] + card.title.h + sum(card.rows) + CARD_GAP));
+    const stack = (from: number, to: number) => until[to] - until[from] - CARD_GAP;
+    const column = (from: number, to: number) => cards.slice(from, to).flatMap((card, i) => [...(i ? [gap()] : []), card.title, ...card.rows]);
+
+    /** The best way to end after the first n cards: once where two columns may follow on the page, once where not. */
+    const best: Spot[][] = Array.from({ length: cards.length + 1 }, () => []);
+    best[0].push(start);
+    const offer = (done: number, before: Spot, end: { page: number; y: number }, bands: Band[], beside: boolean) => {
+      const rows = cards[done - 1].rows.length;
+      const extra = before.cost - before.page * 1e5 - before.y + (beside ? 0 : wideCost(rows));
+      // A long card over the whole width divides the page, a short one does not.
+      const columns = beside || (before.columns && end.page === before.page && rows > 0 && rows < LONG);
+      const spot: Spot = { ...end, cost: end.page * 1e5 + end.y + extra, done, columns, bands, before };
+      const at = best[done].findIndex((s) => s.columns === columns);
+      if (at < 0) best[done].push(spot);
+      else if (spot.cost < best[done][at].cost) best[done][at] = spot;
+    };
+    cards.forEach((card, i) =>
+      best[i].forEach((spot) => {
+        const last = i + 1 === cards.length;
+        const band = wide(card.title, card.rows, halfway(card.rows), 0);
+        const where = places(spot).find((place) => fits(place, band.h + after(last)));
+        if (where) offer(i + 1, spot, { page: where.page, y: where.top + band.h }, [{ ...band, page: where.page }], false);
+        else {
+          const { bands, ...end } = cut(spot, card, last);
+          offer(i + 1, spot, end, bands, false);
+        }
+        for (let to = i + 2; card.rows.length && to <= cards.length && cards[to - 1].rows.length; to += 1) {
+          let at = i + 1;
+          const height = (split: number) => Math.max(stack(i, split), stack(split, to));
+          for (let split = i + 2; split < to; split += 1) if (height(split) <= height(at)) at = split;
+          const h = height(at);
+          if (h > page) break;
+          const place = places(spot).slice(spot.columns ? 1 : 0).find((p) => fits(p, h + after(to === cards.length)));
+          if (place) offer(to, spot, { page: place.page, y: place.top + h }, [{ page: place.page, h, node: () => draw.beside(column(i, at), column(at, to)) }], true);
+        }
+      })
+    );
+    return best[cards.length].reduce((a, b) => (b.cost < a.cost ? b : a));
+  };
+  const steps = (end: Spot) => {
+    const all: Spot[] = [];
+    for (let spot: Spot | undefined = end; spot; spot = spot.before) all.unshift(spot);
+    return all;
+  };
+
+  let { cards } = section;
+  let end = arrange(cards);
+  for (let at = 0; at < end.page; ) {
+    const onPage = steps(end).filter((spot) => spot.page === at).pop();
+    let better: { cards: Card<N>[]; end: Spot } | undefined;
+    if (onPage?.done && heightOf(at) - onPage.y > LOOSE) {
+      const { done } = onPage;
+      for (let from = done + 1; from < Math.min(cards.length, done + 13); from += 1) {
+        // A line without rows (the closing balance) keeps its place.
+        if (!cards[from].rows.length) break;
+        const order = [...cards.slice(0, done), cards[from], ...cards.slice(done, from), ...cards.slice(from + 1)];
+        const tried = arrange(order);
+        if (tried.cost < (better?.end.cost ?? end.cost - LOOSE / 2)) better = { cards: order, end: tried };
+      }
+    }
+    if (better) ({ cards, end } = better);
+    else at += 1;
+  }
+
+  const regions: Region<N>[] = Array.from({ length: end.page + 1 }, () => ({ rows: [], used: 0 }));
+  const put = (region: Region<N>, ...rows: Row<N>[]) => {
+    region.rows.push(...rows);
+    region.used += sum(rows);
+  };
+  steps(end).flatMap((spot) => spot.bands).forEach((band, i) => {
+    const region = regions[band.page];
+    const heading = i ? again : band.page || first >= page ? section.onTop : title;
+    put(region, region.rows.length ? gap() : heading, { h: band.h, node: band.node() });
+  });
+  put(regions[regions.length - 1], gap(), foot);
+  return regions;
+}

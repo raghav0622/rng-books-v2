@@ -9,6 +9,9 @@ import { useState } from "react";
 import { useLogin, usePasswordReset, useSignUp } from "./_api";
 import { CreateUserSchema, UserLoginSchema } from "./_schema";
 
+/** Phones open the email keyboard, without a capital letter first. */
+const EMAIL = { inputMode: "email", autoCapitalize: "none", spellCheck: false } as const;
+
 const useTab = () => {
   const [value, setValue] = useState<"Signin" | "Signup" | "Forgot">("Signin");
   return { value, setValue };
@@ -46,16 +49,22 @@ export const SignUpTab = () => {
         name: "name",
         type: "text",
         label: "Name",
+        autoFocus: true,
+        autoComplete: "name",
+        inputProps: { autoCapitalize: "words" },
       },
       {
         name: "email",
         type: "text",
         label: "Email",
+        autoComplete: "email",
+        inputProps: EMAIL,
       },
       {
         name: "password",
         type: "password",
         label: "Password",
+        autoComplete: "new-password",
       },
     ],
   });
@@ -95,11 +104,15 @@ export const LoginTab = () => {
         name: "email",
         type: "text",
         label: "Email",
+        autoFocus: true,
+        autoComplete: "username",
+        inputProps: EMAIL,
       },
       {
         name: "password",
         type: "password",
         label: "Password",
+        autoComplete: "current-password",
       },
     ],
   });
@@ -128,7 +141,9 @@ export const ForgotTab = () => {
       await sendReset(email);
       setSentTo(email);
     },
-    uiSchema: [{ name: "email", type: "text", label: "Email" }],
+    uiSchema: [
+      { name: "email", type: "text", label: "Email", autoFocus: true, autoComplete: "email", inputProps: EMAIL },
+    ],
   });
 
   return (
@@ -151,7 +166,7 @@ export function LoginPage() {
   return (
     <Box
       sx={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         display: "grid",
         gridTemplateColumns: { xs: "1fr", md: "1.05fr 0.95fr" },
         bgcolor: "background.default",

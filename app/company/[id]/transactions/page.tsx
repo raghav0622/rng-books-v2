@@ -20,8 +20,6 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
-  TextField,
-  MenuItem,
   Typography,
 } from "@mui/material";
 import Link from "@/core/navigation/Link";
@@ -29,6 +27,7 @@ import { RowChunks, usePhoneLayout, useRowWindow } from "@/components/LongList";
 import { RecurringButton } from "@/core/recurring/RecurringDialog";
 import { PageHeader } from "@/components";
 import { ListSkeleton } from "@/components/Skeletons";
+import { SortButton } from "@/components/SortButton";
 import { drCr, kindOfRecord } from "@/core/utils/drcr";
 import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
 import { useMemo, useState } from "react";
@@ -43,6 +42,21 @@ const SORT_LABELS: Record<SortKey, string> = {
   narration: "Narration",
   amount: "Amount",
 };
+
+const SORTS: [`${SortKey}:${"asc" | "desc"}`, string][] = [
+  ["date:asc", "Date, oldest first"],
+  ["date:desc", "Date, newest first"],
+  ["amount:desc", "Amount, largest first"],
+  ["amount:asc", "Amount, smallest first"],
+  ["dr:asc", "Dr book, A–Z"],
+  ["dr:desc", "Dr book, Z–A"],
+  ["cr:asc", "Cr book, A–Z"],
+  ["cr:desc", "Cr book, Z–A"],
+  ["narration:asc", "Narration, A–Z"],
+  ["narration:desc", "Narration, Z–A"],
+  ["kind:asc", "Kind, A–Z"],
+  ["kind:desc", "Kind, Z–A"],
+];
 
 const categoryLabel = {
   simple: "Entry",
@@ -139,8 +153,8 @@ export default function TransactionsPage() {
     <Container
       maxWidth="xl"
       sx={{
-        py: { xs: 2, md: 3 },
-        px: { xs: 1.5, sm: 2, md: 3 },
+        py: { xs: 1.25, md: 3 },
+        px: { xs: 1, sm: 2, md: 3 },
       }}
     >
       <PageHeader
@@ -152,7 +166,7 @@ export default function TransactionsPage() {
             : allRows.length === 0
             ? "No entries yet. Import from Excel or post from a book."
             : allRows.length.toLocaleString("en-IN") +
-              " entries, " +
+              (allRows.length === 1 ? " entry, " : " entries, ") +
               (sort.key === "date"
                 ? sort.dir === "asc"
                   ? "oldest first"
@@ -168,29 +182,16 @@ export default function TransactionsPage() {
       />
       {allRows.length > 0 ? (
         <Box sx={{ mb: 1.5 }}>
-          <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+          <Stack direction="row" gap={1} alignItems="center">
             <ListFilter value={filter} onChange={setFilter} placeholder="Filter: book, narration, amount, date" count={rows.length} />
-            {/* Phones have no column headings: pick the order here. */}
-            <TextField
-              select
-              size="small"
-              label="Sort"
+            <SortButton
+              options={SORTS}
               value={`${sort.key}:${sort.dir}`}
-              onChange={(event) => {
-                const [key, dir] = event.target.value.split(":") as [SortKey, "asc" | "desc"];
+              onChange={(value) => {
+                const [key, dir] = value.split(":") as [SortKey, "asc" | "desc"];
                 setSort({ key, dir });
               }}
-              sx={{ display: { xs: "flex", md: "none" }, minWidth: 170 }}
-            >
-              <MenuItem value="date:asc">Date, oldest first</MenuItem>
-              <MenuItem value="date:desc">Date, newest first</MenuItem>
-              <MenuItem value="amount:desc">Amount, largest first</MenuItem>
-              <MenuItem value="amount:asc">Amount, smallest first</MenuItem>
-              <MenuItem value="dr:asc">Dr book, A–Z</MenuItem>
-              <MenuItem value="cr:asc">Cr book, A–Z</MenuItem>
-              <MenuItem value="narration:asc">Narration, A–Z</MenuItem>
-              <MenuItem value="kind:asc">Kind, A–Z</MenuItem>
-            </TextField>
+            />
           </Stack>
         </Box>
       ) : null}
@@ -242,33 +243,36 @@ export default function TransactionsPage() {
                   spacing={1}
                   alignItems="center"
                   sx={{
-                    px: 1.5,
-                    py: 1,
+                    pl: 1.5,
+                    pr: 0.5,
+                    py: 0.9,
                     "& + &": { borderTop: 1, borderColor: "divider" },
                   }}
                 >
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                      {bookName(debit.id, debit.type) ? (
-                        <BookCell name={bookName(debit.id, debit.type)} href={bookHref(debit.id, debit.type)} />
-                      ) : null}
+                    <Typography noWrap sx={{ fontSize: 14.5, fontWeight: 600 }}>
+                      {/* No links here: a tap on the line edits the entry, and ⋮ opens its books. */}
+                      {bookName(debit.id, debit.type)}
                       {bookName(debit.id, debit.type) && bookName(credit.id, credit.type) ? (
                         <Box component="span" sx={{ color: "text.disabled", mx: 0.5 }}>←</Box>
                       ) : null}
-                      {bookName(credit.id, credit.type) ? (
-                        <BookCell name={bookName(credit.id, credit.type)} href={bookHref(credit.id, credit.type)} />
-                      ) : null}
+                      {bookName(credit.id, credit.type)}
                     </Typography>
-                    <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                      {fireDateString(row.date)} · {categoryLabel[row.transacionCategory]}
-                      {row.particular ? " · " + row.particular : ""}
+                    <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                      {fireDateString(row.date)}
+                      {/* Nearly every line is a plain entry: only the others say what they are. */}
+                      {row.transacionCategory === "simple" ? "" : " · " + categoryLabel[row.transacionCategory]}
+                      {/* "Opening" is said already. */}
+                      {row.particular && !(row.transacionCategory === "open" && /^opening balance$/i.test(row.particular)) ? " · " + row.particular : ""}
                       {row.reference ? " · Ref " + row.reference : ""}
                     </Typography>
                   </Box>
-                  <Typography sx={{ fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap" }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: 14.5, whiteSpace: "nowrap" }}>
                     {currency(row.amount)}
                   </Typography>
-                  <EntryActions entry={row} />
+                  <Box sx={{ display: "flex", flexShrink: 0, ml: "0 !important" }}>
+                    <EntryActions entry={row} openBooks />
+                  </Box>
                 </Stack>
               );
             }} />
@@ -281,7 +285,7 @@ export default function TransactionsPage() {
               borderRadius: 3,
               borderColor: "divider",
               overflowX: "auto",
-              "& .MuiTableCell-root": { py: 0.6, fontSize: 13.25 },
+              "& .MuiTableCell-root": { py: 0.6, px: { md: 1, lg: 2 }, fontSize: 13.25 },
               "& .MuiTableCell-head": { py: 0.9, fontSize: 11 },
             }}
           >
@@ -294,8 +298,8 @@ export default function TransactionsPage() {
                   {head("cr")}
                   {head("narration")}
                   {head("amount", "right")}
-                  <TableCell align="right" width={84}>
-                    Actions
+                  <TableCell align="right" sx={{ width: { md: "1%", lg: 84 } }}>
+                    <Box component="span" sx={{ display: { md: "none", lg: "inline" } }}>Actions</Box>
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -337,7 +341,9 @@ export default function TransactionsPage() {
                       <TableCell
                         title={row.particular || undefined}
                         sx={{
-                          maxWidth: 260,
+                          // On a tablet it only takes the room the other columns leave.
+                          width: { md: "25%", lg: "auto" },
+                          maxWidth: { md: 0, lg: 260 },
                           whiteSpace: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis",

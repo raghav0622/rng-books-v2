@@ -13,7 +13,7 @@ import type { BookEntry } from "@/core/voucher/_schema";
 import { useYearContext } from "@/core/year";
 import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { ChatBubbleOutlineRounded, CheckCircle, CheckRounded, ErrorOutline, InfoOutlined, UndoRounded } from "@mui/icons-material";
-import { Alert, Box, Button, Checkbox, Container, IconButton, Link as MuiLink, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Container, IconButton, Link as MuiLink, Stack, TextField, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import Link from "@/core/navigation/Link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 
@@ -29,7 +29,19 @@ type NoteActions = {
   pick: (ids: string[], on: boolean) => void;
 };
 
-const TICK = { p: 0.25, ml: -0.5, color: "#A1A1AA" };
+/** The box stands at the edge of the text; on phones it is easier to hit. */
+const TICK = { p: { xs: 1, sm: 0.25 }, ml: { xs: -1, sm: -0.5 }, mr: { xs: -0.5, sm: 0 }, color: "#A1A1AA" };
+/** On phones a button says what it does; on wide screens a pointer finds out by staying on it. */
+const NOTE_BUTTON = {
+  minWidth: 0,
+  px: { xs: 1.25, sm: 1 },
+  py: 0,
+  my: 0.25,
+  height: 26,
+  fontSize: { xs: 13.5, sm: 12.5 },
+  borderColor: "#E4E4E7",
+  "& .MuiButton-startIcon": { mr: 0.5, ml: 0 },
+};
 
 /** The entries behind one line, each to compare, open or delete. */
 function Pair({ entries }: { entries: BookEntry[] }) {
@@ -49,7 +61,7 @@ function Pair({ entries }: { entries: BookEntry[] }) {
             direction="row"
             spacing={1}
             alignItems="center"
-            sx={{ px: 1, py: 0.25, fontSize: 13, bgcolor: "#FAFAFA", "& + &": { borderTop: "1px solid #E4E4E7" }, "&:hover": { bgcolor: "#F4F4F5" } }}
+            sx={{ px: 1, py: 0.25, fontSize: { xs: 13.5, sm: 13 }, bgcolor: "#FAFAFA", "& + &": { borderTop: "1px solid #E4E4E7" }, "&:hover": { bgcolor: "#F4F4F5" } }}
           >
             <Box sx={{ color: "text.secondary", fontWeight: 700 }}>{index + 1}</Box>
             <Box sx={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
@@ -68,6 +80,7 @@ function Pair({ entries }: { entries: BookEntry[] }) {
 }
 
 function Items({ items, base, check, actions, max = MAX_ITEMS }: { items: CheckItem[]; base: string; check?: string; actions?: NoteActions; max?: number }) {
+  const phone = useMediaQuery("(max-width:599.95px)", { noSsr: true });
   const [all, setAll] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -94,9 +107,11 @@ function Items({ items, base, check, actions, max = MAX_ITEMS }: { items: CheckI
               // With an entry behind it, a click on the row opens it to fix.
               {...(single ? { "data-entry-row": true, tabIndex: 0, "aria-label": item.label } : {})}
               direction="row"
-              spacing={1}
+              columnGap={1}
               alignItems="center"
-              sx={{ py: single || actions ? 0.1 : 0.4, minHeight: 28, fontSize: 13.5, "&[data-entry-row]:hover": { bgcolor: "#F4F4F5" } }}
+              // Phones: the buttons get a line of their own under the text.
+              flexWrap={{ xs: "wrap", sm: "nowrap" }}
+              sx={{ py: { xs: 0.75, sm: single || actions ? 0.1 : 0.4 }, minHeight: 28, fontSize: { xs: 14, sm: 13.5 }, "&[data-entry-row]:hover": { bgcolor: { sm: "#F4F4F5" } } }}
             >
               {actions && check && items.length > 1 && !MUST_FIX.has(check) ? (
                 <Checkbox size="small" checked={actions.picked.has(id)} onChange={(event) => actions.pick([id], event.target.checked)} inputProps={{ "aria-label": `Select ${item.label}` }} sx={TICK} />
@@ -122,7 +137,7 @@ function Items({ items, base, check, actions, max = MAX_ITEMS }: { items: CheckI
                 <Box sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{currency(Math.abs(item.amount)).trim()}</Box>
               ) : null}
               {actions && check ? (
-                <Stack direction="row" sx={{ flexShrink: 0, color: "text.secondary", "& .MuiIconButton-root": { color: "inherit" } }}>
+                <Stack direction="row" alignItems="center" sx={{ flexShrink: 0, width: { xs: "100%", sm: "auto" }, gap: { xs: 0.75, sm: 0 }, mt: { xs: 0.5, sm: 0 }, color: "text.secondary", "& .MuiIconButton-root": { color: "inherit" } }}>
                   {MUST_FIX.has(check) ? null : (
                     <Tooltip title={fine ? "Not fine, show it again" : "Mark fine"}>
                       <Button
@@ -132,20 +147,28 @@ function Items({ items, base, check, actions, max = MAX_ITEMS }: { items: CheckI
                         aria-label={fine ? "Not fine, show it again" : "Mark fine"}
                         onClick={() => actions.save(check, [item], { fine: !fine })}
                         startIcon={fine ? <UndoRounded /> : <CheckRounded />}
-                        sx={{ minWidth: 0, px: { xs: 0.5, sm: 1 }, py: 0, my: 0.25, height: 26, fontSize: 12.5, borderColor: "#E4E4E7", "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.5 }, ml: 0 } }}
+                        sx={NOTE_BUTTON}
                       >
-                        <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-                          {fine ? "Undo" : "Fine"}
-                        </Box>
+                        {fine ? "Undo" : phone ? "Mark fine" : "Fine"}
                       </Button>
                     </Tooltip>
                   )}
                   <Tooltip title={note?.comment ? "Change comment" : "Comment"}>
-                    <IconButton size="small" aria-label={note?.comment ? "Change comment" : "Comment"} onClick={startWriting}>
-                      <ChatBubbleOutlineRounded fontSize="inherit" />
-                    </IconButton>
+                    {phone ? (
+                      <Button size="small" color="inherit" variant="outlined" startIcon={<ChatBubbleOutlineRounded />} onClick={startWriting} sx={NOTE_BUTTON}>
+                        {note?.comment ? "Change comment" : "Comment"}
+                      </Button>
+                    ) : (
+                      <IconButton size="small" aria-label={note?.comment ? "Change comment" : "Comment"} onClick={startWriting}>
+                        <ChatBubbleOutlineRounded fontSize="inherit" />
+                      </IconButton>
+                    )}
                   </Tooltip>
-                  {single ? <EntryActions entry={single as BookEntry} /> : null}
+                  {single ? (
+                    <Box sx={{ display: "flex", ml: { xs: "auto", sm: 0 }, mr: { xs: -1, sm: 0 } }}>
+                      <EntryActions entry={single as BookEntry} />
+                    </Box>
+                  ) : null}
                 </Stack>
               ) : null}
             </Stack>
@@ -225,7 +248,7 @@ function FindingCard({ finding, base, actions }: { finding: Finding; base: strin
   const warn = finding.level === "warn";
   return (
     <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: warn ? "#F5C2C0" : "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1.25 }}>
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" gap={1} alignItems="center">
         <TickAll finding={finding} actions={actions} />
         {warn ? <ErrorOutline sx={{ color: "error.main", fontSize: 20 }} /> : <InfoOutlined sx={{ color: "text.secondary", fontSize: 20 }} />}
         <Typography sx={{ fontWeight: 800, fontSize: 15, flex: 1, minWidth: 0 }}>
@@ -262,7 +285,7 @@ function FineCard({ findings, base, actions }: { findings: Finding[]; base: stri
       {open
         ? findings.map((finding) => (
             <Box key={finding.id} sx={{ mt: 1 }}>
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" gap={1} alignItems="center">
                 <TickAll finding={finding} actions={actions} />
                 <Typography sx={{ fontSize: 13, fontWeight: 700, color: "text.secondary" }}>{finding.title}</Typography>
               </Stack>

@@ -121,7 +121,7 @@ export function ListFilter({
           </InputAdornment>
         ),
       }}
-      sx={{ width: { xs: "100%", sm: 320 }, bgcolor: "background.paper", borderRadius: 2 }}
+      sx={{ width: { xs: "100%", sm: 320 }, flexShrink: 1, minWidth: 0, bgcolor: "background.paper", borderRadius: 3 }}
     />
   );
 }

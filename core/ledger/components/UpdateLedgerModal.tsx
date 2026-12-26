@@ -12,7 +12,7 @@ export const useUpdateLedgerModal = (ledger: LedgerBook): UseModalForm => {
   const formProps = useCreateRNGForm(UpdateLedgerBookSchema, {
     name: "update-ledger-data-modal",
     modal: true,
-    meta: { formTitle: `Ledger Data - ${ledger.name}` },
+    meta: { formTitle: `Edit ${ledger.name}` },
     initialValues: {
       ...ledger,
     },
@@ -45,7 +45,6 @@ export const useUpdateLedgerModal = (ledger: LedgerBook): UseModalForm => {
         label: "Description (optional)",
       },
     ],
-    ui: { submitButtonProps: { fullWidth: true } },
   });
   const { open, content } = useRNGForm(formProps);
 

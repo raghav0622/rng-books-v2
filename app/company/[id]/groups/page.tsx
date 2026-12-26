@@ -5,6 +5,8 @@ import { money } from "@/core/utils/drcr";
 import { GroupToolbar, countBooks, isBuiltinGroupId, useFYWatch } from "@/core";
 import { currency } from "@/schema-utils";
 import { PageHeader } from "@/components";
+import { usePhoneLayout } from "@/components/LongList";
+import { ToolbarMenu } from "@/components/ToolbarMenu";
 import { CreateGroupPayload } from "@/core/group/_schema";
 import { missingDefaultGroups } from "@/core/group/defaults";
 import { useYearContext } from "@/core/year";
@@ -46,7 +48,7 @@ function AddStandardGroupsButton() {
             size="small"
             startIcon={<PlaylistAdd />}
             disabled={busy}
-            sx={{ height: 34 }}
+            sx={{ height: { xs: 38, md: 34 } }}
             onClick={async () => {
               setBusy(true);
               try {
@@ -104,6 +106,7 @@ export default function GroupsPage() {
   };
 
   const hasKeyboard = useHasKeyboard();
+  const phone = usePhoneLayout();
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
       <PageHeader
@@ -120,6 +123,44 @@ export default function GroupsPage() {
             <Typography sx={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary", mb: 0.75, px: 0.25 }}>
               {type === "Account" ? "Balance Sheet groups" : "Capital A/c groups"} · {list.length}
             </Typography>
+            {phone ? (
+              <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", overflow: "hidden" }}>
+                {list.map((group) => {
+                  const books = countBooks(group);
+                  const inside = parentName(group.group);
+                  return (
+                    <Stack
+                      key={group.id}
+                      direction="row"
+                      alignItems="center"
+                      gap={1}
+                      sx={{ minHeight: 58, pl: 1.5, pr: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}
+                    >
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14.5 }}>{group.name}</Typography>
+                        <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                          {books} {books === 1 ? "book" : "books"}
+                          {inside === "—" ? "" : `, in ${inside}`}
+                          {group.summarize ? ", one total line" : ""}
+                        </Typography>
+                      </Box>
+                      <Typography
+                        sx={{ fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: books ? (group.balance >= 0 ? "success.main" : "error.main") : "text.disabled" }}
+                      >
+                        {money(group.balance, group.type === "Account" ? "account" : "ledger")}
+                      </Typography>
+                      <Box sx={{ width: 38, flexShrink: 0 }}>
+                        {group.editable && !fy.locked ? (
+                          <ToolbarMenu lazy label={`More for ${group.name}`} sx={{ width: 38, height: 44, border: 0, bgcolor: "transparent", color: "text.secondary" }}>
+                            <GroupToolbar group={group} />
+                          </ToolbarMenu>
+                        ) : null}
+                      </Box>
+                    </Stack>
+                  );
+                })}
+              </Box>
+            ) : (
             <Box
               sx={{
                 display: "grid",
@@ -202,6 +243,7 @@ export default function GroupsPage() {
                 );
               })}
             </Box>
+            )}
           </Box>
         );
       })}

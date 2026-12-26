@@ -70,7 +70,7 @@ const firebaseConfig = pickFirebaseConfig(
 
 function FirebaseNotConfigured() {
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", color: "#3F3F46", padding: 24 }}>
+    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", color: "#3F3F46", padding: 24 }}>
       <div style={{ maxWidth: 460 }}>
         <h1 style={{ fontSize: 20, margin: "0 0 8px" }}>Firebase project is not set</h1>
         <p style={{ margin: 0, lineHeight: 1.6 }}>

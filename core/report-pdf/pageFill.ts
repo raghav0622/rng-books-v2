@@ -25,7 +25,7 @@ export type Region<N = unknown> = { rows: Row<N>[]; used: number };
 export const GAP = 12;
 const MIN_ROWS = 4;
 
-const sum = (rows: Row[]) => rows.reduce((total, row) => total + row.h, 0);
+export const sum = (rows: Row[]) => rows.reduce((total, row) => total + row.h, 0);
 
 /** The rows with each table's headings put in. */
 function withHeads<N>(rows: Row<N>[]): Row<N>[] {
@@ -159,16 +159,20 @@ export const textWidth = (text: string, size: number, bold = false) =>
 /** Words stay whole; only one too long for a column (a UPI reference) may break. */
 export const breakWord = (word: string) => (word.length > 16 ? word.match(/.{1,6}/g) ?? [word] : [word]);
 
+/** The PDF library gives the "\n" at the end of a line room too, as for a letter: this much of the font size. */
+const LINE_BREAK = 0.45;
+
 /**
  * The text with its line breaks for a column of this width, one string for each
  * of its characters, so a part of it can still be cut out. `bold` is how many
  * of its first characters are bold, `plain` how many before those are not.
  */
-export function breakLines(text: string, size: number, width: number, bold = 0, plain = 0): string[] {
+export function breakLines(text: string, size: number, width: number, bold = 0, plain = 0, lineBreak = LINE_BREAK): string[] {
   const out = text.split("");
+  const words = text.split(" ");
   let used = 0;
   let from = 0;
-  text.split(" ").forEach((word) => {
+  words.forEach((word, wordIndex) => {
     const heavy = from >= plain && from < bold;
     let at = from;
     const pieces = breakWord(word);
@@ -176,7 +180,8 @@ export function breakLines(text: string, size: number, width: number, bold = 0, 
       // A broken word gets a hyphen at the end of the line.
       const w = textWidth(piece + (index < pieces.length - 1 ? "-" : ""), size, heavy);
       const space = used && !index ? textWidth(" ", size, heavy) : 0;
-      if (used + space + w <= width - 0.5) {
+      const last = wordIndex === words.length - 1 && index === pieces.length - 1;
+      if (used + space + w <= width - 0.5 - (last ? 0 : lineBreak * size)) {
         used += space + w;
       } else {
         if (used) {
@@ -192,6 +197,6 @@ export function breakLines(text: string, size: number, width: number, bold = 0, 
   return out;
 }
 
-/** How many lines a text takes in a column of this width. */
+/** How many lines a text takes in a column of this width when the PDF library breaks it. */
 export const lineCount = (text: string, size: number, width: number, bold = 0, plain = 0) =>
-  breakLines(text, size, width, bold, plain).join("").split("\n").length;
+  breakLines(text, size, width, bold, plain, 0).join("").split("\n").length;

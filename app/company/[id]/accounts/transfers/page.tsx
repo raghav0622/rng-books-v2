@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, PageHeader } from "@/components";
+import { EmptyState, PageHeader, SortButton } from "@/components";
 import { ListSkeleton } from "@/components/Skeletons";
 import { EntryActions, useFYWatch } from "@/core";
 import { accountTransfers, transferAccounts, transferPairs } from "@/core/book/accountTransfers";
@@ -14,7 +14,6 @@ import { ArrowBack, SwapHorizOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
-  Chip,
   Container,
   Link as MuiLink,
   Paper,
@@ -29,7 +28,8 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "@/core/navigation/Link";
-import { RowChunks, useRowWindow } from "@/components/LongList";
+import { RowChunks, usePhoneLayout, useRowWindow } from "@/components/LongList";
+import { PeriodChips } from "@/core/book/PeriodChips";
 import { useMemo, useState } from "react";
 
 type SortKey = "date" | "to" | "narration" | "amount";
@@ -41,8 +41,18 @@ const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
   { key: "amount", label: "Dr", align: "right" },
 ];
 
+const SORTS: [`${SortKey}:${"asc" | "desc"}`, string][] = [
+  ["date:asc", "Date, oldest first"],
+  ["date:desc", "Date, newest first"],
+  ["to:asc", "Account, A–Z"],
+  ["to:desc", "Account, Z–A"],
+  ["amount:desc", "Amount, largest first"],
+  ["amount:asc", "Amount, smallest first"],
+];
+
 export default function AccountTransfersPage() {
   const ready = useYearVouchers();
+  const phone = usePhoneLayout();
   const fy = useFYWatch();
   const [periodId, setPeriodId] = useState("fy");
   const [filter, setFilter] = useState("");
@@ -74,8 +84,9 @@ export default function AccountTransfersPage() {
   const { count, end } = useRowWindow(rows.length, `${sort.key}:${sort.dir}:${filter}:${periodId}:${pairKey}`);
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
 
+  // On phones the name fills its cell, so it is easy to press.
   const book = (id: string) => (
-    <MuiLink component={Link} href={`/company/${fy.id}/account/${id}`} underline="hover" color="inherit">
+    <MuiLink component={Link} href={`/company/${fy.id}/account/${id}`} underline="hover" color="inherit" sx={{ display: { xs: "block", md: "inline" }, py: { xs: 1, md: 0 } }}>
       {nameOf(id)}
     </MuiLink>
   );
@@ -86,10 +97,13 @@ export default function AccountTransfersPage() {
         eyebrow={"FY " + fy.name}
         title="Account to account"
         subtitle="Money moved from one of your accounts to another"
+        // Phones have Accounts in the bottom bar.
         actions={
-          <Button component={Link} href={`/company/${fy.id}/accounts`} size="small" variant="outlined" startIcon={<ArrowBack />}>
-            Accounts
-          </Button>
+          phone ? undefined : (
+            <Button component={Link} href={`/company/${fy.id}/accounts`} size="small" variant="outlined" startIcon={<ArrowBack />}>
+              Accounts
+            </Button>
+          )
         }
       />
       {!ready ? (
@@ -100,20 +114,9 @@ export default function AccountTransfersPage() {
         </EmptyState>
       ) : (
         <>
-          <Stack direction="row" gap={0.75} flexWrap="wrap" sx={{ mb: 1.5 }}>
-            {chips.map((chip) => (
-              <Chip
-                key={chip.id}
-                label={chip.label}
-                size="small"
-                clickable
-                onClick={() => setPeriodId(chip.id)}
-                color={chip.id === periodId ? "primary" : "default"}
-                variant={chip.id === periodId ? "filled" : "outlined"}
-                sx={{ fontWeight: 700 }}
-              />
-            ))}
-          </Stack>
+          <Box sx={{ mb: 1 }}>
+            <PeriodChips chips={chips} value={period} onChange={(next) => setPeriodId(next.id)} />
+          </Box>
 
           {accounts.length ? (
             <TableContainer
@@ -123,9 +126,11 @@ export default function AccountTransfersPage() {
                 borderRadius: 3,
                 mb: 1.5,
                 maxWidth: 760,
-                maxHeight: 330,
-                "& .MuiTableCell-root": { py: 0.5, px: { xs: 0.6, sm: 2 }, fontSize: { xs: 11, sm: 13.25 }, letterSpacing: { xs: -0.2, sm: 0 }, whiteSpace: "nowrap" },
-                "& .MuiTableCell-root:first-of-type": { whiteSpace: "normal" },
+                // Not on phones: there the page scrolls, not a table inside it.
+                maxHeight: { md: 330 },
+                "& .MuiTableCell-root": { py: 0.6, px: { xs: 0.4, sm: 2 }, fontSize: { xs: "clamp(11.5px, 3.1vw, 13px)", sm: 13.25 }, letterSpacing: { xs: -0.3, sm: 0 }, whiteSpace: "nowrap" },
+                "& .MuiTableCell-root:first-of-type": { whiteSpace: "normal", pl: { xs: 1, sm: 2 } },
+                "& .MuiTableCell-root:last-of-type": { pr: { xs: 1, sm: 2 } },
                 "& .MuiTableCell-head": { fontSize: 11 },
                 "& tr:last-of-type .MuiTableCell-body": { borderBottom: 0 },
               }}
@@ -142,7 +147,7 @@ export default function AccountTransfersPage() {
                 <TableBody>
                   {accounts.map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell sx={{ fontWeight: 600 }}>{book(row.id)}</TableCell>
+                      <TableCell sx={{ fontWeight: 600, "&&": { py: { xs: 0, md: 0.6 } } }}>{book(row.id)}</TableCell>
                       <TableCell align="right">{row.dr ? currency(row.dr) : "—"}</TableCell>
                       <TableCell align="right">{row.cr ? currency(row.cr) : "—"}</TableCell>
                       <TableCell align="right" sx={{ fontWeight: 700, color: row.net ? balanceColor(row.net) : undefined }}>
@@ -179,7 +184,7 @@ export default function AccountTransfersPage() {
                       gap: 1,
                       minWidth: 0,
                       px: 1.25,
-                      py: 0.75,
+                      py: { xs: 1.25, md: 0.75 },
                       font: "inherit",
                       textAlign: "left",
                       cursor: "pointer",
@@ -189,22 +194,30 @@ export default function AccountTransfersPage() {
                       bgcolor: active ? "#F4F4F5" : "background.paper",
                     }}
                   >
-                    <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600 }}>
+                    <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: { xs: 14, md: 13 }, fontWeight: 600 }}>
                       {nameOf(item.from)}
                       <Box component="span" sx={{ color: "text.disabled", mx: 0.5 }}>→</Box>
                       {nameOf(item.to)}
                     </Typography>
-                    <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>{item.count}</Typography>
-                    <Typography sx={{ fontSize: 13, fontWeight: 800, whiteSpace: "nowrap" }}>{currency(item.amount)}</Typography>
+                    <Typography sx={{ fontSize: { xs: 12.5, md: 11.5 }, color: "text.secondary" }}>{item.count}</Typography>
+                    <Typography sx={{ fontSize: { xs: 14, md: 13 }, fontWeight: 800, whiteSpace: "nowrap" }}>{currency(item.amount)}</Typography>
                   </Box>
                 );
               })}
             </Box>
           ) : null}
 
-          <Box sx={{ mb: 1.5 }}>
+          <Stack direction="row" gap={1} alignItems="center" sx={{ mb: 1.5 }}>
             <ListFilter value={filter} onChange={setFilter} placeholder="Filter: account, narration, amount, date" count={rows.length} />
-          </Box>
+            <SortButton
+              options={SORTS}
+              value={`${sort.key}:${sort.dir}`}
+              onChange={(value) => {
+                const [key, dir] = value.split(":") as [SortKey, "asc" | "desc"];
+                setSort({ key, dir });
+              }}
+            />
+          </Stack>
 
           {rows.length === 0 ? (
             <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
@@ -217,7 +230,9 @@ export default function AccountTransfersPage() {
               sx={{
                 borderRadius: 3,
                 borderColor: "divider",
-                "& .MuiTableCell-root": { py: 0.6, px: { xs: 0.75, sm: 2 }, fontSize: { xs: 12.5, sm: 13.25 } },
+                "& .MuiTableCell-root": { py: 0.6, px: { xs: 0.6, sm: 2, md: 1, lg: 2 }, fontSize: { xs: 13, sm: 13.25 } },
+                "& .MuiTableCell-root:first-of-type": { pl: { xs: 1, sm: 2 } },
+                "& .MuiTableCell-root:last-of-type": { pr: { xs: 0, sm: 2 } },
                 "& .MuiTableCell-head": { py: 0.9, fontSize: 11 },
               }}
             >
@@ -229,7 +244,7 @@ export default function AccountTransfersPage() {
                         key={key}
                         align={align}
                         sortDirection={sort.key === key ? sort.dir : false}
-                        sx={key === "narration" ? { display: { xs: "none", md: "table-cell" } } : undefined}
+                        sx={{ display: { xs: key === "narration" || key === "date" ? "none" : "table-cell", sm: key === "narration" ? "none" : "table-cell", md: "table-cell" } }}
                       >
                         <TableSortLabel
                           active={sort.key === key}
@@ -256,15 +271,19 @@ export default function AccountTransfersPage() {
                       tabIndex={0}
                       aria-label={`${nameOf(row.from)} to ${nameOf(row.to)} on ${fireDateString(row.date)}, ${currency(row.amount).trim()}`}
                     >
-                      <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>{fireDateString(row.date)}</TableCell>
-                      {/* A journal entry: the account debited, then "To" the one credited. */}
-                      <TableCell sx={{ fontWeight: 600 }}>
-                        <Box>{book(row.to)} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>Dr</Box></Box>
-                        <Box sx={{ pl: { xs: 1, sm: 2.5 } }}><Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>To</Box> {book(row.from)}</Box>
+                      <TableCell sx={{ display: { xs: "none", sm: "table-cell" }, whiteSpace: "nowrap", color: "text.secondary" }}>{fireDateString(row.date)}</TableCell>
+                      {/* A journal entry: the account debited, then "To" the one credited. On phones without links: a tap edits the entry, and ⋮ opens its books. */}
+                      <TableCell sx={{ fontWeight: 600, width: { xs: "100%", sm: "auto" }, maxWidth: { xs: 0, sm: "none" } }}>
+                        {/* A small phone has no room for a date column. */}
+                        <Typography noWrap sx={{ display: { sm: "none" }, fontSize: 12, color: "text.secondary" }}>
+                          {fireDateString(row.date)}{row.narration ? " · " + row.narration : ""}
+                        </Typography>
+                        <Box>{phone ? nameOf(row.to) : book(row.to)} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>Dr</Box></Box>
+                        <Box sx={{ pl: { xs: 1, sm: 2.5 } }}><Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>To</Box> {phone ? nameOf(row.from) : book(row.from)}</Box>
                       </TableCell>
                       <TableCell
                         title={row.narration || undefined}
-                        sx={{ display: { xs: "none", md: "table-cell" }, maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "text.secondary" }}
+                        sx={{ display: { xs: "none", md: "table-cell" }, width: { md: "25%", lg: "auto" }, maxWidth: { md: 0, lg: 320 }, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "text.secondary" }}
                       >
                         {row.narration || "—"}
                       </TableCell>
@@ -275,14 +294,14 @@ export default function AccountTransfersPage() {
                         <Box sx={{ display: { sm: "none" } }}>{currency(row.amount)}<Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}> Cr</Box></Box>
                       </TableCell>
                       <TableCell align="right" sx={{ display: { xs: "none", sm: "table-cell" }, fontWeight: 700, whiteSpace: "nowrap", verticalAlign: "bottom" }}>{currency(row.amount)}</TableCell>
-                      <TableCell align="right"><EntryActions entry={row.entry} /></TableCell>
+                      <TableCell align="right"><EntryActions entry={row.entry} openBooks={phone} /></TableCell>
                     </TableRow>
                   )} />
                 </TableBody>
               </Table>
               {end}
               <Stack direction="row" justifyContent="flex-end" flexWrap="wrap" columnGap={2} rowGap={0.25} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider" }}>
-                <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{rows.length} entries</Typography>
+                <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{rows.length} {rows.length === 1 ? "entry" : "entries"}</Typography>
                 <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Dr {currency(total).trim()}</Typography>
                 <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Cr {currency(total).trim()}</Typography>
                 <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Net balance {currency(0).trim()}</Typography>

@@ -3,6 +3,7 @@
 import { Chip, Stack } from "@mui/material";
 import { FyPeriod, PeriodChip } from "./periodFilter";
 
+/** Whole year, quarters and months: one line to swipe on phones, wrapped on wide screens. */
 export function PeriodChips({
   chips,
   value,
@@ -12,18 +13,14 @@ export function PeriodChips({
   value: FyPeriod;
   onChange: (period: FyPeriod) => void;
 }) {
-  const activeId =
-    value.kind === "fy"
-      ? "fy"
-      : value.kind === "quarter"
-        ? value.id
-        : value.id;
-
   return (
     <Stack
       direction="row"
-      spacing={0.5}
+      gap={0.5}
+      role="group"
+      aria-label="Period"
       sx={{
+        flexWrap: { sm: "wrap" },
         overflowX: "auto",
         pb: 0.5,
         WebkitOverflowScrolling: "touch",
@@ -36,8 +33,9 @@ export function PeriodChips({
           key={chip.id}
           label={chip.label}
           size="small"
-          color={chip.id === activeId ? "primary" : "default"}
-          variant={chip.id === activeId ? "filled" : "outlined"}
+          aria-pressed={chip.id === value.id}
+          color={chip.id === value.id ? "primary" : "default"}
+          variant={chip.id === value.id ? "filled" : "outlined"}
           onClick={() => onChange(chip.period)}
           sx={{ flexShrink: 0 }}
         />

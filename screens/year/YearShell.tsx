@@ -18,29 +18,13 @@ import { YearProvider, useYearContext } from "@/core/year";
 import { SearchPalette } from "@/core/search/SearchPalette";
 import { useManyBooksDialog } from "@/core/book/useManyBooksDialog";
 import { KeyboardProvider, useKeyboard } from "@/core/keyboard/KeyboardProvider";
-import { NewEntryButton } from "@/core/voucher/components/NewEntryButton";
 import { useCompanySearchItems, useQuickEntryItems } from "@/core/search/companySearch";
-import {
-  AccountBalanceWalletOutlined,
-  AccountTreeOutlined,
-  PlaylistAddOutlined,
-  Add,
-  ArrowBack,
-  CalculateOutlined,
-  CalendarMonthOutlined,
-  FactCheckOutlined,
-  BalanceOutlined,
-  KeyboardArrowDown,
-  LockOutlined,
-  MenuBookOutlined,
-  PostAddOutlined,
-  ReceiptLongOutlined,
-  SwapHoriz,
-} from "@mui/icons-material";
-import { PageSkeleton } from "@/components/Skeletons";
+import { AccountBalanceWalletOutlined, AccountTreeOutlined, PlaylistAddOutlined, ArrowBack, KeyboardArrowDown, LibraryAddOutlined, LockOutlined, MenuBookOutlined } from "@mui/icons-material";
+import { SkeletonFor } from "@/components/Skeletons";
 import { Button, ListItemIcon, ListItemText, MenuItem, Skeleton } from "@mui/material";
-import { Box, ButtonBase, Kbd, Menu, Stack, Typography } from "@/components/ui";
-import { barButton, barHeight, tokens } from "@/core/theme/theme";
+import { Box, Kbd, Menu, Stack, Typography } from "@/components/ui";
+import { YEAR_PAGES } from "@/core/layout/yearPages";
+import { barButton, tokens } from "@/core/theme/theme";
 import Link from "@/core/navigation/Link";
 import { usePathname } from "@/core/navigation/address";
 import { readPlace, type Section } from "@/core/navigation/place";
@@ -57,7 +41,7 @@ function useSection(): Section {
   return place.section === "transfers" ? "accounts" : place.section;
 }
 
-/** What can be made here. Entry is first: this button stays in view when the page is scrolled. */
+/** The books and groups that can be made here; "New entry" has a button of its own. */
 function NewMenu({
   openAccount,
   openLedger,
@@ -76,9 +60,7 @@ function NewMenu({
   useHotkeys("shift+g", (e) => (e.preventDefault(), openGroup()));
   useHotkeys("shift+m", (e) => (e.preventDefault(), openMany()));
 
-  const openEntry = useKeyboard()?.openEntry;
   const items = [
-    { label: "Entry", hint: "Payment, receipt, transfer", icon: <PostAddOutlined />, kbd: "N", run: () => openEntry?.() },
     { label: "Account", hint: "Cash, bank, FD", icon: <AccountBalanceWalletOutlined />, kbd: "Shift + A", run: openAccount },
     { label: "Ledger", hint: "Party, expense, income", icon: <MenuBookOutlined />, kbd: "Shift + L", run: openLedger },
     { label: "Group", hint: "Organise books", icon: <AccountTreeOutlined />, kbd: "Shift + G", run: openGroup },
@@ -90,14 +72,14 @@ function NewMenu({
       <Button
         variant="outlined"
         size="small"
-        aria-label="New"
-        startIcon={<Add />}
+        aria-label="New book"
+        startIcon={<LibraryAddOutlined />}
         endIcon={<KeyboardArrowDown />}
         onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ ...barButton, "& .MuiButton-endIcon": { display: { xs: "none", sm: "inherit" }, color: "text.secondary" } }}
+        sx={{ ...barButton, "& .MuiButton-endIcon": { display: { xs: "none", sm: "inherit" } } }}
       >
         <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-          New
+          New book
         </Box>
       </Button>
       <Menu
@@ -106,7 +88,7 @@ function NewMenu({
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { minWidth: 260, py: 0.5 } } }}
+        slotProps={{ paper: { sx: { minWidth: 270 } } }}
       >
         {items.map((item) => (
           <MenuItem
@@ -117,14 +99,14 @@ function NewMenu({
             }}
             sx={{ py: 1 }}
           >
-            <Monogram size={34} sx={{ mr: 1.5, "& svg": { fontSize: 19 } }}>
+            <Monogram size={36} sx={{ mr: 1.5, "& svg": { fontSize: 20 } }}>
               {item.icon}
             </Monogram>
             <ListItemText
               primary={item.label}
               secondary={item.hint}
-              primaryTypographyProps={{ fontWeight: 600, fontSize: 14 }}
-              secondaryTypographyProps={{ fontSize: 12 }}
+              primaryTypographyProps={{ fontWeight: 600, fontSize: 15 }}
+              secondaryTypographyProps={{ fontSize: 13 }}
             />
             <KeyboardOnly><Box component="span" sx={{ ml: 2 }}><Kbd>{item.kbd}</Kbd></Box></KeyboardOnly>
           </MenuItem>
@@ -134,63 +116,15 @@ function NewMenu({
   );
 }
 
-function CompanyCardDark() {
+/** Whose books are open, and of which year. The year is never cut off. */
+function CompanyLine() {
   const fy = useFYWatch();
   const company = useCompanyWatch();
   return (
-    <ButtonBase
-      component={Link}
-      href="/"
-      sx={{
-        width: "100%",
-        display: "block",
-        textAlign: "left",
-        p: 1.25,
-        borderRadius: "10px",
-        bgcolor: "#fff",
-        border: "1px solid #E6E2DA",
-        boxShadow: "0 1px 2px rgba(52,40,20,.05)",
-        transition: "border-color .15s",
-        "&:hover": { borderColor: tokens.edgeStrong },
-        "&:hover .switch": { opacity: 1 },
-      }}
-    >
-      <Stack direction="row" alignItems="center" spacing={1.25}>
-        <Monogram name={company?.name} size={38} />
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>
-            {company?.name}
-          </Typography>
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Typography sx={{ color: "text.secondary", fontSize: 12.5 }}>
-              FY {fy?.name}
-            </Typography>
-            {fy.locked ? (
-              <LockOutlined sx={{ fontSize: 13, color: "secondary.main" }} />
-            ) : null}
-          </Stack>
-        </Box>
-        <SwapHoriz
-          className="switch"
-          sx={{ color: "#756C5F", fontSize: 18, opacity: 0.5, transition: "opacity .15s" }}
-        />
-      </Stack>
-    </ButtonBase>
-  );
-}
-
-function MobileCompanyTitle() {
-  const fy = useFYWatch();
-  const company = useCompanyWatch();
-  return (
-    <Box sx={{ minWidth: 0, lineHeight: 1.15 }}>
-      <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 14.5, sm: 15 }, letterSpacing: "-0.01em", maxWidth: { xs: 140, sm: 220 } }}>
-        {company?.name}
-      </Typography>
-      <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
-        FY {fy?.name}
-        {fy.locked ? " · Locked" : ""}
-      </Typography>
+    <Box component="span" title={`${company?.name}, ${fy.name}${fy.locked ? ", locked" : ""}`} sx={{ display: "flex", alignItems: "center" }}>
+      <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{company?.name}</Box>
+      <Box component="span" sx={{ flexShrink: 0, whiteSpace: "pre" }}>, {fy.name}</Box>
+      {fy.locked ? <LockOutlined aria-label="Locked" sx={{ flexShrink: 0, ml: 0.5, fontSize: 14, color: "warning.main" }} /> : null}
     </Box>
   );
 }
@@ -203,6 +137,8 @@ export const CompanyToolbar: React.FC = () => {
   const { open: openManyFor, content: manyModal } = useManyBooksDialog();
   const openMany = () => openManyFor();
   const { requestVouchers } = useYearContext();
+  // On a phone the actions of the open book have this place.
+  const onBook = readPlace(usePathname()).page === "book";
   const getQueryItems = useQuickEntryItems();
   const getItems = useCompanySearchItems({
     newAccount: openAccount,
@@ -211,27 +147,18 @@ export const CompanyToolbar: React.FC = () => {
     newMany: openMany,
   });
   return (
-    <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={1} sx={{ flex: 1, minWidth: 0 }}>
+    <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={{ xs: 0.5, sm: 1 }} sx={{ flex: 1, minWidth: 0 }}>
       {accountModal}
       {ledgerModal}
       {groupModal}
       {manyModal}
       <SearchPalette getItems={getItems} getQueryItems={getQueryItems} onOpen={requestVouchers} />
-      <ShortcutLinkButton
-        href="/"
-        shortcut="ctrl+q"
-        size="small"
-        startIcon={<ArrowBack />}
-        sx={{ ...barHeight, display: { xs: "none", lg: "inline-flex" }, color: "text.secondary" }}
-      >
-        Companies
-      </ShortcutLinkButton>
       <DownloadReport />
       {fy.locked ? null : (
-        <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} openMany={openMany} />
+        <Box sx={{ display: { xs: onBook ? "none" : "block", md: "block" } }}>
+          <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} openMany={openMany} />
+        </Box>
       )}
-      {/* Phones have it beside the page's title. */}
-      <NewEntryButton sx={{ ...barHeight, display: { xs: "none", md: "inline-flex" } }} />
     </Stack>
   );
 };
@@ -240,28 +167,27 @@ function useCompanyNav(fyId: string): DashboardNavItem[] {
   const base = "/company/" + fyId;
   const section = useSection();
 
-  return [
-    { label: "Statements", href: base, icon: <BalanceOutlined />, active: section === "statements", shortcut: "shift+1" },
-    { label: "Accounts", href: base + "/accounts", icon: <AccountBalanceWalletOutlined />, active: section === "accounts", shortcut: "shift+2" },
-    { label: "Ledgers", href: base + "/ledgers", icon: <MenuBookOutlined />, active: section === "ledgers", shortcut: "shift+3" },
-    { label: "Groups", href: base + "/groups", icon: <AccountTreeOutlined />, active: section === "groups", shortcut: "shift+4" },
-    { label: "Entries", href: base + "/transactions", icon: <ReceiptLongOutlined />, active: section === "transactions", shortcut: "shift+5" },
-    { label: "Monthly", href: base + "/monthly", icon: <CalendarMonthOutlined />, active: section === "monthly", shortcut: "shift+6", desktopOnly: true },
-    { label: "Check books", href: base + "/check", icon: <FactCheckOutlined />, active: section === "check", shortcut: "shift+7", desktopOnly: true },
-    { label: "Calculators", href: base + "/calculators", icon: <CalculateOutlined />, active: section === "calculators", shortcut: "shift+8", desktopOnly: true },
-  ];
+  return YEAR_PAGES.map((page, index) => ({
+    label: page.label,
+    href: base + page.path,
+    icon: page.icon,
+    active: section === page.section,
+    shortcut: `shift+${index + 1}`,
+    desktopOnly: index > 4,
+  }));
 }
 
 function ReadyCompanyLayout({ children }: { children: React.ReactNode }) {
   const fy = useFYWatch();
   const nav = useCompanyNav(fy.id);
+  const keyboard = useKeyboard();
   useEffect(() => saveLastYear(fy.id), [fy.id]);
   return (
     <DashboardLayout
       nav={nav}
-      sidebarHeader={<CompanyCardDark />}
-      mobileTitle={<MobileCompanyTitle />}
+      company={<CompanyLine />}
       primaryToolbar={<CompanyToolbar />}
+      newEntry={keyboard?.canAddEntry ? () => keyboard.openEntry() : undefined}
     >
       {children}
     </DashboardLayout>
@@ -271,23 +197,10 @@ function ReadyCompanyLayout({ children }: { children: React.ReactNode }) {
 /** Same shell as a ready year, so opening books never flashes a blank page. */
 function LoadingCompanyLayout({ fyId }: { fyId: string }) {
   const nav = useCompanyNav(fyId);
+  const path = usePathname();
   return (
-    <DashboardLayout
-      nav={nav}
-      sidebarHeader={
-        <Box sx={{ p: 1.25, borderRadius: "10px", bgcolor: "#fff", border: "1px solid #E6E2DA" }}>
-          <Stack direction="row" spacing={1.25} alignItems="center">
-            <Skeleton variant="rounded" width={38} height={38} sx={{ bgcolor: "#F5F3EF", borderRadius: 2.5 }} />
-            <Box sx={{ flex: 1 }}>
-              <Skeleton width="70%" height={14} sx={{ bgcolor: "#F5F3EF" }} />
-              <Skeleton width="40%" height={11} sx={{ bgcolor: "#F5F3EF" }} />
-            </Box>
-          </Stack>
-        </Box>
-      }
-      mobileTitle={<Skeleton width={120} height={18} sx={{ bgcolor: "#ECE9E3" }} />}
-    >
-      <PageSkeleton />
+    <DashboardLayout nav={nav} company={<Skeleton width={110} height={14} sx={{ bgcolor: tokens.softOver }} />}>
+      <SkeletonFor path={path} />
     </DashboardLayout>
   );
 }

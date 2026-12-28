@@ -1,19 +1,37 @@
 "use client";
 
+import { Block, BlockHead, ChipText, chip, chipWords, chips, inColour } from "@/core/group/Block";
+import { bookColour } from "@/core/group/colours";
+import { type Load, FIXED_SPACE } from "@/core/group/measure";
+import { useGroupColours } from "@/core/group/useColours";
+import { Wall, useRoom } from "@/core/group/Wall";
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { rowMatches } from "@/core/keyboard/ListFilter";
 import { useFYWatch } from "@/core/state";
-import { Add, Check, Close, Search } from "@mui/icons-material";
-import { Button, InputBase } from "@mui/material";
+import { drCr, kindOfRecord } from "@/core/utils/drcr";
+import { alphabetical } from "@/core/utils/sortOrder";
+import { Add, Close, Search } from "@mui/icons-material";
+import { Button, DialogTitle, InputBase } from "@mui/material";
 import { Box, ButtonBase, CloseButton, Dialog, IconButton, Stack, Typography } from "@/components/ui";
-import { typeBox } from "@/core/theme/theme";
-import { ReactNode, useState } from "react";
+import { tokens, typeBox } from "@/core/theme/theme";
+import { useMemo, useRef, useState } from "react";
 import { BookKind, NewBook } from "./NewBook";
 import type { EntryBook } from "./useEntryForm";
 
+type Shelf = { load: Load & { name: string }; books: EntryBook[] };
+
+/** How well a name answers what was typed: it begins with it, a word in it does, or it is only somewhere in it. */
+const rank = (name: string, text: string) => {
+  const at = (" " + name.toLowerCase()).indexOf(" " + text);
+  return at === 0 ? 0 : at > 0 ? 1 : 2;
+};
+
+const words = { px: "4px", pb: "5px", fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: "text.secondary" } as const;
+
 /**
- * Pick a book on a phone: the usual ones first, then all of them A to Z with a
- * search box. A book that is missing can be made here, without leaving the entry.
+ * Pick a book on a phone: the usual ones first, then all of them in the blocks
+ * of their groups, and a search box. A book that is missing can be made here,
+ * without leaving the entry.
  */
 export function BookSheet({
   title,
@@ -36,93 +54,133 @@ export function BookSheet({
   onClose: () => void;
 }) {
   const fy = useFYWatch();
+  const colours = useGroupColours();
   const hasKeyboard = useHasKeyboard();
+  const { ref, width } = useRoom();
+  const paper = useRef<HTMLDivElement>(null);
+  /** Its height once a search begins: with fewer books in it the box must not move away under the finger. */
+  const [height, setHeight] = useState<number>();
   const [text, setText] = useState("");
   const [making, setMaking] = useState<{ kind: BookKind; key: number } | null>(null);
-  const groupName = (book: EntryBook) => fy.groups?.find((group) => group.id === book.group)?.name;
-  const found = books.filter((book) => rowMatches(text, book.name, groupName(book)));
-  const sections = [
-    { label: usualLabel ?? "Used often", rows: text.trim() ? [] : usual },
-    { label: "Accounts", rows: found.filter((book) => book.recordType === "account-book") },
-    { label: "Ledgers", rows: found.filter((book) => book.recordType !== "account-book") },
-  ].filter((section) => section.rows.length);
+  const names = useMemo(() => new Map((fy.groups ?? []).map((group) => [group.id, group.name])), [fy.groups]);
+  const typed = text.trim().toLowerCase();
+  const searching = !!typed;
+  const found = searching
+    ? books.filter((book) => rowMatches(text, book.name, names.get(book.group ?? ""))).sort((a, b) => rank(a.name, typed) - rank(b.name, typed))
+    : books;
   const make = (kind: BookKind) => setMaking((prev) => ({ kind, key: (prev?.key ?? 0) + 1 }));
 
-  const row = (book: EntryBook, group?: ReactNode) => (
+  /** Every group with books in it, those of the accounts first. */
+  const shelves = useMemo(() => {
+    const of = (own: EntryBook[], kind: string): Shelf[] => {
+      const groups = alphabetical(Array.from(new Set(own.map((book) => book.group ?? ""))).map((id) => ({ id, name: names.get(id) ?? "" })));
+      // Those without a group come last.
+      return [...groups.filter(({ name }) => name), ...groups.filter(({ name }) => !name)].map(({ id, name }) => {
+        const inside = own.filter((book) => (book.group ?? "") === id);
+        return {
+          books: inside,
+          load: {
+            id: kind + id,
+            name: (name || `${kind === "account" ? "Accounts" : "Ledgers"} without a group`) + FIXED_SPACE + inside.length,
+            cards: inside.map(({ name: book, balance, recordType }) => ({ name: book, value: balance, dc: balance ? drCr(balance, kindOfRecord(recordType)) : undefined })),
+          },
+        };
+      });
+    };
+    const accounts = books.filter((book) => book.recordType === "account-book");
+    return [...of(accounts, "account"), ...of(books.filter((book) => book.recordType !== "account-book"), "ledger")];
+  }, [books, names]);
+  const loads = useMemo(() => shelves.map(({ load }) => load), [shelves]);
+
+  const card = (book: EntryBook, own: boolean, first = false) => (
     <ButtonBase
       key={book.id}
+      aria-current={book.id === chosenId || undefined}
       onClick={() => onPick(book)}
-      sx={{ width: "100%", minHeight: 48, px: 1.75, py: 0.75, gap: 1.25, justifyContent: "flex-start", textAlign: "left", borderBottom: "1px solid #F0EDE7" }}
+      style={own ? inColour(bookColour(book, colours)) : undefined}
+      sx={{
+        ...chip,
+        ...chipWords,
+        minHeight: 44,
+        ...(own ? { bgcolor: "var(--c)" } : null),
+        ...(book.id === chosenId ? { boxShadow: `inset 0 0 0 2px ${tokens.inkSoft}` } : first ? { boxShadow: `inset 0 0 0 1.5px ${tokens.faint}` } : null),
+      }}
     >
-      <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{book.name}</Typography>
-      {group ? (
-        <Typography noWrap sx={{ maxWidth: "42%", fontSize: 13, color: "text.secondary" }}>
-          {group}
-        </Typography>
-      ) : null}
-      {book.id === chosenId ? <Check sx={{ fontSize: 20 }} /> : null}
+      <ChipText name={book.name} value={book.balance} dc={book.balance ? drCr(book.balance, kindOfRecord(book.recordType)) : undefined} />
     </ButtonBase>
   );
 
   return (
     // On a phone the search box waits for a tap: the keyboard would hide half of the list.
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm" TransitionProps={{}} PaperProps={{ sx: { height: { xs: "100%", sm: 560 } } }}>
-      <Stack direction="row" alignItems="center" sx={{ pl: 1.75, pr: 1.25, pt: { xs: 1.75, sm: 1.25 }, pb: 0.5 }}>
-        <Typography component="h2" sx={{ flex: 1, fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em" }}>
-          {title}
-        </Typography>
-        <CloseButton inRow tip="" onClick={onClose} />
-      </Stack>
-      {note ? <Typography sx={{ px: 1.75, pb: 0.75, fontSize: 13, color: "text.secondary", overflowWrap: "anywhere" }}>{note}</Typography> : null}
-      <Stack
-        direction="row"
-        alignItems="center"
-        gap={1}
-        sx={{ ...typeBox, mx: 1.75, mt: 0.5, mb: 1.25, px: 1.5, height: 46, flexShrink: 0 }}
-      >
-        <Search sx={{ fontSize: 20, color: "text.secondary" }} />
-        <InputBase
-          autoFocus={hasKeyboard}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            if (text.trim() && found[0]) onPick(found[0]);
-          }}
-          placeholder="Search by name or group"
-          inputProps={{ "aria-label": "Search books", enterKeyHint: "search", autoCorrect: "off" }}
-          sx={{ flex: 1 }}
-        />
-        {text ? (
-          <IconButton aria-label="Clear search" size="small" onClick={() => setText("")} sx={{ mr: -0.75 }}>
-            <Close sx={{ fontSize: 20 }} />
-          </IconButton>
-        ) : null}
-      </Stack>
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", borderTop: 1, borderColor: "divider" }}>
-        {sections.map((section, index) => (
-          <Box key={section.label} component="section" aria-label={section.label}>
-            <Typography
-              sx={{ position: "sticky", top: 0, zIndex: 1, px: 1.75, py: 0.75, fontSize: 13, fontWeight: 700, color: "text.secondary", bgcolor: "#F6F5F2" }}
-            >
-              {section.label}
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm" TransitionProps={{}} PaperProps={{ ref: paper, style: height ? { height } : undefined }}>
+      <DialogTitle sx={{ pb: { xs: "8px", sm: "10px" } }}>
+        {title}
+        <CloseButton tip="" onClick={onClose} />
+      </DialogTitle>
+      <Box sx={{ px: { xs: "14px", sm: 3 }, pb: "10px", flexShrink: 0 }}>
+        {note ? <Typography sx={{ pb: 0.75, fontSize: 13, color: "text.secondary", overflowWrap: "anywhere" }}>{note}</Typography> : null}
+        <Stack direction="row" alignItems="center" gap={1} sx={{ ...typeBox, borderRadius: "14px", px: 1.5, height: 46 }}>
+          <Search sx={{ fontSize: 20, color: "text.secondary" }} />
+          <InputBase
+            autoFocus={hasKeyboard}
+            value={text}
+            onChange={(event) => {
+              if (window.matchMedia("(max-width: 599.95px)").matches) setHeight((now) => now ?? paper.current?.offsetHeight);
+              setText(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              if (searching && found[0]) onPick(found[0]);
+            }}
+            placeholder="Search by name or group"
+            inputProps={{ "aria-label": "Search books", enterKeyHint: "search", autoCorrect: "off" }}
+            sx={{ flex: 1 }}
+          />
+          {text ? (
+            <IconButton aria-label="Clear search" size="small" onClick={() => setText("")} sx={{ mr: -0.75 }}>
+              <Close sx={{ fontSize: 20 }} />
+            </IconButton>
+          ) : null}
+        </Stack>
+      </Box>
+      <Box sx={{ flex: "0 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", px: { xs: "8px", sm: 3 }, pb: { xs: "12px", sm: 3 } }}>
+        <Stack ref={ref} gap="10px">
+          {!searching && usual.length ? (
+            <Box component="section" aria-label={usualLabel ?? "Used often"}>
+              <Typography component="h3" sx={words}>{usualLabel ?? "Used often"}</Typography>
+              <Box sx={{ ...chips, gap: "5px" }}>{usual.map((book) => card(book, true))}</Box>
+            </Box>
+          ) : null}
+          {searching && found.length ? (
+            <Box component="section" aria-label="Found" sx={{ ...chips, gap: "5px" }}>{found.map((book, at) => card(book, true, hasKeyboard && !at))}</Box>
+          ) : null}
+          {searching ? null : (
+            <Wall loads={loads} width={width}>
+              {(index) => {
+                const { load, books: own } = shelves[index];
+                return (
+                  <Block colour={bookColour(own[0], colours)} aria-label={load.name}>
+                    <BlockHead name={<>{load.name.slice(0, load.name.lastIndexOf(FIXED_SPACE) + 1)}<Box component="span" sx={{ fontWeight: 500, opacity: 0.6 }}>{own.length}</Box></>} />
+                    <Box sx={chips}>{own.map((book) => card(book, false))}</Box>
+                  </Block>
+                );
+              }}
+            </Wall>
+          )}
+          {found.length ? null : (
+            <Typography sx={{ px: "4px", pt: 1, color: "text.secondary" }}>
+              {searching ? `No book called “${text.trim()}”. Make it here:` : "No books yet. Make the first one here:"}
             </Typography>
-            {section.rows.map((book) => row(book, usual.length && index === 0 && !text.trim() ? undefined : groupName(book)))}
-          </Box>
-        ))}
-        {found.length ? null : (
-          <Typography sx={{ px: 1.75, pt: 2.5, color: "text.secondary" }}>
-            {text.trim() ? `No book called “${text.trim()}”. Make it here:` : "No books yet. Make the first one here:"}
-          </Typography>
-        )}
-        <Stack direction="row" gap={1} sx={{ p: 1.75 }}>
-          <Button variant="outlined" startIcon={<Add />} onClick={() => make("ledger")} sx={{ flex: 1, height: 44 }}>
-            New ledger
-          </Button>
-          <Button variant="outlined" startIcon={<Add />} onClick={() => make("account")} sx={{ flex: 1, height: 44 }}>
-            New account
-          </Button>
+          )}
+          <Stack direction="row" gap="6px">
+            <Button variant="outlined" startIcon={<Add />} onClick={() => make("ledger")} sx={{ flex: 1 }}>
+              New ledger
+            </Button>
+            <Button variant="outlined" startIcon={<Add />} onClick={() => make("account")} sx={{ flex: 1 }}>
+              New account
+            </Button>
+          </Stack>
         </Stack>
       </Box>
       {making ? <NewBook key={making.key} kind={making.kind} name={found.length ? "" : text.trim()} onCreated={onPick} /> : null}

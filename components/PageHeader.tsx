@@ -1,98 +1,42 @@
 "use client";
 
-import { useKeyboard } from "@/core/keyboard/keyboardContext";
 import { HeaderTitleContext } from "@/core/layout/headerTitle";
-import { NewEntryButton } from "@/core/voucher/components/NewEntryButton";
 import { Box, Stack, Typography } from "@/components/ui";
 import { ReactNode, useContext, useEffect } from "react";
+import { tokens } from "@/core/theme/theme";
 import { Monogram } from "./Monogram";
 
 /**
- * Compact page title row with "New entry" on its right. On phones the page's
- * other actions sit under it; on wide screens the title and "New entry" are in
- * the top bar, so only those actions are left here.
+ * Names the page in the top bar. What can be done on the page stands at its
+ * head; on phones that row is swiped where it does not fit.
  */
-export function PageHeader({
-  title,
-  subtitle,
-  actions,
-  eyebrow,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  actions?: ReactNode;
-  eyebrow?: ReactNode;
-}) {
+export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   const setHeaderTitle = useContext(HeaderTitleContext);
-  const inTopBar = !!setHeaderTitle;
-  // In a year the phone's top bar already says which year it is.
-  const inYear = !!useKeyboard();
-  const wide = inTopBar ? { md: "none" } : undefined;
 
   useEffect(() => {
-    if (!setHeaderTitle) return;
-    setHeaderTitle({ title, eyebrow, subtitle });
+    setHeaderTitle?.({ title, subtitle });
   });
   useEffect(() => {
     return () => setHeaderTitle?.(null);
   }, [setHeaderTitle]);
 
+  if (!actions) return null;
   return (
     <Stack
       direction="row"
       alignItems="center"
       sx={{
-        display: { xs: "flex", md: inTopBar && !actions ? "none" : "flex" },
-        flexWrap: { xs: "wrap", sm: "nowrap" },
-        columnGap: 1,
-        rowGap: 1,
-        mb: { xs: 1, md: 2 },
+        gap: { xs: 0.5, sm: 1 },
+        mb: 1.25,
+        overflowX: "auto",
+        scrollbarWidth: "none",
+        "&::-webkit-scrollbar": { display: "none" },
+        "& > *": { flexShrink: 0 },
+        // So three of them fit on a small phone.
+        "& .MuiButton-root": { px: { xs: 1.25, sm: 1.5 } },
       }}
     >
-      <Box sx={{ minWidth: 0, flex: "1 1 0", display: wide }}>
-        {eyebrow && !inYear ? (
-          <Typography sx={{ fontSize: 13, lineHeight: 1.3, color: "text.secondary" }}>{eyebrow}</Typography>
-        ) : null}
-        <Typography
-          component="h1"
-          sx={{
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-            lineHeight: 1.2,
-            fontSize: { xs: "1.35rem", md: "1.6rem" },
-          }}
-        >
-          {title}
-        </Typography>
-        {subtitle ? (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25, display: { xs: "none", sm: "block" } }}>
-            {subtitle}
-          </Typography>
-        ) : null}
-      </Box>
-      {actions ? (
-        <Stack
-          direction="row"
-          alignItems="center"
-          sx={{
-            gap: { xs: 0.5, sm: 1 },
-            // Beside the title, unless "New entry" has that place.
-            order: { xs: inYear ? 1 : 0, sm: 0 },
-            width: { xs: inYear ? "100%" : "auto", sm: "auto" },
-            flexShrink: 0,
-            ml: { sm: "auto" },
-            overflowX: "auto",
-            scrollbarWidth: "none",
-            "&::-webkit-scrollbar": { display: "none" },
-            "& > *": { flexShrink: 0 },
-            // So three of them fit on a small phone.
-            "& .MuiButton-root": { px: { xs: 1, sm: 1.25 } },
-          }}
-        >
-          {actions}
-        </Stack>
-      ) : null}
-      <NewEntryButton sx={{ display: wide }} />
+      {actions}
     </Stack>
   );
 }
@@ -113,23 +57,21 @@ export function EmptyState({
       alignItems="center"
       spacing={1}
       sx={{
-        border: "1px dashed",
-        borderColor: "divider",
-        borderRadius: "12px",
-        bgcolor: "background.paper",
+        borderRadius: "22px",
+        bgcolor: tokens.soft,
         px: 3,
         py: { xs: 4, md: 5 },
         textAlign: "center",
       }}
     >
       {icon ? (
-        <Monogram size={52} sx={{ mb: 0.5, borderRadius: "12px", "& svg": { fontSize: 26 } }}>
+        <Monogram size={56} sx={{ mb: 0.5, bgcolor: "#fff", borderRadius: "17px", "& svg": { fontSize: 28 } }}>
           {icon}
         </Monogram>
       ) : null}
       <Typography variant="h6">{title}</Typography>
       {children ? (
-        <Typography color="text.secondary" variant="body2" sx={{ maxWidth: 420 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ maxWidth: 420, textWrap: "balance" }}>
           {children}
         </Typography>
       ) : null}

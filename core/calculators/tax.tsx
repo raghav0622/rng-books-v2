@@ -87,10 +87,10 @@ export function Tds() {
         ))}
       </TextField>
       <Boxes sx={{ mt: 1.25 }}>
-        <NumBox money first label="Amount without GST" value={kept.amount} onChange={(amount) => keep({ amount })} />
-        <NumBox label="GST on the bill" unit="%" value={kept.gst} onChange={(gst) => keep({ gst })} />
+        <NumBox money first label="Without GST" value={kept.amount} onChange={(amount) => keep({ amount })} />
+        <NumBox label="GST on it" unit="%" value={kept.gst} onChange={(gst) => keep({ gst })} />
         <NumBox label="TDS" unit="%" value={kept.rate || String(kind.rate)} onChange={(rate) => keep({ rate })} />
-        {kind.month || kind.from ? null : <NumBox money label="Paid before this year" value={kept.before} onChange={(before) => keep({ before })} />}
+        {kind.month || kind.from ? null : <NumBox money label="Paid earlier" value={kept.before} onChange={(before) => keep({ before })} />}
       </Boxes>
       <Stack direction="row" flexWrap="wrap" sx={{ columnGap: 1, "& .MuiFormControlLabel-label": { fontSize: { xs: 14, md: 13 } } }}>
         <FormControlLabel control={<Checkbox size="small" checked={kept.noPan} onChange={(event) => keep({ noPan: event.target.checked })} />} label={mine ? "I gave no PAN" : "They gave no PAN"} />

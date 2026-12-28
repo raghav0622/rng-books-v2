@@ -6,6 +6,7 @@ import { AttachFile, DeleteOutline, PictureAsPdfOutlined } from "@mui/icons-mate
 import { Alert, CircularProgress, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { Box, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import { useEffect, useRef, useState } from "react";
+import { tokens } from "../theme/theme";
 import { Bill, BookEntry, Voucher } from "../voucher/_schema";
 import { AttachmentButtons } from "./AttachmentPicker";
 import { useEntryBills } from "./_api";
@@ -41,7 +42,7 @@ function BillTile({
   }, []);
 
   return (
-    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
+    <Box sx={{ borderRadius: "14px", overflow: "hidden", bgcolor: tokens.soft }}>
       <Box
         component={url ? "a" : "div"}
         {...(url ? { href: url, target: "_blank", rel: "noreferrer" } : {})}
@@ -49,7 +50,6 @@ function BillTile({
           display: "grid",
           placeItems: "center",
           height: 150,
-          bgcolor: "#F5F3EF",
           color: "text.secondary",
           p: 1,
         }}

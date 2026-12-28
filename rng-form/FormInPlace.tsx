@@ -42,7 +42,7 @@ const DialogWrapper: React.FC<
 
       <DialogContent>
         {meta?.formDescription && (
-          <DialogContentText>{meta?.formDescription}</DialogContentText>
+          <DialogContentText variant="body2">{meta?.formDescription}</DialogContentText>
         )}
         {children}
       </DialogContent>

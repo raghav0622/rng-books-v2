@@ -1,262 +1,297 @@
 "use client";
 
-import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState, PageHeader } from "@/components/PageHeader";
+import { BlocksSkeleton } from "@/components/Skeletons";
+import { Amount, Box, ButtonBase, Menu, Stack, Typography } from "@/components/ui";
 import { useCompanyWatch, useFYWatch } from "@/core";
+import { Block, BlockHead, ChipText, chip, chipWords, chips } from "@/core/group/Block";
+import { useGroupColours } from "@/core/group/useColours";
+import { TwoWalls, type WallSide } from "@/core/group/Wall";
+import { figureWidth } from "@/core/group/measure";
+import { MonthChart } from "@/core/insights/MonthChart";
 import { previousYearOf, toInsightBooks, useLoadYearLedgers } from "@/core/insights/_api";
-import {
-  ComparisonRow,
-  InsightBook,
-  MonthRow,
-  compareYears,
-  comparisonDates,
-  monthlyFlow,
-} from "@/core/insights/monthly";
-import { CashFlow, SpendRow, cashFlow, topSpends } from "@/core/insights/cashflow";
+import { type Flow, type FlowSide, type Scope, type Span, flowOf, inMonths, monthRows, movesOf, spanName } from "@/core/insights/flow";
+import { type ComparisonRow, type InsightBook, compareYears, comparisonDates } from "@/core/insights/monthly";
+import { useRouter } from "@/core/navigation/useRouter";
 import { monthsOfYear } from "@/core/recurring/schedule";
-import { money } from "@/core/utils/drcr";
+import { StatementPreviewProvider, useStatementPreview } from "@/core/report/StatementPreview";
+import { figure, heading } from "@/core/theme/theme";
+import { GREEN, GREEN_BAR, RED, RED_BAR, tokens } from "@/core/theme/tokens";
 import { alphabetical } from "@/core/utils/sortOrder";
 import { useYearContext } from "@/core/year";
-import { currency, fireDate, fireDateString } from "@/schema-utils";
-import {
-  Alert,
-  Button,
-  Card,
-  Container,
-  FormControlLabel,
-  Link as MuiLink,
-  MenuItem,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-} from "@mui/material";
-import { Box, Stack, Typography } from "@/components/ui";
-import Link from "@/core/navigation/Link";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { fireDate, fireDateString } from "@/schema-utils";
+import { ArrowDropDown } from "@mui/icons-material";
+import { Alert, Button, FormControlLabel, MenuItem, Switch, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { pageRoom } from "@/core/layout/constants";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
-const ALL = "all";
-const plain = (value: number) => (value ? currency(value).trim() : "–");
-const signed = (value: number) =>
-  value ? `${value > 0 ? "+" : "−"} ${currency(Math.abs(value)).trim()}` : "–";
+const Title = ({ children }: { children: ReactNode }) => (
+  <Typography component="h2" sx={{ ...heading, fontSize: { xs: 22, md: 26 }, minWidth: 0 }}>
+    {children}
+  </Typography>
+);
 
-/** Phone screens are narrow: smaller figures and tighter cells keep all columns in view. */
-const tableSx = {
-  "& td, & th": { px: { xs: 0.5, sm: 2 }, py: { xs: 0.75, sm: 1 }, fontSize: { xs: 11.5, sm: 13.5 } },
-  "& td:first-of-type, & th:first-of-type": { pl: { xs: 1, sm: 2 } },
-  "@media (max-width: 359px)": {
-    "& td, & th": { px: 0.4, fontSize: 10, letterSpacing: 0 },
-  },
-  "& .num": { textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
-} as const;
-
-function MonthTable({ rows }: { rows: MonthRow[] }) {
-  const total = rows.reduce(
-    (sum, row) => ({ in: sum.in + row.in, out: sum.out + row.out, net: sum.net + row.net }),
-    { in: 0, out: 0, net: 0 }
-  );
-  const cells = (row: { in: number; out: number; net: number }) => (
+/** All accounts, cash and bank as one purse, or a single account. */
+function ScopeChoice({ scope, onScope }: { scope: Scope; onScope: (scope: Scope) => void }) {
+  const fy = useFYWatch();
+  const [from, setFrom] = useState<HTMLElement | null>(null);
+  const one = fy.accounts.find((account) => account.id === scope);
+  const pick = (next: Scope) => {
+    onScope(next);
+    setFrom(null);
+  };
+  return (
     <>
-      <TableCell className="num">{plain(row.in)}</TableCell>
-      <TableCell className="num">{plain(row.out)}</TableCell>
-      <TableCell className="num" sx={{ fontWeight: 700, color: row.net < 0 ? "error.main" : row.net > 0 ? "success.main" : undefined }}>
-        {signed(row.net)}
-      </TableCell>
+      <ToggleButtonGroup exclusive size="small" aria-label="Whose money" value={one ? "one" : scope} sx={{ width: { xs: "100%", sm: "auto" }, "& > *": { flex: { xs: "1 0 auto", sm: "none" }, px: { xs: 1, sm: 1.75 }, whiteSpace: "nowrap", "@media (max-width: 345px)": { px: 0.75, fontStretch: "78%" } } }}>
+        <ToggleButton value="all" onClick={() => pick("all")}>All accounts</ToggleButton>
+        <ToggleButton value="cash" onClick={() => pick("cash")}>Cash and bank</ToggleButton>
+        <ToggleButton value="one" aria-haspopup="menu" onClick={(event) => setFrom(event.currentTarget)}>
+          <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: { xs: "calc(100vw - 252px)", sm: 220 } }}>{one?.name ?? "One account"}</Box>
+          <ArrowDropDown sx={{ fontSize: 20, mr: -0.75 }} />
+        </ToggleButton>
+      </ToggleButtonGroup>
+      <Menu open={!!from} anchorEl={from} onClose={() => setFrom(null)}>
+        {alphabetical(fy.accounts).map((account) => (
+          <MenuItem key={account.id} selected={account.id === scope} onClick={() => pick(account.id)}>
+            {account.name}
+          </MenuItem>
+        ))}
+      </Menu>
     </>
   );
-  return (
-    <Card sx={{ overflowX: "auto" }}>
-      <Table size="small" sx={tableSx}>
-        <TableHead>
-          <TableRow>
-            <TableCell>Month</TableCell>
-            <TableCell className="num">Money in</TableCell>
-            <TableCell className="num">Money out</TableCell>
-            <TableCell className="num">Net</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.key}>
-              <TableCell sx={{ whiteSpace: "nowrap" }}>{row.label}</TableCell>
-              {cells(row)}
-            </TableRow>
-          ))}
-          <TableRow sx={{ bgcolor: "#FAF9F7", "& td": { fontWeight: 700 } }}>
-            <TableCell>Total</TableCell>
-            {cells(total)}
-          </TableRow>
-        </TableBody>
-      </Table>
-    </Card>
-  );
 }
 
-function ComparisonTable({ rows, now, before }: { rows: ComparisonRow[]; now: string; before: string }) {
-  if (!rows.length) {
-    return (
-      <Typography variant="body2" color="text.secondary">
-        No ledger has entries in either year for these dates.
-      </Typography>
-    );
-  }
-  return (
-    <Card sx={{ overflowX: "auto" }}>
-      <Table size="small" sx={tableSx}>
-        <TableHead>
-          <TableRow>
-            <TableCell>Ledger</TableCell>
-            <TableCell className="num">FY {before}</TableCell>
-            <TableCell className="num">FY {now}</TableCell>
-            <TableCell className="num" sx={{ display: { xs: "none", sm: "table-cell" } }}>
-              Change
-            </TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row) => {
-            const change = (
-              <Box component="span" sx={{ fontWeight: 700, color: row.change < 0 ? "error.main" : row.change > 0 ? "success.main" : "text.secondary" }}>
-                {signed(row.change)}
-                {row.before ? ` (${Math.round((Math.abs(row.change) / Math.abs(row.before)) * 100)}%)` : row.now ? " (new)" : ""}
-              </Box>
-            );
-            return (
-              <TableRow key={row.id}>
-                <TableCell sx={{ overflowWrap: "anywhere" }}>
-                  <Box sx={{ fontWeight: 600 }}>{row.name}</Box>
-                  <Box sx={{ display: { xs: "none", sm: "block" }, fontSize: 11.5, color: "text.secondary" }}>{row.group}</Box>
-                  <Box sx={{ display: { sm: "none" } }}>{change}</Box>
-                </TableCell>
-                <TableCell className="num">{row.before ? money(row.before, "ledger") : "–"}</TableCell>
-                <TableCell className="num">{row.now ? money(row.now, "ledger") : "–"}</TableCell>
-                <TableCell className="num" sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                  {change}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Card>
-  );
-}
+const round = { flexShrink: 0, width: { xs: 18, md: 24 }, height: { xs: 18, md: 24 }, display: "grid", placeItems: "center", borderRadius: "50%", bgcolor: tokens.earth, color: "#fff", fontSize: { xs: 14, md: 18 }, fontWeight: 700, lineHeight: 1 } as const;
 
-const cardSx = { bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3 } as const;
+/** Size of its figures on a phone. */
+const SUM = 20;
 
-/** Biggest spends as plain bars: no chart library to load. */
-function SpendBars({ top, rest, total, base }: { top: SpendRow[]; rest: number; total: number; base: string }) {
-  const max = Math.max(...top.map((row) => row.amount), rest, 1);
-  const bars = [...top.map((row) => ({ ...row, href: `${base}/ledger/${row.id}` })), ...(rest > 0 ? [{ id: "rest", name: "All others", amount: rest, href: "" }] : [])];
+/** What there was, what came, what went and what there is, written as a sum. */
+function Sum({ flow, balance }: { flow: Flow; /** These accounts hold money, so there was something before and there is something after. */ balance: boolean }) {
+  const cells: [sign: string, label: string, value: number, colour: string][] = [
+    ["+", "In", flow.in.total, GREEN],
+    ["−", "Out", flow.out.total, RED],
+    balance ? ["=", "Closing", flow.closing, flow.closing < 0 ? RED : tokens.ink] : ["=", "Left", flow.net, flow.net < 0 ? RED : GREEN],
+  ];
+  if (balance) cells.unshift(["", "Opening", flow.opening, flow.opening < 0 ? RED : tokens.ink]);
+  else cells[0][0] = "";
+  // On a small phone, or with crores, the letters get smaller before a figure is cut.
+  const widths = cells.map(([, , value]) => figureWidth(value, SUM, undefined, true) + (value < 0 ? SUM * 0.4 : 0));
+  const wanted = balance ? 2 * Math.max(...widths) : widths.reduce((all, width) => all + width, 0);
+  const fits = `calc((100cqw - ${balance ? 60 : 66}px) * ${(SUM / wanted).toFixed(4)})`;
   return (
-    <Box sx={{ ...cardSx, px: { xs: 1.25, md: 2 }, py: 1.25 }}>
-      {bars.map((row) => (
-        <Box key={row.id} sx={{ py: 0.5 }}>
-          <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ fontSize: 13.5 }}>
-            {row.href ? (
-              <MuiLink component={Link} href={row.href} underline="hover" color="inherit" noWrap sx={{ fontWeight: 600, minWidth: 0 }}>
-                {row.name}
-              </MuiLink>
-            ) : (
-              <Box sx={{ fontWeight: 600, color: "text.secondary" }}>{row.name}</Box>
-            )}
-            <Box sx={{ whiteSpace: "nowrap", fontWeight: 700 }}>
-              {plain(row.amount)}
-              <Box component="span" sx={{ color: "text.secondary", fontWeight: 500, ml: 0.75 }}>
-                {Math.round((row.amount / total) * 100)}%
-              </Box>
-            </Box>
-          </Stack>
-          <Box sx={{ mt: 0.4, height: 8, borderRadius: 4, bgcolor: "#F5F3EF", overflow: "hidden" }}>
-            <Box sx={{ height: 1, width: `${Math.max(2, (row.amount / max) * 100)}%`, bgcolor: row.href ? "#B25A4F" : "#A69D8F", borderRadius: 4 }} />
+    <Box sx={{ containerType: { xs: "inline-size", md: "normal" }, width: { xs: "100%", md: "auto" }, display: { xs: "grid", md: "flex" }, gridTemplateColumns: balance ? "1fr 1fr" : "auto auto auto", justifyContent: { xs: "space-between", md: "flex-start" }, columnGap: { xs: 1, md: 2.5 }, rowGap: 0.75 }}>
+      {cells.map(([sign, label, value, colour]) => (
+        <Stack key={label} direction="row" alignItems="center" gap={{ xs: 0.75, md: 1.25 }} sx={{ minWidth: 0 }}>
+          {sign ? <Box component="span" sx={round}>{sign}</Box> : null}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.2, color: "text.secondary" }}>{label}</Typography>
+            <Typography noWrap sx={{ fontWeight: 750, fontStretch: "78%", fontSize: { xs: `clamp(12px, ${fits}, ${SUM}px)`, md: 25 }, lineHeight: 1.15, letterSpacing: "-0.01em", color: colour }}>
+              <Amount value={value} minus />
+            </Typography>
           </Box>
-        </Box>
+        </Stack>
       ))}
     </Box>
   );
 }
 
-function CashFlowTable({ flow }: { flow: CashFlow }) {
-  return (
-    <Box sx={{ ...cardSx, overflowX: "auto" }}>
-      <Table size="small" sx={tableSx}>
-        <TableHead>
-          <TableRow>
-            <TableCell>From / to</TableCell>
-            <TableCell align="right">In</TableCell>
-            <TableCell align="right">Out</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          <TableRow>
-            <TableCell sx={{ fontWeight: 700 }}>Opening cash and bank</TableCell>
-            <TableCell align="right" colSpan={2} sx={{ fontWeight: 700 }}>
-              {signed(flow.opening)}
-            </TableCell>
-          </TableRow>
-          {flow.sections.map((section) => (
-            <Fragment key={section.title}>
-              <TableRow>
-                <TableCell colSpan={3} sx={{ fontWeight: 700, bgcolor: "#FAF9F7" }}>
-                  {section.title}
-                </TableCell>
-              </TableRow>
-              {section.rows.map((row) => (
-                <TableRow key={row.name}>
-                  <TableCell sx={{ pl: 3 }}>{row.name}</TableCell>
-                  <TableCell align="right" sx={{ color: row.in ? "success.main" : "text.disabled" }}>
-                    {plain(row.in)}
-                  </TableCell>
-                  <TableCell align="right" sx={{ color: row.out ? "error.main" : "text.disabled" }}>
-                    {plain(row.out)}
-                  </TableCell>
-                </TableRow>
-              ))}
-              <TableRow>
-                <TableCell sx={{ pl: 3, color: "text.secondary" }}>Net</TableCell>
-                <TableCell align="right" colSpan={2} sx={{ fontWeight: 700 }}>
-                  {signed(section.net)}
-                </TableCell>
-              </TableRow>
-            </Fragment>
-          ))}
-          <TableRow>
-            <TableCell sx={{ fontWeight: 700 }}>Closing cash and bank</TableCell>
-            <TableCell align="right" colSpan={2} sx={{ fontWeight: 700 }}>
-              {signed(flow.closing)}
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </Box>
+/** What the difference is made of, when it is more than the daily business. */
+const Parts = ({ parts }: { parts: Flow["parts"] }) =>
+  parts.length < 2 ? null : (
+    <Stack direction={{ xs: "row", lg: "column" }} flexWrap={{ xs: "wrap", lg: "nowrap" }} columnGap={2} sx={{ flexBasis: { xs: "100%", lg: "auto" }, ml: { lg: "auto" }, fontSize: 13, lineHeight: 1.45, color: "text.secondary", "& > span": { display: { lg: "flex" }, justifyContent: "space-between", gap: 2 } }}>
+      {parts.map((part) => (
+        <span key={part.name}>
+          {part.name}{" "}
+          <Box component="span" sx={{ ...figure, color: part.net < 0 ? RED : GREEN }}>
+            {part.net > 0 ? "+" : ""}
+            <Amount value={part.net} minus />
+          </Box>
+        </span>
+      ))}
+    </Stack>
   );
+
+const FEW = 8;
+/** Height of the line that says how much of the whole a group is. */
+const SHARE = 19;
+
+/** One side of the money: the groups it came from or went to, how much of it, and through which books. */
+function useSide(side: FlowSide, way: "in" | "out"): WallSide {
+  const fy = useFYWatch();
+  const colours = useGroupColours();
+  const openPreview = useStatementPreview();
+  const router = useRouter();
+  // Groups of which all books are shown, not only the first few.
+  const [opened, setOpened] = useState<string[]>([]);
+  const sign = way === "in" ? 1 : -1;
+  const blocks = useMemo(
+    () =>
+      side.groups.map((group) => {
+        const books = group.books.length <= FEW + 1 || opened.includes(group.id) ? group.books : group.books.slice(0, FEW);
+        const more = group.books.length - books.length;
+        const cards = books.map((book) => ({ name: book.name, value: group.books.length > 1 ? book.amount * sign : undefined }));
+        return { group, books, more, load: { id: group.id, name: group.name, value: group.amount, between: SHARE, cards: more ? [...cards, { name: `${more} more` }] : cards } };
+      }),
+    [side, opened, sign]
+  );
+  const loads = useMemo(() => blocks.map((block) => block.load), [blocks]);
+  return {
+    title: way === "in" ? (blocks.length ? "Came from" : "Nothing came in") : blocks.length ? "Went to" : "Nothing went out",
+    loads,
+    draw: (index) => {
+      const { group, books, more, load } = blocks[index];
+      const share = group.amount / side.total;
+      return (
+        <Block colour={colours.get(group.id)}>
+          <BlockHead name={group.name} value={group.amount} onClick={group.id ? () => openPreview?.({ type: "group", id: group.id }) : undefined} />
+          <Box aria-label={`${Math.round(share * 100)} percent`} sx={{ flexShrink: 0, height: SHARE, display: "flex", alignItems: "center", gap: "7px", p: "0 5px 7px", fontSize: 11.5, fontWeight: 600, lineHeight: 1, color: "text.secondary" }}>
+            <Box sx={{ flex: 1, height: 5, borderRadius: "3px", bgcolor: "rgba(44,40,36,.07)" }}>
+              <Box style={{ width: `max(5px, ${share * 100}%)` }} sx={{ height: 1, borderRadius: "3px", bgcolor: way === "in" ? GREEN_BAR : RED_BAR, transition: "width .3s" }} />
+            </Box>
+            {share < 0.01 ? "<1" : Math.round(share * 100)}%
+          </Box>
+          <Box sx={chips}>
+            {books.map((book, at) => (
+              <ButtonBase
+                key={book.id}
+                disabled={!book.id}
+                onClick={(event) => {
+                  if (event.shiftKey || !openPreview) router.push(`/company/${fy.id}/${book.recordType === "account-book" ? "account" : "ledger"}/${book.id}`);
+                  else openPreview({ type: "book", id: book.id, recordType: book.recordType });
+                }}
+                sx={{ ...chip, ...chipWords }}
+              >
+                <ChipText {...load.cards[at]} />
+              </ButtonBase>
+            ))}
+            {more ? (
+              <ButtonBase onClick={() => setOpened([...opened, group.id])} sx={{ ...chip, ...chipWords, bgcolor: "transparent", fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: "3px" }}>
+                {more} more
+              </ButtonBase>
+            ) : null}
+          </Box>
+        </Block>
+      );
+    },
+  };
 }
 
-function Heading({ title, hint }: { title: string; hint: string }) {
+const Sides = ({ flow }: { flow: Flow }) => <TwoWalls left={useSide(flow.in, "in")} right={useSide(flow.out, "out")} />;
+
+const MANY = 24;
+
+/** One ledger in both years. */
+function Compared({ row, most, before }: { row: ComparisonRow; most: number; before: string }) {
+  const more = Math.abs(row.now) - Math.abs(row.before);
+  const turned = row.now * row.before < 0;
+  const colour = row.change < 0 ? RED : row.change > 0 ? GREEN : tokens.muted;
   return (
-    <Box>
-      <Typography sx={{ fontWeight: 700, fontSize: { xs: 16, md: 18 }, letterSpacing: "-0.015em" }}>{title}</Typography>
-      <Typography variant="body2" color="text.secondary">
-        {hint}
+    <Box sx={{ minWidth: 0, p: "7px 10px 9px", borderRadius: "14px", bgcolor: tokens.pale, boxShadow: `inset 0 0 0 1px ${tokens.line}` }}>
+      <Typography sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.2, overflowWrap: "anywhere" }}>{row.name}</Typography>
+      <Typography noWrap sx={{ ...figure, fontSize: 16.5, lineHeight: 1.35, color: row.now ? (row.now < 0 ? RED : GREEN) : tokens.faint }}><Amount value={row.now} /></Typography>
+      <Box aria-hidden sx={{ display: "grid", gap: "2px", my: "3px" }}>
+        {[row.now, row.before].map((value, index) => (
+          <Box key={index} style={{ width: `${Math.max(value ? 1.5 : 0, (Math.abs(value) / most) * 100)}%` }} sx={{ height: 5, borderRadius: "0 3px 3px 0", bgcolor: index ? tokens.lineStrong : value < 0 ? RED_BAR : GREEN_BAR }} />
+        ))}
+      </Box>
+      <Typography noWrap sx={{ fontSize: 12.5, lineHeight: 1.35, color: "text.secondary" }}>{before} <Box component="span" sx={figure}><Amount value={row.before} /></Box></Typography>
+      <Typography sx={{ fontSize: 12.5, lineHeight: 1.35, fontWeight: 600, color: colour }}>
+        {!row.before ? "New this year" : !row.now ? "Nothing this year" : (
+          <>
+            <Amount value={turned ? row.change : more} /> {turned ? "apart" : more > 0 ? "more" : more < 0 ? "less" : "apart"}
+            {`, ${Math.round((Math.abs(row.change) / Math.abs(row.before)) * 100)}%`}
+          </>
+        )}
       </Typography>
     </Box>
   );
 }
 
-export default function MonthlyPage() {
+/** This year against the last, for the same months. Last year is read only when it is asked for. */
+function AgainstLastYear({ span }: { span: Span | null }) {
   const fy = useFYWatch();
   const company = useCompanyWatch();
-  const { ensureAllEntries, entriesReady } = useYearContext();
   const loadLedgers = useLoadYearLedgers();
+  const [lastYear, setLastYear] = useState<InsightBook[] | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [sameDays, setSameDays] = useState(true);
+  const [all, setAll] = useState(false);
+
+  const previous = previousYearOf(company.fy ?? [], fy.fyStart);
+  const back = previous ? fireDate(fy.fyStart).getFullYear() - fireDate(previous.fyStart).getFullYear() : 1;
+  const dates = comparisonDates(fireDate(fy.fyStart), fireDate(fy.fyEnd));
+  const day = dates?.now.toDateString();
+  const ledgers = useMemo(() => toInsightBooks(fy.ledgers, fy.groups), [fy.ledgers, fy.groups]);
+  const rows = useMemo(
+    () => (lastYear ? compareYears(inMonths(ledgers, span), inMonths(lastYear, span, back), sameDays && dates ? dates : {}) : []),
+    // The dates only change from one day to the next.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ledgers, lastYear, span, back, sameDays, day]
+  );
+  const most = Math.max(1, ...rows.map((row) => Math.max(Math.abs(row.now), Math.abs(row.before))));
+
+  const compare = async () => {
+    if (!previous) return;
+    setState("loading");
+    try {
+      setLastYear(await loadLedgers(previous.id));
+      setState("idle");
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <Box component="section" sx={{ mt: { xs: 0.5, md: 1 } }}>
+      <Stack direction="row" flexWrap="wrap" alignItems="center" columnGap={1.5} rowGap={0.5} sx={{ mb: 0.75, pl: 0.5 }}>
+        <Title>Against last year</Title>
+        {!previous ? (
+          <Typography variant="body2" color="text.secondary">This company has no earlier year to compare with.</Typography>
+        ) : !lastYear ? (
+          <Button size="small" variant="outlined" onClick={compare} disabled={state === "loading"}>
+            {state === "loading" ? "Loading…" : `Compare with ${previous.name}`}
+          </Button>
+        ) : dates ? (
+          <FormControlLabel
+            control={<Switch size="small" checked={sameDays} onChange={(event) => setSameDays(event.target.checked)} />}
+            label={<Typography variant="body2">Same days only, up to {fireDateString(dates.now)} and {fireDateString(dates.before)}</Typography>}
+            sx={{ mr: 0 }}
+          />
+        ) : null}
+      </Stack>
+      {state === "error" && previous ? <Alert severity="error">{previous.name} could not be loaded. Try again.</Alert> : null}
+      {!lastYear ? null : rows.length ? (
+        <>
+          <Box sx={{ display: "grid", gap: "6px", gridTemplateColumns: { xs: "repeat(auto-fill, minmax(144px, 1fr))", md: "repeat(auto-fill, minmax(190px, 1fr))" } }}>
+            {(all ? rows : rows.slice(0, MANY)).map((row) => (
+              <Compared key={row.id} row={row} most={most} before={previous?.name ?? ""} />
+            ))}
+          </Box>
+          {rows.length > MANY && !all ? (
+            <Button variant="outlined" size="small" onClick={() => setAll(true)} sx={{ mt: 1 }}>Show all {rows.length} ledgers</Button>
+          ) : null}
+        </>
+      ) : (
+        <Typography variant="body2" color="text.secondary" sx={{ pl: 0.5 }}>No ledger has entries in either year for these months.</Typography>
+      )}
+    </Box>
+  );
+}
+
+const HINT = {
+  all: "Moves between your own accounts are left out.",
+  cash: "Cash and bank as one purse, moves between them left out.",
+  one: "This account alone, with its transfers.",
+};
+
+export default function MonthlyPage() {
+  const fy = useFYWatch();
+  const { ensureAllEntries, entriesReady } = useYearContext();
   const [state, setState] = useState<"loading" | "ready" | "error">(entriesReady ? "ready" : "loading");
   const [attempt, setAttempt] = useState(0);
-  const [only, setOnly] = useState(ALL);
-  const [lastYear, setLastYear] = useState<InsightBook[] | null>(null);
-  const [comparing, setComparing] = useState<"idle" | "loading" | "error">("idle");
-  const [sameDays, setSameDays] = useState(true);
+  const [wanted, setScope] = useState<Scope>("all");
+  const [span, setSpan] = useState<Span | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -270,134 +305,57 @@ export default function MonthlyPage() {
     };
   }, [ensureAllEntries, attempt]);
 
-  const accounts = useMemo(() => toInsightBooks(fy.accounts, fy.groups), [fy.accounts, fy.groups]);
-  const ledgers = useMemo(() => toInsightBooks(fy.ledgers, fy.groups), [fy.ledgers, fy.groups]);
-  const months = useMemo(
-    () => monthsOfYear(fireDate(fy.fyStart), fireDate(fy.fyEnd)),
-    [fy.fyStart, fy.fyEnd]
-  );
-  const rows = useMemo(
-    () => monthlyFlow(accounts, months, only === ALL ? undefined : only),
-    [accounts, months, only]
-  );
+  // An account that was deleted meanwhile is not looked at any more.
+  const single = wanted !== "all" && wanted !== "cash";
+  const scope = single && !fy.accounts.some((account) => account.id === wanted) ? "all" : wanted;
 
-  const spends = useMemo(
-    () => (state === "ready" ? topSpends(fy.ledgers as never, fy.groups) : null),
-    [state, fy.ledgers, fy.groups]
-  );
-  const flow = useMemo(
-    () => (state === "ready" ? cashFlow(fy.accounts as never, fy.ledgers as never, fy.groups) : null),
-    [state, fy.accounts, fy.ledgers, fy.groups]
-  );
+  const months = useMemo(() => monthsOfYear(fireDate(fy.fyStart), fireDate(fy.fyEnd)), [fy.fyStart, fy.fyEnd]);
+  const moves = useMemo(() => movesOf(fy.accounts, fy.groups, scope), [fy.accounts, fy.groups, scope]);
+  const rows = useMemo(() => monthRows(moves, months), [moves, months]);
+  const flow = useMemo(() => flowOf(moves, fy, span), [moves, fy, span]);
 
-  const previous = previousYearOf(company.fy ?? [], fy.fyStart);
-  const dates = comparisonDates(fireDate(fy.fyStart), fireDate(fy.fyEnd));
-  const comparison = useMemo(
-    () =>
-      lastYear
-        ? compareYears(ledgers, lastYear, sameDays && dates ? dates : {})
-        : [],
-    // The dates only change from one day to the next.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ledgers, lastYear, sameDays]
-  );
-
-  const compare = async () => {
-    if (!previous) return;
-    setComparing("loading");
-    try {
-      setLastYear(await loadLedgers(previous.id));
-      setComparing("idle");
-    } catch {
-      setComparing("error");
-    }
-  };
+  const name = spanName(span, months);
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
-      <PageHeader eyebrow={"FY " + fy.name} title="Monthly" subtitle="Money in and out, and this year against last year" />
-      {state === "error" ? (
-        <EmptyState
-          title="The entries could not be loaded"
-          action={<Button variant="contained" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}
-        >
-          Check the connection and try again.
-        </EmptyState>
-      ) : state === "loading" ? (
-        <ListSkeleton rows={10} />
-      ) : (
-        <Stack spacing={{ xs: 2, md: 3 }}>
-          <Stack spacing={1.25}>
-            <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "flex-end" }} gap={1.5}>
-              <Heading
-                title="Month by month"
-                hint={
-                  only === ALL
-                    ? "All accounts together. Transfers between your own accounts are left out."
-                    : "One account, transfers included. Opening balance is left out."
-                }
-              />
-              <TextField select size="small" label="Account" value={only} onChange={(e) => setOnly(e.target.value)} sx={{ minWidth: 200 }}>
-                <MenuItem value={ALL}>All accounts</MenuItem>
-                {alphabetical(fy.accounts).map((account) => (
-                  <MenuItem key={account.id} value={account.id}>
-                    {account.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+    <StatementPreviewProvider>
+      <Box sx={pageRoom}>
+        <PageHeader title="Monthly" subtitle="Money in and out" />
+        {state === "error" ? (
+          <EmptyState title="The entries could not be loaded" action={<Button variant="contained" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}>
+            Check the connection and try again.
+          </EmptyState>
+        ) : state === "loading" ? (
+          <BlocksSkeleton />
+        ) : (
+          <Stack gap={{ xs: 1, md: 1.25 }}>
+            <Stack direction="row" flexWrap="wrap" alignItems="center" columnGap={1.5} rowGap={0.5}>
+              <ScopeChoice scope={scope} onScope={setScope} />
+              <Typography sx={{ fontSize: 13, lineHeight: 1.35, color: "text.secondary", px: 0.5 }}>{HINT[scope === "all" ? "all" : scope === "cash" ? "cash" : "one"]}</Typography>
             </Stack>
-            <MonthTable rows={rows} />
-          </Stack>
 
-          <Box sx={{ display: "grid", gap: { xs: 2, md: 3 }, gridTemplateColumns: { xs: "minmax(0,1fr)", lg: "minmax(0,1fr) minmax(0,1fr)" }, alignItems: "start" }}>
-            <Stack spacing={1.25}>
-              <Heading title="Where the money went" hint={spends?.total ? `Biggest expenses this year, of ${plain(spends.total)} in all.` : "No expenses yet."} />
-              {spends?.total ? <SpendBars {...spends} base={`/company/${fy.id}`} /> : null}
-            </Stack>
-            <Stack spacing={1.25}>
-              <Heading title="Cash flow" hint="Cash and bank, by where it came from and went. Moves between your own accounts left out." />
-              {flow?.sections.length ? <CashFlowTable flow={flow} /> : (
-                <Typography variant="body2" color="text.secondary">No money moved in cash or bank yet.</Typography>
-              )}
-            </Stack>
-          </Box>
-
-          <Stack spacing={1.25}>
-            <Heading
-              title="Compared with last year"
-              hint="Ledger totals from entries, biggest change first. Red means more went out or less came in."
-            />
-            {!previous ? (
-              <Typography variant="body2" color="text.secondary">
-                This company has no earlier year to compare with.
-              </Typography>
-            ) : lastYear ? (
+            {moves.months.size ? (
               <>
-                {dates ? (
-                  <FormControlLabel
-                    control={<Switch size="small" checked={sameDays} onChange={(e) => setSameDays(e.target.checked)} />}
-                    label={
-                      <Typography variant="body2">
-                        Same days only (up to {fireDateString(dates.now)} and {fireDateString(dates.before)})
-                      </Typography>
-                    }
-                  />
-                ) : null}
-                <ComparisonTable rows={comparison} now={fy.name} before={previous.name} />
+                <MonthChart rows={rows} span={span} onSpan={setSpan} />
+
+                <Stack component="section" aria-label={name} direction="row" flexWrap="wrap" alignItems="center" columnGap={4} rowGap={0.75} sx={{ px: { xs: 1.25, md: 1.75 }, py: { xs: 1, md: 1.25 }, borderRadius: "18px", bgcolor: tokens.glow }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1.5} sx={{ width: { xs: "100%", md: "auto" }, minWidth: { md: 220 }, minHeight: 36 }}>
+                    <Title>{name}</Title>
+                    {span ? <Button size="small" variant="contained" color="secondary" onClick={() => setSpan(null)} sx={{ bgcolor: "#fff", flexShrink: 0 }}>Whole year</Button> : null}
+                  </Stack>
+                  <Sum flow={flow} balance={scope !== "all"} />
+                  <Parts parts={flow.parts} />
+                </Stack>
+
+                <Sides flow={flow} />
               </>
             ) : (
-              <>
-                {comparing === "error" ? (
-                  <Alert severity="error">FY {previous.name} could not be loaded. Try again.</Alert>
-                ) : null}
-                <Button variant="outlined" onClick={compare} disabled={comparing === "loading"} sx={{ alignSelf: "flex-start" }}>
-                  {comparing === "loading" ? "Loading…" : `Compare with FY ${previous.name}`}
-                </Button>
-              </>
+              <EmptyState title="Nothing came in or went out yet">Post an entry, and its month shows here: what came in, what went out, and for what.</EmptyState>
             )}
+
+            <AgainstLastYear span={span} />
           </Stack>
-        </Stack>
-      )}
-    </Container>
+        )}
+      </Box>
+    </StatementPreviewProvider>
   );
 }

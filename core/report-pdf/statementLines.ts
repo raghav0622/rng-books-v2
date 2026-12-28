@@ -12,7 +12,7 @@ export type HeadEntry = { date: Date; side: "Dr" | "Cr"; book: string; other: st
  * `level`: a group's heading (its subtotal is not added again) or a book under one.
  * `entries`: what a summary's amount is made of, by date.
  */
-export type Line = { name: string; balance: number; bold?: boolean; level?: "group" | "item"; entries?: HeadEntry[] };
+export type Line = { name: string; balance: number; bold?: boolean; level?: "group" | "item"; entries?: HeadEntry[]; /** Which book or group it is. */ book?: string; group?: string };
 
 /** Books of a statement: groups shown "as one total line" stay whole, others open up. */
 export function flatten(payload: StatementItem[]): StatementItem[] {
@@ -67,18 +67,19 @@ export function groupedStatementSides(
 ) {
   const { extra = [], crForwardLabel, drForwardLabel, net, force } = options;
   const some = (line: { balance: number }) => Math.abs(line.balance) > 0.004;
+  const which = ({ id, recordType }: StatementItem) => (recordType === "group" ? { group: id } : { book: id });
   const linesOf = (side: "cr" | "dr"): Line[] => [
     ...extra.filter((l) => some(l) && (side === "cr" ? l.balance > 0 : l.balance < 0)),
     ...groupedSide(watch, side, force).flatMap((section): Line[] => {
       if (section.type === "line") {
         const { name, balance, recordType } = section.item;
-        return some(section.item) ? [{ name, balance, bold: recordType === "group" }] : [];
+        return some(section.item) ? [{ name, balance, bold: recordType === "group", ...which(section.item) }] : [];
       }
       const items = section.items.filter(some);
       if (!items.length) return [];
       return [
-        { name: section.group.name, balance: section.total, level: "group" },
-        ...items.map((item): Line => ({ name: item.name, balance: item.balance, level: "item" })),
+        { name: section.group.name, balance: section.total, level: "group", group: section.group.id },
+        ...items.map((item): Line => ({ name: item.name, balance: item.balance, level: "item", ...which(item) })),
       ];
     }),
   ];

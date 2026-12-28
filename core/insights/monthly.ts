@@ -17,41 +17,7 @@ export type InsightBook = {
   transactions: Line[];
 };
 
-export type MonthRow = { key: string; label: string; in: number; out: number; net: number };
-
 const round = (value: number) => Math.round(value * 100) / 100;
-
-/**
- * Money that came in and went out each month. With `onlyId` it is that one
- * account, transfers included; without it, moves between your own accounts
- * are left out because the money never left you.
- */
-export function monthlyFlow(
-  accounts: InsightBook[],
-  months: { key: string; label: string }[],
-  onlyId?: string
-): MonthRow[] {
-  const own = new Set(accounts.map((account) => account.id));
-  const rows = new Map(months.map((m) => [m.key, { ...m, in: 0, out: 0, net: 0 }]));
-  accounts.forEach((account) => {
-    if (onlyId && account.id !== onlyId) return;
-    account.transactions.forEach((line) => {
-      if (line.transacionCategory !== "simple") return;
-      const other = line.primaryBook === account.id ? line.secondaryBook : line.primaryBook;
-      if (!onlyId && other && own.has(other)) return;
-      const row = rows.get(dayjs(fireDate(line.date)).format("YYYY-MM"));
-      if (!row) return;
-      if (line.type === "CR") row.in += line.amount;
-      else row.out += line.amount;
-    });
-  });
-  return Array.from(rows.values()).map((row) => ({
-    ...row,
-    in: round(row.in),
-    out: round(row.out),
-    net: round(row.in - row.out),
-  }));
-}
 
 /** What a ledger gained (+) or spent (−) from entries up to `until`, without its opening balance. */
 export function movement(book: InsightBook, until?: Date): number {

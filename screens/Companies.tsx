@@ -7,23 +7,29 @@ import { EmptyState, PageHeader } from "@/components";
 import { usePhoneLayout } from "@/components/LongList";
 import { ShortcutButton } from "@/components/ShortcutButton";
 import {
-  CompanyRow,
+  CompanyBlock,
   DashboardLayout,
   useCompanyList,
   useCreateCompanyModal,
   useCurrentUserStrict,
 } from "@/core";
-import { Add, ArrowForward, MenuBookRounded } from "@mui/icons-material";
+import { Add, MenuBookRounded } from "@mui/icons-material";
 import { AutoBackupRunner, RestoreButton } from "@/core/backup/BackupUI";
 import { SearchItem, SearchPalette } from "@/core/search/SearchPalette";
 import { readLastYear, yearToOpen, yearsOf } from "@/core/company/lastYear";
-import { barButton, tokens } from "@/core/theme/theme";
+import { evenLines } from "@/core/company/evenLines";
+import { useRoom } from "@/core/group/Wall";
+import { pageRoom } from "@/core/layout/constants";
+import { barButton } from "@/core/theme/theme";
 import Link from "@/core/navigation/Link";
 import { useAsked } from "@/core/navigation/address";
 import { useCallback, useEffect, useState } from "react";
 import AddBusinessOutlinedIcon from "@mui/icons-material/AddBusinessOutlined";
-import { Alert, Button, Container } from "@mui/material";
-import { Box, ButtonBase, Stack, Typography } from "@/components/ui";
+import { Alert, Button } from "@mui/material";
+import { Box, Stack, Typography } from "@/components/ui";
+
+/** A company needs this much, in px, for its name beside its buttons. */
+const NARROWEST = 340;
 
 function greeting() {
   const hour = new Date().getHours();
@@ -55,6 +61,7 @@ export default function UserDashboardPage() {
   const choices = asked && !askedYear ? compaines.flatMap((company) => yearsOf(company).filter((year) => !year.locked).map((year) => ({ company, year }))) : [];
   const hasKeyboard = useHasKeyboard();
   const phone = usePhoneLayout();
+  const { ref, width } = useRoom();
   const getItems = useCallback(
     (): SearchItem[] => [
       ...compaines.flatMap((company) =>
@@ -111,13 +118,10 @@ export default function UserDashboardPage() {
         </>
       }
     >
-      <Container maxWidth="lg" sx={{ py: { xs: 2, md: 3.5 }, px: { xs: 1.5, sm: 2, md: 3 } }}>
+      <Box sx={pageRoom}>
         <PageHeader
-          eyebrow={greeting() + (user.name ? ", " + user.name.split(" ")[0] : "")}
           title="Your companies"
-          subtitle={`${compaines.length} ${compaines.length === 1 ? "company" : "companies"}, ${yearCount} financial ${yearCount === 1 ? "year" : "years"}`}
-          // On wide screens it is in the top bar, beside "New company".
-          actions={phone ? <RestoreButton /> : undefined}
+          subtitle={`${greeting()}${user.name ? ", " + user.name.split(" ")[0] : ""}. ${compaines.length} ${compaines.length === 1 ? "company" : "companies"}, ${yearCount} financial ${yearCount === 1 ? "year" : "years"}`}
         />
         <AutoBackupRunner companies={compaines} />
         {choices.length ? (
@@ -137,36 +141,14 @@ export default function UserDashboardPage() {
         {compaines.length > 0 ? (
           <>
             <InstallBar />
-            {lastOpen ? (
-              <Stack direction="row" alignItems="center" sx={{ mb: { xs: 1.25, md: 2 }, borderRadius: "12px", background: tokens.umberGradient, color: "#fff", overflow: "hidden", boxShadow: `inset 0 1px 0 rgba(255,255,255,.14), ${tokens.shadowMd}` }}>
-                <ButtonBase
-                  component={Link}
-                  href={"/company/" + lastOpen.year.id}
-                  sx={{ flex: 1, minWidth: 0, justifyContent: "flex-start", gap: 1.25, px: { xs: 1.75, sm: 2.25 }, py: { xs: 1.5, md: 1.75 }, textAlign: "left", "& svg": { transition: "transform .2s" }, "&:hover svg": { transform: "translateX(3px)" }, "&:focus-visible": { outlineOffset: -4, outlineColor: tokens.brassLight } }}
-                >
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: 13, lineHeight: 1.35, color: tokens.brassLight }}>Continue with {lastOpen.year.name}</Typography>
-                    <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 17, md: 19 }, lineHeight: 1.3, letterSpacing: "-0.015em" }}>{lastOpen.company.name}</Typography>
-                  </Box>
-                  <ArrowForward sx={{ fontSize: 21, color: tokens.brassLight }} />
-                </ButtonBase>
-                {lastOpen.year.locked ? null : (
-                  <Button
-                    component={Link}
-                    href={`/company/${lastOpen.year.id}?do=entry`}
-                    variant="contained"
-                    color="secondary"
-                    startIcon={<Add />}
-                    sx={{ height: 42, mx: { xs: 1.5, md: 1.75 }, px: 2, flexShrink: 0, whiteSpace: "nowrap" }}
-                  >
-                    New entry
-                  </Button>
-                )}
-              </Stack>
-            ) : null}
-            <Box sx={{ border: 1, borderColor: "divider", borderRadius: "12px", bgcolor: "background.paper", overflow: "hidden", boxShadow: tokens.shadowSm }}>
-              {compaines.map((c) => (
-                <CompanyRow company={c} key={"company-" + c.id} />
+            <Box ref={ref} sx={{ display: "grid", gap: "8px" }}>
+              {lastOpen ? <CompanyBlock company={lastOpen.company} last={lastOpen.year} /> : null}
+              {evenLines(compaines.filter((company) => company !== lastOpen?.company), Math.floor((width + 8) / (NARROWEST + 8))).map((line) => (
+                <Box key={line[0].id} sx={{ display: "flex", gap: "8px", "& > *": { flex: "1 1 0", minWidth: 0 } }}>
+                  {line.map((company) => (
+                    <CompanyBlock company={company} key={company.id} />
+                  ))}
+                </Box>
               ))}
             </Box>
           </>
@@ -189,7 +171,13 @@ export default function UserDashboardPage() {
             Create a company, then add its first financial year.
           </EmptyState>
         )}
-      </Container>
+        {/* On wide screens it is in the top bar, beside "New company". */}
+        {phone ? (
+          <Box sx={{ mt: 1.25, textAlign: "center" }}>
+            <RestoreButton />
+          </Box>
+        ) : null}
+      </Box>
     </DashboardLayout>
   );
 }

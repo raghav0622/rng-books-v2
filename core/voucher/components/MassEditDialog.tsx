@@ -15,11 +15,12 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
-import { Box, Dialog, Typography } from "@/components/ui";
+import { Box, CloseButton, Dialog, Typography } from "@/components/ui";
 import dayjs, { Dayjs } from "dayjs";
 import { ReactNode, useState } from "react";
 import { AccountBook, useAccountAPI, useAccountsList } from "../../account";
 import { LedgerBook, useLedgerAPI, useLedgersList } from "../../ledger";
+import { tray, trayLine } from "@/core/theme/theme";
 import { fireDate, isWithinDays } from "@/schema-utils";
 import { useFYWatch } from "../../state";
 import { Book } from "../_book-api";
@@ -56,13 +57,14 @@ function Field({
   return (
     <Box
       sx={{
+        ...trayLine,
         display: "grid",
         alignItems: "center",
         gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "170px minmax(0, 1fr)" },
         minHeight: 52,
+        px: 1.25,
         py: 0.75,
         rowGap: 0.75,
-        "& + &": { borderTop: "1px solid #F0EDE7" },
       }}
     >
       <FormControlLabel control={<Switch checked={on} onChange={(event) => onSwitch(event.target.checked)} />} label={label} />
@@ -230,75 +232,77 @@ export function MassEditDialog({ book, selected, onDone, onClose }: MassEditProp
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        Mass edit {selected.length} {selected.length === 1 ? "entry" : "entries"}
+        Edit {selected.length} {selected.length === 1 ? "entry" : "entries"}
+        <CloseButton onClick={onClose} />
       </DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           Switch on what should be the same on all of them. The rest stays as it is.
         </Typography>
         {error ? <Alert severity="warning" sx={{ mb: 1 }}>{error}</Alert> : null}
-        <Field label="Date" on={changeDate} onSwitch={setChangeDate}>
-          <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <DesktopDatePicker
-              value={date}
-              onChange={setDate}
-              format="DD-MM-YY"
-              minDate={dayjs(fireDate(fyStart))}
-              maxDate={dayjs(fireDate(fyEnd))}
-              slotProps={{ textField: { size: "small", fullWidth: true, autoFocus: true } }}
+        <Box sx={tray}>
+          <Field label="Date" on={changeDate} onSwitch={setChangeDate}>
+            <LocalizationProvider dateAdapter={AdapterDayjs}>
+              <DesktopDatePicker
+                value={date}
+                onChange={setDate}
+                format="DD-MM-YY"
+                minDate={dayjs(fireDate(fyStart))}
+                maxDate={dayjs(fireDate(fyEnd))}
+                slotProps={{ textField: { size: "small", fullWidth: true, autoFocus: true } }}
+              />
+            </LocalizationProvider>
+          </Field>
+          <Field label="Amount" on={changeAmount} onSwitch={setChangeAmount}>
+            <TextField
+              size="small"
+              fullWidth
+              autoFocus
+              type="number"
+              inputProps={{ inputMode: "decimal" }}
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              error={amount.trim() !== "" && !amountReady}
+              helperText={amount.trim() !== "" && !amountReady ? "Enter an amount above zero." : undefined}
             />
-          </LocalizationProvider>
-        </Field>
-        <Field label="Amount" on={changeAmount} onSwitch={setChangeAmount}>
-          <TextField
-            size="small"
-            fullWidth
-            autoFocus
-            type="number"
-            inputProps={{ inputMode: "decimal" }}
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            error={amount.trim() !== "" && !amountReady}
-            helperText={amount.trim() !== "" && !amountReady ? "Enter an amount above zero." : undefined}
-          />
-        </Field>
-        <Field label="DR or CR" on={changeType} onSwitch={setChangeType}>
-          <ToggleButtonGroup
-            exclusive
-            fullWidth
-            size="small"
-            value={type}
-            onChange={(_, value: "CR" | "DR" | null) => value && setType(value)}
-          >
-            <ToggleButton value="DR">DR</ToggleButton>
-            <ToggleButton value="CR">CR</ToggleButton>
-          </ToggleButtonGroup>
-        </Field>
-        <Field label="Linked book" on={changeBook} onSwitch={setChangeBook}>
-          <Autocomplete
-            fullWidth
-            options={books}
-            groupBy={(option) => (option.recordType === "account-book" ? "Accounts" : "Ledgers")}
-            getOptionLabel={(option) => option.name}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            value={linked}
-            onChange={(_, value) => setLinked(value)}
-            renderInput={(params) => <TextField {...params} autoFocus size="small" placeholder="Account or ledger" />}
-          />
-        </Field>
-        <Field label="Narration" on={changeNote} onSwitch={setChangeNote}>
-          <TextField
-            size="small"
-            fullWidth
-            autoFocus
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Leave empty to clear it"
-          />
-        </Field>
+          </Field>
+          <Field label="DR or CR" on={changeType} onSwitch={setChangeType}>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={type}
+              onChange={(_, value: "CR" | "DR" | null) => value && setType(value)}
+            >
+              <ToggleButton value="DR">DR</ToggleButton>
+              <ToggleButton value="CR">CR</ToggleButton>
+            </ToggleButtonGroup>
+          </Field>
+          <Field label="Linked book" on={changeBook} onSwitch={setChangeBook}>
+            <Autocomplete
+              fullWidth
+              options={books}
+              groupBy={(option) => (option.recordType === "account-book" ? "Accounts" : "Ledgers")}
+              getOptionLabel={(option) => option.name}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              value={linked}
+              onChange={(_, value) => setLinked(value)}
+              renderInput={(params) => <TextField {...params} autoFocus size="small" placeholder="Account or ledger" />}
+            />
+          </Field>
+          <Field label="Narration" on={changeNote} onSwitch={setChangeNote}>
+            <TextField
+              size="small"
+              fullWidth
+              autoFocus
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Leave empty to clear it"
+            />
+          </Field>
+        </Box>
       </DialogContent>
       <DialogActions>
-        <Button color="inherit" onClick={onClose}>Cancel</Button>
         <Button variant="contained" disabled={!canApply} onClick={apply}>
           Change {selected.length}
         </Button>

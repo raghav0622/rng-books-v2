@@ -3,10 +3,12 @@
 import { APIError } from "@/rng-resource";
 import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { Alert, Button, Checkbox, DialogActions, DialogContent, DialogTitle, LinearProgress } from "@mui/material";
-import { Box, Dialog, Stack, Typography } from "@/components/ui";
+import { Box, CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import { useEffect, useRef, useState } from "react";
+import { Block, BlockTitle } from "../group/Block";
 import { useFYWatch } from "../state";
+import { tokens, tray, trayLine } from "../theme/theme";
 import type { Voucher } from "../voucher/_schema";
 import { useYearContext } from "../year/context";
 import type { NotSaved } from "../year/session";
@@ -141,15 +143,15 @@ export function RecoverEntries() {
   const deletedAt = new Map(deleted.map((item) => [item.voucher.id, item.at]));
 
   return (
-    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, px: { xs: 1.5, md: 2 }, py: 1.5 }}>
-      <Typography sx={{ fontWeight: 700, fontSize: 16 }}>Get entries back</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+    <Block aria-label="Get entries back">
+      <BlockTitle>Get entries back</BlockTitle>
+      <Typography sx={{ px: "5px", pb: 0.9, fontSize: 13, lineHeight: 1.4, color: tokens.inkSoft }}>
         You see the list first. Nothing changes until you press Put back.
       </Typography>
-      <Stack direction="row" flexWrap="wrap" gap={1}>
-        {notAdded > 0 ? <Button size="small" variant="contained" onClick={lookInNotAdded}>Not added · {notAdded}</Button> : null}
-        <Button size="small" variant={notAdded > 0 ? "outlined" : "contained"} onClick={lookForLost}>Find lost entries</Button>
-        <Button size="small" variant="outlined" disabled={!deleted.length} onClick={lookInDeleted}>Deleted entries{deleted.length ? ` · ${deleted.length}` : ""}</Button>
+      <Stack direction="row" flexWrap="wrap" gap="4px" sx={{ "& > *": { flex: "1 1 auto" }, "& > .MuiButton-outlined": { bgcolor: "#fff", "&:active": { bgcolor: tokens.glow }, "&.Mui-disabled": { bgcolor: "rgba(255,255,255,.5)" }, "@media (hover: hover)": { "&:hover": { bgcolor: tokens.glow } } } }}>
+        {notAdded > 0 ? <Button size="small" variant="contained" onClick={lookInNotAdded}>Not added: {notAdded}</Button> : null}
+        <Button size="small" variant="outlined" onClick={lookForLost}>Find lost entries</Button>
+        <Button size="small" variant="outlined" disabled={!deleted.length} onClick={lookInDeleted}>Deleted entries{deleted.length ? `: ${deleted.length}` : ""}</Button>
         <Button size="small" variant="outlined" onClick={() => run("Reading the list", async () => setCopies(await list(fy.companyId)))}>From cloud backup</Button>
         <Button size="small" variant="outlined" onClick={() => input.current?.click()}>Upload backup file</Button>
       </Stack>
@@ -170,7 +172,10 @@ export function RecoverEntries() {
         }}
       />
       <Dialog open={open} onClose={busy ? undefined : () => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{found?.title ?? (copies ? "Cloud backups" : "Get entries back")}</DialogTitle>
+        <DialogTitle>
+          {found?.title ?? (copies ? "Cloud backups" : "Get entries back")}
+          <CloseButton disabled={!!busy} onClick={() => setOpen(false)} />
+        </DialogTitle>
         <DialogContent>
           {busy ? (
             <Box>
@@ -181,12 +186,16 @@ export function RecoverEntries() {
           {error ? <Alert severity="error">{error}</Alert> : null}
           {done ? <Alert severity="success">{done}</Alert> : null}
           {copies && !copies.length ? <Typography variant="body2">No cloud copy yet.</Typography> : null}
-          {copies?.map((copy) => (
-            <Stack key={copy.name} direction="row" alignItems="center" justifyContent="space-between" sx={{ py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{dayjs(copy.savedAt).format("DD MMM YYYY, hh:mm A")}</Typography>
-              <Button size="small" onClick={() => run("Reading the backup", async () => fromBackup(parseBackup(await read(copy)), copy.savedAt))}>Compare</Button>
-            </Stack>
-          ))}
+          {copies?.length ? (
+            <Box sx={tray}>
+              {copies.map((copy) => (
+                <Stack key={copy.name} direction="row" alignItems="center" justifyContent="space-between" sx={{ ...trayLine, pl: 1.25, pr: 0.5, py: 0.5 }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{dayjs(copy.savedAt).format("DD MMM YYYY, hh:mm A")}</Typography>
+                  <Button size="small" onClick={() => run("Reading the backup", async () => fromBackup(parseBackup(await read(copy)), copy.savedAt))}>Compare</Button>
+                </Stack>
+              ))}
+            </Box>
+          ) : null}
           {found ? (
             <>
               <Typography variant="body2" color="text.secondary">{found.note}</Typography>
@@ -195,10 +204,10 @@ export function RecoverEntries() {
                   <Button size="small" sx={{ my: 0.5 }} onClick={() => setPicked(new Set(picked.size === found.entries.length ? [] : found.entries.map((entry) => entry.id)))}>
                     {picked.size === found.entries.length ? "Untick all" : `Tick all ${found.entries.length}`}
                   </Button>
-                  {found.entries.slice(0, SHOWN).map((entry) => {
+                  <Box sx={tray}>{found.entries.slice(0, SHOWN).map((entry) => {
                     const at = found.title === "Deleted entries" ? deletedAt.get(entry.id) : undefined;
                     return (
-                      <Stack key={entry.id} component="label" direction="row" alignItems="center" gap={0.5} sx={{ fontSize: 13.5, cursor: "pointer", borderTop: "1px solid #F5F3EF" }}>
+                      <Stack key={entry.id} component="label" direction="row" alignItems="center" gap={0.5} sx={{ ...trayLine, pr: 1.25, fontSize: 13.5, cursor: "pointer" }}>
                         <Checkbox
                           size="small"
                           checked={picked.has(entry.id)}
@@ -220,7 +229,7 @@ export function RecoverEntries() {
                         <Box sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{currency(entry.amount).trim()}</Box>
                       </Stack>
                     );
-                  })}
+                  })}</Box>
                   {found.entries.length > SHOWN ? <Typography variant="body2" sx={{ mt: 1 }}>and {found.entries.length - SHOWN} more</Typography> : null}
                 </>
               ) : found.notAdded?.noPlace.length ? null : (
@@ -245,13 +254,12 @@ export function RecoverEntries() {
             </>
           ) : null}
         </DialogContent>
-        <DialogActions>
-          <Button color="inherit" disabled={!!busy} onClick={() => setOpen(false)}>Close</Button>
-          {found?.entries.length ? (
+        {found?.entries.length ? (
+          <DialogActions>
             <Button variant="contained" disabled={!!busy || !picked.size || !!fy.locked} onClick={putBack}>Put back {picked.size}</Button>
-          ) : null}
-        </DialogActions>
+          </DialogActions>
+        ) : null}
       </Dialog>
-    </Box>
+    </Block>
   );
 }

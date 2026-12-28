@@ -94,7 +94,7 @@ export function ListFilter({
           }
         }
       }}
-      inputProps={{ "data-list-filter": true, "aria-label": placeholder }}
+      inputProps={{ "data-list-filter": true, "aria-label": placeholder, enterKeyHint: "search" }}
       InputProps={{
         startAdornment: (
           <InputAdornment position="start">
@@ -104,7 +104,7 @@ export function ListFilter({
         endAdornment: text ? (
           <InputAdornment position="end">
             {count !== undefined && value ? (
-              <span style={{ fontSize: 12, color: "#756C5F", marginRight: 4, whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 12, color: "#716B64", marginRight: 4, whiteSpace: "nowrap" }}>
                 {count} found
               </span>
             ) : null}
@@ -119,7 +119,7 @@ export function ListFilter({
         ),
       }}
       // On wide screens it takes the room the rest of its row leaves.
-      sx={{ flex: { xs: "1 1 0", md: "1 1 200px" }, minWidth: 0, maxWidth: { md: 340 } }}
+      sx={{ flex: { xs: "1 1 0", md: "1 1 200px" }, minWidth: 0, maxWidth: { md: 340 }, "& input": { textOverflow: "ellipsis" } }}
     />
   );
 }

@@ -16,7 +16,7 @@ export function Kbd({ big, children }: { big?: boolean; children: ReactNode }) {
         border: `1px solid ${tokens.line}`,
         borderBottom: `${big ? 2 : 1}px solid ${tokens.lineStrong}`,
         borderRadius: "5px",
-        bgcolor: tokens.soft,
+        bgcolor: tokens.pale,
         color: big ? "text.primary" : "text.secondary",
         fontFamily: "inherit",
         fontSize: big ? 12 : 11,

@@ -24,7 +24,7 @@
     "@mui/icons-material": "^5.18.0",
     "@mui/material": "^5.18.0",
     "@mui/x-date-pickers": "^6.20.2",
-    "@react-pdf/renderer": "^4.3.2",
+    "@react-pdf/pdfkit": "4.1.0",
     "@tesseract.js-data/eng": "1.0.0",
     "dayjs": "^1.11.23",
     "exceljs": "^4.4.0",

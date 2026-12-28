@@ -25,7 +25,7 @@ export function RouteProgress() {
         position: "fixed",
         inset: "0 0 auto 0",
         height: 2.5,
-        background: `linear-gradient(90deg, ${tokens.brass}, ${tokens.brassLight})`,
+        background: tokens.sand,
         zIndex: 2000,
         pointerEvents: "none",
         transformOrigin: "left",

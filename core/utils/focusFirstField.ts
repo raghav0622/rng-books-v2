@@ -14,5 +14,5 @@ export function focusFirstField(root: HTMLElement | null | undefined) {
   const field = Array.from(root.querySelectorAll<HTMLElement>(FIELD)).find(
     (element) => element.offsetParent !== null
   );
-  field?.focus({ preventScroll: false });
+  field?.focus();
 }

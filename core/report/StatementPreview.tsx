@@ -1,33 +1,35 @@
 "use client";
-import { groupsThenBooks } from "../utils/sortOrder";
 
-import { currency, fireDateString } from "@/schema-utils";
-import { ArrowBack, ArrowForward, FolderOutlined } from "@mui/icons-material";
-import { Button, CircularProgress } from "@mui/material";
-import { Box, ButtonBase, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import { IconToolbar } from "@/components/IconToolbar";
-import { Monogram } from "@/components/Monogram";
-import { framed } from "@/core/theme/theme";
-import Link from "@/core/navigation/Link";
-import React, { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { Group } from "../group";
-import { useFYWatch } from "../state";
-import { balanceColor, drCr, kindOfRecord, money } from "../utils/drcr";
-import { TransactionDetail } from "../voucher/components/TransactionReport";
-import { EntryActions } from "../voucher/components/EntryActions";
 import { usePhoneLayout } from "@/components/LongList";
 import { ShortcutIconButton } from "@/components/ShortcutIconButton";
 import { ToolbarMenu } from "@/components/ToolbarMenu";
-import { NewEntryButton } from "../voucher/components/NewEntryButton";
+import { Amount, Box, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
+import Link from "@/core/navigation/Link";
+import { heading } from "@/core/theme/theme";
+import { ArrowBack, ArrowForward, PlaylistAddOutlined } from "@mui/icons-material";
+import { Button, CircularProgress } from "@mui/material";
+import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react";
+import type { AccountBook } from "../account/_schema";
 import { AccountToolbar } from "../book/AccountToolbar";
+import { BookCard, DOTS } from "../book/BookCard";
+import { EntryLine, useOtherOf } from "../book/EntryLine";
+import { type BookNode, GroupInside, type GroupNode, wideOf } from "../book/GroupInside";
 import { LedgerToolbar } from "../book/LedgerToolbar";
-import { BookQuickMenu } from "../book/BookQuickMenu";
-import { GroupToolbar } from "../group/components/GroupToolbar";
+import { type BookInfo, booksBlocks, booksTableRows } from "../book/bookTableRows";
 import { useManyBooksDialog } from "../book/useManyBooksDialog";
-import { PlaylistAddOutlined } from "@mui/icons-material";
-import { AccountBook } from "../account/_schema";
-import { LedgerBook } from "../ledger/_schema";
-import { BookEntry } from "../voucher/_schema";
+import { BlockHead, ChipText, chip, chipWords, chips, inColour } from "../group/Block";
+import type { Group } from "../group/_schema";
+import { bookColour } from "../group/colours";
+import { GroupToolbar } from "../group/components/GroupToolbar";
+import { useGroupColours } from "../group/useColours";
+import { useRoom } from "../group/Wall";
+import type { LedgerBook } from "../ledger/_schema";
+import { useFYWatch } from "../state";
+import { type BookKind, balanceColor, drCr, kindOfRecord } from "../utils/drcr";
+import type { BookEntry } from "../voucher/_schema";
+import { EntryActions } from "../voucher/components/EntryActions";
+import { NewEntryButton } from "../voucher/components/NewEntryButton";
 import { useBookEntries } from "../year/hooks";
 
 export type PreviewTarget =
@@ -61,13 +63,7 @@ export function StatementPreviewProvider({ children }: { children: ReactNode }) 
         onClose={() => setStack([])}
         fullWidth
         maxWidth="sm"
-        PaperProps={{
-          sx: {
-            maxHeight: { sm: "calc(100vh - 120px)" },
-            display: "flex",
-            flexDirection: "column",
-          },
-        }}
+        PaperProps={{ sx: { height: "100%" } }}
       >
         {current ? (
           <PreviewBody
@@ -84,57 +80,44 @@ export function StatementPreviewProvider({ children }: { children: ReactNode }) 
   );
 }
 
-function Header({
-  icon,
-  title,
-  about,
-  balance,
-  label,
-  onClose,
-  onBack,
-  actions,
-}: {
-  icon?: ReactNode;
-  title: string;
-  about: string;
-  balance: number;
-  label: string;
-  onClose: () => void;
-  onBack?: () => void;
-  /** What can be done with it (lock, edit, delete): beside the name, or behind ⋮ on phones. */
-  actions?: ReactNode;
-}) {
+/** Its name, what it comes to and what can be done with it, on the colour of its group as on its page. */
+function Head({ name, about, balance, kind, actions, onBack, onClose }: { name: string; about: ReactNode; balance: number; kind: BookKind; actions: ReactNode; onBack?: () => void; onClose: () => void }) {
   const phone = usePhoneLayout();
+  const light = { bgcolor: "rgba(255,255,255,.6)", "&:hover": { bgcolor: "#fff" } } as const;
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      gap={1.25}
-      sx={{ px: { xs: 1.5, sm: 2 }, pt: { xs: 2.25, sm: 1.75 }, pb: 1.5, borderBottom: 1, borderColor: "divider" }}
-    >
-      {onBack ? (
-        <Tip title="Back">
-          <IconButton aria-label="Back" onClick={onBack} sx={[framed, { width: 38, height: 38 }]}>
-            <ArrowBack fontSize="small" />
-          </IconButton>
-        </Tip>
-      ) : (
-        <Monogram name={title} size={40}>{icon}</Monogram>
-      )}
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography component="h2" title={title} sx={{ fontWeight: 700, fontSize: { xs: 16.5, sm: 18 }, letterSpacing: "-0.015em", lineHeight: 1.25, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere" }}>
-          {title}
-        </Typography>
-        <Stack direction="row" flexWrap="wrap" alignItems="baseline" columnGap={1}>
-          <Typography sx={{ fontWeight: 700, fontSize: 15, lineHeight: 1.4, whiteSpace: "nowrap", color: balanceColor(balance) }}>{label}</Typography>
-          <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>{about}</Typography>
-        </Stack>
-      </Box>
-      {actions ? phone ? <ToolbarMenu label="More" sx={{ width: 36, height: 36 }}>{actions}</ToolbarMenu> : <IconToolbar size={30}>{actions}</IconToolbar> : null}
-      <CloseButton inRow onClick={onClose} />
-    </Stack>
+    <Box sx={{ flexShrink: 0, px: { xs: 1.5, sm: 2 }, pt: { xs: 2.25, sm: 1.5 }, pb: 1.25 }}>
+      <Stack direction="row" alignItems="flex-start" gap={0.75}>
+        {onBack ? (
+          <Tip title="Back">
+            <IconButton aria-label="Back" onClick={onBack} sx={{ width: 34, height: 34, flexShrink: 0, ...light }}>
+              <ArrowBack sx={{ fontSize: 19 }} />
+            </IconButton>
+          </Tip>
+        ) : null}
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography component="h2" title={name} sx={{ ...heading, fontSize: 21, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere" }}>
+            {name}
+          </Typography>
+          <Typography noWrap sx={{ fontSize: 13, lineHeight: 1.35, color: "text.secondary" }}>{about}</Typography>
+        </Box>
+        {phone ? <ToolbarMenu label="More" sx={{ width: 34, height: 34, ...light }}>{actions}</ToolbarMenu> : <IconToolbar size={30}>{actions}</IconToolbar>}
+        <CloseButton inRow onClick={onClose} sx={light} />
+      </Stack>
+      <Typography component="p" noWrap sx={{ mt: 0.5, fontWeight: 750, fontStretch: "78%", fontSize: 34, lineHeight: 1.05, letterSpacing: "-0.015em", color: balance ? balanceColor(balance) : "text.secondary", "& .drcr": { fontSize: "0.5em" }, "& .paise": { fontSize: "0.62em" } }}>
+        <Amount value={balance} dc={drCr(balance, kind)} rupee />
+      </Typography>
+    </Box>
   );
 }
+
+/** At the foot of the drawer: where to go on from here. */
+const Foot = ({ children }: { children: ReactNode }) => (
+  <Stack direction="row" gap={1} sx={{ flexShrink: 0, px: { xs: 1.5, sm: 2 }, pt: 1, pb: { xs: "calc(10px + env(safe-area-inset-bottom))", sm: 1.5 }, bgcolor: "background.paper", "&& > *": { flex: 1, height: 48, minHeight: 48, whiteSpace: "nowrap" } }}>
+    {children}
+  </Stack>
+);
+
+const Gone = ({ children }: { children: ReactNode }) => <Typography color="text.secondary" sx={{ p: 4, textAlign: "center" }}>{children}</Typography>;
 
 function PreviewBody({
   target,
@@ -156,189 +139,85 @@ function PreviewBody({
   );
 }
 
-function BookPreview({
-  target,
-  onBack,
-  onClose,
-}: {
-  target: Extract<PreviewTarget, { type: "book" }>;
-  onBack?: () => void;
-  onClose: () => void;
-}) {
+function BookPreview({ target, onBack, onClose }: { target: Extract<PreviewTarget, { type: "book" }>; onBack?: () => void; onClose: () => void }) {
   const { book, loading, fy } = useBookEntries(target.id);
+  const colours = useGroupColours();
+  const otherOf = useOtherOf(target.id);
   const kind = kindOfRecord(target.recordType);
-
-  if (!book || !fy) {
-    return (
-      <Box sx={{ p: 4, textAlign: "center" }}>
-        <Typography variant="body2" color="text.secondary">This book is not in the year.</Typography>
-      </Box>
-    );
-  }
+  if (!book || !fy) return <Gone>This book is not in the year.</Gone>;
 
   const entries = book.transactions as BookEntry[];
   const last = entries.slice(-10).reverse();
-  const href = `/company/${fy.id}/${kind}/${book.id}`;
+  const place = fy.groups.find((group) => group.id === book.group)?.name ?? (kind === "account" ? "Account" : "Ledger");
 
   return (
-    <>
-      <Header
-        title={book.name}
-        about={(kind === "account" ? "Account" : "Ledger") + ", last 10 entries"}
+    <Stack style={inColour(bookColour(book, colours))} sx={{ height: "100%", minHeight: 0, bgcolor: "var(--c)" }}>
+      <Head
+        name={book.name}
+        about={place}
         balance={book.balance}
-        label={money(book.balance, kind)}
+        kind={kind}
         onClose={onClose}
         onBack={onBack}
-        actions={
-          kind === "account" ? (
-            <AccountToolbar account={book as AccountBook} />
-          ) : (
-            <LedgerToolbar ledger={book as LedgerBook} />
-          )
-        }
+        actions={kind === "account" ? <AccountToolbar account={book as AccountBook} /> : <LedgerToolbar ledger={book as LedgerBook} />}
       />
-      <Box sx={{ overflowY: "auto", flex: 1, minHeight: 120 }}>
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: { xs: 1, sm: 1.5 }, py: 0.75, borderRadius: "20px 20px 0 0", bgcolor: "background.paper" }}>
         {loading && entries.length === 0 ? (
           <Stack alignItems="center" sx={{ py: 5 }}>
             <CircularProgress size={22} sx={{ color: "text.primary" }} />
           </Stack>
         ) : last.length === 0 ? (
-          <Typography color="text.secondary" sx={{ py: 5, textAlign: "center" }}>
-            No entries in this book yet.
-          </Typography>
+          <Gone>No entries in this book yet.</Gone>
         ) : (
-          last.map((row) => {
-            // Indian side of the entry for this book.
-            const side = drCr(row.type === "CR" ? 1 : -1, kind);
-            return (
-              <Stack
-                key={row.id}
-                // A click on the row edits the entry, as on the book's page.
-                data-entry-row
-                tabIndex={0}
-                aria-label={`Entry ${row.serial}, ${currency(row.amount).trim()}`}
-                direction="row"
-                spacing={1.25}
-                alignItems="center"
-                sx={{
-                  px: { xs: 2, sm: 2.5 },
-                  py: 1,
-                  "& + &": { borderTop: "1px solid #F0EDE7" },
-                  "&:hover": { bgcolor: "#F5F3EF" },
-                }}
-              >
-                <Box
-                  sx={{
-                    width: 30,
-                    flexShrink: 0,
-                    fontSize: 11.5,
-                    fontWeight: 700,
-                    textAlign: "center",
-                    py: "3px",
-                    borderRadius: "6px",
-                    color: row.type === "CR" ? "success.main" : "error.main",
-                    bgcolor: row.type === "CR" ? "success.light" : "error.light",
-                  }}
-                >
-                  {side}
-                </Box>
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                    {row.secondaryBook ? (
-                      <TransactionDetail viewer={book} transaction={row} />
-                    ) : (
-                      row.particular || "Entry #" + row.serial
-                    )}
-                  </Typography>
-                  <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                    {fireDateString(row.date)}
-                    {row.secondaryBook && row.particular ? " · " + row.particular : ""}
-                  </Typography>
-                </Box>
-                <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-                  <Typography
-                    sx={{
-                      fontSize: 13.5,
-                      fontWeight: 700,
-                      whiteSpace: "nowrap",
-                      color: row.type === "CR" ? "success.main" : "error.main",
-                    }}
-                  >
-                    {currency(row.amount)}
-                  </Typography>
-                  <Typography sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}>
-                    Bal {money(row.nextBalance, kind)}
-                  </Typography>
-                </Box>
-                <Box sx={{ flexShrink: 0, mr: -1 }}>
+          <>
+            <Typography sx={{ px: 0.5, pb: 0.25, fontSize: 13, fontWeight: 600, color: "text.secondary" }}>
+              {entries.length > last.length ? `Last ${last.length} of ${entries.length} entries` : entries.length === 1 ? "1 entry" : `${entries.length} entries`}
+            </Typography>
+            <Box>
+              {last.map((row) => (
+                <EntryLine key={row.id} row={row} kind={kind} other={otherOf(row)}>
                   <EntryActions entry={row} />
-                </Box>
-              </Stack>
-            );
-          })
+                </EntryLine>
+              ))}
+            </Box>
+          </>
         )}
       </Box>
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAF9F7" }}
-      >
-        <Typography variant="caption" color="text.secondary" sx={{ flex: 1, display: { xs: "none", sm: "block" } }}>
-          {entries.length} {entries.length === 1 ? "entry" : "entries"} in FY {fy.name}
-        </Typography>
-        <Button
-          component={Link}
-          href={href}
-          onClick={onClose}
-          variant="outlined"
-          size="small"
-          endIcon={<ArrowForward />}
-          sx={{ minHeight: 40, flex: { xs: 1, sm: "none" }, whiteSpace: "nowrap" }}
-        >
+      <Foot>
+        <Button component={Link} href={`/company/${fy.id}/${kind}/${book.id}`} onClick={onClose} variant="outlined" endIcon={<ArrowForward />}>
           Full statement
         </Button>
-        {book.locked ? null : <NewEntryButton bookId={book.id} sx={{ flex: { xs: 1, sm: "none" } }} />}
-      </Stack>
-    </>
+        {book.locked ? null : <NewEntryButton bookId={book.id} />}
+      </Foot>
+    </Stack>
   );
 }
 
-function GroupPreview({
-  id,
-  onBack,
-  onClose,
-  onOpen,
-}: {
-  id: string;
-  onBack?: () => void;
-  onClose: () => void;
-  onOpen: (target: PreviewTarget) => void;
-}) {
+function GroupPreview({ id, onBack, onClose, onOpen }: { id: string; onBack?: () => void; onClose: () => void; onOpen: (target: PreviewTarget) => void }) {
   const fy = useFYWatch();
-  const group = fy.groups.find((g) => g.id === id) as Group | undefined;
+  const phone = usePhoneLayout();
+  const colours = useGroupColours();
   const many = useManyBooksDialog();
+  const { ref, width } = useRoom();
+  const group = fy.groups.find((one) => one.id === id) as Group | undefined;
+  const kind: BookKind = group?.type === "Account" ? "account" : "ledger";
+  const books = kind === "account" ? fy.accounts : fy.ledgers;
+  const { inside, empty } = useMemo(() => {
+    const rows = group ? booksTableRows([group], new Map<string, BookInfo>(books.map((book) => [book.id, book])), { sort: { key: "name", dir: "asc" } }) : [];
+    const { groups, empty } = booksBlocks(rows);
+    return { inside: groups[0] ? wideOf(groups[0] as GroupNode, { kind, cardEnd: phone ? DOTS : 0 }) : null, empty: empty.filter((one) => one.id !== id) };
+  }, [group, books, kind, phone, id]);
+  if (!group) return <Gone>This group is not in the year.</Gone>;
 
-  if (!group) {
-    return (
-      <Box sx={{ p: 4, textAlign: "center" }}>
-        <Typography variant="body2" color="text.secondary">This group is not in the year.</Typography>
-      </Box>
-    );
-  }
-
-  const kind = group.type === "Account" ? "account" : "ledger";
-  const items = groupsThenBooks(group.watch ?? []);
-  const sectionHref = `/company/${fy.id}/${kind === "account" ? "accounts" : "ledgers"}`;
-
+  const count = inside?.node.books ?? 0;
+  const openGroup = (one: string) => onOpen({ type: "group", id: one });
   return (
-    <>
-      <Header
-        icon={<FolderOutlined />}
-        title={group.name}
-        about={"Group in " + (kind === "account" ? "Balance Sheet" : "Capital A/c")}
+    <Stack style={inColour(colours.get(group.id))} sx={{ height: "100%", minHeight: 0, bgcolor: "var(--c)" }}>
+      <Head
+        name={group.name}
+        about={`${kind === "account" ? "Balance Sheet" : "Capital A/c"}, ${count} ${count === 1 ? "book" : "books"}`}
         balance={group.balance}
-        label={money(group.balance, kind)}
+        kind={kind}
         onClose={onClose}
         onBack={onBack}
         actions={
@@ -353,89 +232,35 @@ function GroupPreview({
           </>
         }
       />
-      <Box sx={{ overflowY: "auto", flex: 1 }}>
-        {items.length === 0 ? (
-          <Typography color="text.secondary" sx={{ py: 5, textAlign: "center" }}>
-            Nothing in this group yet.
-          </Typography>
-        ) : (
-          items.map((item) => {
-            const isGroup = item.recordType === "group";
-            return (
-              <Stack
-                key={item.id}
-                direction="row"
-                alignItems="center"
-                sx={{
-                  pr: isGroup ? 0 : { xs: 1, sm: 1.5 },
-                  "&:hover": { bgcolor: "#F5F3EF" },
-                  "& + &": { borderTop: "1px solid #F0EDE7" },
-                }}
-              >
-              <ButtonBase
-                onClick={() =>
-                  onOpen(
-                    isGroup
-                      ? { type: "group", id: item.id }
-                      : {
-                          type: "book",
-                          id: item.id,
-                          recordType: item.recordType as "account-book" | "ledger-book",
-                        }
-                  )
-                }
-                sx={{
-                  display: "flex",
-                  flex: 1,
-                  minWidth: 0,
-                  gap: 1.25,
-                  px: { xs: 2, sm: 2.5 },
-                  py: 1,
-                  textAlign: "left",
-                }}
-              >
-                <Monogram size={32} name={item.name}>{isGroup ? <FolderOutlined sx={{ fontSize: 18 }} /> : undefined}</Monogram>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                    {item.name}
-                  </Typography>
-                  <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                    {isGroup ? "Sub-group" : kind === "account" ? "Account" : "Ledger"}
-                  </Typography>
+      <Box sx={{ flex: "0 1 auto", minHeight: 0, overflowY: "auto", px: { xs: 1.25, sm: 1.75 }, pb: 1.25 }}>
+        <Box ref={ref}>
+          {inside ? (
+            <GroupInside
+              of={inside}
+              width={width}
+              head={(node) => <BlockHead inner name={node.name} value={node.balance} dc={node.balance ? drCr(node.balance, kind) : undefined} onClick={() => openGroup(node.id)} />}
+              card={(book: BookNode) => <BookCard key={book.id} kind={kind} id={book.id} name={book.name} balance={book.balance} />}
+            />
+          ) : (
+            <Gone>No book in this group yet.</Gone>
+          )}
+          {empty.length ? (
+            <Box sx={{ ...chips, mt: "3px" }}>
+              {empty.map((one) => (
+                <Box key={one.id} component="button" type="button" onClick={() => openGroup(one.id)} sx={{ ...chip, ...chipWords, border: 0, font: "inherit", cursor: "pointer" }}>
+                  <ChipText name={one.name} note="No books" />
                 </Box>
-                <Typography
-                  sx={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", color: balanceColor(item.balance) }}
-                >
-                  {money(item.balance, kind)}
-                </Typography>
-              </ButtonBase>
-              {isGroup ? null : <BookQuickMenu kind={kind} id={item.id} />}
-              </Stack>
-            );
-          })
-        )}
+              ))}
+            </Box>
+          ) : null}
+        </Box>
       </Box>
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAF9F7" }}
-      >
-        <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
-          Tap a book for its last 10 entries
-        </Typography>
-        <Button
-          component={Link}
-          href={sectionHref}
-          onClick={onClose}
-          variant="outlined"
-          size="small"
-          endIcon={<ArrowForward />}
-        >
+      <Box sx={{ flexGrow: 1, borderRadius: "20px 20px 0 0", bgcolor: "background.paper" }} />
+      <Foot>
+        <Button component={Link} href={`/company/${fy.id}/${kind === "account" ? "accounts" : "ledgers"}`} onClick={onClose} variant="outlined" endIcon={<ArrowForward />}>
           All {kind === "account" ? "accounts" : "ledgers"}
         </Button>
-      </Stack>
-    </>
+      </Foot>
+    </Stack>
   );
 }
-

@@ -7,7 +7,7 @@ import { evaluateAmount } from "@/core/voucher/keyboardEntry";
 import { BackspaceOutlined, Close } from "@mui/icons-material";
 import { Button, InputBase } from "@mui/material";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { commas, rupees, useKept, usePlace, Work } from "./parts";
+import { commas, option, rupees, useKept, usePlace, Work } from "./parts";
 import { GST_RATES, gst, isPlain, plain, tapeText, tapeTotal, type TapeLine, written } from "./sums";
 
 const KEYS = ["C", "%", "back", "/", "7", "8", "9", "*", "4", "5", "6", "-", "1", "2", "3", "+", "00", "0", ".", "="];
@@ -68,7 +68,7 @@ export function Tape() {
 
   return (
     <Work answer={answer}>
-      <Box sx={{ border: `1px solid ${tokens.line}`, borderBottom: 0, borderRadius: "8px 8px 0 0", bgcolor: tokens.soft }}>
+      <Box sx={{ borderRadius: "10px 10px 0 0", bgcolor: tokens.soft }}>
         <Box ref={paper} role="log" aria-label="Tape" sx={{ height: { xs: 132, md: 168 }, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", py: 0.75, "& > :first-of-type": { mt: "auto" } }}>
           {lines.length ? (
             lines.map((line, i) => (
@@ -99,7 +99,7 @@ export function Tape() {
             Total{lines.length > 1 ? ` of ${lines.length}` : ""}
           </Typography>
           {lines.length ? (
-            <ButtonBase onClick={() => (keep({ lines: [] }), box.current?.focus())} sx={{ px: 0.75, borderRadius: "6px", fontSize: 13, fontWeight: 600, color: tokens.bronze, "&:hover": { bgcolor: tokens.wash } }}>
+            <ButtonBase onClick={() => (keep({ lines: [] }), box.current?.focus())} sx={{ px: 0.75, borderRadius: "6px", fontSize: 13, fontWeight: 600, color: tokens.amber, "&:hover": { bgcolor: tokens.softOver } }}>
               Clear
             </ButtonBase>
           ) : null}
@@ -135,12 +135,12 @@ export function Tape() {
 
       <Stack direction="row" gap={0.5} sx={{ mt: 0.75 }}>
         {[...GST_RATES].sort((a, b) => a - b).map((one) => (
-          <ButtonBase key={one} aria-pressed={one === rate} aria-label={`GST ${one}%`} onClick={() => keep({ rate: one })} sx={{ flex: "1 1 0", height: { xs: 40, md: 30 }, borderRadius: "8px", border: `1px solid ${tokens.edge}`, fontSize: { xs: 14, md: 12.5 }, fontWeight: 600, bgcolor: "#fff", ...(one === rate ? { ...chosen, borderColor: "transparent" } : null) }}>
+          <ButtonBase key={one} aria-pressed={one === rate} aria-label={`GST ${one}%`} onClick={() => keep({ rate: one })} sx={{ ...option(one === rate), flex: "1 1 0", height: { xs: 40, md: 34 }, fontSize: { xs: 14, md: 13 } }}>
             {one}%
           </ButtonBase>
         ))}
         {([[false, "+ GST"], [true, "− GST"]] as const).map(([inside, name]) => (
-          <Button key={name} variant="outlined" size="small" disabled={!(now ?? last?.value)} onClick={() => withGst(inside)} sx={{ flex: "1.7 1 0", minWidth: 0, minHeight: { xs: 40, md: 30 }, px: 0.5, whiteSpace: "nowrap" }}>
+          <Button key={name} variant="outlined" size="small" disabled={!(now ?? last?.value)} onClick={() => withGst(inside)} sx={{ flex: "1.4 1 0", minWidth: 0, minHeight: { xs: 40, md: 34 }, px: 0.5, whiteSpace: "nowrap" }}>
             {name}
           </Button>
         ))}
@@ -155,7 +155,7 @@ export function Tape() {
                 key={key}
                 aria-label={NAMED[key] ?? key}
                 onClick={() => press(key)}
-                sx={{ height: 48, borderRadius: "9px", fontSize: 20, fontWeight: 600, border: `1px solid ${digit ? tokens.line : "transparent"}`, bgcolor: digit ? "#fff" : tokens.wash, ...(key === "=" ? chosen : null), "&:active": { opacity: 1, bgcolor: tokens.lineStrong } }}
+                sx={{ height: 48, borderRadius: "12px", fontSize: 21, fontWeight: 600, bgcolor: digit ? tokens.soft : tokens.softOver, ...(key === "=" ? chosen : null), "&:active": { opacity: 1, bgcolor: tokens.lineStrong } }}
               >
                 {key === "back" ? <BackspaceOutlined sx={{ fontSize: 20 }} /> : (SAID[key] ?? key)}
               </ButtonBase>

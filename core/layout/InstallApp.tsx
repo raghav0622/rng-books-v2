@@ -9,7 +9,8 @@ import {
   ListItemIcon,
   MenuItem,
 } from "@mui/material";
-import { Dialog, Stack, Typography } from "@/components/ui";
+import { CloseButton, Dialog, Stack, Typography } from "@/components/ui";
+import { tokens } from "@/core/theme/theme";
 import { useEffect, useState } from "react";
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
@@ -68,12 +69,12 @@ export function InstallBar() {
     } catch {}
   };
   return (
-    <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} sx={{ px: 1.5, py: 0.75, mb: 1.25, border: 1, borderColor: "divider", borderRadius: "10px", bgcolor: "background.paper" }}>
+    <Stack direction="row" alignItems="center" gap={{ xs: 0.75, sm: 1 }} sx={{ pl: 1.5, pr: 0.75, py: 0.75, mb: 1, borderRadius: "16px", bgcolor: tokens.soft, "& > *": { flexShrink: 0 } }}>
       <InstallMobileOutlined fontSize="small" sx={{ color: "text.secondary" }} />
-      <Typography sx={{ flex: "1 1 240px", fontSize: 13.5, fontWeight: 500 }}>
-        {offer ? "Install RNG Books: opens in its own window, also without internet." : "Add RNG Books to your Home Screen: tap Share, then Add to Home Screen."}
+      <Typography sx={{ flex: "1 1 0", minWidth: 0, fontSize: 13.5, fontWeight: 500, lineHeight: 1.35 }}>
+        {offer ? "Install RNG Books: it opens without internet too." : "Add RNG Books to your Home Screen: tap Share, then Add to Home Screen."}
       </Typography>
-      <Button size="small" color="inherit" onClick={hide} sx={{ ml: "auto" }}>
+      <Button size="small" color="inherit" onClick={hide}>
         Not now
       </Button>
       {offer ? (
@@ -111,6 +112,10 @@ export function InstallMenuItem({ onDone }: { onDone: () => void }) {
     onDone();
     await offer.prompt();
   };
+  const close = () => {
+    setHelp(false);
+    onDone();
+  };
 
   return (
     <>
@@ -120,15 +125,11 @@ export function InstallMenuItem({ onDone }: { onDone: () => void }) {
         </ListItemIcon>
         Install app
       </MenuItem>
-      <Dialog
-        open={help}
-        onClose={() => {
-          setHelp(false);
-          onDone();
-        }}
-        maxWidth="xs"
-      >
-        <DialogTitle>Put RNG Books on your home screen</DialogTitle>
+      <Dialog open={help} onClose={close} fullWidth maxWidth="xs">
+        <DialogTitle>
+          Put RNG Books on your home screen
+          <CloseButton onClick={close} />
+        </DialogTitle>
         <DialogContent>
           <Typography variant="body2">
             {isIos()
@@ -136,17 +137,6 @@ export function InstallMenuItem({ onDone }: { onDone: () => void }) {
               : "Open your browser's menu (⋮) and choose Install app or Add to Home screen."}
           </Typography>
         </DialogContent>
-        <DialogActions>
-          <Button
-            variant="contained"
-            onClick={() => {
-              setHelp(false);
-              onDone();
-            }}
-          >
-            OK
-          </Button>
-        </DialogActions>
       </Dialog>
     </>
   );

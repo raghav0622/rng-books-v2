@@ -6,6 +6,7 @@ import { Box, CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import { useFYWatch } from "../../state";
+import { tokens, tray, trayLine } from "../../theme/theme";
 import { useYearContext } from "../../year/context";
 import { BookEntry, EntryChange, Voucher } from "../_schema";
 
@@ -90,34 +91,23 @@ export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; 
           </Stack>
         ) : null}
         {!loading && !history.length ? (
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
             Not changed since it was made. Edits from now on are kept here (the last 10).
           </Typography>
         ) : null}
-        <Stack spacing={1.5}>
+        <Stack spacing="6px">
           {versions.map(({ title, version, newer }) => (
-            <Box key={title} sx={{ border: 1, borderColor: "divider", borderRadius: 2, px: 1.5, py: 1 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 13.5, mb: 0.5 }}>{title}</Typography>
+            <Box key={title} sx={{ ...tray, display: "flex", flexWrap: "wrap", "& > *": { flex: "1 1 auto" } }}>
+              <Typography sx={{ flexBasis: "100%", px: "6px", pt: "3px", pb: "2px", fontWeight: 650, fontSize: 14 }}>{title}</Typography>
               {FIELDS.map(({ key, label }) => {
                 const text = show(key, version[key]);
                 const changed = newer !== undefined && text !== show(key, newer[key]);
                 if (!text && !changed) return null;
                 return (
-                  <Stack key={key} direction="row" spacing={1} sx={{ fontSize: 13.5, py: 0.15 }}>
-                    <Box sx={{ width: 96, flexShrink: 0, color: "text.secondary" }}>{label}</Box>
-                    <Box
-                      sx={{
-                        minWidth: 0,
-                        overflowWrap: "anywhere",
-                        fontWeight: changed ? 800 : 500,
-                        bgcolor: changed ? "#FAF1DC" : "transparent",
-                        px: changed ? 0.5 : 0,
-                        borderRadius: 0.5,
-                      }}
-                    >
-                      {text || "—"}
-                    </Box>
-                  </Stack>
+                  <Box key={key} sx={{ ...trayLine, minWidth: 0, maxWidth: "100%", px: "10px", py: "5px", lineHeight: 1.3, ...(changed ? { boxShadow: `inset 0 0 0 2px ${tokens.earth}` } : null) }}>
+                    <Box sx={{ fontSize: 12.5, color: "text.secondary" }}>{label}</Box>
+                    <Box sx={{ fontSize: 14, fontWeight: changed ? 750 : 600, overflowWrap: "anywhere" }}>{text || "–"}</Box>
+                  </Box>
                 );
               })}
             </Box>
@@ -125,7 +115,7 @@ export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; 
         </Stack>
         {history.length ? (
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>
-            Highlighted: what was changed in the next edit.
+            With an edge: what was changed in the next edit.
           </Typography>
         ) : null}
       </DialogContent>

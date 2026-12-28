@@ -1,65 +1,48 @@
 "use client";
 
-import { Divider } from "@mui/material";
-import { ButtonBase, Stack } from "@/components/ui";
+import { Box, ButtonBase } from "@/components/ui";
 import { chosen, tokens } from "@/core/theme/theme";
-import { Fragment } from "react";
-import { FyPeriod, PeriodChip } from "./periodFilter";
+import type { FyPeriod, PeriodChip } from "./periodFilter";
 
-/** Whole year, quarters and months in one strip; where it does not fit it is swiped. */
-export function PeriodChips({
-  chips,
-  value,
-  onChange,
-}: {
-  chips: PeriodChip[];
-  value: FyPeriod;
-  onChange: (period: FyPeriod) => void;
-}) {
+/** So wide the year, its quarters and its months stand in one line. */
+const ROOMY = "@container (min-width: 620px)";
+
+/** The whole year, a quarter or a month. All of them are in sight: in two lines where one is too short. */
+export function PeriodChips({ chips, value, onChange }: { chips: PeriodChip[]; value: FyPeriod; onChange: (period: FyPeriod) => void }) {
+  const months = chips.filter((chip) => chip.period.kind === "month");
+  const button = (chip: PeriodChip) => {
+    const active = chip.id === value.id;
+    return (
+      <ButtonBase
+        key={chip.id}
+        aria-pressed={active}
+        onClick={() => onChange(chip.period)}
+        sx={{
+          flex: "1 1 auto",
+          minWidth: 0,
+          height: { xs: 34, md: 30 },
+          px: 0.25,
+          borderRadius: "9px",
+          fontSize: "clamp(11.5px, 3.5cqw, 13.5px)",
+          fontWeight: 600,
+          whiteSpace: "nowrap",
+          transition: "background-color .15s, color .15s",
+          [ROOMY]: { px: 1.15 },
+          ...(active ? chosen : { color: tokens.inkSoft, "&:hover": { bgcolor: "#fff", color: "text.primary" } }),
+        }}
+      >
+        {chip.label}
+      </ButtonBase>
+    );
+  };
   return (
-    <Stack
-      direction="row"
-      role="group"
-      aria-label="Period"
-      sx={{
-        alignSelf: "flex-start",
-        maxWidth: "100%",
-        p: "3px",
-        gap: "2px",
-        border: `1px solid ${tokens.edge}`,
-        borderRadius: "9px",
-        bgcolor: "background.paper",
-        overflowX: "auto",
-        WebkitOverflowScrolling: "touch",
-        scrollbarWidth: "none",
-        "&::-webkit-scrollbar": { display: "none" },
-      }}
-    >
-      {chips.map((chip, index) => {
-        const active = chip.id === value.id;
-        return (
-          <Fragment key={chip.id}>
-            {index && chip.period.kind !== chips[index - 1].period.kind ? <Divider orientation="vertical" flexItem sx={{ my: 0.6, mx: "2px" }} /> : null}
-            <ButtonBase
-              aria-pressed={active}
-              onClick={() => onChange(chip.period)}
-              sx={{
-                flexShrink: 0,
-                height: { xs: 34, md: 28 },
-                px: { xs: 1.4, md: 1.05 },
-                borderRadius: "6px",
-                fontSize: { xs: 14, md: 13 },
-                fontWeight: 600,
-                transition: "background-color .15s, color .15s",
-                ...(active ? chosen : { color: "#5C5245", "&:hover": { bgcolor: tokens.hover, color: "text.primary" } }),
-                "&:focus-visible": { outlineOffset: active ? 1 : -2 },
-              }}
-            >
-              {chip.label}
-            </ButtonBase>
-          </Fragment>
-        );
-      })}
-    </Stack>
+    <Box sx={{ containerType: "inline-size", width: "100%" }}>
+      <Box role="group" aria-label="Period" sx={{ display: "grid", gap: "2px", p: "3px", borderRadius: "12px", bgcolor: tokens.soft, [ROOMY]: { display: "flex", width: "fit-content" } }}>
+        <Box sx={{ display: "flex", gap: "2px" }}>{chips.filter((chip) => chip.period.kind !== "month").map(button)}</Box>
+        <Box sx={{ display: "grid", gap: "2px", [ROOMY]: { display: "flex" } }} style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
+          {months.map(button)}
+        </Box>
+      </Box>
+    </Box>
   );
 }

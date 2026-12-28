@@ -10,7 +10,7 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
-import { Dialog, Stack, Typography } from "@/components/ui";
+import { CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import { useMemo, useState } from "react";
 import { Group } from "../group";
 import { useFYWatch } from "../state";
@@ -55,7 +55,10 @@ export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: strin
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Many {word}s</DialogTitle>
+      <DialogTitle>
+        Many {word}s
+        <CloseButton disabled={busy} onClick={onClose} />
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Autocomplete
@@ -93,10 +96,7 @@ export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: strin
           {error ? <Alert severity="error">{error}</Alert> : null}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} disabled={busy} color="inherit">
-          Cancel
-        </Button>
+      <DialogActions>
         <Button variant="contained" onClick={() => void create()} disabled={busy || !group || names.length === 0}>
           {busy
             ? "Creating…"

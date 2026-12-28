@@ -2,7 +2,8 @@
 
 import { Box, ButtonBase, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import { useKeyboard } from "@/core/keyboard/keyboardContext";
-import { ruledOff, tokens, typeBox } from "@/core/theme/theme";
+import { Block } from "@/core/group/Block";
+import { heading, ruledOff, tokens, typeBox } from "@/core/theme/theme";
 import { remember, remembered } from "@/core/utils/remembered";
 import type { EntryPrefill } from "@/core/voucher/components/useEntryForm";
 import { evaluateAmount, isSum } from "@/core/voucher/keyboardEntry";
@@ -50,7 +51,20 @@ const short = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 export const commas = (value: number) => short.format(value);
 export const read = (text: string) => Math.max(0, evaluateAmount(text) ?? 0);
 
-/** A calculator's boxes and its answer: a card on the page, or what is in the window. */
+/** One of a few to choose from: on a soft ground, and the chosen one white with an edge. */
+export const option = (on: boolean) =>
+  ({
+    borderRadius: "10px",
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+    color: on ? "text.primary" : tokens.inkSoft,
+    bgcolor: on ? "#fff" : tokens.soft,
+    boxShadow: on ? `inset 0 0 0 2px ${tokens.earth}` : undefined,
+    transition: "background-color .15s",
+    "&:hover": { bgcolor: on ? "#fff" : tokens.softOver },
+  }) as const;
+
+/** A calculator's boxes and its answer: a block on the page, or what is in the window. */
 export function Work({ answer, children }: { answer: Answer | null; children: ReactNode }) {
   const { id, name, icon, copy, window: inWindow } = usePlace();
   const keyboard = useKeyboard();
@@ -69,8 +83,8 @@ export function Work({ answer, children }: { answer: Answer | null; children: Re
     const { onUse } = inWindow;
     return (
       <>
-        <DialogContent data-empty={answer ? undefined : ""} sx={{ pt: "6px !important" }}>{children}</DialogContent>
-        <DialogActions sx={{ borderTop: 1, borderColor: "divider" }}>
+        <DialogContent data-pull-closes data-empty={answer ? undefined : ""} sx={{ pt: "6px !important" }}>{children}</DialogContent>
+        <DialogActions>
           <Button color="inherit" startIcon={<ContentCopyRounded />} disabled={!answer} onClick={() => answer && copy(answer.text, name)}>
             Copy
           </Button>
@@ -88,10 +102,10 @@ export function Work({ answer, children }: { answer: Answer | null; children: Re
     );
   }
   return (
-    <Box component="section" aria-label={name} data-calculator={id} sx={{ border: 1, borderColor: "divider", borderRadius: "10px", bgcolor: "background.paper", boxShadow: tokens.shadowSm }}>
-      <Stack direction="row" alignItems="center" gap={1} sx={{ height: 42, pl: 1.5, pr: 0.75, "& > svg": { fontSize: 19, color: tokens.brass } }}>
+    <Block aria-label={name} data-calculator={id}>
+      <Stack direction="row" alignItems="center" gap={0.75} sx={{ height: 32, mb: "3px", pl: "5px", "& > svg": { fontSize: 19, color: "text.secondary" } }}>
         {icon}
-        <Typography component="h2" noWrap sx={{ flex: 1, fontSize: 14.5, fontWeight: 700 }}>
+        <Typography component="h2" noWrap sx={{ ...heading, flex: 1, fontSize: 17, lineHeight: 1.2 }}>
           {name}
         </Typography>
         {answer ? (
@@ -109,8 +123,8 @@ export function Work({ answer, children }: { answer: Answer | null; children: Re
           </>
         ) : null}
       </Stack>
-      <Box data-empty={answer ? undefined : ""} sx={{ px: 1.5, pt: 0.75, pb: 1.5 }}>{children}</Box>
-    </Box>
+      <Box data-empty={answer ? undefined : ""} sx={{ flex: 1, p: "10px 10px 12px", borderRadius: "12px", bgcolor: "#fff" }}>{children}</Box>
+    </Block>
   );
 }
 
@@ -146,7 +160,7 @@ export function NumBox({ label, value, onChange, unit, money, help, first, sx }:
 /** One of a few, all in sight. */
 export function Pick<T extends string | number>({ label, options, value, onChange, sx }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (value: T) => void; sx?: SxProps<Theme> }) {
   return (
-    <Stack direction="row" role="radiogroup" aria-label={label} sx={[{ p: "2px", gap: "2px", border: `1px solid ${tokens.edge}`, borderRadius: "9px", bgcolor: "background.paper" }, ...(Array.isArray(sx) ? sx : [sx])]}>
+    <Stack direction="row" role="radiogroup" aria-label={label} sx={[{ gap: "2px", borderRadius: "10px", bgcolor: tokens.soft }, ...(Array.isArray(sx) ? sx : [sx])]}>
       {options.map(([key, text]) => {
         const on = key === value;
         return (
@@ -155,7 +169,7 @@ export function Pick<T extends string | number>({ label, options, value, onChang
             role="radio"
             aria-checked={on}
             onClick={() => onChange(key)}
-            sx={{ flex: "1 1 auto", minHeight: { xs: 38, md: 30 }, px: 1, borderRadius: "6px", fontSize: { xs: 14, md: 12.5 }, fontWeight: 600, whiteSpace: "nowrap", color: on ? "text.primary" : "text.secondary", bgcolor: on ? tokens.wash : "transparent", transition: "background-color .15s", "&:hover": { bgcolor: on ? tokens.wash : tokens.hover }, "&:focus-visible": { outlineOffset: -2 } }}
+            sx={{ ...option(on), flex: "1 1 auto", minWidth: 0, minHeight: { xs: 42, md: 34 }, px: 1, fontSize: { xs: 14, md: 13 }, "&:focus-visible": { outlineOffset: -2 } }}
           >
             {text}
           </ButtonBase>
@@ -177,13 +191,13 @@ export function Rates({ label, rates, value, onChange }: { label: string; rates:
             key={rate}
             aria-pressed={on}
             onClick={() => onChange(String(rate))}
-            sx={{ flex: "1 1 0", minWidth: 40, height: { xs: 42, md: 34 }, borderRadius: "8px", border: `1px solid ${on ? tokens.umber : tokens.edge}`, fontSize: { xs: 15, md: 13 }, fontWeight: 600, bgcolor: on ? tokens.wash : "#fff", "&:hover": { borderColor: on ? tokens.umber : tokens.edgeStrong } }}
+            sx={{ ...option(on), flex: "1 1 0", minWidth: 40, height: { xs: 42, md: 34 }, fontSize: { xs: 15, md: 13 } }}
           >
             {rate}%
           </ButtonBase>
         );
       })}
-      <Stack direction="row" alignItems="center" sx={{ ...typeBox, flex: "1.4 1 0", minWidth: 64, height: { xs: 42, md: 34 }, px: 1 }}>
+      <Stack direction="row" alignItems="center" sx={{ ...typeBox, borderRadius: "10px", flex: "1.4 1 0", minWidth: 64, height: { xs: 42, md: 34 }, px: 1 }}>
         <InputBase
           value={usual ? "" : value}
           placeholder="Other"

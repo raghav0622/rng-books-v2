@@ -1,8 +1,8 @@
-import { ifscLabel, parseIfsc } from "../utils/ifsc";
+import { parseIfsc } from "../utils/ifsc";
 import type { AccountBook } from "../account/_schema";
 import type { LedgerBook } from "../ledger/_schema";
 
-export type BookDetail = { label: string; value: string; display?: string };
+export type BookDetail = { label: string; value: string };
 
 /** The details of a book worth copying (name, group, bank details, note), in reading order. */
 export function bookDetails(book: AccountBook | LedgerBook, groupName?: string): BookDetail[] {
@@ -12,7 +12,7 @@ export function bookDetails(book: AccountBook | LedgerBook, groupName?: string):
     { label: "Name", value: book.name },
     groupName ? { label: "Group", value: groupName } : null,
     account?.accountNumber ? { label: "A/c no.", value: account.accountNumber } : null,
-    ifsc ? { label: "IFSC", value: ifsc.code, display: ifscLabel(ifsc.code) } : null,
+    ifsc ? { label: "IFSC", value: ifsc.code } : null,
     ifsc?.bank ? { label: "Bank", value: ifsc.bank } : null,
     ifsc?.valid ? { label: "Branch code", value: ifsc.branchCode } : null,
     book.description ? { label: "Note", value: book.description } : null,

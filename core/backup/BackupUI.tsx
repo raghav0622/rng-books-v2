@@ -12,8 +12,8 @@ import {
   LinearProgress,
   Snackbar,
 } from "@mui/material";
-import { Box, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
-import { framed } from "@/core/theme/theme";
+import { Box, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
+import { framed, tokens, tray, trayLine } from "@/core/theme/theme";
 import dayjs from "dayjs";
 import FileSaver from "file-saver";
 import { useEffect, useRef, useState } from "react";
@@ -104,11 +104,14 @@ function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup |
 
   return (
       <Dialog open onClose={step ? undefined : onClose} fullWidth maxWidth="xs">
-        <DialogTitle>Restore backup</DialogTitle>
+        <DialogTitle>
+          Restore backup
+          <CloseButton disabled={!!step} onClick={onClose} />
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={1.5}>
             {backup && counts ? (
-              <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 2 }}>
+              <Box sx={{ px: 1.5, py: 1.25, borderRadius: "16px", bgcolor: tokens.soft }}>
                 <Typography sx={{ fontWeight: 700 }}>{backup.company.name}</Typography>
                 <Typography variant="body2" color="text.secondary">
                   {counts.years} {counts.years === 1 ? "year" : "years"} · {counts.books} books ·{" "}
@@ -137,16 +140,13 @@ function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup |
             {done ? <Alert severity="success">Restored as {done}.</Alert> : null}
           </Stack>
         </DialogContent>
-        <DialogActions>
-          <Button color="inherit" disabled={!!step} onClick={onClose}>
-            {done || !backup ? "Close" : "Cancel"}
-          </Button>
-          {backup && !done ? (
+        {backup && !done ? (
+          <DialogActions>
             <Button variant="contained" disabled={!!step} onClick={run}>
               Restore
             </Button>
-          ) : null}
-        </DialogActions>
+          </DialogActions>
+        ) : null}
       </Dialog>
   );
 }
@@ -265,7 +265,11 @@ export function CloudBackupsButton({ company }: { company: Company }) {
         </span>
       </Tip>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Backups · {company.name}</DialogTitle>
+        <DialogTitle>
+          Backups
+          <Typography variant="body2" color="text.secondary" noWrap>{company.name}</Typography>
+          <CloseButton onClick={() => setOpen(false)} />
+        </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             A copy of every year is saved once a week when you open the app, and the last {AUTO_BACKUP_KEEP} are kept.
@@ -275,10 +279,10 @@ export function CloudBackupsButton({ company }: { company: Company }) {
           {items === null ? (
             error ? null : <LinearProgress />
           ) : items.length ? (
-            <Stack>
+            <Box sx={tray}>
               {items.map((item) => (
-                <Stack key={item.name} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}>
-                  <Typography sx={{ fontWeight: 600 }}>{dayjs(item.savedAt).format("DD MMM YYYY, hh:mm A")}</Typography>
+                <Stack key={item.name} direction="row" justifyContent="space-between" alignItems="center" sx={{ ...trayLine, pl: 1.25, pr: 0.5, py: 0.5 }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{dayjs(item.savedAt).format("DD MMM YYYY, hh:mm A")}</Typography>
                   <Stack direction="row">
                     {/* A plain link: a window opened after waiting is blocked by the browser. */}
                     <Button size="small" color="inherit" component="a" href={item.url} target="_blank" rel="noopener">
@@ -290,7 +294,7 @@ export function CloudBackupsButton({ company }: { company: Company }) {
                   </Stack>
                 </Stack>
               ))}
-            </Stack>
+            </Box>
           ) : (
             <Typography variant="body2">No cloud copy yet.</Typography>
           )}
@@ -314,9 +318,6 @@ export function CloudBackupsButton({ company }: { company: Company }) {
           ) : null}
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setOpen(false)}>
-            Close
-          </Button>
           <Button
             variant="contained"
             disabled={busy || !items}

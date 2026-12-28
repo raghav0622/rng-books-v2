@@ -13,6 +13,7 @@ import { CalculatorDialog, EntryDialog, RecurringDialog, ShortcutsHelp } from ".
 import type { EntryPrefill } from "../voucher/components/useEntryForm";
 import { lastEntryBookId } from "../voucher/lastBook";
 import { KeyboardContext, KeyboardValue } from "./keyboardContext";
+import { type Arrow, stepTo } from "./rowSteps";
 
 export { useKeyboard } from "./keyboardContext";
 
@@ -39,7 +40,7 @@ function focusRow(row: HTMLElement | undefined) {
   row.scrollIntoView({ block: "nearest" });
 }
 
-/** Moves between entry rows with the arrow keys (also j / k, Home, End). */
+/** Moves between entries with the arrow keys (also j / k, Home, End); where they are cards beside each other, in all four directions. */
 function moveInRows(event: KeyboardEvent) {
   const rows = visibleRows();
   if (!rows.length) return false;
@@ -48,6 +49,11 @@ function moveInRows(event: KeyboardEvent) {
   const up = event.key === "ArrowUp" || event.key === "k";
   if (event.key === "Home" && at >= 0) return focusRow(rows[0]), true;
   if (event.key === "End" && at >= 0) return focusRow(rows[rows.length - 1]), true;
+  if (event.key.startsWith("Arrow") && at >= 0) {
+    const to = stepTo(rows.map((row) => row.getBoundingClientRect()), at, event.key as Arrow);
+    if (to !== null) focusRow(rows[to]);
+    return to !== null;
+  }
   if (!down && !up) return false;
   if (at < 0) {
     // Nothing chosen yet: the first arrow press picks the first entry.
@@ -149,7 +155,7 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
         event.preventDefault();
         stepBook(event.key === "]" ? 1 : -1);
       } else if (event.key === " " && onRow) {
-        // Space ticks the entry for "Edit selected".
+        // Space ticks the entry, to edit or delete several.
         event.preventDefault();
         const row = event.target as HTMLElement;
         const box = row.querySelector<HTMLInputElement>("input[type=checkbox]");

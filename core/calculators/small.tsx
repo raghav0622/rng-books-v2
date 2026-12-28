@@ -12,7 +12,7 @@ import { InputBase, MenuItem, TextField } from "@mui/material";
 import dayjs from "dayjs";
 import { useState } from "react";
 import { spanText } from "./loans";
-import { Boxes, commas, type Line, NumBox, Pick, read, Result, rupees, Table, useKept, usePlace, Work } from "./parts";
+import { Boxes, commas, type Line, NumBox, option, Pick, read, Result, rupees, Table, useKept, usePlace, Work } from "./parts";
 import { ASSETS, between, countCash, type Counts, depreciation, NOTES, percents, plain, thirdOf } from "./sums";
 
 type PercentKey = keyof ReturnType<typeof percents>;
@@ -36,14 +36,14 @@ export function Percent() {
   return (
     <Work answer={answer}>
       <Boxes>
-        <NumBox first label="Percent, or a number" value={aText} onChange={(a) => keep({ a })} />
-        <NumBox label="Of this number" value={bText} onChange={(b) => keep({ b })} />
+        <NumBox first label="% or number" value={aText} onChange={(a) => keep({ a })} />
+        <NumBox label="Of number" value={bText} onChange={(b) => keep({ b })} />
       </Boxes>
-      <Box role="radiogroup" aria-label="Answer" sx={{ mt: 1.25, mx: -0.75 }}>
+      <Box role="radiogroup" aria-label="Answer" sx={{ mt: 1.25, display: "grid", gap: "3px" }}>
         {rows.map(([key, text, value]) => {
           const on = key === pick;
           return (
-            <ButtonBase key={key} role="radio" aria-checked={on} onClick={() => keep({ pick: key })} sx={{ width: "100%", minHeight: { xs: 40, md: 28 }, px: 0.75, gap: 1, justifyContent: "space-between", borderRadius: "7px", fontSize: { xs: 15, md: 13 }, fontVariantNumeric: "tabular-nums", bgcolor: on ? tokens.wash : "transparent", "&:hover": { bgcolor: on ? tokens.wash : tokens.hover } }}>
+            <ButtonBase key={key} role="radio" aria-checked={on} onClick={() => keep({ pick: key })} sx={{ ...option(on), width: "100%", minHeight: { xs: 40, md: 30 }, px: 1, gap: 1, justifyContent: "space-between", fontSize: { xs: 15, md: 13 }, fontVariantNumeric: "tabular-nums" }}>
               <Typography component="span" noWrap sx={{ fontSize: "inherit", color: "text.secondary" }}>{text}</Typography>
               <Box component="span" sx={{ fontWeight: on ? 700 : 600, whiteSpace: "nowrap" }}>{value}</Box>
             </ButtonBase>
@@ -72,7 +72,7 @@ export function Price() {
         value={given ? typed[side] : out ? commas(out[side]) : ""}
         // The two typed last are the ones that are known.
         onChange={(text) => keep({ [side]: text, given: given ? typed.given : [typed.given[1], side], ...(given ? null : { [typed.given[1]]: typed[typed.given[1]] }) })}
-        sx={given ? undefined : { "& .MuiOutlinedInput-root": { bgcolor: tokens.wash, fontWeight: 700 } }}
+        sx={given ? undefined : { "& .MuiOutlinedInput-root": { bgcolor: tokens.softOver, fontWeight: 700 } }}
       />
     );
   };
@@ -117,16 +117,16 @@ export function Days() {
   return (
     <Work answer={{ amount: 0, value: `${days(count)}, ${shown(to)}`, text: line }}>
       <Boxes columns="1fr 1fr">
-        <DateBox label="From, or bill date" value={from} onChange={setFrom} />
-        <DateBox label="To, or due date" value={to} onChange={(date) => setText(String(between(from, date).days))} />
+        <DateBox label="From (bill)" value={from} onChange={setFrom} />
+        <DateBox label="To (due)" value={to} onChange={(date) => setText(String(between(from, date).days))} />
       </Boxes>
       <Stack direction="row" gap={0.5} sx={{ mt: 1.25 }}>
         {CREDIT.map((one) => (
-          <ButtonBase key={one} aria-pressed={count === one} onClick={() => setText(String(one))} sx={{ flex: "1 1 0", height: { xs: 42, md: 34 }, borderRadius: "8px", border: `1px solid ${count === one ? tokens.umber : tokens.edge}`, fontSize: { xs: 15, md: 13 }, fontWeight: 600, bgcolor: count === one ? tokens.wash : "#fff" }}>
+          <ButtonBase key={one} aria-pressed={count === one} onClick={() => setText(String(one))} sx={{ ...option(count === one), flex: "1 1 0", height: { xs: 42, md: 34 }, fontSize: { xs: 15, md: 13 } }}>
             {one}
           </ButtonBase>
         ))}
-        <Stack direction="row" alignItems="center" sx={{ ...typeBox, flex: "2 1 0", height: { xs: 42, md: 34 }, px: 1 }}>
+        <Stack direction="row" alignItems="center" sx={{ ...typeBox, borderRadius: "10px", flex: "2 1 0", height: { xs: 42, md: 34 }, px: 1 }}>
           <InputBase value={text} onChange={(event) => setText(event.target.value.replace(/[^\d-]/g, ""))} onFocus={(event) => event.target.select()} inputProps={{ inputMode: "numeric", autoComplete: "off", "aria-label": "Days" }} sx={{ flex: 1, fontSize: { xs: 15, md: 13 }, fontWeight: 600, "& input": { p: 0 } }} />
           <Box component="span" sx={{ fontSize: 13, color: "text.secondary" }}>days</Box>
         </Stack>
@@ -142,18 +142,8 @@ export function Days() {
   );
 }
 
-/** The notes as they look in the hand: new series, and the coins. */
-const LOOKS: Record<number, [ground: string, ink: string]> = {
-  500: ["#A9A99B", "#26261F"],
-  200: ["#F3BC4B", "#43300A"],
-  100: ["#B3A7CE", "#2C2348"],
-  50: ["#74C1CF", "#0F3A43"],
-  20: ["#CBCF6B", "#3A3C0C"],
-  10: ["#B58A68", "#33200F"],
-  5: ["#D8BC74", "#43330D"],
-  2: ["#CDD0D2", "#2E3133"],
-  1: ["#CDD0D2", "#2E3133"],
-};
+/** Each note has a breath of its own colour, the coins that of their metal. */
+const LOOKS: Record<number, string> = { 500: "#E2E3DB", 200: "#F1E6CE", 100: "#E3E0E8", 50: "#DBE6E6", 20: "#E9EAD6", 10: "#E9DFD4", 5: "#EEE6D2", 2: "#E9E9E7", 1: "#E9E9E7" };
 
 /** The cash in the drawer, against the Cash book. */
 export function CashCount() {
@@ -186,10 +176,9 @@ export function CashCount() {
       <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 0.75 }}>
         {NOTES.map((note) => {
           const coin = note < 10;
-          const [ground, ink] = LOOKS[note];
           return (
             <Stack component="label" key={note} direction="row" alignItems="center" gap={0.75} sx={{ ...typeBox, height: { xs: 44, md: 36 }, pl: 0.5, pr: 1, cursor: "text" }}>
-              <Box component="span" sx={{ width: coin ? 28 : 42, height: coin ? 28 : 24, mx: coin ? "7px" : 0, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: coin ? "50%" : "3px", bgcolor: ground, color: ink, fontSize: 13, fontWeight: 700, boxShadow: `inset 0 0 0 1px rgba(0,0,0,.14), inset 0 0 0 3px rgba(255,255,255,${coin ? 0.35 : 0.2})` }}>
+              <Box component="span" sx={{ width: coin ? 28 : 42, height: coin ? 28 : 24, mx: coin ? "7px" : 0, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: coin ? "50%" : "6px", bgcolor: LOOKS[note], fontSize: 13, fontWeight: 700 }}>
                 {note}
               </Box>
               <InputBase
@@ -210,7 +199,7 @@ export function CashCount() {
           ...(book ? [[`In ${book.name}`, currency(book.balance).trim()] as Line] : []),
         ]}
         total={book && total ? [short ? (short > 0 ? "Short" : "Too much") : "It matches", rupees(Math.abs(short))] : null}
-        note={total ? <ButtonBase onClick={() => keep({ counts: {} })} sx={{ px: 0.75, ml: -0.75, borderRadius: "6px", font: "inherit", fontWeight: 600, color: tokens.bronze, "&:hover": { bgcolor: tokens.hover } }}>Count again</ButtonBase> : null}
+        note={total ? <ButtonBase onClick={() => keep({ counts: {} })} sx={{ px: 0.75, ml: -0.75, borderRadius: "6px", font: "inherit", fontWeight: 600, color: tokens.amber, "&:hover": { bgcolor: tokens.soft } }}>Count again</ButtonBase> : null}
       />
     </Work>
   );
@@ -238,7 +227,7 @@ export function Words() {
   return (
     <Work answer={amount ? { amount, value: rupees(amount), text: english } : null}>
       <NumBox money first label="Amount" value={typed} onChange={(amount) => keep({ amount })} sx={{ width: "100%" }} />
-      <Box sx={{ mt: 1.25, px: 1.25, pt: 0.5, pb: 1.25, borderRadius: "8px", border: `1px solid ${tokens.line}`, bgcolor: tokens.soft, backgroundImage: `repeating-linear-gradient(115deg, transparent 0 9px, rgba(176,129,46,.055) 9px 10px)` }}>
+      <Box sx={{ mt: 1.25, px: 1.25, pt: 0.5, pb: 1.25, borderRadius: "12px", bgcolor: tokens.soft, backgroundImage: `repeating-linear-gradient(115deg, transparent 0 9px, rgba(176,129,46,.055) 9px 10px)` }}>
         {words(english, "English")}
         {words(hindi, "Hindi", "hi")}
         <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
@@ -279,7 +268,7 @@ export function Depreciation() {
         ))}
       </TextField>
       <Boxes sx={{ mt: 1.25 }}>
-        <NumBox money first label="Cost, or left of it" value={typed.cost} onChange={(cost) => keep({ cost })} />
+        <NumBox money first label="Cost or WDV" value={typed.cost} onChange={(cost) => keep({ cost })} />
         <NumBox label="Rate" unit="%" value={typed.rate || String(asset.rate)} onChange={(rate) => keep({ rate })} />
         <DateBox label="In use from" value={from} onChange={setFrom} />
         <Pick label="Years" options={YEARS} value={typed.years} onChange={(years) => keep({ years })} sx={{ height: { md: 40 } }} />

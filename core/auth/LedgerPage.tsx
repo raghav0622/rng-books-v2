@@ -1,4 +1,4 @@
-import { tokens } from "@/core/theme/theme";
+import { figure, heading, tokens } from "@/core/theme/theme";
 import { Box, Stack, Typography } from "@/components/ui";
 
 const CAME_IN = [
@@ -13,22 +13,24 @@ const WENT_OUT = [
 ];
 const TOTAL = "40,500.00";
 
-function Side({ title, word, lines }: { title: string; word: string; lines: string[][] }) {
+function Side({ title, word, lines, colour }: { title: string; word: string; lines: string[][]; colour: string }) {
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Typography component="div" sx={{ px: 1.75, py: 0.75, fontSize: 13, fontWeight: 600, color: "text.secondary", borderBottom: `1px solid ${tokens.line}` }}>
+    <Box sx={{ minWidth: 0, p: "10px 6px 6px", borderRadius: "18px", bgcolor: tokens.soft }}>
+      <Typography component="div" sx={{ ...heading, px: 0.75, pb: 0.9, fontSize: 17, color: colour }}>
         {title}
       </Typography>
-      {lines.map(([name, amount]) => (
-        <Stack key={name} direction="row" justifyContent="space-between" gap={1.5} sx={{ px: 1.75, py: 0.75, fontSize: 14, borderBottom: `1px solid ${tokens.hover}` }}>
-          <Typography component="span" noWrap sx={{ fontSize: "inherit" }}>
-            <Box component="span" sx={{ color: "text.secondary" }}>{word}</Box> {name}
-          </Typography>
-          <Typography component="span" sx={{ fontSize: "inherit", fontWeight: 500 }}>{amount}</Typography>
-        </Stack>
-      ))}
-      <Stack direction="row" justifyContent="flex-end" sx={{ px: 1.75, pt: 1, pb: 1.5 }}>
-        <Box component="span" sx={{ position: "relative", pb: "7px", fontSize: 15, fontWeight: 700 }}>
+      <Box sx={{ display: "grid", gap: "4px" }}>
+        {lines.map(([name, amount]) => (
+          <Box key={name} sx={{ px: 1.25, py: 0.75, borderRadius: "12px", bgcolor: "#fff" }}>
+            <Typography noWrap sx={{ fontSize: 13, lineHeight: 1.3, color: tokens.inkSoft }}>
+              {word} {name}
+            </Typography>
+            <Typography sx={{ ...figure, fontSize: 16, lineHeight: 1.25 }}>{amount}</Typography>
+          </Box>
+        ))}
+      </Box>
+      <Box sx={{ px: 1.25, pt: 1, pb: 0.75 }}>
+        <Box component="span" sx={{ ...figure, position: "relative", display: "inline-block", pb: "7px", fontSize: 20, lineHeight: 1.2 }}>
           {TOTAL}
           {/* The two lines under a total: drawn once, as the page is ruled off. */}
           <Box
@@ -36,9 +38,9 @@ function Side({ title, word, lines }: { title: string; word: string; lines: stri
             sx={{
               position: "absolute",
               inset: "auto 0 0 0",
-              height: 4,
-              borderTop: `1px solid ${tokens.brass}`,
-              borderBottom: `1px solid ${tokens.brass}`,
+              height: 5,
+              borderTop: `1px solid ${tokens.ink}`,
+              borderBottom: `1px solid ${tokens.ink}`,
               transformOrigin: "left",
               animation: "rule-off .5s .45s cubic-bezier(.2,.7,.3,1) both",
               "@keyframes rule-off": { from: { transform: "scaleX(0)" } },
@@ -46,7 +48,7 @@ function Side({ title, word, lines }: { title: string; word: string; lines: stri
             }}
           />
         </Box>
-      </Stack>
+      </Box>
     </Box>
   );
 }
@@ -54,17 +56,14 @@ function Side({ title, word, lines }: { title: string; word: string; lines: stri
 /** A made-up cash book of three lines a side, with both sides equal. */
 export function LedgerPage() {
   return (
-    <Box
-      aria-hidden
-      sx={{ width: "100%", maxWidth: 560, color: "text.primary", bgcolor: "#fff", borderRadius: "10px", boxShadow: "0 1px 0 rgba(255,255,255,.5) inset, 0 24px 48px -20px rgba(24,16,6,.6)", overflow: "hidden" }}
-    >
-      <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ px: 1.75, py: 1.25, borderBottom: `1px solid ${tokens.lineStrong}` }}>
-        <Typography component="div" sx={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em" }}>Cash</Typography>
-        <Typography component="div" sx={{ fontSize: 13, color: "text.secondary" }}>April 2026</Typography>
+    <Box aria-hidden sx={{ width: "100%", maxWidth: 560, p: "6px", borderRadius: "24px", bgcolor: "#fff", boxShadow: "0 24px 48px -28px rgba(44,40,36,.35)" }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ px: 1.5, pt: 1, pb: 1.25 }}>
+        <Typography component="div" sx={{ ...heading, fontSize: 21 }}>Cash</Typography>
+        <Typography component="div" sx={{ fontSize: 13.5, color: "text.secondary" }}>April 2026</Typography>
       </Stack>
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", "& > :first-of-type": { borderRight: `1px solid ${tokens.lineStrong}` } }}>
-        <Side title="Dr" word="By" lines={CAME_IN} />
-        <Side title="Cr" word="To" lines={WENT_OUT} />
+      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
+        <Side title="Dr" word="By" lines={CAME_IN} colour="success.main" />
+        <Side title="Cr" word="To" lines={WENT_OUT} colour="error.main" />
       </Box>
     </Box>
   );

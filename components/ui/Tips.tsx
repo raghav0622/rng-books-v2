@@ -79,7 +79,7 @@ export function Tips() {
         px: 1.25,
         py: 0.75,
         borderRadius: 2,
-        bgcolor: tokens.umberDeep,
+        bgcolor: tokens.earth,
         color: "#fff",
         fontSize: 12,
         lineHeight: 1.4,

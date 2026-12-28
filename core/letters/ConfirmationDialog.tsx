@@ -10,7 +10,7 @@ import { useMemo, useRef, useState } from "react";
 import type { InterestBook } from "../interest/InterestDialog";
 import { makePdf, savePdf } from "../report-pdf/smallPdf";
 import { useCompanyWatch, useFYWatch } from "../state";
-import { tokens } from "../theme/theme";
+import { figure, tokens } from "../theme/theme";
 import { inWords } from "../utils/amountInWords";
 import { drCr, kindOfRecord, money } from "../utils/drcr";
 import { remember, remembered } from "../utils/remembered";
@@ -56,7 +56,7 @@ export function ConfirmationDialog({ book, onClose }: { book: InterestBook; onCl
     if (made.current?.key === key) return made.current.file;
     remember(PARTIES, { ...remembered(PARTIES), [partyKey]: party });
     const pdf = await makePdf(`${name} balance ${dayjs(asOn).format("DD-MM-YYYY")}`, async () =>
-      (await import("./LetterPdf")).LetterDocument({
+      (await import("./letterPaper")).letterPaper({
         letter, kind, asOn, entries, from: fyStart, party: name, company: company.name, pan: company.panCard, address: party.address.trim(), partyPan: party.pan.trim().toUpperCase(),
       })
     );
@@ -91,8 +91,8 @@ export function ConfirmationDialog({ book, onClose }: { book: InterestBook; onCl
         <CloseButton onClick={onClose} />
       </DialogTitle>
       <DialogContent>
-        <Box sx={{ mb: 1.75, px: 1.5, py: 1.25, border: 1, borderColor: "divider", borderRadius: "10px", bgcolor: tokens.soft }}>
-          <Typography sx={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em", lineHeight: 1.25 }}>{balance}</Typography>
+        <Box sx={{ mb: 1.5, px: 1.5, py: 1.25, borderRadius: "16px", bgcolor: tokens.soft }}>
+          <Typography sx={{ ...figure, fontSize: 26, fontWeight: 750, lineHeight: 1.2 }}>{balance}</Typography>
           <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>
             {!letter.closing ? "Nothing is due on either side" : drCr(letter.closing, kind) === "Dr" ? "They owe you this" : "You owe them this"}
             {letter.closing ? ` · ${inWords(letter.closing)}` : ""}

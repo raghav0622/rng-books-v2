@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAP, Region, Row, Section, fillColumns, fillRegions, breakLines, lineCount, textWidth } from "@/core/report-pdf/pageFill";
+import { GAP, Region, Row, Section, fillColumns, fillRegions } from "@/core/report-pdf/pageFill";
 
 const row = (node: string, h = 10, head?: Row<string>): Row<string> => ({ h, node, head });
 const table = (name: string, count: number, keep = false): Section<string> => {
@@ -35,7 +35,7 @@ describe("filling pages", () => {
     for (let n = 1; n < 60; n += 1) {
       const sections = [table("p", n), table("q", (n * 7) % 23 || 1, true), table("r", (n * 5) % 31 || 1)];
       const pages = fillColumns(sections, 130, 300);
-      const regions = pages.flatMap((p) => [p.left, p.right]);
+      const regions = pages.flatMap((p) => p.columns);
       regions.forEach((r, i) => expect(r.used).toBeLessThanOrEqual(i < 2 ? 130 : 300));
       expect(regions.flatMap(text).filter((t) => /^[pqr]\d/.test(t!))).toHaveLength(sections.reduce((s, x) => s + x.rows.length, 0));
     }
@@ -43,15 +43,45 @@ describe("filling pages", () => {
 
   it("makes the last two columns about equal", () => {
     const [page] = fillColumns([table("one", 30)], 700, 700);
-    expect(Math.abs(page.left.used - page.right.used)).toBeLessThanOrEqual(30);
+    expect(Math.abs(page.columns[0].used - page.columns[1].used)).toBeLessThanOrEqual(30);
   });
-});
 
-it("counts the lines of a narration", () => {
-  expect(lineCount("cng", 7.6, 100)).toBe(1);
-  expect(lineCount("By Cash Actual · a long narration that runs on and on", 7.6, 120, 14)).toBe(2);
-  // A UPI reference has no spaces and is broken by itself.
-  expect(lineCount("UPI/112233445566778899/PAYMENTFROMPHONE", 7.6, 100)).toBe(3);
+  it("fills three columns with short blocks, none of them cut, in their order", () => {
+    const blocks = Array.from({ length: 17 }, (_, i) => table(`g${i}-`, (i % 5) + 1, true));
+    const [page, ...more] = fillColumns(blocks, 500, 700, { count: 3, gap: 6 });
+    expect(more).toEqual([]);
+    expect(page.columns).toHaveLength(3);
+    expect(page.columns.flatMap(text).filter((t) => /^g\d+-$/.test(t!))).toEqual(blocks.map((b) => b.title!.node));
+    // About equal: no column is a whole block longer than another.
+    const used = page.columns.map((column) => column.used);
+    expect(Math.max(...used) - Math.min(...used)).toBeLessThanOrEqual(90);
+    expect(page.columns[0].rows.filter((r) => !r.node).every((r) => r.h === 6)).toBe(true);
+  });
+
+  it("goes on over many pages, the last of them short", () => {
+    const pages = fillColumns([table("long", 200)], 300, 500, { count: 3 });
+    pages.forEach((p, i) => p.columns.forEach((column) => expect(column.used).toBeLessThanOrEqual(i ? 500 : 300)));
+    expect(pages.flatMap((p) => p.columns).flatMap(text).filter((t) => /^long\d/.test(t!))).toHaveLength(200);
+    const last = pages[pages.length - 1];
+    const used = last.columns.map((column) => column.used);
+    expect(last.height).toBeLessThan(450);
+    expect(Math.min(...used)).toBeGreaterThan(last.height - 40);
+  });
+
+  it("names the month again where a column begins in the middle of it", () => {
+    const month = (name: string, count: number) => {
+      const head = row(name);
+      return Array.from({ length: count }, (_, i) => row(`${name}${i}`, 10, head));
+    };
+    const book: Section<string> = { title: row("book"), again: row("book again"), rows: [...month("april", 6), ...month("may", 9)] };
+    // 100 high: the title, April with its 6, May and one entry would leave May almost alone, but it fits.
+    const [first, second] = fillRegions([book], () => 100);
+    expect(text(first)).toEqual(["book", "april", ...Array.from({ length: 6 }, (_, i) => `april${i}`), "may", "may0"]);
+    expect(text(second).slice(0, 3)).toEqual(["book again", "may", "may1"]);
+    // A month's name is never the last thing in a column.
+    const [short] = fillRegions([book], () => 95);
+    expect(text(short).pop()).toBe("april5");
+  });
 });
 
 describe("filling gaps", () => {
@@ -64,24 +94,10 @@ describe("filling gaps", () => {
   it("lets a later group take the room after it", () => {
     expect(names([keep("Balance Sheet", 20), keep("Big", 90), keep("Loans", 5)])).toEqual([["Balance Sheet", "Loans"], ["Big"]]);
   });
-});
 
-describe("breaking lines", () => {
-  it("keeps every character and every line within the column", () => {
-    const text = "To Cash Actual · UPI/112233445566778899/PAYMENTFROMPHONE@okicici paid for the car";
-    const out = breakLines(text, 7.6, 90, 14, 3);
-    expect(out).toHaveLength(text.length);
-    expect(out.join("").replace(/-\n/g, "").replace(/\n/g, " ")).toBe(text);
-    out.join("").split("\n").forEach((line) => expect(textWidth(line, 7.6)).toBeLessThanOrEqual(90));
+  it("does not cut a short table in two only to make the columns equal", () => {
+    const pages = fillColumns([{ title: { h: 10, node: "Bank Accounts" }, rows: Array.from({ length: 8 }, (_, i) => ({ h: 10, node: "bank" + i })), keep: true }], 700, 700);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].columns.map((column) => column.rows.length)).toEqual([9, 0]);
   });
-});
-
-it("leaves room for the line break itself, which the PDF library draws as wide as a letter", () => {
-  const line = "By Professional Fees in HDFC Current";
-  const wide = textWidth(line, 7.2);
-  // One line needs no line break: it may fill the column.
-  expect(breakLines(line, 7.2, wide + 1).join("")).toBe(line);
-  // The same words with more after them: without the room, "Current" and then "A/c" would fall off the row.
-  expect(breakLines(line + " A/c", 7.2, wide + 2).join("")).toBe("By Professional Fees in HDFC\nCurrent A/c");
-  expect(breakLines(line + " A/c", 7.2, wide + 4).join("")).toBe(line + "\nA/c");
 });

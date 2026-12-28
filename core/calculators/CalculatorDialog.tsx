@@ -28,7 +28,7 @@ export function CalculatorDialog({ id: wanted, onClose, onUse }: { id?: string; 
           aria-haspopup="menu"
           aria-label={`${name}. Choose another calculator`}
           onClick={(event) => setAnchor(event.currentTarget)}
-          sx={{ ml: -1, px: 1, py: 0.5, gap: 0.75, borderRadius: "8px", font: "inherit", letterSpacing: "inherit", "&:hover": { bgcolor: tokens.hover }, "& svg": { fontSize: 21, color: tokens.brass } }}
+          sx={{ ml: -1, px: 1, py: 0.5, gap: 0.75, borderRadius: "8px", font: "inherit", letterSpacing: "inherit", "&:hover": { bgcolor: tokens.soft }, "& svg": { fontSize: 21, color: tokens.amber } }}
         >
           {icon}
           <Typography component="h2" sx={{ font: "inherit" }}>{name}</Typography>

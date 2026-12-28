@@ -10,6 +10,7 @@ import { alphabetical } from "../../utils/sortOrder";
 import { useOtherYear, useTwinEntry } from "../../year/otherYear";
 import type { BookType, SimpleVoucher, Twin } from "../_schema";
 import { findDuplicate } from "../duplicates";
+import { effectOn } from "../effect";
 import { lastEntryBookId } from "../lastBook";
 import { TwinBook, bookFor, lastTwin, saveTwin, typeThere } from "../twin";
 import type { EntryBook } from "./useEntryForm";
@@ -171,6 +172,12 @@ export function useTwin({
     setLinked: (id: string) => setPicked((prev) => ({ ...prev, company: company?.id, linked: id })),
     /** What the entry is in its first book. */
     type: typeOfIt,
+    /** What a book there stands at once this is saved; null as long as that changes nothing in it. */
+    balanceAfter: ({ id, balance = 0 }: EntryBook) => {
+      const was = stays ? own.entry : already;
+      const change = (fields ? effectOn(id, fields) : 0) - (was ? effectOn(id, was) : 0);
+      return Math.abs(change) < 0.005 ? null : Math.round((balance + change) * 100) / 100;
+    },
     problem,
     note,
     /** It was in the other company, and saving would take it out. */

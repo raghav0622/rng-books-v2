@@ -126,28 +126,26 @@ export function RecurringForm({
           </TextField>
           {split.lines ? (
             <Box sx={{ gridColumn: "1 / -1" }}>
-              <Box sx={{ border: 1, borderColor: "divider", borderRadius: "10px" }}>
-                <SplitLines
-                  form={{
-                    ...split,
-                    amount,
-                    removeLine: (key) => {
-                      const last = split.takeOut(key);
-                      if (last) setLinkedId(last.bookId);
-                    },
-                  }}
-                  problem={problem("linked")}
-                  picker={(line) => (
-                    <BookPicker
-                      bare
-                      label={line.less ? "Pick what is taken off" : "Pick a book"}
-                      options={others}
-                      value={line.book}
-                      onChange={(next) => split.setLine(line.key, { bookId: next?.id ?? null })}
-                    />
-                  )}
-                />
-              </Box>
+              <SplitLines
+                form={{
+                  ...split,
+                  amount,
+                  removeLine: (key) => {
+                    const last = split.takeOut(key);
+                    if (last) setLinkedId(last.bookId);
+                  },
+                }}
+                problem={problem("linked")}
+                picker={(line) => (
+                  <BookPicker
+                    bare
+                    label={line.less ? "Pick what is taken off" : "Pick a book"}
+                    options={others}
+                    value={line.book}
+                    onChange={(next) => split.setLine(line.key, { bookId: next?.id ?? null })}
+                  />
+                )}
+              />
               <Typography sx={{ mt: 0.75, fontSize: 12.5, color: "text.secondary" }}>
                 A loan EMI: leave the loan without an amount and type the yearly rate for its interest, such as 9.5%. The interest is
                 worked out each time on what is still owed.

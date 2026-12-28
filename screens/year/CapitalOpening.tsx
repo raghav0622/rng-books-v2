@@ -1,134 +1,70 @@
 "use client";
 
 import { useCapitalVoucherAPI, useFYWatch } from "@/core";
-import { currency, fireDate } from "@/schema-utils";
+import { Block, BlockHead } from "@/core/group/Block";
+import { CAPITAL_ACCOUNT_GROUP_ID } from "@/core/group/_schema";
+import { useGroupColours } from "@/core/group/useColours";
+import type { OwnBlock } from "@/core/report/Statement";
+import { fireDate } from "@/schema-utils";
 import { EditOutlined } from "@mui/icons-material";
-import { Button, Paper, TextField, useMediaQuery, useTheme } from "@mui/material";
-import { Stack, Typography } from "@/components/ui";
+import { TextField } from "@mui/material";
+import { Box, IconButton } from "@/components/ui";
 import { useState } from "react";
 
-export function CapitalOpeningEditor() {
+const PENCIL = 30;
+export const openingBlock = (value: number): OwnBlock => ({ load: { id: "opening", name: "Opening capital", value, headEnd: PENCIL }, node: <CapitalOpening /> });
+
+/** What the owner had in the books when the year began. It is an entry of its own and is changed right here. */
+function CapitalOpening() {
   const fy = useFYWatch();
-  const theme = useTheme();
-  const compact = useMediaQuery(theme.breakpoints.down("sm"));
+  const colours = useGroupColours();
   const { upsertCapitalOpen } = useCapitalVoucherAPI();
   const current = fy.capitalBackForward ?? 0;
   const [draft, setDraft] = useState<string | null>(null);
 
   const commit = () => {
-    if (draft === null) {
-      return;
-    }
-
+    if (draft === null) return;
     const next = Number(draft);
-    if (draft.trim() === "" || !Number.isFinite(next)) {
-      setDraft(null);
-      return;
-    }
-
-    if (next !== current) {
-      upsertCapitalOpen(next, fireDate(fy.fyStart));
-    }
+    if (draft.trim() !== "" && Number.isFinite(next) && next !== current) upsertCapitalOpen(next, fireDate(fy.fyStart));
     setDraft(null);
   };
 
-  const amountColor = current >= 0 ? "success.main" : "error.main";
-
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        px: { xs: 1.5, sm: 2 },
-        py: { xs: 1.5, sm: 1.75 },
-        borderRadius: 4,
-      }}
-    >
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={{ xs: 1.5, sm: 2 }}
-        alignItems={{ xs: "stretch", sm: "center" }}
-        justifyContent="space-between"
-      >
-        <Stack spacing={0.25} sx={{ minWidth: 0, flex: 1 }}>
-          <Typography fontWeight={700} variant={compact ? "subtitle1" : "body1"}>
-            Opening capital
-          </Typography>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{
-              display: { xs: "none", sm: "block" },
-            }}
-          >
-            Opening capital is stored as a transaction for {fy.name}.
-            {fy.locked ? " This year is locked." : " Changes save immediately."}
-          </Typography>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ display: { xs: "block", sm: "none" } }}
-          >
-            {fy.locked
-              ? `${fy.name} · locked`
-              : `${fy.name} · saved as a transaction`}
-          </Typography>
-        </Stack>
-        {fy.locked ? (
-          <Typography
-            fontWeight={700}
-            color={amountColor}
-            sx={{
-              alignSelf: { xs: "flex-end", sm: "center" },
-              fontSize: { xs: "1.1rem", sm: "1rem" },
-              whiteSpace: "nowrap",
-            }}
-          >
-            {currency(current)}
-          </Typography>
-        ) : draft === null ? (
-          <Button
-            variant="outlined"
-            endIcon={<EditOutlined />}
+    <Block colour={colours.get(CAPITAL_ACCOUNT_GROUP_ID)}>
+      <Box sx={{ position: "relative", pr: fy.locked ? 0 : `${PENCIL}px` }}>
+        <BlockHead name="Opening capital" value={current} />
+        {fy.locked || draft !== null ? null : (
+          <IconButton
+            aria-label="Change the opening capital"
+            title="Change"
             onClick={() => setDraft(String(current))}
-            fullWidth={compact}
-            sx={{
-              color: amountColor,
-              borderColor: "divider",
-              justifyContent: { xs: "space-between", sm: "center" },
-              flexShrink: 0,
-              whiteSpace: "nowrap",
-            }}
+            sx={{ position: "absolute", top: { xs: -8, md: -5 }, right: { xs: -5, md: -3 }, width: { xs: 38, md: 32 }, height: { xs: 38, md: 32 }, p: 0, color: "inherit" }}
           >
-            {currency(current)}
-          </Button>
-        ) : (
-          <TextField
-            autoFocus
-            size="small"
-            type="number"
-            label="Opening capital"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                (event.target as HTMLInputElement).blur();
-              }
-              if (event.key === "Escape") {
-                setDraft(null);
-              }
-            }}
-            inputProps={{ step: "0.01" }}
-            fullWidth={compact}
-            sx={{
-              width: { xs: "100%", sm: 200 },
-              minWidth: { sm: 160 },
-              flexShrink: 0,
-            }}
-          />
+            <EditOutlined sx={{ fontSize: 18 }} />
+          </IconButton>
         )}
-      </Stack>
-    </Paper>
+      </Box>
+      {draft === null ? null : (
+        <TextField
+          autoFocus
+          fullWidth
+          size="small"
+          type="number"
+          label="Opening capital"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              (event.target as HTMLInputElement).blur();
+            }
+            if (event.key === "Escape") setDraft(null);
+          }}
+          inputProps={{ step: "0.01" }}
+          sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff" } }}
+        />
+      )}
+    </Block>
   );
 }

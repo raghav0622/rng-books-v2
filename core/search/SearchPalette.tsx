@@ -3,12 +3,12 @@
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
 import { Monogram } from "@/components/Monogram";
-import { barHeight, tokens } from "@/core/theme/theme";
+import { barHeight, figure, tokens, tray, trayLine, typeBox } from "@/core/theme/theme";
 import { KeyboardReturn, Search } from "@mui/icons-material";
 import { InputBase } from "@mui/material";
 import { Box, ButtonBase, CloseButton, Dialog, Kbd, Stack, Typography } from "@/components/ui";
 import { useRouter } from "@/core/navigation/useRouter";
-import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
 export type SearchItem = {
@@ -26,6 +26,8 @@ export type SearchItem = {
 };
 
 const MAX_PER_GROUP = 8;
+/** What is short enough to stand two in a line. */
+const TILES = ["Actions", "Pages"];
 
 function matches(item: SearchItem, words: string[]) {
   const haystack = `${item.label} ${item.sublabel ?? ""} ${item.keywords ?? ""} ${item.group}`.toLowerCase();
@@ -95,7 +97,7 @@ export function SearchPalette({
     return [...fromQuery, ...filtered].filter((item) => {
       const count = counts.get(item.group) ?? 0;
       counts.set(item.group, count + 1);
-      return count < MAX_PER_GROUP;
+      return count < (TILES.includes(item.group) ? 12 : MAX_PER_GROUP);
     });
   }, [items, query, getQueryItems]);
 
@@ -115,13 +117,18 @@ export function SearchPalette({
     else if (item.href) router.push(item.href);
   };
 
-  let lastGroup = "";
+  const found = useMemo(() => {
+    const groups = new Map<string, { item: SearchItem; index: number }[]>();
+    results.forEach((item, index) => groups.set(item.group, [...(groups.get(item.group) ?? []), { item, index }]));
+    return Array.from(groups);
+  }, [results]);
 
   return (
     <>
       <ButtonBase
         onClick={() => setOpen(true)}
         aria-label="Search"
+        className="bar-box"
         sx={{
           ...barHeight,
           // Takes the room the top bar has left, down to its icon.
@@ -132,14 +139,11 @@ export function SearchPalette({
           px: { xs: 0, sm: 1.5 },
           gap: 1,
           justifyContent: { xs: "center", sm: "flex-start" },
-          borderRadius: "8px",
-          border: `1px solid ${tokens.edge}`,
-          bgcolor: "background.paper",
-          boxShadow: tokens.shadowSm,
-          color: "text.secondary",
+          borderRadius: "12px",
+          bgcolor: tokens.soft,
+          color: { xs: "text.primary", sm: "text.secondary" },
           fontSize: 14,
-          transition: "border-color .15s",
-          "&:hover": { borderColor: tokens.edgeStrong },
+          "&:hover": { bgcolor: tokens.softOver },
         }}
       >
         <Search sx={{ fontSize: 19 }} />
@@ -162,9 +166,9 @@ export function SearchPalette({
         onClose={() => setOpen(false)}
         fullWidth
         maxWidth="sm"
-        PaperProps={{ sx: { height: { xs: "100%", sm: "auto" }, overflow: "hidden" } }}
+        PaperProps={{ sx: { height: "100%", overflow: "hidden" } }}
       >
-        <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 2, py: 1.25, borderBottom: 1, borderColor: "divider" }}>
+        <Stack direction="row" alignItems="center" gap={1.25} sx={{ ...typeBox, m: { xs: "20px 10px 6px", sm: "14px 14px 6px" }, pl: 1.5, pr: hasKeyboard ? 1.5 : 0.75, minHeight: 48, borderRadius: "16px" }}>
           <Search sx={{ color: "text.secondary" }} />
           <InputBase
             autoFocus
@@ -184,72 +188,68 @@ export function SearchPalette({
                 choose(results[active]);
               }
             }}
+            inputProps={{ enterKeyHint: "search" }}
             sx={{ fontSize: 16, fontWeight: 500 }}
           />
           {hasKeyboard ? (
             <Kbd>Esc</Kbd>
           ) : (
-            <CloseButton inRow tip="" onClick={() => setOpen(false)} sx={{ mr: "-6px" }} />
+            <CloseButton inRow tip="" onClick={() => setOpen(false)} />
           )}
         </Stack>
-        <Box ref={listRef} sx={{ maxHeight: { sm: 440 }, flex: { xs: 1, sm: "none" }, minHeight: 0, overflowY: "auto", py: 0.5 }}>
-          {results.length === 0 ? (
+        <Box ref={listRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: { xs: 1.25, sm: 1.75 }, pb: 1 }}>
+          {found.length === 0 ? (
             <Typography color="text.secondary" sx={{ py: 5, textAlign: "center", fontSize: 14 }}>
               Nothing matches “{query}”.
             </Typography>
           ) : (
-            results.map((item, index) => {
-              const header = item.group !== lastGroup ? item.group : null;
-              lastGroup = item.group;
+            found.map(([group, rows]) => {
+              const tiles = TILES.includes(group);
               return (
-                <React.Fragment key={item.group + item.id}>
-                  {header ? (
-                    <Typography sx={{ px: 2, pt: 1.25, pb: 0.5, fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>
-                      {header}
-                    </Typography>
-                  ) : null}
-                  <ButtonBase
-                    data-index={index}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => choose(item)}
-                    sx={{
-                      display: "flex",
-                      width: "calc(100% - 12px)",
-                      mx: 0.75,
-                      gap: 1.25,
-                      px: 1.25,
-                      py: 0.9,
-                      borderRadius: "8px",
-                      textAlign: "left",
-                      bgcolor: index === active ? tokens.hover : "transparent",
-                    }}
-                  >
-                    <Monogram size={32} name={item.label} sx={{ "& svg": { fontSize: 18 } }}>
-                      {item.icon}
-                    </Monogram>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
-                        {item.label}
-                      </Typography>
-                      {item.sublabel ? (
-                        <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
-                          {item.sublabel}
-                        </Typography>
-                      ) : null}
-                    </Box>
-                    {item.right ? (
-                      <Typography sx={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", color: item.rightColor ?? "text.primary" }}>
-                        {item.right}
-                      </Typography>
-                    ) : null}
-                    {hasKeyboard && index === active ? <KeyboardReturn sx={{ fontSize: 16, color: "text.secondary" }} /> : null}
-                  </ButtonBase>
-                </React.Fragment>
+                <Box key={group} component="section" aria-label={group}>
+                  <Typography sx={{ px: 0.75, pt: 1, pb: 0.5, fontSize: 13, fontWeight: 600, color: "text.secondary" }}>{group}</Typography>
+                  <Box sx={{ ...tray, ...(tiles ? { gridTemplateColumns: "repeat(2, minmax(0, 1fr))", "& > :last-child:nth-of-type(odd)": { gridColumn: "span 2" } } : null) }}>
+                    {rows.map(({ item, index }) => (
+                      <ButtonBase
+                        key={item.id}
+                        data-index={index}
+                        onMouseEnter={() => setActive(index)}
+                        onClick={() => choose(item)}
+                        sx={{ ...trayLine, justifyContent: "flex-start", gap: 1.25, minWidth: 0, minHeight: tiles ? 44 : 48, px: 1.25, py: 0.5, textAlign: "left", ...(index === active ? { bgcolor: tokens.softOver } : null) }}
+                      >
+                        {tiles && item.icon ? (
+                          <Box component="span" sx={{ display: "flex", flexShrink: 0, color: "text.secondary", "& svg": { fontSize: 20 } }}>{item.icon}</Box>
+                        ) : (
+                          <Monogram size={32} name={item.label} sx={{ "& svg": { fontSize: 18 } }}>
+                            {item.icon}
+                          </Monogram>
+                        )}
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography noWrap sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>
+                            {item.label}
+                          </Typography>
+                          {/* A page is known by its name. */}
+                          {item.sublabel && group !== "Pages" ? (
+                            <Typography noWrap sx={{ fontSize: 12.5, lineHeight: 1.3, color: "text.secondary" }}>
+                              {item.sublabel}
+                            </Typography>
+                          ) : null}
+                        </Box>
+                        {item.right ? (
+                          <Typography sx={{ ...figure, fontSize: 14.5, whiteSpace: "nowrap", color: item.rightColor ?? "text.primary" }}>
+                            {item.right}
+                          </Typography>
+                        ) : null}
+                        {hasKeyboard && index === active ? <KeyboardReturn sx={{ flexShrink: 0, fontSize: 16, color: "text.secondary" }} /> : null}
+                      </ButtonBase>
+                    ))}
+                  </Box>
+                </Box>
               );
             })
           )}
         </Box>
-        <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider", bgcolor: "#FAF9F7", fontSize: 12, color: "text.secondary" }}>
+        <Stack direction="row" spacing={2} sx={{ px: 2.5, pt: 0.75, pb: 1.25, fontSize: 12.5, color: "text.secondary" }}>
           {hasKeyboard ? <span>↑ ↓ to move</span> : null}
           {hasKeyboard ? <span>Enter to open</span> : null}
           <span>Try “rent 45000” to post</span>

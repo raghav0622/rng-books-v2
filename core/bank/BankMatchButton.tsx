@@ -12,7 +12,7 @@ const BankMatchDialog = dynamic(() => import("./BankMatch").then((m) => m.BankMa
   ssr: false,
 });
 
-export function BankMatchButton({ account }: { account: AccountBook }) {
+export function BankMatchButton({ account, label = "Match bank" }: { account: AccountBook; label?: string }) {
   const [open, setOpen] = useState(false);
   const inMenu = useInToolbarMenu();
   return (
@@ -28,7 +28,7 @@ export function BankMatchButton({ account }: { account: AccountBook }) {
             onClick={() => setOpen(true)}
             sx={{ height: 34, px: 1, whiteSpace: "nowrap" }}
           >
-            Match bank
+            {label}
           </Button>
         </Tip>
       )}

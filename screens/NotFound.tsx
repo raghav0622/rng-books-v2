@@ -1,15 +1,19 @@
 "use client";
 
 import { EmptyState } from "@/components/PageHeader";
+import { Box } from "@/components/ui";
 import Link from "@/core/navigation/Link";
 import { DashboardLayout } from "@/core/layout";
-import { Button, Container } from "@mui/material";
+import { pageRoom } from "@/core/layout/constants";
+import { SearchOffOutlined } from "@mui/icons-material";
+import { Button } from "@mui/material";
 
 export default function NotFound() {
   return (
     <DashboardLayout>
-      <Container maxWidth="sm" sx={{ py: { xs: 3, md: 6 } }}>
+      <Box sx={pageRoom}>
         <EmptyState
+          icon={<SearchOffOutlined />}
           title="There is no page here"
           action={
             <Button component={Link} href="/" variant="contained">
@@ -19,7 +23,7 @@ export default function NotFound() {
         >
           The address may be cut short or old.
         </EmptyState>
-      </Container>
+      </Box>
     </DashboardLayout>
   );
 }

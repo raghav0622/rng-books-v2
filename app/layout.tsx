@@ -22,7 +22,7 @@ import { sendLeft } from "@/core/year/sessions";
 
 function FirebaseNotConfigured() {
   return (
-    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", color: "#43382C", padding: 24 }}>
+    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", color: "#55504A", padding: 24 }}>
       <div style={{ maxWidth: 460 }}>
         <h1 style={{ fontSize: 20, margin: "0 0 8px" }}>Firebase project is not set</h1>
         <p style={{ margin: 0, lineHeight: 1.6 }}>
@@ -82,7 +82,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="description" content="Indian account books: ledgers, statements and reports" />
         <meta name="apple-mobile-web-app-title" content="RNG Books" />
-        <meta name="theme-color" content="#F6F5F2" />
+        <meta name="theme-color" content="#FFFFFF" />
         <style dangerouslySetInnerHTML={{ __html: BOOT_CSS }} />
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT + INSTALL_SCRIPT }} />
       </head>

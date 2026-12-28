@@ -9,7 +9,7 @@ import {
 } from "../group/_schema";
 import { transfersOf } from "../book/accountTransfers";
 import { bookSummarySides, combinedParts, combinedSummary, entryWords } from "../report-pdf/bookSummary";
-import type { ReportConfig } from "../report-pdf/ReportPDF";
+import type { ReportConfig } from "../report-pdf/config";
 import { Line, StatementItem, statementSides } from "../report-pdf/statementLines";
 import { BookKind, drCr, kindOfRecord } from "../utils/drcr";
 import { alphabetical } from "../utils/sortOrder";

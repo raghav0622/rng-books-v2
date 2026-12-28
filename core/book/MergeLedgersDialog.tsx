@@ -12,7 +12,7 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
-import { Dialog, Stack, Typography } from "@/components/ui";
+import { CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import { useRouter } from "@/core/navigation/useRouter";
 import { useState } from "react";
 import { LedgerBook, useLedgersList } from "../ledger";
@@ -70,7 +70,10 @@ export function MergeLedgersButton({ ledger }: { ledger: LedgerBook }) {
         <MergeType fontSize="inherit" />
       </ShortcutIconButton>
       <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-        <DialogTitle>Merge ledger</DialogTitle>
+        <DialogTitle>
+          Merge ledger
+          <CloseButton onClick={close} />
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
@@ -97,7 +100,6 @@ export function MergeLedgersButton({ ledger }: { ledger: LedgerBook }) {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={close}>Cancel</Button>
           <Button
             variant="contained"
             disabled={!target}

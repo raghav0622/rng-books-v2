@@ -2,11 +2,12 @@
 
 import { IconButton, Stack } from "@/components/ui";
 import { notifyIfAway } from "@/core/pwa/notify";
-import { tokens } from "@/core/theme/theme";
+import { GREEN, GREEN_LIGHT, RED, RED_LIGHT, tokens } from "@/core/theme/tokens";
 import { Close, CloudDoneOutlined, CloudOffOutlined, CloudUploadOutlined, ErrorOutline } from "@mui/icons-material";
 import { useEffect, useState } from "react";
 import { SAVE_FAILED } from "../year/saveFailed";
 import { useUnsent } from "../year/sessions";
+import { SIDEBAR_WIDTH } from "./constants";
 
 /** Most changes are with the server before anyone could read a note about them. */
 const LONG = 4000;
@@ -25,8 +26,12 @@ function useOffline() {
   return offline;
 }
 
-/** A small note at the bottom: no connection, changes that still wait, or one that was not saved. */
-export function OfflineNote() {
+/**
+ * A small note at the lower edge: no connection, changes that still wait, or one
+ * that was not saved. What else stands there moves up for it (`aboveEdge`), and
+ * an open drawer covers it, except when something went wrong. `low`: no bar below it.
+ */
+export function OfflineNote({ low }: { low: boolean }) {
   const offline = useOffline();
   const unsent = useUnsent();
   const waits = unsent > 0;
@@ -54,37 +59,39 @@ export function OfflineNote() {
 
   const changes = unsent === 1 ? "1 change" : `${unsent} changes`;
   const view =
-    problem ? { icon: <ErrorOutline />, label: problem, color: "error.main" }
-    : offline ? { icon: <CloudOffOutlined />, label: waits ? `No internet. ${changes} kept on this device` : "No internet. You can go on working", color: tokens.umberDeep }
-    : state === "waiting" && waits ? { icon: <CloudUploadOutlined />, label: `Sending ${changes}…`, color: tokens.umberDeep }
-    : state === "sent" ? { icon: <CloudDoneOutlined />, label: "All changes saved", color: "success.main" }
+    problem ? { icon: <ErrorOutline />, label: problem, ground: RED_LIGHT, color: RED }
+    : offline ? { icon: <CloudOffOutlined />, label: waits ? `No internet. ${changes} kept on this device` : "No internet. You can go on working", ground: tokens.sand, color: tokens.ink }
+    : state === "waiting" && waits ? { icon: <CloudUploadOutlined />, label: `Sending ${changes}…`, ground: tokens.sand, color: tokens.ink }
+    : state === "sent" ? { icon: <CloudDoneOutlined />, label: "All changes saved", ground: GREEN_LIGHT, color: GREEN }
     : null;
   if (!view) return null;
   return (
     <Stack
       role="status"
+      data-note={problem ? undefined : ""}
       direction="row"
       alignItems="center"
       spacing={1}
       sx={{
         position: "fixed",
-        left: "50%",
+        // In the middle of the page, not of the window.
+        left: { xs: "50%", md: low ? "50%" : `calc(50% + ${SIDEBAR_WIDTH / 2}px)` },
         transform: "translateX(-50%)",
-        bottom: { xs: "calc(72px + env(safe-area-inset-bottom))", md: 16 },
-        zIndex: 1400,
+        bottom: { xs: `calc(${low ? 14 : 74}px + env(safe-area-inset-bottom))`, md: 14 },
+        zIndex: problem ? 1400 : 1090,
         width: "max-content",
         maxWidth: "min(620px, calc(100vw - 24px))",
         minHeight: 36,
         py: 0.75,
         pl: 1.5,
         pr: problem ? 0.75 : 1.75,
-        borderRadius: "10px",
-        bgcolor: view.color,
-        color: "#fff",
+        borderRadius: "14px",
+        bgcolor: view.ground,
+        color: view.color,
         fontSize: 13.5,
         fontWeight: 600,
         lineHeight: 1.4,
-        boxShadow: tokens.shadowMd,
+        boxShadow: `0 0 0 1px rgba(44,40,36,.09), ${tokens.shadowMd}`,
         "& > svg": { fontSize: 20, flexShrink: 0 },
         // "Saved" or "Undo" is there at the moment: this one stands above it.
         "body:has(.MuiSnackbar-root) &": { bottom: { xs: "calc(138px + env(safe-area-inset-bottom))", md: 80 } },

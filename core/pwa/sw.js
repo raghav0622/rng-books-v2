@@ -22,8 +22,8 @@ const EXTRA = [
   "/icon-512.png",
   "/apple-touch-icon.png",
   "/badge-96.png",
-  "/font-Roboto/Roboto-Medium.ttf",
-  "/font-Roboto/Roboto-Black.ttf",
+  "/font-pdf/anek-text-1.ttf",
+  "/font-pdf/anek-bold-1.ttf",
 ];
 
 /* ---------- the page ---------- */
@@ -63,7 +63,7 @@ async function openPage(event) {
     return (
       (await saved()) ||
       new Response(
-        "<!doctype html><meta name=viewport content='width=device-width'><title>RNG Books</title><body style='font-family:system-ui;padding:32px;color:#43382C;background:#F6F5F2'><h1 style='font-size:20px'>No internet</h1><p>Open RNG Books once with internet; after that it works without.</p><button onclick='location.reload()'>Try again</button>",
+        "<!doctype html><meta name=viewport content='width=device-width'><title>RNG Books</title><body style='font-family:system-ui;padding:32px;color:#2C2824;background:#fff'><h1 style='font-size:20px'>No internet</h1><p>Open RNG Books once with internet; after that it works without.</p><button onclick='location.reload()' style='border:0;border-radius:14px;padding:13px 22px;font:600 15px system-ui;background:#655D54;color:#fff'>Try again</button>",
         { status: 503, headers: { "content-type": "text/html; charset=utf-8" } }
       )
     );
@@ -72,7 +72,7 @@ async function openPage(event) {
 
 /* ---------- files ---------- */
 
-const neverChanges = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/font-Roboto/");
+const neverChanges = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/font-pdf/");
 
 /** "[id]" in a file name is asked for as "%5Bid%5D": one spelling for both. */
 const fileKey = (url) => decodeURIComponent(url.pathname);

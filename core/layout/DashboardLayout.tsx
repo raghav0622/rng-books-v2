@@ -8,16 +8,16 @@ import { PageLoader } from "../navigation/PageLoader";
 import { usePendingPath } from "../navigation/progress";
 import { useCurrentUserStrict, useLogout } from "@/core";
 import { allSent, countAside, useUnsent } from "@/core/year/sessions";
-import { tokens } from "@/core/theme/theme";
+import { heading, tokens, topBar } from "@/core/theme/theme";
 import { BrandMark } from "./BrandMark";
 import { HeaderTitle, HeaderTitleContext } from "./headerTitle";
 import { InstallMenuItem } from "./InstallApp";
-import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
+import { KeyboardOnly, useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
 import { usePhoneLayout } from "@/components/LongList";
 export { HeaderTitleContext };
 export { BrandMark };
-import { Fingerprint, HelpOutline, LockOutlined, Logout, NotificationsNoneOutlined, UnfoldMore } from "@mui/icons-material";
+import { Add, ArrowBack, Fingerprint, HelpOutline, LockOutlined, Logout, NotificationsNoneOutlined, UnfoldMore } from "@mui/icons-material";
 import {
   Avatar,
   Button,
@@ -30,6 +30,7 @@ import {
   MenuItem,
 } from "@mui/material";
 import { Box, ButtonBase, Dialog, IconButton, Menu, Stack, Tip, Typography } from "@/components/ui";
+import { goBack } from "@/core/navigation/address";
 import Link from "@/core/navigation/Link";
 import { useRouter } from "@/core/navigation/useRouter";
 import * as React from "react";
@@ -37,29 +38,23 @@ import { useEffect, ReactNode, useState } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 import { useFirestore } from "@/core/firebase";
 
-import { HEADER_HEIGHT } from "./constants";
+import { HEADER_HEIGHT, SIDEBAR_WIDTH, barEdge } from "./constants";
 export { HEADER_HEIGHT };
-const SIDEBAR_WIDTH = 256;
 
-function HeaderTitleView({ value }: { value: HeaderTitle }) {
-  if (!value) return null;
+/** What is at the very top of the page: which one it is, and one line on it. */
+function PageTitle({ value, under }: { value: NonNullable<HeaderTitle>; under?: ReactNode }) {
   return (
-    <Box sx={{ minWidth: 0, lineHeight: 1.2 }}>
-      <Stack direction="row" alignItems="baseline" spacing={1}>
-        <Typography noWrap sx={{ fontWeight: 700, fontSize: 18, letterSpacing: "-0.015em" }}>
-          {value.title}
+    <Box sx={{ minWidth: 0, display: { md: "flex" }, alignItems: "baseline", columnGap: 1.25 }}>
+      <Typography component="h1" noWrap sx={{ ...heading, fontSize: { xs: 21, md: 28 }, lineHeight: 1.12, "@media (max-width: 345px)": { fontSize: 18, fontStretch: "75%" } }}>
+        {value.title}
+      </Typography>
+      {under ? (
+        <Typography component="div" noWrap sx={{ display: { md: "none" }, fontSize: 12.5, lineHeight: 1.25, opacity: 0.8 }}>
+          {under}
         </Typography>
-        {value.eyebrow ? (
-          <Typography
-            noWrap
-            sx={{ display: { xs: "none", lg: "block" }, fontSize: 13, color: "text.secondary" }}
-          >
-            {value.eyebrow}
-          </Typography>
-        ) : null}
-      </Stack>
+      ) : null}
       {value.subtitle ? (
-        <Typography noWrap sx={{ display: { xs: "none", lg: "block" }, fontSize: 12.5, color: "text.secondary" }}>
+        <Typography noWrap sx={{ display: { xs: "none", lg: "block" }, fontSize: 13.5, color: value.colour ? "inherit" : "text.secondary", opacity: value.colour ? 0.85 : 1 }}>
           {value.subtitle}
         </Typography>
       ) : null}
@@ -73,28 +68,28 @@ export type DashboardNavItem = {
   icon: ReactNode;
   active: boolean;
   shortcut?: Keys;
-  /** Sidebar only: the phone bar has room for five. */
+  /** Not in the phone's bar, which has room for five: there it is behind the picture of the person. */
   desktopOnly?: boolean;
 };
 
-function Brand({ dark = false }: { dark?: boolean }) {
+/** The app, and below it whose books are open. It leads to all companies. */
+function Brand({ under, onClick }: { under?: ReactNode; onClick?: () => void }) {
   return (
-    <Stack
+    <ButtonBase
       component={Link}
       href="/"
-      direction="row"
-      spacing={1.25}
-      alignItems="center"
-      sx={{ textDecoration: "none", color: "text.primary", flexShrink: 0 }}
+      onClick={onClick}
+      aria-label="All companies"
+      sx={{ gap: 1.25, justifyContent: "flex-start", textAlign: "left", minWidth: 0, borderRadius: "14px", "&:hover": { bgcolor: "action.hover" }, p: "6px 8px" }}
     >
       <BrandMark />
-      <Box sx={{ lineHeight: 1 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 17, letterSpacing: "-0.02em", lineHeight: 1.15 }}>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography noWrap sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.15, letterSpacing: "-0.01em" }}>
           RNG Books
         </Typography>
-        <Typography sx={{ fontSize: 12, lineHeight: 1.3, color: "text.secondary" }}>Hisaab, sorted</Typography>
+        <Typography component="div" noWrap sx={{ fontSize: 13, lineHeight: 1.3, color: "text.secondary" }}>{under ?? "Hisaab, sorted"}</Typography>
       </Box>
-    </Stack>
+    </ButtonBase>
   );
 }
 
@@ -177,12 +172,13 @@ function UserMenu({ row, pages = [] }: { row?: boolean; /** Pages that are in no
   const avatar = (
     <Avatar
       sx={{
-        width: { xs: 32, sm: 36 },
-        height: { xs: 32, sm: 36 },
+        width: 34,
+        height: 34,
+        borderRadius: "11px",
         fontSize: 15,
-        fontWeight: 600,
-        color: tokens.brassLight,
-        background: tokens.umberGradient,
+        fontWeight: 700,
+        color: tokens.sand,
+        backgroundColor: tokens.earth,
       }}
     >
       {user.name?.[0]?.toUpperCase() || "?"}
@@ -207,17 +203,15 @@ function UserMenu({ row, pages = [] }: { row?: boolean; /** Pages that are in no
           onClick={(e) => setAnchor(e.currentTarget)}
           sx={{
             gap: 1,
-            p: 1,
+            p: 0.75,
             flexShrink: 0,
-            borderRadius: 3,
-            bgcolor: "#fff",
-            border: "1px solid #E6E2DA",
-            "&:hover": { borderColor: "#A69D8F" },
+            borderRadius: "14px",
+            "&:hover": { bgcolor: tokens.soft },
           }}
         >
           {avatar}
           <Box sx={{ minWidth: 0, flex: 1, textAlign: "left" }}>{nameAndEmail}</Box>
-          <UnfoldMore sx={{ fontSize: 18, color: "text.secondary" }} />
+          <UnfoldMore sx={{ fontSize: 17, color: "text.disabled" }} />
         </ButtonBase>
       ) : (
         <Tip title={user.name || "Account"}>
@@ -312,6 +306,9 @@ function UserMenu({ row, pages = [] }: { row?: boolean; /** Pages that are in no
   );
 }
 
+/** The open page is on sand, in the side menu as in the phone's bar. */
+const here = { color: tokens.ink, bgcolor: tokens.glow } as const;
+
 function SidebarNavLink({ item }: { item: DashboardNavItem }) {
   const router = useRouter();
   useHotkeys(item.shortcut || "", (e) => {
@@ -325,22 +322,19 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
     <ButtonBase
       component={Link}
       href={item.href}
+      aria-current={item.active ? "page" : undefined}
       sx={{
         width: "100%",
         justifyContent: "flex-start",
         gap: 1.5,
         px: 1.5,
-        height: 40,
-        borderRadius: "8px",
-        fontSize: 14.5,
-        fontWeight: item.active ? 600 : 500,
-        color: item.active ? "#221D17" : "#5C5245",
+        height: 44,
+        borderRadius: "14px",
+        fontSize: 15,
+        fontWeight: 600,
         transition: "background-color .15s, color .15s",
-        bgcolor: item.active ? "#fff" : "transparent",
-        boxShadow: item.active ? "0 0 0 1px #E6E2DA, 0 1px 3px rgba(52,40,20,.08)" : "none",
-        "&:hover": { bgcolor: item.active ? "#fff" : "#F1EEE8", color: "#221D17" },
-        // The open page is marked in brass.
-        "& svg": { fontSize: 20, color: item.active ? tokens.brass : "#8B8173" },
+        ...(item.active ? here : { color: tokens.muted, "&:hover": { bgcolor: tokens.soft, color: tokens.ink } }),
+        "& svg": { fontSize: 21 },
       }}
     >
       {item.icon}
@@ -348,75 +342,126 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
         {item.label}
       </Box>
       {item.shortcut ? (
-        <KeyboardOnly><Box
-          component="span"
-          sx={{
-            fontSize: 11,
-            fontWeight: 500,
-            color: "#A69D8F",
-          }}
-        >
-          {formatShortcut(item.shortcut)}
-        </Box></KeyboardOnly>
+        <KeyboardOnly>
+          {/* Shown while the menu is pointed at. */}
+          <Box component="span" sx={{ fontSize: 11.5, fontWeight: 500, color: tokens.faint, opacity: 0, transition: "opacity .15s", "aside:hover &, a:focus-visible &": { opacity: 1 } }}>
+            {formatShortcut(item.shortcut)}
+          </Box>
+        </KeyboardOnly>
       ) : null}
     </ButtonBase>
   );
 }
 
-function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
+function SideMenu({ nav, title, newEntry }: { nav: DashboardNavItem[]; title?: ReactNode; newEntry?: () => void }) {
+  const router = useRouter();
+  const hasKeyboard = useHasKeyboard();
+  useHotkeys("ctrl+q", (e) => (e.preventDefault(), router.push("/")));
+  return (
+    <Box
+      component="aside"
+      sx={{
+        display: { xs: "none", md: "flex" },
+        flexDirection: "column",
+        position: "fixed",
+        inset: "0 auto 0 0",
+        width: SIDEBAR_WIDTH,
+        bgcolor: "#fff",
+        borderRight: `1px solid ${tokens.line}`,
+        px: 1.25,
+        py: 1.5,
+        zIndex: 1200,
+        // On a phone held sideways the screen is lower than the menu.
+        overflowX: "hidden",
+        overflowY: "auto",
+      }}
+    >
+      <Brand under={title} />
+      <Stack component="nav" spacing={0.25} sx={{ mt: 1.5 }}>
+        {nav.map((item) => (
+          <SidebarNavLink key={item.href} item={item} />
+        ))}
+      </Stack>
+      {newEntry ? (
+        <Button
+          variant="contained"
+          size="large"
+          startIcon={<Add />}
+          onClick={newEntry}
+          title={hasKeyboard ? "New entry (N)" : undefined}
+          sx={{ mt: 1.25, flexShrink: 0, px: 1.5, justifyContent: "flex-start", "& .MuiButton-startIcon": { ml: 0, mr: 1.5, "& > *:nth-of-type(1)": { fontSize: 21 } } }}
+        >
+          New entry
+        </Button>
+      ) : null}
+      <Box sx={{ flex: 1, minHeight: 12 }} />
+      <ButtonBase
+        component={Link}
+        href="/docs"
+        sx={{ justifyContent: "flex-start", gap: 1.5, px: 1.5, minHeight: 40, mb: 0.5, borderRadius: "14px", fontSize: 14.5, fontWeight: 500, color: tokens.muted, "&:hover": { color: tokens.ink, bgcolor: tokens.soft } }}
+      >
+        <HelpOutline sx={{ fontSize: 20 }} />
+        Help & docs
+      </ButtonBase>
+      <UserMenu row />
+    </Box>
+  );
+}
+
+/** Phones: the pages and "New entry", where the thumb is. */
+function BottomBar({ nav, newEntry }: { nav: DashboardNavItem[]; newEntry?: () => void }) {
+  const place = {
+    flex: "1 1 0",
+    flexDirection: "column",
+    gap: 0.25,
+    height: 52,
+    minWidth: 0,
+    borderRadius: "17px",
+    fontSize: 11.5,
+    fontStretch: "88%",
+    fontWeight: 600,
+    lineHeight: 1.2,
+    "& svg": { fontSize: 22 },
+  } as const;
+  const words = (text: string) => (
+    <Box component="span" className="nav-label" sx={{ maxWidth: "100%", overflow: "hidden", textOverflow: "clip", whiteSpace: "nowrap" }}>
+      {text}
+    </Box>
+  );
   return (
     <Box
       component="nav"
       sx={{
         display: { xs: "flex", md: "none" },
         position: "fixed",
-        left: 12,
-        right: 12,
-        bottom: "calc(12px + env(safe-area-inset-bottom))",
+        left: 8,
+        right: 8,
+        bottom: "calc(8px + env(safe-area-inset-bottom))",
         zIndex: 1100,
-        p: { xs: 0.5, sm: 0.75 },
-        gap: { xs: 0.25, sm: 0.5 },
-        borderRadius: 5,
+        p: "5px",
+        gap: "2px",
+        borderRadius: "22px",
         maxWidth: 560,
         mx: "auto",
+        bgcolor: "#fff",
+        boxShadow: `0 0 0 1px ${tokens.line}, 0 12px 24px -12px rgba(44,40,36,.5)`,
         // Phone on its side: little height, so icons only.
-        "@media (orientation: landscape) and (max-height: 500px)": {
-          bottom: "calc(6px + env(safe-area-inset-bottom))",
-          p: 0.25,
-          "& .nav-label": { display: "none" },
-          "& a": { py: 0.6 },
-        },
-        background: "rgba(255,255,255,.94)",
-        border: "1px solid #E6E2DA",
-        backdropFilter: "blur(14px)",
-        boxShadow: "0 2px 6px rgba(52,40,20,.06), 0 14px 34px -12px rgba(52,40,20,.32)",
+        "@media (orientation: landscape) and (max-height: 500px)": { "& .nav-label": { display: "none" }, "& > *": { height: 38 } },
+        "@media (max-width: 339.95px)": { "& .nav-label": { fontSize: 10.5, fontStretch: "78%" } },
       }}
     >
       {nav.filter((item) => !item.desktopOnly).map((item) => (
-        <ButtonBase
-          key={item.href}
-          component={Link}
-          href={item.href}
-          sx={{
-            flex: 1,
-            flexDirection: "column",
-            gap: 0.25,
-            py: 0.9,
-            minWidth: 0,
-            borderRadius: 3.5,
-            fontSize: { xs: 10, sm: 10.5 },
-            fontWeight: 600,
-            color: item.active ? "#221D17" : "#756C5F",
-            background: item.active ? "#F5F3EF" : "transparent",
-            "& svg": { fontSize: 21, color: item.active ? tokens.brass : "inherit" },
-          }}
-        >
+        <ButtonBase key={item.href} component={Link} href={item.href} aria-current={item.active ? "page" : undefined} sx={{ ...place, ...(item.active ? here : { color: tokens.muted }) }}>
           {item.icon}
-          <Box component="span" className="nav-label" sx={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {item.label}
-          </Box>
+          {words(item.label)}
         </ButtonBase>
       ))}
+      {newEntry ? (
+        <ButtonBase aria-label="New entry" onClick={newEntry} sx={{ ...place, flexGrow: 1.12, bgcolor: tokens.earth, color: "#fff", "& svg": { fontSize: 22, color: tokens.sand } }}>
+          <Add />
+          {words("New entry")}
+        </ButtonBase>
+      ) : null}
     </Box>
   );
 }
@@ -425,27 +470,18 @@ export function DashboardLayout({
   children,
   primaryToolbar,
   nav: givenNav,
-  sidebarHeader,
-  mobileTitle,
-  pageTitle,
+  company,
+  newEntry,
 }: {
-  /** Replaces the full brand in the phone top bar when there is a nav. */
-  mobileTitle?: ReactNode;
-  /** Left side of the desktop top bar. */
-  pageTitle?: ReactNode;
   children: ReactNode;
-  /** Page actions shown in the top bar. */
+  /** The app's own buttons in the top bar. */
   primaryToolbar?: ReactNode;
-  /** Section links: a sidebar on desktop and a bottom bar on phones. */
+  /** The pages: a menu at the side, on phones a bar at the bottom. */
   nav?: DashboardNavItem[];
-  /** Context card shown at the top of the sidebar (e.g. company and year). */
-  sidebarHeader?: ReactNode;
-  /** @deprecated unused — kept optional so old call sites compile */
-  sidebar?: ReactNode;
-  /** @deprecated unused */
-  secondaryToolbar?: ReactNode;
-  /** @deprecated unused */
-  sidebarView?: boolean;
+  /** Whose books these are and of which year. */
+  company?: ReactNode;
+  /** Nothing in a locked year. */
+  newEntry?: () => void;
 }) {
   // The pressed section lights up at once, before its page is ready.
   const pending = usePendingPath();
@@ -455,113 +491,79 @@ export function DashboardLayout({
   const hasNav = !!nav && nav.length > 0;
   // A phone has the bar at the bottom, a wider screen the menu at the side: the other one is not drawn.
   const phone = usePhoneLayout();
-  const [headerTitle, setHeaderTitle] = useState<HeaderTitle>(null);
+  const [title, setTitle] = useState<HeaderTitle>(null);
+  const colour = title?.colour;
   // The browser tab and history say which page it is.
-  const tabTitle = typeof headerTitle?.title === "string" ? headerTitle.title : null;
+  const tabTitle = typeof title?.title === "string" ? title.title : null;
   useEffect(() => {
     document.title = tabTitle ? `${tabTitle} · RNG Books` : "RNG Books";
   }, [tabTitle]);
 
   return (
-    <HeaderTitleContext.Provider value={setHeaderTitle}>
+    <HeaderTitleContext.Provider value={setTitle}>
     <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
-      {hasNav && !phone ? (
-        <Box
-          component="aside"
-          sx={{
-            display: { xs: "none", md: "flex" },
-            flexDirection: "column",
-            position: "fixed",
-            inset: "0 auto 0 0",
-            width: SIDEBAR_WIDTH,
-            background: "#FAF9F7",
-            borderRight: "1px solid #E6E2DA",
-            px: 1.5,
-            py: 2.25,
-            zIndex: 1200,
-            // On a phone held sideways the screen is lower than the menu.
-            overflowX: "hidden",
-            overflowY: "auto",
-          }}
-        >
-          <Box sx={{ px: 1, mb: 3 }}>
-            <Brand dark />
-          </Box>
-          {sidebarHeader ? <Box sx={{ mb: 2.5 }}>{sidebarHeader}</Box> : null}
-          <Stack spacing={0.5}>
-            {nav!.map((item) => (
-              <SidebarNavLink key={item.href} item={item} />
-            ))}
-          </Stack>
-          <Box sx={{ flex: 1 }} />
-          <ButtonBase
-            component={Link}
-            href="/docs"
-            sx={{
-              justifyContent: "flex-start",
-              gap: 1.25,
-              px: 1.5,
-              py: 1,
-              mb: 1,
-              borderRadius: "8px",
-              fontSize: 14,
-              fontWeight: 500,
-              color: "#5C5245",
-              "&:hover": { color: "#221D17", bgcolor: "#F1EEE8" },
-              "& svg": { color: "#8B8173" },
-            }}
-          >
-            <HelpOutline sx={{ fontSize: 19 }} />
-            Help & docs
-          </ButtonBase>
-          <UserMenu row />
-        </Box>
-      ) : null}
+      {hasNav && !phone ? <SideMenu nav={nav!} title={company} newEntry={newEntry} /> : null}
 
       <Box sx={{ pl: hasNav ? { md: `${SIDEBAR_WIDTH}px` } : 0 }}>
         <Box
           component="header"
-          sx={{
-            position: "sticky",
-            top: 0,
-            zIndex: 1100,
-            height: HEADER_HEIGHT,
-            display: "flex",
-            alignItems: "center",
-            gap: { xs: 0.75, sm: 1.5 },
-            px: { xs: 1, sm: 2.5, md: 3 },
-            bgcolor: "rgba(246,245,242,.82)",
-            backdropFilter: "saturate(180%) blur(14px)",
-            borderBottom: "1px solid",
-            borderColor: "divider",
-          }}
+          sx={[
+            {
+              position: "sticky",
+              top: 0,
+              zIndex: 1100,
+              height: { xs: HEADER_HEIGHT.phone, md: HEADER_HEIGHT.wide },
+              display: "flex",
+              alignItems: "center",
+              gap: { xs: 0.75, sm: 1 },
+              px: { xs: 1, md: hasNav ? barEdge : 2.5 },
+            },
+            colour
+              ? {
+                  bgcolor: colour.c,
+                  color: colour.on,
+                  // Its buttons are the light cards that lie on a group's colour.
+                  "& .MuiButton-root, & .MuiIconButton-root, & .bar-box": {
+                    color: "inherit",
+                    bgcolor: "rgba(255,255,255,.6)",
+                    "&:hover": { bgcolor: "#fff" },
+                  },
+                }
+              : topBar,
+          ]}
         >
-          {hasNav && mobileTitle ? (
-            <Stack
-              direction="row"
-              alignItems="center"
-              spacing={{ xs: 0.75, sm: 1.25 }}
-              sx={{ display: { xs: "flex", md: "none" }, minWidth: 0, flexShrink: 1 }}
-            >
-              <Box component={Link} href="/" aria-label="All companies" sx={{ display: "flex", flexShrink: 0, "& > *": { width: { xs: 28, sm: 32 }, height: { xs: 28, sm: 32 } } }}>
-                <BrandMark size={32} />
-              </Box>
-              <Box sx={{ minWidth: 0 }}>{mobileTitle}</Box>
-            </Stack>
-          ) : (
-            <Box sx={{ display: hasNav ? { xs: "flex", md: "none" } : "flex" }}>
-              <Brand />
+          {title?.back ? (
+            <Tip title="Back">
+              <IconButton
+                component={Link}
+                href={title.back}
+                onClick={(event) => {
+                  // In a new tab it is the list that opens.
+                  if (event.ctrlKey || event.metaKey || event.shiftKey || !title.back) return;
+                  event.preventDefault();
+                  goBack(title.back);
+                }}
+                sx={{ width: 40, height: 40, flexShrink: 0, "&&": { bgcolor: "transparent" } }}
+              >
+                <ArrowBack />
+              </IconButton>
+            </Tip>
+          ) : hasNav ? (
+            <Box component={Link} href="/" aria-label="All companies" sx={{ display: { xs: "flex", md: "none" }, flexShrink: 0, p: "5px" }}>
+              <BrandMark size={30} />
             </Box>
+          ) : (
+            <Brand />
           )}
-          {pageTitle || headerTitle ? (
-            // Without a sidebar the app's own name stands before it.
-            <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, flexShrink: 1, ...(hasNav ? null : { pl: 1.75, borderLeft: `1px solid ${tokens.edge}` }) }}>
-              {pageTitle ?? <HeaderTitleView value={headerTitle} />}
+          {title ? (
+            // Without a menu at the side the app's own name stands before it.
+            <Box sx={{ minWidth: 0, flex: { xs: "1 1 0", md: "0 1 auto" }, ...(hasNav ? null : { display: { xs: "none", md: "block" }, pl: 1.75, borderLeft: `1px solid ${tokens.line}` }) }}>
+              <PageTitle value={title} under={title.colour ? title.subtitle : company} />
             </Box>
           ) : null}
           <Box
             sx={{
-              flex: 1,
+              flex: { xs: title && hasNav ? "none" : 1, md: 1 },
               // A long title is cut before a button is.
               minWidth: { xs: 0, md: "min-content" },
               display: "flex",
@@ -572,17 +574,21 @@ export function DashboardLayout({
           >
             {primaryToolbar}
           </Box>
-          <Box sx={{ display: hasNav ? { xs: "block", md: "none" } : "block", flexShrink: 0 }}>
-            <UserMenu pages={nav?.filter((item) => item.desktopOnly)} />
-          </Box>
+          {phone && title?.menu ? (
+            title.menu
+          ) : (
+            <Box sx={{ display: hasNav ? { xs: "block", md: "none" } : "block", flexShrink: 0 }}>
+              <UserMenu pages={nav?.filter((item) => item.desktopOnly)} />
+            </Box>
+          )}
         </Box>
-        <Box component="main" sx={{ pb: hasNav ? { xs: 12, md: 4 } : 4, overflowX: "clip" }}>
+        <Box component="main" sx={{ pb: { xs: `calc(${hasNav ? 84 : 32}px + var(--note, 0px) + env(safe-area-inset-bottom))`, md: "calc(32px + var(--note, 0px))" }, overflowX: "clip" }}>
           <PageLoader>{children}</PageLoader>
         </Box>
       </Box>
 
-      <OfflineNote />
-      {hasNav && phone ? <MobileBottomNav nav={nav!} /> : null}
+      <OfflineNote low={!hasNav} />
+      {hasNav && phone ? <BottomBar nav={nav!} newEntry={newEntry} /> : null}
     </Box>
     </HeaderTitleContext.Provider>
   );

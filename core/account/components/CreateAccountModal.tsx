@@ -11,7 +11,8 @@ import { useAccountAPI } from "../_api";
 import { AccountBook, NewAccountBookSchema } from "../_schema";
 
 /** Two boxes to a line, but not on a phone. */
-const HALF = { xs: 12, sm: 6 };
+/** Two beside each other, as soon as both of their names can be read. */
+export const HALF = { xs: 12, sm: 6, sx: { "@media (min-width: 460px)": { width: "50%" } } };
 
 /** `name` is filled in to start with; `onCreated` gets the new account. */
 export const useCreateAccountModal = ({

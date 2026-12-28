@@ -1,13 +1,15 @@
 "use client";
 
-import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
-import { BooksTable } from "@/core/book/BooksTable";
+import { BooksWall } from "@/core/book/BooksWall";
+import { NoBooks } from "@/core/book/NoBooks";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
-import { EmptyState, PageHeader } from "@/components";
+import { PageHeader } from "@/components";
 import { useFYWatch } from "@/core/state";
 import { countBooks, rootGroups } from "@/core/group/_schema";
-import { AccountBalanceWalletOutlined, SwapHorizOutlined } from "@mui/icons-material";
-import { Button, Container } from "@mui/material";
+import { SwapHorizOutlined } from "@mui/icons-material";
+import { Button } from "@mui/material";
+import { Box } from "@/components/ui";
+import { pageRoom } from "@/core/layout/constants";
 import Link from "@/core/navigation/Link";
 
 export default function AccountsPage() {
@@ -17,14 +19,13 @@ export default function AccountsPage() {
 
   return (
     <StatementPreviewProvider>
-    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <Box sx={pageRoom}>
       <PageHeader
-        eyebrow={"FY " + fy.name}
         title="Accounts"
         subtitle={`${fy.accounts.length} cash, bank and asset books`}
       />
       {hasBooks ? (
-        <BooksTable
+        <BooksWall
           kind="account"
           roots={groups}
           actions={
@@ -34,11 +35,9 @@ export default function AccountsPage() {
           }
         />
       ) : (
-        <EmptyState icon={<AccountBalanceWalletOutlined />} title="No accounts yet">
-          Add a custom group under Balance Sheet, then an account<KeyboardOnly>{" (Shift + A)"}</KeyboardOnly>.
-        </EmptyState>
+        <NoBooks kind="account" />
       )}
-    </Container>
+    </Box>
     </StatementPreviewProvider>
   );
 }

@@ -1,36 +1,31 @@
 "use client";
 
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
-import { money } from "@/core/utils/drcr";
-import { GroupToolbar, countBooks, isBuiltinGroupId, useFYWatch } from "@/core";
-import { currency } from "@/schema-utils";
+import { drCr } from "@/core/utils/drcr";
+import { GroupToolbar, countBooks, useFYWatch } from "@/core";
 import { PageHeader } from "@/components";
 import { usePhoneLayout } from "@/components/LongList";
 import { ToolbarMenu } from "@/components/ToolbarMenu";
-import { CreateGroupPayload } from "@/core/group/_schema";
+import { Block, BlockHead, ChipText, chip, chipWords, chips } from "@/core/group/Block";
+import { type CreateGroupPayload, type Group, builtinGroupIdForType } from "@/core/group/_schema";
 import { missingDefaultGroups } from "@/core/group/defaults";
+import { FIXED_SPACE, type Load, PAD } from "@/core/group/measure";
+import { useGroupColours } from "@/core/group/useColours";
+import { Wall, useRoom } from "@/core/group/Wall";
+import { StatementPreviewProvider, useStatementPreview } from "@/core/report/StatementPreview";
+import { heading } from "@/core/theme/theme";
 import { useYearContext } from "@/core/year";
 import { PlaylistAdd } from "@mui/icons-material";
-import {
-  Button,
-  Snackbar,
-  Chip,
-  Container,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-} from "@mui/material";
-import { Box, Stack, Tip, Typography } from "@/components/ui";
-import { useState } from "react";
-import { byName } from "@/core/utils/sortOrder";
+import { Button, Snackbar } from "@mui/material";
+import { pageRoom } from "@/core/layout/constants";
+import { Amount, Box, ButtonBase, Stack, Tip, Typography } from "@/components/ui";
+import { type ReactNode, useMemo, useState } from "react";
+import { alphabetical } from "@/core/utils/sortOrder";
 
 function AddStandardGroupsButton() {
   const fy = useFYWatch();
   const { mutate } = useYearContext();
+  const phone = usePhoneLayout();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const missing = missingDefaultGroups(fy.groups);
@@ -48,7 +43,7 @@ function AddStandardGroupsButton() {
             size="small"
             startIcon={<PlaylistAdd />}
             disabled={busy}
-            sx={{ height: { xs: 38, md: 34 } }}
+            sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
             onClick={async () => {
               setBusy(true);
               try {
@@ -71,7 +66,7 @@ function AddStandardGroupsButton() {
               }
             }}
           >
-            Add standard groups ({missing.length})
+            {phone ? "Add standard" : "Add standard groups"} ({missing.length})
           </Button>
         </span>
       </Tip>
@@ -85,171 +80,115 @@ function AddStandardGroupsButton() {
   );
 }
 
-export default function GroupsPage() {
-  const fy = useFYWatch();
-  const groups = [...fy.groups].sort((left, right) => {
-    if (left.type !== right.type) {
-      return left.type === "Account" ? -1 : 1;
-    }
-    if (isBuiltinGroupId(left.id) !== isBuiltinGroupId(right.id)) {
-      return isBuiltinGroupId(left.id) ? -1 : 1;
-    }
-    return byName(left, right);
+/** A group with what lies in it: groups, and the books of which only the names are said here. */
+type Node = { group: Group; books: Group["watch"]; inside: Node[]; load: Load };
+
+const LINE_HEIGHT = 18;
+
+function treeOf(groups: Group[], parent: string, phone: boolean): Node[] {
+  return alphabetical(groups.filter((group) => group.group === parent)).map((group) => {
+    const inside = treeOf(groups, group.id, phone);
+    const books = alphabetical(group.watch.filter((one) => one.recordType !== "group"));
+    const cards = books.map(({ name }) => ({ name }));
+    return {
+      group,
+      books,
+      inside,
+      load: {
+        id: group.id,
+        name: group.name + FIXED_SPACE + countBooks(group),
+        value: group.balance,
+        dc: group.balance ? drCr(group.balance, group.type === "Account" ? "account" : "ledger") : undefined,
+        headEnd: phone ? 30 : 58,
+        between: group.summarize ? LINE_HEIGHT : 0,
+        ...(inside.length ? { parts: [...inside.map((one) => one.load), ...(cards.length ? [{ id: "own", cards }] : [])] } : { cards }),
+      },
+    };
   });
+}
 
-  const parentName = (parentId: string) => {
-    const parent = fy.groups.find((group) => group.id === parentId);
-    if (parent) {
-      return parent.name;
-    }
-    return parentId ? parentId : "—";
-  };
-
-  const hasKeyboard = useHasKeyboard();
+/** Balance Sheet or Capital A/c: its groups as they lie in each other. */
+function Tree({ type, action }: { type: Group["type"]; action?: ReactNode }) {
+  const fy = useFYWatch();
   const phone = usePhoneLayout();
-  const addStandard = !fy.locked && missingDefaultGroups(fy.groups).length ? <AddStandardGroupsButton /> : undefined;
-  return (
-    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2 }, px: { xs: 1, sm: 2, md: 3 } }}>
-      <PageHeader
-        eyebrow={"FY " + fy.name}
-        title="Groups"
-        subtitle={`Balance Sheet and Capital A/c are built-in.${hasKeyboard ? " Shift + G adds your own." : ""}`}
-        actions={phone ? addStandard : undefined}
-      />
-      {(["Account", "Ledger"] as const).map((type) => {
-        const list = groups.filter((group) => group.type === type);
-        if (!list.length) return null;
-        return (
-          <Box key={type} sx={{ mb: { xs: 1.5, md: 2.5 } }}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ minHeight: { md: 32 }, mb: 0.75, px: 0.25 }}>
-              <Typography component="h2" sx={{ fontSize: { xs: 14.5, md: 15 }, fontWeight: 700, letterSpacing: "-0.01em" }}>
-                {type === "Account" ? "Balance Sheet groups" : "Capital A/c groups"}
-                <Box component="span" sx={{ ml: 0.75, fontWeight: 500, color: "text.secondary" }}>{list.length}</Box>
-              </Typography>
-              {type === "Account" && !phone ? addStandard : null}
-            </Stack>
-            {phone ? (
-              <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", overflow: "hidden" }}>
-                {list.map((group) => {
-                  const books = countBooks(group);
-                  const inside = parentName(group.group);
-                  return (
-                    <Stack
-                      key={group.id}
-                      direction="row"
-                      alignItems="center"
-                      gap={1}
-                      sx={{ minHeight: 58, pl: 1.5, pr: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}
-                    >
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14.5 }}>{group.name}</Typography>
-                        <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
-                          {books} {books === 1 ? "book" : "books"}
-                          {inside === "—" ? "" : `, in ${inside}`}
-                          {group.summarize ? ", one total line" : ""}
-                        </Typography>
-                      </Box>
-                      <Typography
-                        sx={{ fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: books ? (group.balance >= 0 ? "success.main" : "error.main") : "text.disabled" }}
-                      >
-                        {money(group.balance, group.type === "Account" ? "account" : "ledger")}
-                      </Typography>
-                      <Box sx={{ width: 38, flexShrink: 0 }}>
-                        {group.editable && !fy.locked ? (
-                          <ToolbarMenu lazy label={`More for ${group.name}`} sx={{ width: 38, height: 44, border: 0, boxShadow: "none", backgroundColor: "transparent", color: "text.secondary" }}>
-                            <GroupToolbar group={group} />
-                          </ToolbarMenu>
-                        ) : null}
-                      </Box>
-                    </Stack>
-                  );
-                })}
-              </Box>
-            ) : (
-            <Box
-              sx={{
-                display: "grid",
-                gap: { xs: 0.75, sm: 1 },
-                gridTemplateColumns: {
-                  xs: "repeat(2, minmax(0, 1fr))",
-                  md: "repeat(3, minmax(0, 1fr))",
-                  xl: "repeat(4, minmax(0, 1fr))",
-                },
-              }}
-            >
-              {list.map((group) => {
-                const books = countBooks(group);
-                const inside = parentName(group.group);
-                return (
-                  <Box
-                    key={group.id}
-                    sx={{
-                      display: "flex",
-                      flexDirection: "column",
-                      minWidth: 0,
-                      borderRadius: 2.5,
-                      border: 1,
-                      borderColor: "divider",
-                      bgcolor: "background.paper",
-                      px: { xs: 1, sm: 1.25 },
-                      pt: { xs: 0.75, sm: 1 },
-                      pb: { xs: 0.75, sm: 0.9 },
-                    }}
-                  >
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography noWrap title={group.description || undefined} sx={{ fontWeight: 700, fontSize: { xs: 12.5, sm: 13.5 } }}>
-                        {group.name}
-                      </Typography>
-                      <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                        {inside === "—" ? "Top level" : "in " + inside}
-                      </Typography>
-                      <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
-                        {books} {books === 1 ? "book" : "books"}
-                        {group.summarize ? (
-                          <Tip title="Statements show this group as one total line, with its own statement below.">
-                            <Box component="span" sx={{ fontWeight: 700 }}> · ∑ One total line</Box>
-                          </Tip>
-                        ) : null}
-                      </Typography>
-                    </Box>
-                    {/* Balance and actions share the footer, so the name keeps the full width. */}
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      justifyContent="space-between"
-                      gap={0.5}
-                      sx={{ mt: 0.75, pt: 0.5, borderTop: "1px dashed #E6E2DA", minHeight: 28 }}
-                    >
-                      <Typography
-                        noWrap
-                        sx={{
-                          minWidth: 0,
-                          fontWeight: 750,
-                          fontSize: { xs: 12.5, sm: 13.5 },
-                          fontVariantNumeric: "tabular-nums",
-                          color: group.balance >= 0 ? "success.main" : "error.main",
-                        }}
-                      >
-                        {money(group.balance, group.type === "Account" ? "account" : "ledger")}
-                      </Typography>
-                      <Box sx={{ flexShrink: 0, mr: -0.5, display: "flex", "& .MuiIconButton-root": { p: 0.5 }, "& svg": { fontSize: 17 } }}>
-                        {fy.locked ? (
-                          <Chip size="small" label="Locked" color="warning" sx={{ height: 20, fontSize: 11 }} />
-                        ) : group.editable ? (
-                          <GroupToolbar group={group} />
-                        ) : (
-                          <Chip size="small" label="Built-in" variant="outlined" sx={{ height: 20, fontSize: 11, display: { xs: "none", sm: "inline-flex" } }} />
-                        )}
-                      </Box>
-                    </Stack>
-                  </Box>
-                );
-              })}
-            </Box>
-            )}
+  const colours = useGroupColours();
+  const openPreview = useStatementPreview();
+  const { ref, width } = useRoom();
+  const root = builtinGroupIdForType(type);
+  const nodes = useMemo(() => treeOf(fy.groups, root, phone), [fy.groups, root, phone]);
+  const loads = useMemo(() => nodes.map((node) => node.load), [nodes]);
+  const whole = fy.groups.find((group) => group.id === root);
+  const outside = whole?.watch.filter((one) => one.recordType !== "group").length;
+
+  const names = (books: Node["books"]) => (
+    <Box sx={chips}>
+      {books.map(({ id, name, recordType }) => (
+        <ButtonBase key={id} onClick={() => recordType !== "group" && openPreview?.({ type: "book", id, recordType })} sx={{ ...chip, ...chipWords }}>
+          <ChipText name={name} />
+        </ButtonBase>
+      ))}
+    </Box>
+  );
+  const block = ({ group, books, inside, load }: Node, own: number, inner?: boolean): ReactNode => (
+    <Block inner={inner} colour={inner ? undefined : colours.get(group.id)} aria-label={group.name}>
+      <Box sx={{ position: "relative", pr: `${load.headEnd}px` }}>
+        <BlockHead
+          inner={inner}
+          title={group.description || undefined}
+          name={<>{group.name + FIXED_SPACE}<Box component="span" sx={{ fontWeight: 500, opacity: 0.6 }}>{countBooks(group)}</Box></>}
+          value={group.balance}
+          dc={load.dc}
+          onClick={() => openPreview?.({ type: "group", id: group.id })}
+        />
+        {fy.locked || !group.editable ? null : phone ? (
+          <ToolbarMenu lazy label={`More for ${group.name}`} sx={{ position: "absolute", top: -9, right: -5, width: 36, height: 38, minHeight: 0, border: 0, backgroundColor: "transparent", color: "inherit" }}>
+            <GroupToolbar group={group} />
+          </ToolbarMenu>
+        ) : (
+          <Box sx={{ position: "absolute", top: -4, right: -1, display: "flex", "& .MuiIconButton-root": { width: 28, height: 28, minWidth: 0, minHeight: 0, p: 0, border: 0, backgroundColor: "transparent" }, "& svg": { fontSize: 17 } }}>
+            <GroupToolbar group={group} />
           </Box>
-        );
-      })}
-    </Container>
+        )}
+      </Box>
+      {group.summarize ? <Typography title="Statements show this group as one total line, with its own statement below." sx={{ height: LINE_HEIGHT, px: "5px", fontSize: 12.5, lineHeight: 1.1, color: "text.secondary" }}>One total line in statements</Typography> : null}
+      {load.parts ? (
+        <Wall inner loads={load.parts} width={own - 2 * (inner ? PAD.inner : PAD.block)[1]}>
+          {(at, room) => (inside[at] ? block(inside[at], room, true) : names(books))}
+        </Wall>
+      ) : books.length ? (
+        names(books)
+      ) : null}
+    </Block>
+  );
+
+  return (
+    <Box component="section">
+      <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ minHeight: { xs: 34, md: 40 }, px: 0.5, pb: 0.5 }}>
+        <Typography component="h2" sx={{ ...heading, fontSize: { xs: 20, md: 24 }, whiteSpace: "nowrap" }}>
+          {whole?.name}
+          {whole?.balance ? <Box component="span" sx={{ ml: 1, fontSize: { xs: 15, md: 17 }, color: "text.secondary" }}><Amount value={whole.balance} dc={drCr(whole.balance, type === "Account" ? "account" : "ledger")} /></Box> : null}
+        </Typography>
+        {action}
+      </Stack>
+      <Box ref={ref}>
+        <Wall loads={loads} width={width}>{(index, own) => block(nodes[index], own)}</Wall>
+      </Box>
+      {outside ? <Typography sx={{ px: 0.75, pt: 0.75, fontSize: 13, color: "text.secondary" }}>{outside} {outside === 1 ? "book is" : "books are"} in no group.</Typography> : null}
+    </Box>
+  );
+}
+
+export default function GroupsPage() {
+  const hasKeyboard = useHasKeyboard();
+  return (
+    <StatementPreviewProvider>
+      <Box sx={pageRoom}>
+        <PageHeader title="Groups" subtitle={`Every book lies in one.${hasKeyboard ? " Shift + G adds your own." : ""}`} />
+        <Stack gap={{ xs: 1.25, md: 1.75 }}>
+          <Tree type="Account" action={<AddStandardGroupsButton />} />
+          <Tree type="Ledger" />
+        </Stack>
+      </Box>
+    </StatementPreviewProvider>
   );
 }

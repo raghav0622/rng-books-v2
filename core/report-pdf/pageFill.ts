@@ -1,11 +1,15 @@
+/** A place in the report that the contents and the reader's side list lead to. */
+export type Mark = { id: string; name: string; /** Under which one it stands in the side list. */ under?: string };
+
 /** A strip of known height: a table row, a heading, a gap. */
 export type Row<N = unknown> = {
   h: number;
   node: N;
-  /** Column headings of this row's table; drawn above the first row of the table on every page. */
+  /** What stands above the first of these rows and is said again on every page: the headings of a table, the name of a month. */
   head?: Row<N>;
-  /** Part of a table that is drawn with an outline. */
+  /** Part of what is drawn with an outline. */
   box?: boolean;
+  mark?: Mark;
 };
 
 export type Section<N = unknown> = {
@@ -52,34 +56,34 @@ export function sectionHeight(s: Section) {
   return height;
 }
 
-/**
- * Puts sections one after another into regions (pages, or columns of pages) of
- * the given heights. A `keep` section that does not fit goes to the next region
- * whole, and with `fillGaps` a later section that fits takes the room left;
- * never before the first section, which is what the others belong to.
- */
-export function fillRegions<N>(
-  sections: Section<N>[],
-  heightOf: (region: number) => number,
-  { fillGaps = false }: { fillGaps?: boolean } = {}
-): Region<N>[] {
+type Fill = {
+  /** Space between two sections. */
+  gap?: number;
+  /** A later section that fits takes the room left; never before the first one, which is what the others belong to. */
+  fillGaps?: boolean;
+  /** This many regions stand beside each other on a page. */
+  beside?: number;
+};
+
+/** Fills regions until all is placed, or until `most` of them are full; gives what is left then. */
+function fill<N>(sections: Section<N>[], heightOf: (region: number) => number, { gap = GAP, fillGaps = false, beside = 1 }: Fill, most = Infinity) {
   const queue = [...sections];
   const regions: Region<N>[] = [{ rows: [], used: 0 }];
   const put = (rows: Row<N>[]) => {
     const region = regions[regions.length - 1];
     if (region.used) {
-      region.rows.push({ h: GAP, node: null as N });
-      region.used += GAP;
+      region.rows.push({ h: gap, node: null as N });
+      region.used += gap;
     }
     region.rows.push(...rows);
     region.used += sum(rows);
   };
   const next = () => regions.push({ rows: [], used: 0 });
 
-  while (queue.length) {
+  while (queue.length && regions.length <= most) {
     const index = regions.length - 1;
     const { used } = regions[index];
-    const room = heightOf(index) - used - (used ? GAP : 0);
+    const room = heightOf(index) - used - (used ? gap : 0);
     const section = queue[0];
     const height = sectionHeight(section);
     if (height <= room) {
@@ -88,7 +92,7 @@ export function fillRegions<N>(
       continue;
     }
     // Another region of any later size may be taller than this one.
-    const taller = Math.max(heightOf(index + 1), heightOf(index + 2));
+    const taller = Math.max(heightOf(index + 1), heightOf(index + beside));
     if (section.keep && height <= taller) {
       const other = fillGaps && queue.length < sections.length ? queue.findIndex((s, i) => i > 0 && sectionHeight(s) <= room) : -1;
       if (other > 0) put(drawn(queue.splice(other, 1)[0]));
@@ -116,87 +120,47 @@ export function fillRegions<N>(
     if (!queue[0].rows.length && !section.foot) queue.shift();
     next();
   }
-  return regions;
+  return { regions: regions.slice(0, most === Infinity ? undefined : most), rest: queue };
 }
 
-export type ColumnPage<N = unknown> = { left: Region<N>; right: Region<N>; height: number };
+/**
+ * Puts sections one after another into regions (pages, or columns of pages) of
+ * the given heights. A `keep` section that does not fit goes to the next region
+ * whole.
+ */
+export const fillRegions = <N>(sections: Section<N>[], heightOf: (region: number) => number, how: Fill = {}): Region<N>[] => fill(sections, heightOf, how).regions;
+
+export type ColumnPage<N = unknown> = { columns: Region<N>[]; height: number };
 
 /**
- * Newspaper columns: down the left, then the right, then the next page. `first`
- * is the room left on the page already begun. The last page's two columns are
- * made about equal, so what follows can start right below them.
+ * Newspaper columns: down the first, then the next, then the next page. `first`
+ * is the room left on the page already begun. The last page's columns are made
+ * about equal, so what follows can start right below them.
  */
-export function fillColumns<N>(sections: Section<N>[], first: number, page: number): ColumnPage<N>[] {
+export function fillColumns<N>(sections: Section<N>[], first: number, page: number, { count = 2, gap = GAP }: { count?: number; gap?: number } = {}): ColumnPage<N>[] {
   if (!sections.length) return [];
-  const height = (region: number) => (region < 2 ? first : page);
-  const pages = Math.ceil(fillRegions(sections, height).length / 2);
-  const last = (pages - 1) * 2;
-  let best = fillRegions(sections, height);
-  for (let size = 60; size < height(last); size += 6) {
-    const tried = fillRegions(sections, (region) => (region === last || region === last + 1 ? size : height(region)));
-    if (tried.length <= pages * 2) {
-      best = tried;
+  const how = { gap, beside: count };
+  const height = (region: number) => (region < count ? first : page);
+  const all = fill(sections, height, how).regions;
+  const pages = Math.ceil(all.length / count);
+  const before = (pages - 1) * count;
+  // Only the last page is tried again, at every height until all of it goes in.
+  const { regions, rest } = before ? fill(sections, height, how, before) : { regions: [], rest: sections };
+  const most = height(before);
+  let last = all.slice(before);
+  // What is to stay whole is not cut only to make the columns equal.
+  const whole = Math.max(0, ...rest.filter((section) => section.keep).map(sectionHeight).filter((h) => h <= most));
+  for (let size = Math.max(60, whole); size < most; size += 6) {
+    const tried = fill(rest, () => size, how).regions;
+    if (tried.length <= count && tried.every((region) => region.used <= size)) {
+      last = tried;
       break;
     }
   }
+  const every = [...regions, ...last];
   const empty: Region<N> = { rows: [], used: 0 };
   return Array.from({ length: pages }, (_, i) => {
-    const left = best[i * 2] ?? empty;
-    const right = best[i * 2 + 1] ?? empty;
-    return { left, right, height: Math.max(left.used, right.used) };
+    const columns = Array.from({ length: count }, (__, at) => every[i * count + at] ?? empty);
+    return { columns, height: Math.max(...columns.map((column) => column.used)) };
   });
 }
-
-/* Widths of the characters from space to ~ in the two fonts the PDF uses, in 1/1000 of the size. */
-const MEDIUM = [249, 268, 324, 610, 568, 734, 639, 169, 349, 353, 442, 557, 220, 328, 279, 396, 568, 568, 568, 568, 568, 568, 568, 568, 568, 568, 265, 238, 508, 560, 521, 486, 895, 666, 631, 653, 653, 565, 549, 681, 710, 282, 555, 630, 541, 875, 710, 690, 639, 690, 624, 604, 607, 652, 647, 880, 633, 609, 602, 274, 418, 274, 427, 451, 322, 541, 563, 523, 564, 537, 354, 567, 555, 255, 250, 522, 255, 870, 556, 569, 563, 568, 352, 516, 333, 556, 495, 743, 503, 487, 503, 335, 251, 335, 665];
-const BLACK = [249, 276, 317, 581, 579, 742, 674, 154, 353, 352, 465, 534, 270, 450, 302, 351, 579, 579, 579, 579, 579, 579, 579, 579, 579, 579, 300, 288, 510, 585, 513, 509, 896, 681, 645, 656, 646, 560, 547, 682, 703, 302, 562, 640, 542, 876, 702, 690, 651, 690, 652, 626, 630, 665, 661, 869, 638, 628, 610, 282, 426, 282, 447, 441, 339, 531, 563, 520, 562, 544, 362, 575, 564, 275, 270, 547, 275, 861, 564, 562, 563, 562, 379, 512, 343, 564, 517, 726, 515, 518, 515, 325, 255, 325, 632];
-
-const OTHER: Record<string, number> = { "·": 290, "₹": 600, "–": 600, "—": 800 };
-
-export const textWidth = (text: string, size: number, bold = false) =>
-  Array.from(text).reduce((total, ch) => total + ((bold ? BLACK : MEDIUM)[ch.charCodeAt(0) - 32] ?? OTHER[ch] ?? 700), 0) * (size / 1000);
-
-/** Words stay whole; only one too long for a column (a UPI reference) may break. */
-export const breakWord = (word: string) => (word.length > 16 ? word.match(/.{1,6}/g) ?? [word] : [word]);
-
-/** The PDF library gives the "\n" at the end of a line room too, as for a letter: this much of the font size. */
-const LINE_BREAK = 0.45;
-
-/**
- * The text with its line breaks for a column of this width, one string for each
- * of its characters, so a part of it can still be cut out. `bold` is how many
- * of its first characters are bold, `plain` how many before those are not.
- */
-export function breakLines(text: string, size: number, width: number, bold = 0, plain = 0, lineBreak = LINE_BREAK): string[] {
-  const out = text.split("");
-  const words = text.split(" ");
-  let used = 0;
-  let from = 0;
-  words.forEach((word, wordIndex) => {
-    const heavy = from >= plain && from < bold;
-    let at = from;
-    const pieces = breakWord(word);
-    pieces.forEach((piece, index) => {
-      // A broken word gets a hyphen at the end of the line.
-      const w = textWidth(piece + (index < pieces.length - 1 ? "-" : ""), size, heavy);
-      const space = used && !index ? textWidth(" ", size, heavy) : 0;
-      const last = wordIndex === words.length - 1 && index === pieces.length - 1;
-      if (used + space + w <= width - 0.5 - (last ? 0 : lineBreak * size)) {
-        used += space + w;
-      } else {
-        if (used) {
-          if (index) out[at - 1] += "-\n";
-          else out[at - 1] = "\n";
-        }
-        used = w;
-      }
-      at += piece.length;
-    });
-    from += word.length + 1;
-  });
-  return out;
-}
-
-/** How many lines a text takes in a column of this width when the PDF library breaks it. */
-export const lineCount = (text: string, size: number, width: number, bold = 0, plain = 0) =>
-  breakLines(text, size, width, bold, plain, 0).join("").split("\n").length;

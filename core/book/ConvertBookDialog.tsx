@@ -12,7 +12,7 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
-import { Dialog, Stack, Typography } from "@/components/ui";
+import { CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import { useRouter } from "@/core/navigation/useRouter";
 import { useState } from "react";
 import { ShortcutIconButton } from "@/components";
@@ -87,6 +87,7 @@ export function ConvertBookButton({
       <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
         <DialogTitle>
           {toAccount ? "Make this an account" : "Make this a ledger"}
+          <CloseButton onClick={close} />
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
@@ -128,7 +129,6 @@ export function ConvertBookButton({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={close}>Cancel</Button>
           <Button variant="contained" disabled={!ready} onClick={apply}>
             Convert
           </Button>

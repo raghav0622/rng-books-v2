@@ -163,7 +163,7 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
         message={note?.text}
         action={
           note?.undo ? (
-            <Button size="small" onClick={undo} sx={{ color: tokens.brassLight, fontWeight: 700 }}>
+            <Button size="small" onClick={undo} sx={{ color: tokens.sand, fontWeight: 700 }}>
               Undo
             </Button>
           ) : undefined

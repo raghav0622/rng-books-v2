@@ -13,7 +13,7 @@ export function PictureNote({ reading, picture, onClear }: { reading: boolean; p
       alignItems="center"
       gap={1}
       role="status"
-      sx={{ minHeight: 40, px: 1.5, py: 0.5, borderRadius: "10px", bgcolor: "#F5F3EF" }}
+      sx={{ minHeight: 40, px: 1.5, py: 0.5, borderRadius: "10px", bgcolor: "#F5F4F1" }}
     >
       {reading ? <CircularProgress size={15} color="inherit" /> : null}
       <Typography sx={{ flex: 1, fontSize: 13.5, fontWeight: 500, lineHeight: 1.35 }}>

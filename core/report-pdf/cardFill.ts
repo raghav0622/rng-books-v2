@@ -26,9 +26,12 @@ export const CARD_GAP = 7;
 /** Two columns are the rule. A card this long goes over the whole width when that saves a little paper, a shorter one only when it saves a lot. */
 const LONG = 10;
 const wideCost = (rows: number) => (!rows ? 0 : rows < LONG ? 60 : 12);
-/** A card taller than a page begins only where this many of its rows fit. */
+/** A card that goes on over the page begins with at least this many of its rows, and ends with this many. */
 const CUT_ROWS = 12;
-/** So much empty paper at the end of a page is worth changing the order for. */
+const CUT_END = 6;
+/** Cutting a card that would fit on a page is worth it only when it saves more paper than this. */
+const CUT_COST = 90;
+/** So much empty paper at the end of a page is worth changing the order for, or carrying a long card on. */
 const LOOSE = 130;
 
 /** How many of the rows stand in the left column when both are to be about equal. */
@@ -43,10 +46,10 @@ function halfway(rows: Row[]) {
 
 /**
  * Puts cards on pages in their order: down the left column, then down the right,
- * or one card over the whole width where that takes less paper. No card is cut,
- * unless it is taller than a whole page; the room a tall one leaves at the end
- * of a page goes to a later card that fits. `first` is the room left on the page
- * already begun; its region stays empty when nothing fits there.
+ * or one card over the whole width where that takes less paper. A card is cut
+ * only where it is taller than a page, or long and would leave much of one
+ * empty; else that room goes to a later card that fits. `first` is the room left
+ * on the page already begun; its region stays empty when nothing fits there.
  */
 export function fillCards<N>(section: CardSection<N>, first: number, page: number, draw: CardDrawing<N>): Region<N>[] {
   const { title, again, foot } = section;
@@ -78,7 +81,7 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
     return { page: on, h: heading.h + Math.max(sum(left), sum(right)), node: () => draw.wide(heading, left, right) };
   };
 
-  /** A card taller than a page goes on from page to page. */
+  /** A card that goes on from page to page. */
   const cut = (spot: Spot, card: Card<N>, last: boolean) => {
     const bands: Band[] = [];
     const [here, next] = places(spot);
@@ -96,13 +99,12 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
       let count = fill(half);
       const band = wide(heading, rows, halfway(rows), where.page);
       if (fits(where, band.h + after(last))) return { bands: [...bands, band], page: where.page, y: where.top + band.h };
+      // Some rows always stand with the total, and never only one or two on a page.
+      count = Math.max(1, Math.min(count, rows.length - CUT_END));
       if (where === here && count < CUT_ROWS) {
         where = next;
         continue;
       }
-      // The total never stands alone on a page.
-      if (count === rows.length) count -= 4;
-      count = Math.max(1, count);
       bands.push(wide(heading, rows.slice(0, count), Math.min(half, count), where.page));
       rows = rows.slice(count);
       heading = card.again;
@@ -110,7 +112,7 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
     }
   };
 
-  const arrange = (cards: Card<N>[]): Spot => {
+  const arrange = (cards: Card<N>[], carry: boolean): Spot => {
     /** The heights of the first n cards, each with the gap after it. */
     const until = [0];
     cards.forEach((card, i) => until.push(until[i] + card.title.h + sum(card.rows) + CARD_GAP));
@@ -120,9 +122,9 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
     /** The best way to end after the first n cards: once where two columns may follow on the page, once where not. */
     const best: Spot[][] = Array.from({ length: cards.length + 1 }, () => []);
     best[0].push(start);
-    const offer = (done: number, before: Spot, end: { page: number; y: number }, bands: Band[], beside: boolean) => {
+    const offer = (done: number, before: Spot, end: { page: number; y: number }, bands: Band[], beside: boolean, more = 0) => {
       const rows = cards[done - 1].rows.length;
-      const extra = before.cost - before.page * 1e5 - before.y + (beside ? 0 : wideCost(rows));
+      const extra = before.cost - before.page * 1e5 - before.y + (beside ? 0 : wideCost(rows)) + more;
       // A long card over the whole width divides the page, a short one does not.
       const columns = beside || (before.columns && end.page === before.page && rows > 0 && rows < LONG);
       const spot: Spot = { ...end, cost: end.page * 1e5 + end.y + extra, done, columns, bands, before };
@@ -136,9 +138,10 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
         const band = wide(card.title, card.rows, halfway(card.rows), 0);
         const where = places(spot).find((place) => fits(place, band.h + after(last)));
         if (where) offer(i + 1, spot, { page: where.page, y: where.top + band.h }, [{ ...band, page: where.page }], false);
-        else {
+        const loose = carry && !!where && where.page > spot.page && heightOf(spot.page) - spot.y > LOOSE && card.rows.length >= CUT_ROWS + CUT_END;
+        if (!where || loose) {
           const { bands, ...end } = cut(spot, card, last);
-          offer(i + 1, spot, end, bands, false);
+          if (!where || bands.length > 1) offer(i + 1, spot, end, bands, false, where ? CUT_COST : 0);
         }
         for (let to = i + 2; card.rows.length && to <= cards.length && cards[to - 1].rows.length; to += 1) {
           let at = i + 1;
@@ -159,23 +162,38 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
     return all;
   };
 
-  let { cards } = section;
-  let end = arrange(cards);
-  for (let at = 0; at < end.page; ) {
+  /** The last that stands on a page, where much of it is empty. */
+  const loose = (end: Spot, at: number) => {
     const onPage = steps(end).filter((spot) => spot.page === at).pop();
-    let better: { cards: Card<N>[]; end: Spot } | undefined;
-    if (onPage?.done && heightOf(at) - onPage.y > LOOSE) {
-      const { done } = onPage;
-      for (let from = done + 1; from < Math.min(cards.length, done + 13); from += 1) {
-        // A line without rows (the closing balance) keeps its place.
-        if (!cards[from].rows.length) break;
-        const order = [...cards.slice(0, done), cards[from], ...cards.slice(done, from), ...cards.slice(from + 1)];
-        const tried = arrange(order);
-        if (tried.cost < (better?.end.cost ?? end.cost - LOOSE / 2)) better = { cards: order, end: tried };
+    return onPage?.done && heightOf(at) - onPage.y > LOOSE ? onPage : undefined;
+  };
+  const settle = (carry: boolean) => {
+    let { cards } = section;
+    let end = arrange(cards, carry);
+    for (let at = 0; at < end.page; ) {
+      const onPage = loose(end, at);
+      let better: { cards: Card<N>[]; end: Spot } | undefined;
+      if (onPage) {
+        const { done } = onPage;
+        for (let from = done + 1; from < Math.min(cards.length, done + 13); from += 1) {
+          // A line without rows (the closing balance) keeps its place.
+          if (!cards[from].rows.length) break;
+          const order = [...cards.slice(0, done), cards[from], ...cards.slice(done, from), ...cards.slice(from + 1)];
+          const tried = arrange(order, carry);
+          if (tried.cost < (better?.end.cost ?? end.cost - LOOSE / 2)) better = { cards: order, end: tried };
+        }
       }
+      if (better) ({ cards, end } = better);
+      else at += 1;
     }
-    if (better) ({ cards, end } = better);
-    else at += 1;
+    return end;
+  };
+
+  let end = settle(false);
+  // Whole cards read best; where they still leave much paper empty, long ones go on over the page.
+  if (Array.from({ length: end.page }, (_, at) => at).some((at) => loose(end, at))) {
+    const carried = settle(true);
+    if (carried.cost < end.cost - LOOSE) end = carried;
   }
 
   const regions: Region<N>[] = Array.from({ length: end.page + 1 }, () => ({ rows: [], used: 0 }));

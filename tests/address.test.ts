@@ -77,6 +77,17 @@ describe("going to a page", () => {
   });
 });
 
+describe("the arrow of a book's page", () => {
+  it("leads to the page before, and to the list when the app was opened here", () => {
+    address.watchAddress(() => undefined);
+    address.goBack("/company/y1/accounts");
+    expect(address.currentAddress()).toBe("/company/y1/accounts");
+    address.go("/company/y1/account/b1");
+    address.goBack("/company/y1/ledgers");
+    expect(address.currentAddress()).toBe("/company/y1/accounts");
+  });
+});
+
 describe("where the page was scrolled to", () => {
   it("a new page starts at the top, and back returns to the old place", () => {
     address.watchAddress(() => undefined);

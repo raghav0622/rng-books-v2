@@ -3,7 +3,7 @@
 import { useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler, ForgotPassword } from "@/schema-utils";
 import { BrandMark } from "@/core/layout/BrandMark";
-import { tokens } from "@/core/theme/theme";
+import { heading, tokens } from "@/core/theme/theme";
 import { Alert, Button } from "@mui/material";
 import { Box, Stack, Typography } from "@/components/ui";
 import { useState } from "react";
@@ -166,72 +166,37 @@ export function LoginPage() {
   const forgot = tab === "Forgot";
 
   return (
-    <Box
-      sx={{
-        minHeight: "100dvh",
-        display: "grid",
-        gridTemplateColumns: { xs: "1fr", md: "1.05fr 0.95fr" },
-        bgcolor: "background.default",
-      }}
-    >
-      <Box
-        sx={{
-          display: { xs: "none", md: "flex" },
-          flexDirection: "column",
-          justifyContent: "space-between",
-          gap: 4,
-          px: { md: 5, lg: 7 },
-          py: 5,
-          color: "#F6F1E7",
-          background: tokens.umberGradient,
-        }}
-      >
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <BrandMark size={40} />
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>RNG Books</Typography>
-        </Stack>
-        <Stack gap={4}>
+    <Box sx={{ minHeight: "100dvh", display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1.1fr) minmax(0, .9fr)" }, bgcolor: "background.paper" }}>
+      <Box sx={{ display: { xs: "none", md: "flex" }, flexDirection: "column", justifyContent: "space-between", gap: 4, m: 1, mr: 0, px: { md: 4, lg: 6 }, py: 4, borderRadius: "28px", bgcolor: tokens.glow }}>
+        <Brand size={40} />
+        <Stack gap={3.5}>
           <Box>
-            <Typography component="p" sx={{ mb: 1, fontSize: { md: 38, lg: 44 }, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.08 }}>
+            <Typography component="p" sx={{ ...heading, mb: 1.25, fontSize: { md: 44, lg: 54 }, lineHeight: 1 }}>
               Books that stay in balance.
             </Typography>
-            <Typography sx={{ maxWidth: 440, fontSize: 17, color: "rgba(246,241,231,.8)" }}>
+            <Typography sx={{ maxWidth: 440, fontSize: 17, color: tokens.inkSoft }}>
               Companies, financial years, accounts and ledgers, on every device you use.
             </Typography>
           </Box>
           <LedgerPage />
         </Stack>
-        <Typography variant="body2" sx={{ color: "rgba(246,241,231,.75)" }}>
+        <Typography variant="body2" sx={{ color: tokens.inkSoft }}>
           Dr and Cr the Indian way.{" "}
-          <Box component="a" href="/docs" sx={{ color: tokens.brassLight, textDecoration: "underline", textUnderlineOffset: 3 }}>
+          <Box component="a" href="/docs" sx={{ color: tokens.ink, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
             Read how it works
           </Box>
         </Typography>
       </Box>
 
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          px: 3,
-          py: 6,
-        }}
-      >
-        <Box sx={{ width: "100%", maxWidth: 420 }}>
-          <Stack
-            direction="row"
-            spacing={1}
-            alignItems="center"
-            sx={{ mb: 4, display: { md: "none" } }}
-          >
-            <BrandMark size={36} />
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>RNG Books</Typography>
-          </Stack>
-          <Typography variant="h4" gutterBottom sx={{ fontSize: { xs: "1.75rem", md: "2.1rem" } }}>
+      <Box sx={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", px: { xs: 2, sm: 3 }, py: { xs: 3, md: 6 } }}>
+        <Box sx={{ width: "100%", maxWidth: 420, my: "auto" }}>
+          <Box sx={{ display: { md: "none" }, mb: 4 }}>
+            <Brand size={40} />
+          </Box>
+          <Typography component="h1" sx={{ ...heading, fontSize: { xs: 32, md: 36 } }}>
             {signingUp ? "Create an account" : forgot ? "Reset password" : "Welcome back"}
           </Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
+          <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2.5 }}>
             {signingUp
               ? "Use a password of at least 10 characters."
               : forgot
@@ -241,25 +206,33 @@ export function LoginPage() {
 
           {signingUp ? <SignUpTab /> : forgot ? <ForgotTab /> : <LoginTab />}
 
-          <Stack direction="row" justifyContent="space-between" flexWrap="wrap" columnGap={2} sx={{ mt: 2 }}>
-            <Button
-              onClick={() => setTab(signingUp || forgot ? "Signin" : "Signup")}
-              sx={{ px: 0 }}
-            >
-              {signingUp
-                ? "Already have an account? Sign in"
-                : forgot
-                  ? "Back to sign in"
-                  : "Need an account? Sign up"}
+          <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1.25, "& > *": { flex: "1 1 auto", whiteSpace: "nowrap" } }}>
+            <Button variant="outlined" onClick={() => setTab(signingUp || forgot ? "Signin" : "Signup")}>
+              {signingUp ? "I have an account: sign in" : forgot ? "Back to sign in" : "Create an account"}
             </Button>
             {tab === "Signin" ? (
-              <Button onClick={() => setTab("Forgot")} sx={{ px: 0 }}>
+              <Button variant="outlined" onClick={() => setTab("Forgot")}>
                 Forgot password?
               </Button>
             ) : null}
           </Stack>
         </Box>
+        <Typography variant="body2" sx={{ display: { md: "none" }, mt: 3, color: "text.secondary" }}>
+          Dr and Cr the Indian way.{" "}
+          <Box component="a" href="/docs" sx={{ color: tokens.ink, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            Read how it works
+          </Box>
+        </Typography>
       </Box>
     </Box>
+  );
+}
+
+function Brand({ size }: { size: number }) {
+  return (
+    <Stack direction="row" spacing={1.5} alignItems="center">
+      <BrandMark size={size} />
+      <Typography sx={{ fontWeight: 700, fontSize: 20, letterSpacing: "-0.01em" }}>RNG Books</Typography>
+    </Stack>
   );
 }

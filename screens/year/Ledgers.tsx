@@ -1,12 +1,12 @@
 "use client";
 
-import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
-import { BooksTable } from "@/core/book/BooksTable";
+import { BooksWall } from "@/core/book/BooksWall";
+import { NoBooks } from "@/core/book/NoBooks";
 import { StatementPreviewProvider } from "@/core/report/StatementPreview";
-import { EmptyState, PageHeader } from "@/components";
+import { PageHeader } from "@/components";
 import { countBooks, rootGroups, useFYWatch } from "@/core";
-import { MenuBookOutlined } from "@mui/icons-material";
-import { Container } from "@mui/material";
+import { Box } from "@/components/ui";
+import { pageRoom } from "@/core/layout/constants";
 
 export default function LedgersPage() {
   const fy = useFYWatch();
@@ -15,20 +15,17 @@ export default function LedgersPage() {
 
   return (
     <StatementPreviewProvider>
-    <Container maxWidth="xl" sx={{ py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
+      <Box sx={pageRoom}>
       <PageHeader
-        eyebrow={"FY " + fy.name}
         title="Ledgers"
         subtitle={`${fy.ledgers.length} capital and party ledgers`}
       />
       {hasBooks ? (
-        <BooksTable kind="ledger" roots={groups} />
+        <BooksWall kind="ledger" roots={groups} />
       ) : (
-        <EmptyState icon={<MenuBookOutlined />} title="No ledgers yet">
-          Add a custom group under Capital A/c, then a ledger<KeyboardOnly>{" (Shift + L)"}</KeyboardOnly>.
-        </EmptyState>
+        <NoBooks kind="ledger" />
       )}
-    </Container>
+    </Box>
     </StatementPreviewProvider>
   );
 }

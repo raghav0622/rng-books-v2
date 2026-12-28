@@ -15,12 +15,13 @@ import {
   DialogTitle,
   FormControlLabel,
 } from "@mui/material";
-import { Box, Dialog, Stack, Tip, Typography } from "@/components/ui";
+import { Box, CloseButton, Dialog, Stack, Tip, Typography } from "@/components/ui";
 import { useRef, useState } from "react";
 import { useAccountsList } from "../../account";
 import { builtinGroupIdForType, useGroupsList } from "../../group";
 import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
+import { heading, tray, trayLine } from "../../theme/theme";
 import { useYearContext } from "../../year/context";
 import { BookType } from "../_schema";
 import { duplicateKey } from "../duplicates";
@@ -98,6 +99,10 @@ export function ImportTransactionsButton({
     if (inputRef.current) {
       inputRef.current.value = "";
     }
+  };
+  const close = () => {
+    setOpen(false);
+    reset();
   };
 
   const findRepeats = async (parsed: TransactionImportRow[]) => {
@@ -294,14 +299,14 @@ export function ImportTransactionsButton({
               startIcon={<UploadFileOutlined />}
               disabled={busy}
               onClick={() => inputRef.current?.click()}
-              sx={{ height: 36, whiteSpace: "nowrap" }}
+              sx={{ height: 40, whiteSpace: "nowrap" }}
             >
               Import Excel
             </Button>
           </Tip>
           <Tip title="Download a blank Excel template with your books">
-            <Button size="small" variant="text" disabled={busy} sx={{ height: 36, minWidth: 0, px: 1, whiteSpace: "nowrap" }} onClick={template}>
-              Template
+            <Button size="small" variant="outlined" disabled={busy} sx={{ height: 40, minWidth: 0, whiteSpace: "nowrap" }} onClick={template}>
+              Excel template
             </Button>
           </Tip>
         </>
@@ -309,16 +314,14 @@ export function ImportTransactionsButton({
 
       <Dialog
         open={open}
-        onClose={() => {
-          if (!busy) {
-            setOpen(false);
-            reset();
-          }
-        }}
+        onClose={busy ? undefined : close}
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>Import transactions</DialogTitle>
+        <DialogTitle>
+          Import transactions
+          <CloseButton disabled={busy} onClick={close} />
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
@@ -327,49 +330,50 @@ export function ImportTransactionsButton({
                 : "Each row becomes an entry between Book and Link Book. Import saves at once."}
             </Typography>
             {missing.length ? (
-              <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, p: 1.5 }}>
-                <Typography sx={{ fontWeight: 700, fontSize: 14 }}>
-                  New books in this file ({missing.length})
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                  Say which is an account and which a ledger. They go in Imported Accounts / Imported Ledgers; move each to
-                  its real group later with Edit. Or fix the names in Excel and choose the file again.
-                </Typography>
-                <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
-                  <Button size="small" variant="outlined" onClick={() => setKinds(missing.map((item) => item.name), "ledger-book")}>
-                    All ledgers
-                  </Button>
-                  <Button size="small" variant="outlined" onClick={() => setKinds(missing.map((item) => item.name), "account-book")}>
-                    All accounts
-                  </Button>
-                </Stack>
-                <Stack spacing={1}>
-                  {missing.map((item) => (
-                    <Stack key={item.name} direction="row" spacing={1} alignItems="center">
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>{item.name}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Row{item.rows.length === 1 ? "" : "s"} {item.rows.slice(0, 5).join(", ")}
-                          {item.rows.length > 5 ? ` and ${item.rows.length - 5} more` : ""}
-                        </Typography>
-                      </Box>
-                      <ToggleButtonGroup
-                        exclusive
-                        size="small"
-                        value={pickedKind(item)}
-                        onChange={(_, value: BookType | null) => value && setKinds([item.name], value)}
-                        aria-label={`Kind of ${item.name}`}
-                      >
-                        <ToggleButton value="account-book">Account</ToggleButton>
-                        <ToggleButton value="ledger-book">Ledger</ToggleButton>
-                      </ToggleButtonGroup>
+              <Box sx={tray}>
+                <Box sx={{ px: 1, pt: 0.75, pb: 0.5 }}>
+                  <Typography sx={{ ...heading, fontSize: 16.5 }}>
+                    New books in this file ({missing.length})
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Say which is an account and which a ledger. They go in Imported Accounts / Imported Ledgers; move each to
+                    its real group later with Edit. Or fix the names in Excel and choose the file again.
+                  </Typography>
+                  {missing.length > 1 ? (
+                    <Stack direction="row" gap={0.75} sx={{ mt: 1, "&& > *": { bgcolor: "#fff" } }}>
+                      <Button size="small" variant="outlined" onClick={() => setKinds(missing.map((item) => item.name), "account-book")}>
+                        All accounts
+                      </Button>
+                      <Button size="small" variant="outlined" onClick={() => setKinds(missing.map((item) => item.name), "ledger-book")}>
+                        All ledgers
+                      </Button>
                     </Stack>
-                  ))}
-                </Stack>
-                <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.5 }}>
+                  ) : null}
+                </Box>
+                {missing.map((item) => (
+                  <Stack key={item.name} direction="row" spacing={1} alignItems="center" sx={{ ...trayLine, pl: 1.25, pr: 0.75, py: 0.75 }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography noWrap sx={{ fontWeight: 600, fontSize: 14 }}>{item.name}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Row{item.rows.length === 1 ? "" : "s"} {item.rows.slice(0, 5).join(", ")}
+                        {item.rows.length > 5 ? ` and ${item.rows.length - 5} more` : ""}
+                      </Typography>
+                    </Box>
+                    <ToggleButtonGroup
+                      exclusive
+                      size="small"
+                      value={pickedKind(item)}
+                      onChange={(_, value: BookType | null) => value && setKinds([item.name], value)}
+                      aria-label={`Kind of ${item.name}`}
+                    >
+                      <ToggleButton value="account-book">Account</ToggleButton>
+                      <ToggleButton value="ledger-book">Ledger</ToggleButton>
+                    </ToggleButtonGroup>
+                  </Stack>
+                ))}
+                <Stack direction="row" justifyContent="flex-end" sx={{ p: 0.5 }}>
                   <Button
                     variant="contained"
-                    size="small"
                     disabled={busy || readyCount === 0}
                     onClick={() => void createMissing()}
                   >
@@ -433,15 +437,6 @@ export function ImportTransactionsButton({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button
-            onClick={() => {
-              setOpen(false);
-              reset();
-            }}
-            disabled={busy}
-          >
-            Close
-          </Button>
           <Button
             variant="contained"
             disabled={busy || toImport.length === 0 || missing.length > 0}

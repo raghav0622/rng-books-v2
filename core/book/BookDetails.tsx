@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckRounded, ContentCopyRounded } from "@mui/icons-material";
-import { Button, Snackbar } from "@mui/material";
+import { CheckRounded, ContentCopyRounded, CopyAll } from "@mui/icons-material";
+import { Snackbar } from "@mui/material";
 import { Box, ButtonBase, Stack, Tip, Typography } from "@/components/ui";
 import { useCallback, useState } from "react";
 import { BookDetail, bookDetailsText } from "./bookInfo";
@@ -52,7 +52,7 @@ function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail
   return (
     <Tip title={`Copy ${row.label}`}>
       <ButtonBase
-        aria-label={`Copy ${row.label}, ${row.display ?? row.value}`}
+        aria-label={`Copy ${row.label}, ${row.value}`}
         onClick={() => {
           onCopy(row);
           setDone(true);
@@ -62,19 +62,17 @@ function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail
           gap: 0.75,
           height: { xs: 34, md: 28 },
           px: 1,
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 2,
-          bgcolor: "#fff",
+          borderRadius: "10px",
+          bgcolor: "rgba(255,255,255,.6)",
           minWidth: 0,
           maxWidth: "100%",
-          "&:hover": { borderColor: "#A69D8F" },
+          "&:hover": { bgcolor: "#fff" },
           "& svg": { fontSize: 14, color: "text.secondary" },
         }}
       >
         <Typography sx={{ fontSize: { xs: 12, md: 11 }, color: "text.secondary", whiteSpace: "nowrap" }}>{row.label}</Typography>
         <Typography noWrap sx={{ fontSize: { xs: 13.5, md: 12.5 }, fontWeight: 600, minWidth: 0, fontVariantNumeric: "tabular-nums" }}>
-          {row.display ?? row.value}
+          {row.value}
         </Typography>
         {done ? <CheckRounded color="success" /> : <ContentCopyRounded />}
       </ButtonBase>
@@ -82,40 +80,40 @@ function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail
   );
 }
 
-/** Row of a book's details under its header: copy one, or copy all at once. */
+/** What is known of a book beside its name and group: each is copied by itself, or all at once. */
 export function BookDetailsBar({ details }: { details: BookDetail[] }) {
   const { copy, snackbar } = useCopy();
-  // The name alone is already in the header; show the bar only when there is more.
-  if (details.length <= 1) return null;
+  // The top bar says these two already.
+  const rows = details.filter((row) => row.label !== "Name" && row.label !== "Group");
+  if (!rows.length) return null;
   return (
-    <Box sx={{ maxWidth: 1536, mx: "auto", mt: 1 }}>
-      <Stack
-        direction="row"
-        alignItems="center"
-        gap={0.75}
-        sx={{
-          flexWrap: { xs: "nowrap", sm: "wrap" },
-          overflowX: { xs: "auto", sm: "visible" },
-          scrollbarWidth: "none",
-          "&::-webkit-scrollbar": { display: "none" },
-          "& > *": { flexShrink: 0 },
-        }}
-      >
-        {details
-          .filter((row) => row.label !== "Name")
-          .map((row) => (
-            <DetailChip key={row.label} row={row} onCopy={(r) => copy(r.value, r.label)} />
-          ))}
-        <Button
-          size="small"
-          startIcon={<ContentCopyRounded sx={{ fontSize: "15px !important" }} />}
+    <Stack
+      direction="row"
+      alignItems="center"
+      gap={0.5}
+      sx={{
+        // One line that can be pushed sideways; beside the months it may be two.
+        flexWrap: { xs: "nowrap", lg: "wrap" },
+        overflowX: { xs: "auto", lg: "visible" },
+        scrollbarWidth: "none",
+        "&::-webkit-scrollbar": { display: "none" },
+        "& > *": { flexShrink: 0 },
+      }}
+    >
+      {rows.map((row) => (
+        <DetailChip key={row.label} row={row} onCopy={(r) => copy(r.value, r.label)} />
+      ))}
+      <Tip title="Copy all details">
+        <ButtonBase
+          aria-label="Copy all details"
           onClick={() => copy(bookDetailsText(details), "All details")}
-          sx={{ fontSize: 12, color: "text.secondary", whiteSpace: "nowrap" }}
+          sx={{ gap: 0.75, height: { xs: 34, md: 28 }, px: 1, borderRadius: "10px", fontSize: { xs: 13.5, md: 12.5 }, fontWeight: 600, whiteSpace: "nowrap", color: "text.secondary", "& svg": { fontSize: 15 }, "&:hover": { bgcolor: "rgba(255,255,255,.6)", color: "text.primary" } }}
         >
-          Copy all
-        </Button>
-      </Stack>
+          <CopyAll />
+          <Box component="span" sx={{ display: { lg: "none" } }}>Copy all</Box>
+        </ButtonBase>
+      </Tip>
       {snackbar}
-    </Box>
+    </Stack>
   );
 }

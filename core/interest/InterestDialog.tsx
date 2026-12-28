@@ -11,7 +11,7 @@ import { useCopy } from "../book/BookDetails";
 import { bookKind } from "../insights/classify";
 import { useKeyboard } from "../keyboard/keyboardContext";
 import { useFYWatch } from "../state";
-import { tokens } from "../theme/theme";
+import { figure, tokens, tray, trayLine } from "../theme/theme";
 import { kindOfRecord, money } from "../utils/drcr";
 import { remember, remembered } from "../utils/remembered";
 import type { BookEntry } from "../voucher/_schema";
@@ -83,7 +83,7 @@ export function InterestDialog({ book, onClose }: { book: InterestBook; onClose:
         Interest on {book.name}
         <CloseButton onClick={onClose} />
       </DialogTitle>
-      <DialogContent>
+      <DialogContent data-pull-closes>
         <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(2, minmax(0,1fr))", pt: 0.5 }}>
           <TextField
             size="small"
@@ -117,15 +117,15 @@ export function InterestDialog({ book, onClose }: { book: InterestBook; onClose:
           ) : null}
         </Stack>
 
-        <Box sx={{ mt: 0.75, border: 1, borderColor: "divider", borderRadius: "10px", overflow: "hidden" }}>
-          <Stack direction="row" alignItems="baseline" justifyContent="space-between" gap={1} sx={{ px: 1.5, py: 1.25, bgcolor: tokens.soft }}>
+        <Box sx={{ ...tray, mt: 0.75 }}>
+          <Stack direction="row" alignItems="baseline" justifyContent="space-between" gap={1} sx={{ px: 1, py: 0.75 }}>
             <Typography sx={{ fontSize: 14, color: "text.secondary" }}>
               {!rate.rate ? "Type the rate" : !total ? "Nothing was owed in these days" : get ? "Interest you get" : "Interest you pay"}
             </Typography>
-            <Typography sx={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em", lineHeight: 1.2 }}>{rupees(amount)}</Typography>
+            <Typography sx={{ ...figure, fontSize: 26, fontWeight: 750, lineHeight: 1.15 }}>{rupees(amount)}</Typography>
           </Stack>
           {lines.length && rate.rate ? (
-            <Box role="table" aria-label="Working" sx={{ display: "grid", gridTemplateColumns: "1fr auto auto auto", fontSize: 13, "& > *": { display: "contents" }, "& > * > *": { px: 1, py: 0.6, borderTop: 1, borderColor: "divider" }, "& > * > *:first-of-type": { pl: 1.5 }, "& > * > *:last-of-type": { pr: 1.5 } }}>
+            <Box role="table" aria-label="Working" sx={{ ...trayLine, py: 0.5, display: "grid", gridTemplateColumns: "1fr auto auto auto", fontSize: 13, "& > *": { display: "contents" }, "& > * > *": { px: 1, py: 0.6 }, "& > * + * > *": { borderTop: `1px solid ${tokens.line}` }, "& > * > *:first-of-type": { pl: 1.25 }, "& > * > *:last-of-type": { pr: 1.25 } }}>
               <Box role="row">
                 {["Days", "", "Balance", "Interest"].map((head, i) => (
                   <Box key={i} role="columnheader" sx={{ color: "text.secondary", fontSize: 12.5, ...(i ? right : null) }}>{head}</Box>

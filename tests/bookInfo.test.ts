@@ -14,7 +14,8 @@ describe("book details for copy buttons", () => {
   it("lists account details in order with bank read from IFSC", () => {
     const rows = bookDetails(account, "Bank Accounts");
     expect(rows.map((r) => r.label)).toEqual(["Name", "Group", "A/c no.", "IFSC", "Bank", "Branch code", "Note"]);
-    expect(rows.find((r) => r.label === "IFSC")).toMatchObject({ value: "BARB0VJSURX", display: "BARB0VJSURX · Bank of Baroda" });
+    expect(rows.find((r) => r.label === "IFSC")?.value).toBe("BARB0VJSURX");
+    expect(rows.find((r) => r.label === "Bank")?.value).toBe("Bank of Baroda");
     expect(rows.find((r) => r.label === "Branch code")?.value).toBe("VJSURX");
   });
 

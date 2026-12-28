@@ -2,71 +2,90 @@
 
 import { Skeleton } from "@mui/material";
 import { Box, Stack } from "@/components/ui";
+import { pageRoom, room } from "@/core/layout/constants";
+import { tokens } from "@/core/theme/tokens";
 
-const bone = { bgcolor: "#ECE9E3", transform: "none" } as const;
+const bone = { bgcolor: tokens.softOver, transform: "none" } as const;
 
-/** Placeholder rows shaped like a list card. */
-export function ListSkeleton({ rows = 8 }: { rows?: number }) {
+/** Lines of a list: a square, two lines of words, an amount. */
+function ListSkeleton({ rows }: { rows: number }) {
   return (
-    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, overflow: "hidden" }}>
+    <Box aria-hidden>
       {Array.from({ length: rows }).map((_, index) => (
-        <Stack
-          key={index}
-          direction="row"
-          spacing={1.25}
-          alignItems="center"
-          sx={{ px: 1.5, py: 1.1, "& + &": { borderTop: "1px solid #F0EDE7" } }}
-        >
-          <Skeleton variant="rounded" width={30} height={30} sx={{ ...bone, borderRadius: 2 }} />
+        <Stack key={index} direction="row" spacing={1.25} alignItems="center" sx={{ position: "relative", minHeight: 52, px: 0.5, "& + &::before": { content: '""', position: "absolute", top: 0, left: 50, right: 0, height: "1px", bgcolor: tokens.line } }}>
+          <Skeleton variant="rounded" width={38} height={38} sx={{ ...bone, borderRadius: "12px", flexShrink: 0 }} />
           <Box sx={{ flex: 1 }}>
-            <Skeleton width={`${45 + ((index * 17) % 35)}%`} height={14} sx={bone} />
-            <Skeleton width="25%" height={10} sx={{ ...bone, mt: 0.75 }} />
+            <Skeleton width={`${30 + ((index * 17) % 30)}%`} height={14} sx={bone} />
+            <Skeleton width={`${22 + ((index * 13) % 20)}%`} height={10} sx={{ ...bone, mt: 0.75 }} />
           </Box>
-          <Skeleton width={84} height={14} sx={bone} />
+          <Skeleton width={74} height={14} sx={bone} />
         </Stack>
       ))}
     </Box>
   );
 }
 
-/** Page-shaped placeholder: title and "New entry" (wide screens have them in the top bar), a filter, a list. */
-export function PageSkeleton({ rows = 8 }: { rows?: number }) {
+/**
+ * Blocks with cards in them, as statements and books are shown: as many as the
+ * window has room for. The same as in app/bootFrame.ts, where the movement is from.
+ */
+export function BlocksSkeleton() {
   return (
-    <Box sx={{ maxWidth: 1536, mx: "auto", py: { xs: 1.25, md: 2.5 }, px: { xs: 1, sm: 2, md: 3 } }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ display: { md: "none" }, mb: 1 }}>
-        <Skeleton variant="rounded" width={130} height={24} sx={bone} />
-        <Skeleton variant="rounded" width={112} height={40} sx={{ ...bone, borderRadius: 2.5 }} />
-      </Stack>
-      <Skeleton variant="rounded" height={40} sx={{ ...bone, borderRadius: 3, width: { xs: "100%", sm: 320 }, mb: 1 }} />
-      <ListSkeleton rows={rows} />
+    <Box aria-hidden sx={{ columnWidth: { xs: "max(144px, 24vw)", md: "230px" }, columnGap: "6px", maxHeight: "calc(100dvh - 112px)", overflow: "hidden", animation: "b-wait 1.6s ease-in-out .4s infinite", "& > *": { breakInside: "avoid", mb: "6px" } }}>
+      {Array.from({ length: 56 }).map((_, index) => (
+        <Box key={index} sx={{ p: "10px 6px 6px", borderRadius: "16px", bgcolor: tokens.soft }}>
+          <Box sx={{ height: 14, ml: "5px", mb: "9px", borderRadius: "6px", bgcolor: tokens.softOver }} style={{ width: `${42 + ((index * 17) % 30)}%` }} />
+          <Box sx={{ display: "grid", gap: "3px" }}>
+            {Array.from({ length: 1 + ((index * 5) % 3) }).map((_, row) => (
+              <Box key={row} sx={{ height: 40, borderRadius: "11px", bgcolor: "#fff" }} />
+            ))}
+          </Box>
+        </Box>
+      ))}
     </Box>
   );
 }
 
-/** Sticky book header + list placeholder for account and ledger pages. */
+const Tools = () => <Skeleton variant="rounded" height={40} sx={{ ...bone, bgcolor: tokens.soft, borderRadius: "12px", width: { xs: "100%", sm: 340 }, mb: { xs: 0.75, md: 1 } }} />;
+
+/** The shape of the page at an address, while it is on its way. */
+export const SkeletonFor = ({ path }: { path: string }) => (/\/(account|ledger)\/[^/]+$/.test(path) ? <BookSkeleton /> : <PageSkeleton />);
+
+/** Any other page: a box to filter with, and under it blocks. */
+function PageSkeleton() {
+  return (
+    <Box sx={pageRoom}>
+      <Tools />
+      <BlocksSkeleton />
+    </Box>
+  );
+}
+
+/** The page of one book: its balance and its months on a ground of their own, its entries on white. */
 export function BookSkeleton() {
   return (
-    <>
-      <Box sx={{ px: { xs: 1, sm: 2, md: 3 }, py: { xs: 0.9, md: 1.25 }, borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
-        <Stack direction="row" spacing={{ xs: 0.75, md: 1.25 }} alignItems="center" sx={{ maxWidth: 1536, mx: "auto" }}>
-          <Skeleton variant="rounded" width={40} height={40} sx={{ ...bone, borderRadius: 2.5, display: { xs: "none", md: "block" } }} />
-          <Box sx={{ flex: 1 }}>
-            <Skeleton width={130} height={16} sx={bone} />
-            <Skeleton width={90} height={14} sx={{ ...bone, mt: 0.75 }} />
-          </Box>
-          <Skeleton variant="rounded" width={112} height={40} sx={{ ...bone, borderRadius: 2.5 }} />
-          <Skeleton variant="rounded" width={40} height={40} sx={{ ...bone, borderRadius: 2.5, display: { md: "none" } }} />
-        </Stack>
-      </Box>
-      <Box sx={{ maxWidth: 1536, mx: "auto", px: { xs: 1, sm: 2, md: 3 }, py: { xs: 1, md: 2 } }}>
-        <Stack direction="row" spacing={0.5} sx={{ mb: 1.5, overflow: "hidden" }}>
-          {Array.from({ length: 7 }).map((_, index) => (
-            <Skeleton key={index} variant="rounded" width={52} sx={{ ...bone, height: { xs: 34, md: 24 }, borderRadius: 3, flexShrink: 0 }} />
+    <Box sx={{ bgcolor: tokens.soft }}>
+      <Box sx={{ ...room, pt: 0.5, pb: { xs: 1, md: 1.5 }, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 35fr) minmax(0, 65fr)" }, columnGap: 3.5, rowGap: 1.25, alignItems: "center" }}>
+        <Box sx={{ px: 0.5 }}>
+          <Skeleton variant="rounded" width={190} sx={{ ...bone, height: { xs: 34, lg: 42 }, borderRadius: "10px" }} />
+          <Stack direction="row" spacing={3} sx={{ mt: 1.25 }}>
+            {[88, 74, 82].map((width) => (
+              <Skeleton key={width} width={width} height={30} variant="rounded" sx={{ ...bone, borderRadius: "8px" }} />
+            ))}
+          </Stack>
+        </Box>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "4px" }}>
+          {[1, 2, 3, 4].map((quarter) => (
+            <Skeleton key={quarter} variant="rounded" sx={{ ...bone, height: { xs: 99, md: 150 }, bgcolor: "rgba(255,255,255,.75)", borderRadius: "13px" }} />
           ))}
-        </Stack>
-        <Skeleton variant="rounded" sx={{ ...bone, height: { xs: 116, md: 58 }, borderRadius: 3, mb: 1.5 }} />
-        <ListSkeleton rows={10} />
+        </Box>
       </Box>
-    </>
+      <Box sx={{ minHeight: "60vh", borderRadius: "22px 22px 0 0", bgcolor: "background.paper" }}>
+        <Box sx={{ ...room, pt: 1 }}>
+          <Tools />
+          <ListSkeleton rows={10} />
+        </Box>
+      </Box>
+    </Box>
   );
 }

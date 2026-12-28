@@ -7,7 +7,7 @@ import { takeSharedFiles } from "@/core/bills/sharedFiles";
 const ORIGIN = "https://books.test";
 const code = readFileSync("core/pwa/sw.js", "utf8");
 const html = (body: string) => new Response(body, { headers: { "content-type": "text/html" } });
-const EXTRA = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/badge-96.png", "/font-Roboto/Roboto-Medium.ttf", "/font-Roboto/Roboto-Black.ttf"];
+const EXTRA = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/badge-96.png", "/font-pdf/anek-text-1.ttf", "/font-pdf/anek-bold-1.ttf"];
 
 /** Runs the worker of one build with small stand-ins for the browser's caches, network and windows. */
 function start(build: string, { stores = new Map<string, Map<string, Response>>(), active = false, saveData = false } = {}) {

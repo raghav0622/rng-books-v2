@@ -119,6 +119,27 @@ export function booksTableRows(
   return level(top, 0, needle);
 }
 
+export type BooksNode = BooksTableRow & { inside: BooksNode[] };
+
+/**
+ * The same rows as blocks: one for each top group with all that is in it.
+ * Books outside any group, and groups with no books, are kept apart.
+ */
+export function booksBlocks(rows: BooksTableRow[]) {
+  const top: BooksNode[] = [];
+  const empty: BooksNode[] = [];
+  const above: BooksNode[] = [];
+  rows.forEach((row) => {
+    const node: BooksNode = { ...row, inside: [] };
+    if (row.type === "group") {
+      above[row.depth] = node;
+      if (!row.books) return void empty.push(node);
+    }
+    (row.depth ? above[row.depth - 1].inside : top).push(node);
+  });
+  return { groups: top.filter((node) => node.type === "group"), loose: top.filter((node) => node.type === "book"), empty };
+}
+
 function countIn(group: Group): number {
   return (group.watch ?? []).reduce(
     (sum, w) => sum + (w.recordType === "group" ? countIn(w as unknown as Group) : 1),

@@ -6,6 +6,8 @@ import type { HeadEntry, Line } from "./statementLines";
 
 const paise = (value: number) => Math.round(value * 100) / 100;
 
+export const CLOSING = "Closing balance";
+
 export type SummaryInput = {
   /** "" when every entry is already seen from its primary book. */
   bookId: string;
@@ -15,8 +17,10 @@ export type SummaryInput = {
   opening: number;
   closing: number;
   names: Map<string, string>;
-  /** Also gives the entries behind each amount (`Line.entries`). */
+  /** Also gives the entries behind each amount (`Line.entries`), and which book each line is (`Line.book`). */
   withEntries?: boolean;
+  /** For the cards on a page: the names without By and To, and which book each is. */
+  asCards?: boolean;
 };
 
 /** An entry with both its books, so it is clear in which one it was made: "From IOB to Shadi", "By Fees in IOB". */
@@ -28,9 +32,9 @@ export const entryWords = ({ side, book, other }: Pick<HeadEntry, "side" | "book
  * book with its net amount, the opening balance first and the closing balance
  * on the short side so both totals agree.
  */
-export function summarySides({ bookId, kind, entries, opening, closing, names, withEntries }: SummaryInput) {
+export function summarySides({ bookId, kind, entries, opening, closing, names, withEntries, asCards }: SummaryInput) {
   // Dr adds, Cr takes away: a book with entries both ways shows once, with its net.
-  const nets = new Map<string, { name: string; net: number; entries: HeadEntry[] }>();
+  const nets = new Map<string, { name: string; net: number; entries: HeadEntry[]; book?: string }>();
   entries.forEach((t) => {
     const side = drCr(t.type === "CR" ? 1 : -1, kind);
     const otherId = !bookId || t.primaryBook === bookId ? t.secondaryBook : t.primaryBook;
@@ -38,7 +42,7 @@ export function summarySides({ bookId, kind, entries, opening, closing, names, w
     const name = known || (t.primaryBookType === "capital" ? "Capital A/c" : t.particular || "Other");
     // By id, so two books with the same name are not set off against each other.
     const key = known ? "id:" + otherId : "name:" + name;
-    const line = nets.get(key) ?? { name, net: 0, entries: [] };
+    const line = nets.get(key) ?? { name, net: 0, entries: [], book: known && (asCards || withEntries) ? otherId! : undefined };
     const value = side === "Dr" ? t.amount : -t.amount;
     line.net += value;
     if (withEntries) {
@@ -48,27 +52,29 @@ export function summarySides({ bookId, kind, entries, opening, closing, names, w
   });
   const lines = (side: "Dr" | "Cr"): Line[] =>
     Array.from(nets.values())
-      .map(({ name, net, entries }): Line => ({
+      .map(({ name, net, entries, book }): Line => ({
         name,
         balance: paise(side === "Dr" ? net : -net),
         ...(withEntries ? { entries: entries.map((entry) => ({ ...entry, amount: side === "Dr" ? entry.amount : -entry.amount })) } : {}),
+        ...(book ? { book } : {}),
       }))
       .filter((line) => line.balance > 0)
       .sort(byName);
   nets.forEach((line) => line.entries.sort((a, b) => a.date.getTime() - b.date.getTime()));
 
+  const words = (side: "Dr" | "Cr", name: string) => (asCards ? name : `${toBy(side)} ${name}`);
   const left: Line[] = [];
   const right: Line[] = [];
   if (opening) {
     const dr = drCr(opening, kind) === "Dr";
-    (dr ? left : right).push({ name: `${toBy(dr ? "Dr" : "Cr")} Opening balance`, balance: Math.abs(opening), bold: true });
+    (dr ? left : right).push({ name: words(dr ? "Dr" : "Cr", "Opening balance"), balance: Math.abs(opening), bold: true });
   }
-  left.push(...lines("Dr").map((l) => ({ ...l, name: `${toBy("Dr")} ${l.name}` })));
-  right.push(...lines("Cr").map((l) => ({ ...l, name: `${toBy("Cr")} ${l.name}` })));
+  left.push(...lines("Dr").map((l) => ({ ...l, name: words("Dr", l.name) })));
+  right.push(...lines("Cr").map((l) => ({ ...l, name: words("Cr", l.name) })));
   if (closing) {
     // A Dr balance closes on the Cr side, and the other way round.
     const dr = drCr(closing, kind) === "Dr";
-    (dr ? right : left).push({ name: `${toBy(dr ? "Cr" : "Dr")} Closing balance`, balance: Math.abs(closing), bold: true });
+    (dr ? right : left).push({ name: words(dr ? "Cr" : "Dr", CLOSING), balance: Math.abs(closing), bold: true });
   }
   const leftTotal = left.reduce((sum, l) => sum + l.balance, 0);
   const rightTotal = right.reduce((sum, l) => sum + l.balance, 0);

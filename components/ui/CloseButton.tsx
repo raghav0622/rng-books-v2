@@ -12,7 +12,7 @@ export function CloseButton({ inRow, tip = "Close", sx, ...props }: Omit<IconBut
         aria-label="Close"
         {...props}
         sx={[
-          { width: 34, height: 34, flexShrink: 0, bgcolor: tokens.hover, "& svg": { fontSize: 19 }, "&:hover": { bgcolor: tokens.wash, color: "text.primary" } },
+          { width: 34, height: 34, flexShrink: 0, bgcolor: tokens.soft, "& svg": { fontSize: 19 }, "&:hover": { bgcolor: tokens.softOver, color: "text.primary" } },
           !inRow && { position: "absolute", zIndex: 1, top: { xs: 13, sm: 14 }, right: { xs: 10, sm: 16 } },
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}

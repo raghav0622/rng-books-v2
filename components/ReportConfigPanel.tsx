@@ -1,13 +1,10 @@
 "use client";
 
-import type { ReportConfig } from "@/core/report-pdf/ReportPDF";
-import {
-  DescriptionOutlined,
-  MenuBookOutlined,
-  TuneOutlined,
-} from "@mui/icons-material";
-import { Autocomplete, Chip, Switch, TextField, useMediaQuery } from "@mui/material";
+import type { ReportConfig } from "@/core/report-pdf/config";
+import { Check, DescriptionOutlined, MenuBookOutlined, TuneOutlined } from "@mui/icons-material";
+import { Autocomplete, Chip, TextField } from "@mui/material";
 import { Box, ButtonBase, Stack, Typography } from "@/components/ui";
+import { tokens } from "@/core/theme/theme";
 import { ReactNode } from "react";
 
 export type ReportPreset = "full" | "book" | "custom";
@@ -29,6 +26,8 @@ export type CustomReport = {
   onlyBooks: string[];
   /** Contents page with page numbers. */
   index: boolean;
+  /** What came and went in every month, head by head. */
+  months: boolean;
   /** Account to account entries, after the accounts and before the ledgers. */
   transfers: boolean;
 };
@@ -45,6 +44,7 @@ export const DEFAULT_CUSTOM: CustomReport = {
   thisBook: "entries",
   onlyBooks: [],
   index: true,
+  months: true,
   transfers: true,
 };
 
@@ -90,99 +90,49 @@ export function buildConfig(
       ...(anySummary ? { bookSummary: { separate: custom.separate, combined, nested: combined && custom.nested } } : {}),
       bookIds: chosen.map((b) => b.id),
       index: custom.index,
+      months: custom.months,
       transfers: custom.transfers && chosen.some((b) => b.kind === "Account"),
     };
   }
-  return { title: "Annual report", statements: true, summaries: true, entries: true, bookIds: books.map((b) => b.id), index: custom.index, transfers: custom.transfers };
+  return { title: "Annual report", statements: true, summaries: true, entries: true, bookIds: books.map((b) => b.id), index: custom.index, months: custom.months, transfers: custom.transfers };
 }
 
-/** Switches two by two, so the window fits the screen; one below the other on phones. */
-const panel = {
-  border: "1px solid #E6E2DA",
-  borderRadius: 3,
-  px: 1.75,
-  py: 0.5,
-  display: "grid",
-  columnGap: 4,
-  gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
-} as const;
+/** Over a row of choices. */
+export const title = { fontSize: 13, fontWeight: 650, color: "text.secondary", mb: 0.75 } as const;
+/** Two beside each other on a phone, else three; what is left in the last line fills it. */
+const grid = { display: "flex", flexWrap: "wrap", gap: "4px", "& > *": { flex: { xs: "1 1 calc(50% - 4px)", sm: "1 1 calc(33.3% - 4px)" }, minWidth: 0 } } as const;
 
-function PresetCard({
-  active,
-  icon,
-  title,
-  text,
-  onClick,
-  disabled,
-}: {
-  active: boolean;
-  icon: ReactNode;
-  title: string;
-  text: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
+/** Something to choose; what is chosen has a ground and a filled mark, not a colour alone. */
+function Tile({ role, label, hint, on, onPress, disabled, icon }: { role: "switch" | "radio"; label: string; hint: string; on: boolean; onPress: () => void; disabled?: boolean; icon?: ReactNode }) {
   return (
     <ButtonBase
-      onClick={onClick}
+      role={role}
+      aria-checked={on}
       disabled={disabled}
+      onClick={onPress}
       sx={{
-        flex: 1,
-        display: "block",
+        display: "grid",
+        gridTemplateColumns: "minmax(0, 1fr) 19px",
+        columnGap: "8px",
+        alignContent: "start",
         textAlign: "left",
-        px: 1.5,
-        py: 1.1,
-        borderRadius: 3,
-        border: "1.5px solid",
-        borderColor: active ? "#5C5245" : "#E6E2DA",
-        bgcolor: active ? "#FAF9F7" : "#fff",
+        p: "8px 10px 9px 12px",
+        borderRadius: "14px",
+        bgcolor: on ? tokens.softOver : tokens.soft,
         opacity: disabled ? 0.45 : 1,
-        transition: "border-color .15s",
-        "&:hover": { borderColor: active ? "#5C5245" : "#A69D8F" },
+        transition: "background-color .15s",
+        "@media (hover: hover)": { "&:hover": { bgcolor: tokens.softOver } },
       }}
     >
-      <Stack direction="row" alignItems="center" gap={0.75} sx={{ "& svg": { fontSize: 18 } }}>
+      <Stack direction="row" alignItems="center" gap={0.75} sx={{ minWidth: 0, "& svg": { fontSize: 17, color: tokens.inkSoft } }}>
         {icon}
-        <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{title}</Typography>
+        <Typography sx={{ fontWeight: 650, fontSize: 14, lineHeight: 1.3 }}>{label}</Typography>
       </Stack>
-      <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.4, mt: 0.25 }}>{text}</Typography>
-    </ButtonBase>
-  );
-}
-
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
-  return (
-    <Box sx={{ py: 0.75 }} role="group" aria-label={label}>
-      <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 0.75 }}>{label}</Typography>
-      <Stack direction="row" gap={0.75} flexWrap="wrap">
-        {options.map((option) => (
-          <Chip
-            key={option.value}
-            size="small"
-            clickable
-            label={option.label}
-            aria-pressed={option.value === value}
-            onClick={() => onChange(option.value)}
-            color={option.value === value ? "primary" : "default"}
-            variant={option.value === value ? "filled" : "outlined"}
-            sx={{ fontWeight: 700 }}
-          />
-        ))}
-      </Stack>
-    </Box>
-  );
-}
-
-function Toggle({ label, hint, checked, onChange, disabled }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    // A label: a press anywhere on the line switches it.
-    <Stack component="label" direction="row" alignItems="center" spacing={1} sx={{ py: 0.75, opacity: disabled ? 0.45 : 1, cursor: disabled ? "default" : "pointer" }}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{label}</Typography>
-        <Typography sx={{ fontSize: { xs: 12.5, sm: 12 }, color: "text.secondary" }}>{hint}</Typography>
+      <Box aria-hidden sx={{ width: 19, height: 19, borderRadius: role === "radio" ? "50%" : "6px", display: "grid", placeItems: "center", color: "#fff", ...(on ? { bgcolor: tokens.earth } : { bgcolor: "#fff", boxShadow: `inset 0 0 0 1.5px ${tokens.faint}` }), "& svg": { fontSize: 14 } }}>
+        {on ? <Check /> : null}
       </Box>
-      <Switch size="small" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-    </Stack>
+      <Typography sx={{ gridColumn: "1 / -1", fontSize: 12.5, lineHeight: 1.35, color: "text.secondary", mt: "2px" }}>{hint}</Typography>
+    </ButtonBase>
   );
 }
 
@@ -201,104 +151,66 @@ export function ReportConfigPanel({
   books: BookOption[];
   currentBook: BookOption | null;
 }) {
-  const phone = useMediaQuery("(max-width:599.95px)", { noSsr: true });
   const set = (patch: Partial<CustomReport>) => setCustom({ ...custom, ...patch });
   const combinable = canCombine(customBooks(custom, books));
   const picked = books.filter((b) => custom.onlyBooks.includes(b.id));
+  const only = custom.onlyBooks.length > 0;
+  const presetTile = (value: ReportPreset, label: string, hint: string, icon: ReactNode) => (
+    <Tile role="radio" label={label} hint={hint} icon={icon} on={preset === value} onPress={() => setPreset(value)} />
+  );
+  const tile = (key: "statements" | "summaries" | "accounts" | "ledgers" | "combined" | "nested" | "separate" | "entries" | "index" | "months" | "transfers", label: string, hint: string, off = false) => (
+    <Tile role="switch" label={label} hint={hint} on={custom[key] && !off} disabled={off} onPress={() => set({ [key]: !custom[key] })} />
+  );
 
   return (
     <Box>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-        <PresetCard active={preset === "full"} onClick={() => setPreset("full")} icon={<DescriptionOutlined />} title="Full report" text="Statements, summaries and every book with entries." />
-        {currentBook || !phone ? (
-          <PresetCard
-            active={preset === "book"}
-            onClick={() => setPreset("book")}
-            disabled={!currentBook}
-            icon={<MenuBookOutlined />}
-            title="This book"
-            text={currentBook ? currentBook.name : "Open a book to print it alone."}
-          />
-        ) : null}
-        <PresetCard active={preset === "custom"} onClick={() => setPreset("custom")} icon={<TuneOutlined />} title="Custom" text="Choose sections and books." />
-      </Stack>
+      <Typography sx={title}>What to print</Typography>
+      <Box role="radiogroup" aria-label="What to print" sx={grid}>
+        {presetTile("full", "Full report", "Statements, summaries, every book with its entries", <DescriptionOutlined />)}
+        {currentBook ? presetTile("book", "This book", currentBook.name, <MenuBookOutlined />) : null}
+        {presetTile("custom", "Custom", "Choose the parts and the books", <TuneOutlined />)}
+      </Box>
 
-      {preset === "book" && currentBook ? (
-        <Box sx={{ mt: 2, border: "1px solid #E6E2DA", borderRadius: 3, px: 1.75, py: 0.75 }}>
-          <Choice
-            label="Show"
-            value={custom.thisBook}
-            onChange={(thisBook) => set({ thisBook })}
-            options={[
-              { value: "entries", label: "Summary + every entry" },
-              { value: "summary", label: "Only summary" },
-            ]}
-          />
+      <Typography sx={{ ...title, mt: 1.75 }}>With</Typography>
+      {preset === "book" ? (
+        <Box role="radiogroup" aria-label="With" sx={grid}>
+          <Tile role="radio" label="Every entry" hint="After its summary" on={custom.thisBook === "entries"} onPress={() => set({ thisBook: "entries" })} />
+          <Tile role="radio" label="Only the summary" hint="A Dr and Cr table of its heads" on={custom.thisBook === "summary"} onPress={() => set({ thisBook: "summary" })} />
         </Box>
-      ) : null}
+      ) : (
+        <Box sx={grid}>
+          {preset === "custom" ? (
+            <>
+              {tile("statements", "Statements", "Balance Sheet and Capital A/c")}
+              {tile("summaries", "Group summaries", "For groups shown as one total line")}
+              {/* What is on here when only some books are chosen: they decide. */}
+              <Tile role="switch" label="Accounts" hint="Cash, bank and asset books" on={custom.accounts && !only} disabled={only} onPress={() => set({ accounts: !custom.accounts })} />
+              <Tile role="switch" label="Ledgers" hint="Income, expense and capital books" on={custom.ledgers && !only} disabled={only} onPress={() => set({ ledgers: !custom.ledgers })} />
+              {tile("combined", "Combined summary", combinable ? "All accounts as one, all ledgers as one" : "Needs two accounts or two ledgers", !combinable)}
+              {tile("nested", "With its entries", "In the combined summary, under each head", !custom.combined || !combinable)}
+              {tile("separate", "Separate summaries", "A Dr and Cr table for each book")}
+              {tile("entries", "Every entry", custom.entries || custom.separate || (custom.combined && combinable) ? "Full statement of each book" : "All three off: only closing balances")}
+            </>
+          ) : null}
+          {tile("index", "Index page", "Contents with page numbers (PDF)")}
+          {tile("months", "Month by month", "Money in and out, head by head (PDF)")}
+          {tile("transfers", "Account to account", only && preset === "custom" ? "Money moved to or from these accounts" : "Money moved between your accounts")}
+        </Box>
+      )}
 
       {preset === "custom" ? (
-        <Box sx={{ ...panel, mt: 1.5 }}>
-          <Toggle label="Statements" hint="Balance Sheet and Capital A/c" checked={custom.statements} onChange={(v) => set({ statements: v })} />
-          <Toggle label="Group summaries" hint="Own statement for groups shown as one total line" checked={custom.summaries} onChange={(v) => set({ summaries: v })} />
-          <Toggle label="Ledgers" hint="Income, expense and capital books" checked={custom.ledgers} disabled={custom.onlyBooks.length > 0} onChange={(v) => set({ ledgers: v })} />
-          <Toggle label="Accounts" hint="Cash, bank and asset books" checked={custom.accounts} disabled={custom.onlyBooks.length > 0} onChange={(v) => set({ accounts: v })} />
-          <Toggle
-            label="Combined summary"
-            hint={combinable ? "Chosen accounts as one book, chosen ledgers as one book" : "Choose at least two accounts or two ledgers"}
-            checked={custom.combined && combinable}
-            disabled={!combinable}
-            onChange={(v) => set({ combined: v })}
-          />
-          <Toggle
-            label="Entries under each head"
-            hint="In the combined summary: date, which book, amount"
-            checked={custom.nested && custom.combined && combinable}
-            disabled={!custom.combined || !combinable}
-            onChange={(v) => set({ nested: v })}
-          />
-          <Toggle label="Separate summaries" hint="One Dr / Cr table for each book, all together" checked={custom.separate} onChange={(v) => set({ separate: v })} />
-          <Toggle
-            label="Every entry"
-            hint={
-              custom.entries || custom.separate || (custom.combined && combinable)
-                ? "Full statement of each book, after the summaries"
-                : "All three off: only a list of closing balances"
-            }
-            checked={custom.entries}
-            onChange={(v) => set({ entries: v })}
-          />
-          <Autocomplete
-            multiple
-            size="small"
-            options={books}
-            groupBy={(b) => b.kind + "s"}
-            getOptionLabel={(b) => b.name}
-            value={picked}
-            onChange={(_, value) => set({ onlyBooks: value.map((b) => b.id) })}
-            renderTags={(value, getTagProps) =>
-              value.map((b, index) => <Chip {...getTagProps({ index })} key={b.id} size="small" label={b.name} />)
-            }
-            renderInput={(params) => <TextField {...params} placeholder={picked.length ? "" : "Only these books (optional)"} />}
-            sx={{ my: 1, gridColumn: "1 / -1" }}
-          />
-        </Box>
-      ) : null}
-
-      {preset !== "book" ? (
-        <Box sx={{ ...panel, mt: 1 }}>
-          <Toggle label="Index page" hint="List of contents with page numbers (PDF)" checked={custom.index} onChange={(v) => set({ index: v })} />
-          <Toggle
-            label="Account to account entries"
-            hint={
-              preset === "custom" && custom.onlyBooks.length
-                ? "Money moved to or from the chosen accounts, with Dr, Cr and net balance"
-                : "Money moved between your accounts, with Dr, Cr and net balance"
-            }
-            checked={custom.transfers}
-            onChange={(v) => set({ transfers: v })}
-          />
-        </Box>
+        <Autocomplete
+          multiple
+          size="small"
+          options={books}
+          groupBy={(b) => b.kind + "s"}
+          getOptionLabel={(b) => b.name}
+          value={picked}
+          onChange={(_, value) => set({ onlyBooks: value.map((b) => b.id) })}
+          renderTags={(value, getTagProps) => value.map((b, index) => <Chip {...getTagProps({ index })} key={b.id} size="small" label={b.name} />)}
+          renderInput={(params) => <TextField {...params} placeholder={picked.length ? "" : "Only these books (optional)"} />}
+          sx={{ mt: 1.25 }}
+        />
       ) : null}
     </Box>
   );

@@ -66,6 +66,9 @@ describe("statement with groups, as on the Statements page", () => {
     const { left, right, leftTotal, rightTotal } = groupedStatementSides(watch, { crForwardLabel: "Surplus", drForwardLabel: "Short", extra: [{ name: "Capital A/c", balance: -50, bold: true }] });
     expect(right.map((l) => [l.name, l.balance, l.level])).toEqual([["Bank", 140, "group"], ["IOB", 100, "item"], ["SBI", 40, "item"], ["Atal", 5, undefined]]);
     expect(left.map((l) => l.name)).toEqual(["Capital A/c", "Loans", "Manoj", "Surplus"]);
+    // Which book or group each line is, for its colour and the link to its page.
+    expect(right.map((l) => l.group ?? l.book)).toEqual(["Bank", "IOB", "SBI", "Atal"]);
+    expect(right.map((l) => !!l.group)).toEqual([true, false, false, false]);
     expect([leftTotal, rightTotal]).toEqual([145, 145]);
     expect(statementSides(watch, { crForwardLabel: "Surplus", drForwardLabel: "Short", extra: [{ name: "Capital A/c", balance: -50 }] }).total).toBe(145);
   });

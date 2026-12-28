@@ -100,15 +100,15 @@ function Years({ years }: { years: LoanYear[] }) {
       <Stack direction="row" alignItems="flex-end" gap="3px" role="img" aria-label={`Interest falls from ${rupees(years[0].interest)} in ${years[0].year} to ${rupees(years[years.length - 1].interest)} in ${years[years.length - 1].year}`} sx={{ height: BAR }}>
         {years.map((year) => (
           <Box key={year.year} title={`${year.year}\nInterest ${rupees(year.interest)}\nLoan paid ${rupees(year.principal)}\nLeft ${rupees(year.left)}`} sx={{ flex: "1 1 0", "&:hover": { filter: "brightness(1.12)" } }}>
-            <Box sx={{ height: part(year.interest), bgcolor: tokens.brass, borderRadius: "3px 3px 0 0" }} />
-            <Box sx={{ height: part(year.principal), bgcolor: tokens.umber }} />
+            <Box sx={{ height: part(year.interest), bgcolor: tokens.sand, borderRadius: "3px 3px 0 0" }} />
+            <Box sx={{ height: part(year.principal), bgcolor: tokens.earth }} />
           </Box>
         ))}
       </Stack>
       <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5, fontSize: 12, color: "text.secondary" }}>
         <span>{years[0].year}</span>
-        {legend(tokens.brass, "Interest")}
-        {legend(tokens.umber, "Loan paid")}
+        {legend(tokens.sand, "Interest")}
+        {legend(tokens.ink, "Loan paid")}
         <span>{years.length > 1 ? years[years.length - 1].year : ""}</span>
       </Stack>
     </Box>
@@ -171,7 +171,7 @@ export function Emi() {
       {years.length ? <Years years={years} /> : null}
       {rows.length ? (
         <>
-          <ButtonBase aria-expanded={all} onClick={() => setAll(!all)} sx={{ mt: 1, px: 0.75, ml: -0.75, minHeight: { xs: 36, md: 26 }, borderRadius: "6px", fontSize: 13, fontWeight: 600, color: tokens.bronze, "&:hover": { bgcolor: tokens.hover } }}>
+          <ButtonBase aria-expanded={all} onClick={() => setAll(!all)} sx={{ mt: 1, px: 0.75, ml: -0.75, minHeight: { xs: 36, md: 26 }, borderRadius: "6px", fontSize: 13, fontWeight: 600, color: tokens.amber, "&:hover": { bgcolor: tokens.soft } }}>
             {all ? "Close the list" : `All ${rows.length} EMIs`}
           </ButtonBase>
           {all ? <Table label="All EMIs" height={230} heads={["Date", "Interest", "Loan", "Left"]} rows={rows.map((row) => [brief(row.date), plain(row.interest), plain(row.principal), plain(row.left)])} /> : null}

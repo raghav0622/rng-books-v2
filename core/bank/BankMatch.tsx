@@ -11,11 +11,13 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
-import { Box, Dialog, Stack, Typography } from "@/components/ui";
+import { Box, CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import { ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AccountBook } from "../account/_schema";
 import { deviceDb } from "../device/deviceDb";
 import { useFYWatch } from "../state";
+import { figure, tray, trayLine } from "../theme/theme";
+import { GREEN_LIGHT, tokens } from "../theme/tokens";
 import { alphabetical } from "../utils/sortOrder";
 import type { BookEntry, BookType } from "../voucher/_schema";
 import { type Joined, joinSplits } from "../voucher/split";
@@ -34,29 +36,25 @@ import { Example, examplesFrom, suggestBooks } from "./suggestBooks";
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <Box>
-      <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>{title}</Typography>
-      <Typography variant="caption" color="text.secondary">
-        {hint}
-      </Typography>
-      <Box sx={{ mt: 0.75, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
-        {children}
-      </Box>
+      <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{title}</Typography>
+      <Typography sx={{ fontSize: 12.5, lineHeight: 1.4, color: "text.secondary" }}>{hint}</Typography>
+      <Box sx={{ ...tray, mt: 0.75 }}>{children}</Box>
     </Box>
   );
 }
 
 function Line({ text, sub, right, color }: { text: string; sub: string; right: ReactNode; color: string }) {
   return (
-    <Stack direction="row" alignItems="center" columnGap={0.75} sx={{ px: 1, py: 0.75, "& + &": { borderTop: 1, borderColor: "divider" } }}>
+    <Stack direction="row" alignItems="center" columnGap={0.75} sx={{ ...trayLine, px: 1.25, py: 0.75 }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography noWrap title={text} sx={{ fontSize: 13, fontWeight: 600 }}>
+        <Typography noWrap title={text} sx={{ fontSize: 13.5, fontWeight: 600 }}>
           {text}
         </Typography>
-        <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+        <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
           {sub}
         </Typography>
       </Box>
-      <Typography sx={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", color }}>{right}</Typography>
+      <Typography sx={{ ...figure, fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", color }}>{right}</Typography>
     </Stack>
   );
 }
@@ -256,13 +254,14 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
   };
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="md">
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth={statement ? "md" : "sm"}>
       <DialogTitle>
         Match bank statement
         <Typography variant="body2" color="text.secondary" noWrap>
           {account.name}
           {fileName ? ` · ${fileName}` : ""}
         </Typography>
+        <CloseButton disabled={busy} onClick={onClose} />
       </DialogTitle>
       <DialogContent>
         <input
@@ -314,11 +313,7 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
           ) : (
             <>
               <Box
-                sx={{
-                  display: "grid",
-                  gap: 1,
-                  gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", sm: "repeat(4, minmax(0,1fr))" },
-                }}
+                sx={{ display: "grid", gap: "4px", gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", sm: "repeat(4, minmax(0,1fr))" } }}
               >
                 {[
                   ["Matched", result.matched.length],
@@ -326,9 +321,9 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
                   ["Amount differs", result.amountDiffers.length],
                   ["Not in bank", result.extra.length],
                 ].map(([label, count]) => (
-                  <Box key={label} sx={{ border: 1, borderColor: "divider", borderRadius: 2, px: 1.25, py: 0.75 }}>
-                    <Typography sx={{ fontSize: 11.5, color: "text.secondary", fontWeight: 600 }}>{label}</Typography>
-                    <Typography sx={{ fontSize: 19, fontWeight: 700 }}>{count}</Typography>
+                  <Box key={label} sx={{ borderRadius: "14px", px: 1.5, py: 1, bgcolor: label === "Matched" && count ? GREEN_LIGHT : tokens.soft }}>
+                    <Typography sx={{ fontSize: 12.5, color: "text.secondary", fontWeight: 600 }}>{label}</Typography>
+                    <Typography sx={{ ...figure, fontSize: 24, fontWeight: 750, lineHeight: 1.15 }}>{count}</Typography>
                   </Box>
                 ))}
               </Box>
@@ -383,9 +378,6 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
         </Stack>
       </DialogContent>
       <DialogActions sx={{ flexWrap: "wrap", gap: 1 }}>
-        <Button color="inherit" disabled={busy} onClick={onClose}>
-          Close
-        </Button>
         <Button
           variant={statement ? "outlined" : "contained"}
           startIcon={<UploadFileOutlined />}

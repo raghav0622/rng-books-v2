@@ -4,7 +4,35 @@ import { AttachFile, Close, PhotoCameraOutlined, PictureAsPdfOutlined } from "@m
 import { Button, ButtonProps, useMediaQuery } from "@mui/material";
 import { Box, ButtonBase, Dialog, IconButton, Stack } from "@/components/ui";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { MAX_BILLS, PickedFile } from "./shrinkImage";
+import { tokens } from "../theme/theme";
+import type { PickedFile } from "./shrinkImage";
+
+/** Opens the camera of a phone or the list of files; `inputs` has to stand somewhere in the form. */
+export function useFilePick(onPick: (files: File[]) => void) {
+  const touch = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  const file = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const input = {
+    type: "file",
+    hidden: true,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const picked = Array.from(event.target.files ?? []);
+      event.target.value = "";
+      if (picked.length) onPick(picked);
+    },
+  };
+  return {
+    /** Null where there is no camera to take a photo with. */
+    photo: touch ? () => camera.current?.click() : null,
+    file: () => file.current?.click(),
+    inputs: (
+      <>
+        <input {...input} ref={camera} accept="image/*" capture="environment" />
+        <input {...input} ref={file} accept="image/*,application/pdf" multiple />
+      </>
+    ),
+  };
+}
 
 /** "Add attachment", and on a phone "Take photo" beside it, which opens the camera. */
 export function AttachmentButtons({
@@ -19,36 +47,24 @@ export function AttachmentButtons({
   icon?: ReactNode;
   label?: string;
 } & Pick<ButtonProps, "variant" | "size" | "sx">) {
-  const touch = useMediaQuery("(pointer: coarse)", { noSsr: true });
-  const file = useRef<HTMLInputElement>(null);
-  const camera = useRef<HTMLInputElement>(null);
-  const input = {
-    type: "file",
-    hidden: true,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-      const picked = Array.from(event.target.files ?? []);
-      event.target.value = "";
-      if (picked.length) onPick(picked);
-    },
-  };
+  const { photo, file, inputs } = useFilePick(onPick);
   return (
     <>
-      {touch ? (
+      {photo ? (
         // Two buttons, one of them leads.
-        <Button {...button} variant={button.variant === "contained" ? "outlined" : button.variant} disabled={disabled} startIcon={<PhotoCameraOutlined />} onClick={() => camera.current?.click()}>
+        <Button {...button} variant={button.variant === "contained" ? "outlined" : button.variant} disabled={disabled} startIcon={<PhotoCameraOutlined />} onClick={photo}>
           Take photo
         </Button>
       ) : null}
-      <Button {...button} disabled={disabled} startIcon={icon} onClick={() => file.current?.click()}>
+      <Button {...button} disabled={disabled} startIcon={icon} onClick={file}>
         {label}
       </Button>
-      <input {...input} ref={camera} accept="image/*" capture="environment" />
-      <input {...input} ref={file} accept="image/*,application/pdf" multiple />
+      {inputs}
     </>
   );
 }
 
-const ON_PHOTO = { bgcolor: "rgba(51,43,33,.72)", color: "#fff", "&:hover": { bgcolor: "#332B21" } };
+const ON_PHOTO = { bgcolor: "rgba(51,43,33,.72)", color: "#fff", "&:hover": { bgcolor: tokens.earth } };
 
 function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -63,7 +79,7 @@ function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
   return (
     <Box
       title={file.name}
-      sx={{ position: "relative", width: 64, height: 64, flexShrink: 0, borderRadius: 2.5, border: 1, borderColor: "divider", bgcolor: "#F5F3EF", color: "text.secondary", display: "grid", placeItems: "center", overflow: "hidden" }}
+      sx={{ position: "relative", width: 64, height: 64, flexShrink: 0, borderRadius: "14px", bgcolor: tokens.soft, color: "text.secondary", display: "grid", placeItems: "center", overflow: "hidden" }}
     >
       {photo && url ? (
         <ButtonBase aria-label={`Show ${file.name}`} onClick={() => setLarge(true)} sx={{ width: "100%", height: "100%" }}>
@@ -81,9 +97,9 @@ function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
         <Close />
       </IconButton>
       {large && url ? (
-        <Dialog open onClose={() => setLarge(false)} maxWidth="md" PaperProps={{ "aria-label": file.name }}>
+        <Dialog open onClose={() => setLarge(false)} fullWidth maxWidth="md" PaperProps={{ "aria-label": file.name }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={file.name} style={{ display: "block", maxWidth: "100%", maxHeight: "calc(100dvh - 64px)", margin: "auto", objectFit: "contain" }} />
+          <img src={url} alt={file.name} style={{ display: "block", maxWidth: "100%", maxHeight: "calc(100dvh - 32px)", margin: "auto", objectFit: "contain" }} />
           <IconButton aria-label="Close photo" onClick={() => setLarge(false)} sx={{ ...ON_PHOTO, position: "absolute", top: 8, right: 8, width: 44, height: 44 }}>
             <Close />
           </IconButton>
@@ -101,39 +117,6 @@ export function AttachmentThumbs({ files, onRemove }: { files: PickedFile[]; onR
       {files.map((item) => (
         <Thumb key={item.id} file={item.file} onRemove={() => onRemove(item.id)} />
       ))}
-    </Stack>
-  );
-}
-
-/** Photos and PDFs picked for an entry that is not saved yet. */
-export function AttachmentPicker({
-  files,
-  hideFiles,
-  onAdd,
-  onRemove,
-  disabled,
-  buttonSx,
-  hint,
-}: {
-  files: PickedFile[];
-  /** They are shown elsewhere in the form. */
-  hideFiles?: boolean;
-  onAdd: (files: File[]) => void;
-  onRemove: (id: string) => void;
-  disabled?: boolean;
-  buttonSx?: ButtonProps["sx"];
-  /** Stands beside the button. */
-  hint?: ReactNode;
-}) {
-  return (
-    <Stack gap={1}>
-      {hideFiles ? null : <AttachmentThumbs files={files} onRemove={onRemove} />}
-      {files.length < MAX_BILLS ? (
-        <Stack direction="row" alignItems="center" gap={1}>
-          <AttachmentButtons onPick={onAdd} disabled={disabled} variant="outlined" size="small" sx={buttonSx} />
-          {hint}
-        </Stack>
-      ) : null}
     </Stack>
   );
 }

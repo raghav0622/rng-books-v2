@@ -56,6 +56,12 @@ export function go(href: string, { replace = false }: { replace?: boolean } = {}
   tell();
 }
 
+/** To the page before this one, or to `href` when the app was opened here. */
+export function goBack(href: string) {
+  if (markOf(window.history.state) === "first") go(href);
+  else window.history.go(-1);
+}
+
 const nowhere = () => "/";
 /** The address with what follows "?": changes the moment a link is pressed. */
 export const useAddress = () => useSyncExternalStore(watchAddress, currentAddress, nowhere);

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookSkeleton, PageSkeleton } from "@/components/Skeletons";
+import { SkeletonFor } from "@/components/Skeletons";
 import { Box } from "@/components/ui";
 import { ReactNode, useEffect, useState } from "react";
 import { usePendingPath } from "./progress";
@@ -30,7 +30,7 @@ export function PageLoader({ children }: { children: ReactNode }) {
     <>
       {next ? (
         <Box role="status" aria-label="Opening the page">
-          {/\/(account|ledger)\/[^/]+$/.test(next) ? <BookSkeleton /> : <PageSkeleton rows={10} />}
+          <SkeletonFor path={next} />
         </Box>
       ) : null}
       <Box sx={next ? { display: "none" } : undefined}>{children}</Box>

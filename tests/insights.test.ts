@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InsightBook, compareYears, comparisonDates, monthlyFlow, movement } from "@/core/insights/monthly";
+import { InsightBook, compareYears, comparisonDates, movement } from "@/core/insights/monthly";
 import { fitWithin } from "@/core/bills/shrinkImage";
 
 const line = (
@@ -12,33 +12,6 @@ const line = (
 ) => ({ date: new Date(2026, month - 1, 10), type, amount, primaryBook, secondaryBook, transacionCategory });
 const book = (id: string, transactions: InsightBook["transactions"], name = id): InsightBook => ({
   id, name, group: "g", transactions,
-});
-
-const months = [
-  { key: "2026-04", label: "Apr 2026" },
-  { key: "2026-05", label: "May 2026" },
-];
-
-describe("monthly flow", () => {
-  const bank = book("bank", [
-    line(4, "CR", 9999, "bank", undefined, "open"),
-    line(4, "CR", 1000, "bank", "sales"),
-    line(4, "DR", 300, "bank", "cash"),
-    line(5, "DR", 0.1, "bank", "rent"),
-    line(5, "DR", 0.2, "bank", "rent"),
-  ]);
-  const cash = book("cash", [line(4, "CR", 300, "cash", "bank"), line(4, "DR", 50, "cash", "tea")]);
-
-  it("leaves out opening balances and moves between own accounts", () => {
-    expect(monthlyFlow([bank, cash], months)).toEqual([
-      { key: "2026-04", label: "Apr 2026", in: 1000, out: 50, net: 950 },
-      { key: "2026-05", label: "May 2026", in: 0, out: 0.3, net: -0.3 },
-    ]);
-  });
-
-  it("shows one account with its transfers", () => {
-    expect(monthlyFlow([bank, cash], months, "cash")[0]).toMatchObject({ in: 300, out: 50, net: 250 });
-  });
 });
 
 describe("year comparison", () => {

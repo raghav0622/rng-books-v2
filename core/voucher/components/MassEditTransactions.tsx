@@ -10,7 +10,7 @@ export function MassEditTransactions(props: MassEditProps) {
   return (
     <>
       <Button size="small" variant="contained" disabled={props.selected.length === 0} onClick={() => setOpen(true)}>
-        Mass edit
+        Edit
       </Button>
       {open ? <MassEditDialog {...props} onClose={() => setOpen(false)} /> : null}
     </>

@@ -10,6 +10,8 @@ import { BookSheet } from "../voucher/components/BookSheet";
 import type { EntryBook } from "../voucher/components/useEntryForm";
 import { usualBooks } from "../voucher/keyboardEntry";
 import type { BookEntry } from "../voucher/_schema";
+import { figure, tray, trayLine } from "../theme/theme";
+import { tokens } from "../theme/tokens";
 import type { BankLine } from "./parseStatement";
 import type { Suggestion } from "./suggestBooks";
 
@@ -28,14 +30,14 @@ const reason = ({ from, times }: Suggestion) =>
           ? "named in the narration"
           : "from the bank's words";
 
-const row = { px: 1, py: 0.75, borderTop: 1, borderColor: "divider" } as const;
+const row = { ...trayLine, px: 1, py: 0.75 } as const;
 
 /** Shows the chosen book; a press opens the list of books. One real input per line made a year of lines unusable. */
 function BookBox({ name, hint, onOpen, onClear }: { name?: string; hint: string; onOpen: () => void; onClear?: () => void }) {
   return (
     <Stack
       direction="row"
-      sx={{ border: 1, borderColor: name ? "divider" : "#BDB5A6", borderRadius: 2, bgcolor: name ? "#FAF9F7" : "#fff", overflow: "hidden" }}
+      sx={{ borderRadius: "10px", bgcolor: tokens.soft, overflow: "hidden", ...(name ? null : { bgcolor: "#fff", boxShadow: `inset 0 0 0 1.5px ${tokens.faint}` }) }}
     >
       <ButtonBase
         onClick={onOpen}
@@ -79,10 +81,10 @@ const MissingLine = memo(function MissingLine({
         <Checkbox size="small" sx={{ p: 0.5 }} checked={!left} inputProps={{ "aria-label": "Add this line" }} onChange={() => onTick(line.id)} />
       )}
       <Box sx={{ flex: 1, minWidth: 0, opacity: left ? 0.55 : 1 }}>
-        <Typography noWrap title={line.description} sx={{ fontSize: 13, fontWeight: 600 }}>
+        <Typography noWrap title={line.description} sx={{ fontSize: 13.5, fontWeight: 600 }}>
           {line.description || "No narration"}
         </Typography>
-        <Typography noWrap sx={{ fontSize: 11.5, color: "text.secondary" }}>
+        <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
           {fireDateString(line.date)}
           {why && !left ? `, ${why}` : ""}
         </Typography>
@@ -93,7 +95,7 @@ const MissingLine = memo(function MissingLine({
         </Box>
       )}
       <Typography
-        sx={{ minWidth: { sm: 116 }, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", color: sideColor(line.type), opacity: left ? 0.55 : 1 }}
+        sx={{ ...figure, minWidth: { sm: 116 }, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", color: sideColor(line.type), opacity: left ? 0.55 : 1 }}
       >
         {signed(line.type, line.amount)}
       </Typography>
@@ -164,8 +166,8 @@ export function MissingLines({
     <Box>
       <Stack direction="row" alignItems="flex-end" justifyContent="space-between" gap={1}>
         <Box>
-          <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>Not in your books</Typography>
-          <Typography variant="caption" color="text.secondary" component="p">
+          <Typography sx={{ fontWeight: 700, fontSize: 15 }}>Not in your books</Typography>
+          <Typography component="p" sx={{ fontSize: 12.5, lineHeight: 1.4, color: "text.secondary" }}>
             {locked
               ? "This account or year is locked, so nothing can be added."
               : filled
@@ -184,9 +186,9 @@ export function MissingLines({
           </Button>
         ) : null}
       </Stack>
-      <Box sx={{ mt: 0.75, border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
+      <Box sx={{ ...tray, mt: 0.75 }}>
         {locked ? null : (
-          <Stack direction="row" alignItems="center" columnGap={0.75} sx={{ ...row, borderTop: 0, bgcolor: "#FAF9F7", flexWrap: { xs: "wrap", sm: "nowrap" } }}>
+          <Stack direction="row" alignItems="center" columnGap={0.75} sx={{ ...row, bgcolor: "transparent", py: "2px", flexWrap: { xs: "wrap", sm: "nowrap" } }}>
             <Checkbox
               size="small"
               sx={{ p: 0.5 }}

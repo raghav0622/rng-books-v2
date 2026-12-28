@@ -1,8 +1,9 @@
 "use client";
 
 import { SettingChoice } from "@/components/SettingChoice";
-import { Alert, Button, DialogActions, DialogContent, DialogTitle, Divider, TextField } from "@mui/material";
-import { Dialog, Stack, Typography } from "@/components/ui";
+import { tray } from "@/core/theme/theme";
+import { Alert, Button, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
+import { Box, CloseButton, Dialog, Typography } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { isInstalled, isIos } from "../layout/InstallApp";
 import { NotifyState, allowNotifications, notifyState, saveNotifySettings, serviceWorker, showNow, useNotifySettings } from "./notify";
@@ -20,7 +21,10 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Notifications</DialogTitle>
+      <DialogTitle>
+        Notifications
+        <CloseButton onClick={onClose} />
+      </DialogTitle>
       <DialogContent>
         {needsInstall ? (
           <Alert severity="info">On iPhone and iPad, first add RNG Books to the Home Screen (Share, then Add to Home Screen) and open it from there.</Alert>
@@ -45,7 +49,7 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
         ) : note ? (
           <Alert severity="success">{note}</Alert>
         ) : null}
-        <Stack divider={<Divider />} sx={{ mt: 0.5, opacity: off ? 0.55 : 1 }}>
+        <Box sx={{ ...tray, mt: 0.75, opacity: off ? 0.55 : 1 }}>
           <SettingChoice
             title="Repeating entries due"
             text="Rent, EMI: at 9 in the morning on the day, if not added yet. LIC and others that come every few months: a week before too."
@@ -77,21 +81,18 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
             disabled={off}
             onChange={(background) => saveNotifySettings({ background })}
           />
-        </Stack>
+        </Box>
         <Typography sx={{ mt: 1, fontSize: 12, color: "text.secondary" }}>
           For this device only. Reminders are on time while the app is open. When it is closed, the installed app on Android, Chrome and Edge shows them when the device wakes it, which can be hours late; iPhone shows them when you next open the app.
         </Typography>
       </DialogContent>
-      <DialogActions>
-        {state === "on" && running ? (
-          <Button color="inherit" onClick={async () => setNote((await showNow("RNG Books", "Notifications work on this device.")) ? "Sent. Not seen? Check that your device allows this browser to notify." : "It could not be shown.")}>
+      {state === "on" && running ? (
+        <DialogActions>
+          <Button variant="outlined" onClick={async () => setNote((await showNow("RNG Books", "Notifications work on this device.")) ? "Sent. Not seen? Check that your device allows this browser to notify." : "It could not be shown.")}>
             Send a test
           </Button>
-        ) : null}
-        <Button variant="contained" onClick={onClose}>
-          Done
-        </Button>
-      </DialogActions>
+        </DialogActions>
+      ) : null}
     </Dialog>
   );
 }

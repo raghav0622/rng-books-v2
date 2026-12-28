@@ -3,81 +3,37 @@
 import { notifyIfAway } from "@/core/pwa/notify";
 import { useFYWatch } from "@/core";
 import { useYearContext } from "@/core/year";
-import { serializeFyForWorker } from "@/core/report-pdf/serializeFy";
 import { shareFile } from "@/core/utils/shareFile";
 import { alphabetical } from "@/core/utils/sortOrder";
 import { PeriodChips } from "@/core/book/PeriodChips";
 import { fyPeriodChips, periodBounds } from "@/core/book/periodFilter";
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { yearForPeriod } from "@/core/report/periodYear";
 import { fireDate } from "@/schema-utils";
-import {
-  Check,
-  CheckCircleOutline,
-  FileDownloadOutlined,
-  ErrorOutline,
-  PictureAsPdfOutlined,
-  ShareOutlined,
-  TableViewOutlined,
-} from "@mui/icons-material";
-import { Button, LinearProgress, Snackbar } from "@mui/material";
-import { Box, Dialog, Stack, Typography } from "@/components/ui";
-import { barButton } from "@/core/theme/theme";
+import { FileDownloadOutlined, OpenInNew, PictureAsPdfOutlined, ShareOutlined, TableViewOutlined } from "@mui/icons-material";
+import { Alert, Button, CircularProgress, DialogActions, DialogContent, DialogTitle, Snackbar } from "@mui/material";
+import { Box, CloseButton, Dialog, Stack, Typography } from "@/components/ui";
+import { barButton, tokens } from "@/core/theme/theme";
 import dayjs from "dayjs";
 import FileSaver from "file-saver";
 import { usePathname } from "@/core/navigation/address";
 import { readPlace } from "@/core/navigation/place";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  CustomReport,
-  DEFAULT_CUSTOM,
-  ReportConfigPanel,
-  ReportPreset,
-  buildConfig,
-} from "./ReportConfigPanel";
+import { CustomReport, DEFAULT_CUSTOM, ReportConfigPanel, ReportPreset, buildConfig, title } from "./ReportConfigPanel";
 import { ShortcutButton } from "./ShortcutButton";
 
-type WorkerProgressMessage = {
-  type: "progress";
-  value: number;
-  label: string;
-};
-
-type WorkerDoneMessage = {
-  type: "done";
-  buffer: ArrayBuffer;
-  fileName: string;
-};
-
-type WorkerErrorMessage = {
-  type: "error";
-  message: string;
-};
-
-type WorkerMessage =
-  | WorkerProgressMessage
-  | WorkerDoneMessage
-  | WorkerErrorMessage;
-
-/** Said only when another window or app is in front. */
-const notifyReady = (fileName: string) => notifyIfAway("Your report is ready", fileName);
-
-const STEPS = [
-  { at: 0.08, label: "Open books" },
-  { at: 0.18, label: "Prepare data" },
-  { at: 0.32, label: "Lay out statements" },
-  { at: 0.48, label: "Render pages" },
-  { at: 0.96, label: "Package file" },
-];
-
-type Phase = "idle" | "configure" | "running" | "done" | "error";
+type Phase = "closed" | "choosing" | "making" | "done";
+type Made = { file: File; title: string; about: string };
 
 const CUSTOM_KEY = "rng-books:pdf-custom";
+const kilobytes = (size: number) => (size < 1e6 ? `${Math.max(1, Math.round(size / 1024))} kB` : `${(size / 1048576).toFixed(1)} MB`);
 
 export const DownloadReport = () => {
   const fy = useFYWatch();
   const { ensureVouchers, ensureBookEntries, snapshotFy } = useYearContext();
   const place = readPlace(usePathname());
   const openBookId = place.page === "book" ? place.bookId : null;
+  const hasKeyboard = useHasKeyboard();
   const books = useMemo(
     () => [
       ...alphabetical(fy.ledgers).map((b) => ({ id: b.id, name: b.name, kind: "Ledger" as const })),
@@ -114,36 +70,33 @@ export const DownloadReport = () => {
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(value));
     } catch {}
   };
-  const openConfigure = () => {
-    if (phase === "running") return;
-    setPreset(currentBook ? "book" : "full");
-    setPhase("configure");
-  };
-  const workerRef = useRef<Worker | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [progress, setProgress] = useState(0);
-  const [label, setLabel] = useState("Preparing the statement…");
-  const [error, setError] = useState<string | null>(null);
-  const [fileName, setFileName] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("closed");
   const [format, setFormat] = useState<"pdf" | "excel">("pdf");
-  const [made, setMade] = useState<File | null>(null);
+  /** What is going on while a file is made. */
+  const [doing, setDoing] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<Made | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  /** Counts the files asked for: one that was given up says nothing any more. */
+  const turn = useRef(0);
+  const stopWorker = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
-    return () => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
-    };
-  }, []);
-
-  const stopWorker = () => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
+  const giveUp = () => {
+    turn.current += 1;
+    stopWorker.current?.();
+    stopWorker.current = null;
   };
+  useEffect(() => giveUp, []);
 
+  const open = () => {
+    if (phase === "making") return;
+    setPreset(currentBook ? "book" : "full");
+    setError(null);
+    setPhase("choosing");
+  };
   // Search (Ctrl + K) can ask for the report: open the same choices.
-  const openRef = useRef(openConfigure);
-  openRef.current = openConfigure;
+  const openRef = useRef(open);
+  openRef.current = open;
   useEffect(() => {
     const listener = (event: Event) => {
       const as = (event as CustomEvent<"pdf" | "excel" | undefined>).detail;
@@ -154,155 +107,87 @@ export const DownloadReport = () => {
     return () => window.removeEventListener("rng:open-report", listener);
   }, []);
 
-  const fail = (message: string) => {
-    stopWorker();
-    setError(message);
-    setPhase("error");
-  };
+  const bounds = periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd));
 
-  const startDownload = async (as: "pdf" | "excel" = format) => {
-    if (phase === "running") {
-      return;
-    }
-    setFormat(as);
-    setMade(null);
+  const make = async (as: "pdf" | "excel") => {
+    if (phase === "making") return;
+    giveUp();
+    const own = turn.current;
     const base = buildConfig(preset, custom, books, currentBook);
     const config = periodLabel ? { ...base, title: `${base.title} · ${periodLabel}` } : base;
-
-    setPhase("running");
+    setFormat(as);
     setError(null);
-    setProgress(0.02);
-    setLabel("Loading every entry of the year…");
-
+    setDoing("Loading the entries…");
+    setPhase("making");
     try {
-      // Read only what the report prints: the year's balances need no extra
-      // reads, but balances as on an earlier day are worked out from entries.
-      const needsEntries = config.entries || !!config.bookSummary || !!config.transfers;
-      const needsAll = !!periodLabel && (config.statements || config.summaries);
-      if (needsAll || ((needsEntries || periodLabel) && config.bookIds.length)) {
-        if (needsAll || config.bookIds.length >= books.length) {
-          await ensureVouchers();
-        } else {
-          for (const id of config.bookIds) {
-            await ensureBookEntries(id);
-          }
-        }
-      }
-    } catch {
-      fail("The year's entries could not be loaded. Check the connection and try again.");
-      return;
-    }
-    const whole = snapshotFy();
-    const bounds = periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd));
-    const snapshot = whole && yearForPeriod(whole, bounds.start.toDate(), bounds.end.toDate());
-    if (!snapshot) {
-      fail("The books are still opening. Try again in a moment.");
-      return;
-    }
-
-    const subject = preset === "book" && currentBook ? ` - ${currentBook.name}` : "";
-    const stamp = dayjs().format("YYYY-MM-DD");
-    // Slashes and the like are not allowed in file names.
-    const baseName = `${snapshot.company.name} - FY ${snapshot.name}${subject} - ${config.title} - ${stamp}`.replace(/[\\/:*?"<>|]/g, "-");
-    setFileName(`${config.title}${subject ? " ·" + subject.slice(2) : ""} · FY ${snapshot.name}`);
-
-    if (as === "excel") {
       try {
-        setProgress(0.4);
-        setLabel("Writing the Excel sheets…");
+        // Read only what the report prints: the year's balances need no extra
+        // reads, but balances as on an earlier day are worked out from entries.
+        const needsEntries = config.entries || !!config.bookSummary || !!config.transfers;
+        const needsAll = (!!periodLabel && (config.statements || config.summaries)) || (as === "pdf" && !!config.months);
+        if (needsAll || ((needsEntries || periodLabel) && config.bookIds.length)) {
+          if (needsAll || config.bookIds.length >= books.length) await ensureVouchers();
+          else for (const id of config.bookIds) await ensureBookEntries(id);
+        }
+      } catch {
+        throw new Error("The year's entries could not be loaded. Check the connection and try again.");
+      }
+      const whole = snapshotFy();
+      const snapshot = whole && yearForPeriod(whole, bounds.start.toDate(), bounds.end.toDate());
+      if (!snapshot) throw new Error("The books are still opening. Try again in a moment.");
+      if (own !== turn.current) return;
+
+      setDoing(as === "excel" ? "Writing the sheets…" : "Making the pages…");
+      let blob: Blob;
+      let pages = 0;
+      if (as === "excel") {
         const { reportExcelBlob } = await import("@/core/report-excel/buildWorkbook");
-        const blob = await reportExcelBlob(snapshot, config);
-        const file = new File([blob], `${baseName}.xlsx`, { type: blob.type });
-        FileSaver.saveAs(file, file.name);
-        setMade(file);
-        setProgress(1);
-        setLabel("Saved to your downloads");
-        setPhase("done");
-        notifyReady(file.name);
-      } catch (err) {
-        console.error("Excel report error", err);
-        fail("The Excel file could not be made. Try again.");
+        blob = await reportExcelBlob(snapshot, config);
+      } else {
+        const { reportPdf } = await import("@/core/report-pdf/reportPdf");
+        if (own !== turn.current) return;
+        const job = reportPdf(snapshot, config);
+        stopWorker.current = job.stop;
+        ({ blob, pages } = await job.made);
       }
-      return;
+      if (own !== turn.current) return;
+
+      const subject = preset === "book" && currentBook ? currentBook.name : "";
+      // Slashes and the like are not allowed in file names.
+      const name = [snapshot.company.name, `FY ${snapshot.name}`, subject, config.title, dayjs().format("YYYY-MM-DD")].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]/g, "-");
+      const file = new File([blob], `${name}.${as === "excel" ? "xlsx" : "pdf"}`, { type: blob.type });
+      FileSaver.saveAs(file, file.name);
+      setMade({ file, title: subject ? `${subject}: ${config.title}` : config.title, about: [pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : "Excel file", kilobytes(file.size)].join(", ") });
+      setPhase("done");
+      // Said only when another window or app is in front.
+      notifyIfAway("Your report is ready", file.name);
+    } catch (problem) {
+      if (own !== turn.current) return;
+      console.error("Report error", problem);
+      setError(as === "pdf" && problem instanceof Error ? problem.message : `The ${as === "excel" ? "Excel file" : "PDF"} could not be made. Try again.`);
+      setPhase("choosing");
     }
-
-    setProgress(0.04);
-    setLabel("Starting the PDF engine…");
-
-    stopWorker();
-    let worker: Worker;
-    try {
-      worker = new Worker(
-        new URL("../core/report-pdf/pdfReport.worker.ts", import.meta.url)
-      );
-    } catch {
-      fail("The PDF engine could not start in this browser.");
-      return;
-    }
-    workerRef.current = worker;
-
-    const name = `${baseName}.pdf`;
-
-    worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
-      const message = event.data;
-      if (message.type === "progress") {
-        setProgress(message.value);
-        setLabel(message.label);
-        return;
-      }
-      if (message.type === "done") {
-        const blob = new Blob([message.buffer], { type: "application/pdf" });
-        FileSaver.saveAs(blob, message.fileName);
-        setMade(new File([blob], message.fileName, { type: "application/pdf" }));
-        setProgress(1);
-        setLabel("Saved to your downloads");
-        setPhase("done");
-        notifyReady(message.fileName);
-        stopWorker();
-        return;
-      }
-      fail(message.message);
-    };
-
-    worker.onerror = (event) => {
-      console.error("PDF worker error", event.message, event.filename, event.lineno, event);
-      event.preventDefault();
-      fail(
-        "The PDF engine stopped unexpectedly. If the app was just updated, reload the page and try again."
-      );
-    };
-
-    worker.postMessage({
-      fyJson: serializeFyForWorker(snapshot),
-      fileName: name,
-      config,
-    });
   };
-
-  const close = () => {
-    if (phase === "running") {
-      stopWorker();
-      setToast("PDF cancelled.");
-    }
-    setPhase("idle");
-  };
-
-  const pct = Math.round(progress * 100);
-  const chosen = buildConfig(preset, custom, books, currentBook);
-  const nothingChosen = !chosen.statements && !chosen.summaries && chosen.bookIds.length === 0;
-  const kind = format === "excel" ? "Excel file" : "PDF";
 
   const share = async () => {
     if (!made) return;
     try {
-      const how = await shareFile(made, `${fy.company?.name}: ${fileName}`);
-      if (how === "opened") {
-        setToast("Attach the file from your downloads in WhatsApp.");
-      }
+      if ((await shareFile(made.file, `${fy.company?.name}: ${made.title}, FY ${fy.name}`)) === "opened") setToast("Attach the file from your downloads in WhatsApp.");
     } catch {
       setToast("This device could not share the file. It is in your downloads.");
     }
   };
+  const show = () => {
+    if (!made) return;
+    const address = URL.createObjectURL(made.file);
+    window.open(address, "_blank", "noopener");
+    window.setTimeout(() => URL.revokeObjectURL(address), 60000);
+  };
+
+  const making = phase === "making";
+  const chosen = buildConfig(preset, custom, books, currentBook);
+  const nothingChosen = !chosen.statements && !chosen.summaries && !chosen.months && chosen.bookIds.length === 0;
+  const spinner = <CircularProgress size={16} color="inherit" />;
 
   return (
     <>
@@ -312,7 +197,7 @@ export const DownloadReport = () => {
         color="primary"
         variant="outlined"
         shortcut={"SHIFT+P"}
-        onClick={openConfigure}
+        onClick={open}
         startIcon={<FileDownloadOutlined />}
         sx={barButton}
       >
@@ -321,212 +206,92 @@ export const DownloadReport = () => {
         </Box>
       </ShortcutButton>
 
-      <Dialog
-        open={phase !== "idle"}
-        onClose={phase === "running" ? undefined : close}
-        fullWidth
-        maxWidth={phase === "configure" ? "md" : "xs"}
-        PaperProps={{ sx: { m: { sm: 2 }, maxHeight: { sm: "calc(100% - 32px)" } } }}
-      >
-        {phase === "configure" ? (
-          <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <Box sx={{ overflowY: "auto", minHeight: 0, p: { xs: 2, sm: 2.5 }, pb: { xs: 1.5, sm: 1.5 } }}>
-            <Typography sx={{ fontWeight: 700, fontSize: 18, letterSpacing: "-0.015em" }}>Report</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              {fy.company?.name} · FY {fy.name}
-            </Typography>
-            <Typography sx={{ fontSize: { xs: 13, sm: 12 }, fontWeight: 700, color: "text.secondary", mb: 0.75 }}>Period</Typography>
-            {/* To the very edge on phones, so a cut-off month shows there are more. */}
-            <Box sx={{ mb: 1.5, mr: { xs: -2, sm: 0 } }}>
-              <PeriodChips chips={chips} value={periodChip.period} onChange={(period) => setPeriodId(period.id)} />
-            </Box>
-            {periodLabel ? (
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: -1, mb: 2 }}>
-                Entries of {periodLabel} only. Balance Sheet and balances as on {
-                  periodBounds(periodChip.period, fireDate(fy.fyStart), fireDate(fy.fyEnd)).end.format("DD-MM-YY")
-                }.
-              </Typography>
-            ) : null}
-            <ReportConfigPanel
-              preset={preset}
-              setPreset={setPreset}
-              custom={custom}
-              setCustom={setCustom}
-              books={books}
-              currentBook={currentBook}
-            />
-            </Box>
-            <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ flexShrink: 0, px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: "1px solid #E6E2DA" }}>
-              <Button onClick={close} color="inherit">
-                Cancel
+      <Dialog open={phase !== "closed"} onClose={making ? undefined : () => setPhase("closed")} fullWidth maxWidth="sm" PaperProps={{ sx: { maxWidth: { sm: 620 } } }}>
+        <DialogTitle>
+          Report
+          <Typography noWrap sx={{ fontSize: 13, color: "text.secondary" }}>
+            {fy.company?.name}, FY {fy.name}
+          </Typography>
+          {making ? null : <CloseButton onClick={() => setPhase("closed")} />}
+        </DialogTitle>
+        {phase === "done" && made ? (
+          <>
+            <DialogContent>
+              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ p: 1.5, borderRadius: "14px", bgcolor: tokens.soft }}>
+                <Box sx={{ width: 46, height: 46, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: "12px", bgcolor: "#fff", color: tokens.inkSoft }}>
+                  {format === "excel" ? <TableViewOutlined /> : <PictureAsPdfOutlined />}
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 700, fontSize: 16, lineHeight: 1.3, overflowWrap: "anywhere" }}>{made.title}</Typography>
+                  <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>{made.about}, saved in your downloads</Typography>
+                </Box>
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button color="inherit" onClick={() => setPhase("choosing")}>
+                Another report
               </Button>
-              <Button
-                variant="outlined"
-                startIcon={<TableViewOutlined />}
-                onClick={() => startDownload("excel")}
-                disabled={nothingChosen}
-              >
+              {/* A phone would only save the file a second time. */}
+              {format === "pdf" && hasKeyboard ? (
+                <Button variant="outlined" startIcon={<OpenInNew />} onClick={show}>
+                  Open
+                </Button>
+              ) : null}
+              <Button variant="contained" startIcon={<ShareOutlined />} onClick={() => void share()}>
+                Share on WhatsApp
+              </Button>
+            </DialogActions>
+          </>
+        ) : (
+          <>
+            <DialogContent>
+              <Box component="fieldset" disabled={making} sx={{ m: 0, p: 0, border: 0, minWidth: 0, transition: "opacity .15s", ...(making ? { opacity: 0.5, pointerEvents: "none" } : null) }}>
+                <Typography sx={title}>Period</Typography>
+                <Box sx={{ mb: 1.5 }}>
+                  <PeriodChips chips={chips} value={periodChip.period} onChange={(period) => setPeriodId(period.id)} />
+                </Box>
+                {periodLabel ? (
+                  <Typography sx={{ mt: -0.75, mb: 1.5, fontSize: 13, color: "text.secondary" }}>
+                    Entries of {periodLabel} only. Balance Sheet and balances as on {bounds.end.format("DD-MM-YY")}.
+                  </Typography>
+                ) : null}
+                <ReportConfigPanel preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom} books={books} currentBook={currentBook} />
+              </Box>
+              {error ? (
+                <Alert severity="error" sx={{ mt: 1.5 }}>
+                  {error}
+                </Alert>
+              ) : null}
+            </DialogContent>
+            <DialogActions>
+              {making ? (
+                <>
+                  <Typography role="status" sx={{ mr: "auto", fontSize: 13.5, color: "text.secondary" }}>
+                    {doing}
+                  </Typography>
+                  <Button
+                    color="inherit"
+                    onClick={() => {
+                      giveUp();
+                      setPhase("choosing");
+                    }}
+                  >
+                    Stop
+                  </Button>
+                </>
+              ) : null}
+              <Button variant="outlined" startIcon={making && format === "excel" ? spinner : <TableViewOutlined />} onClick={() => void make("excel")} disabled={nothingChosen || making}>
                 Excel
               </Button>
-              <Button
-                variant="contained"
-                startIcon={<FileDownloadOutlined />}
-                onClick={() => startDownload("pdf")}
-                disabled={nothingChosen}
-              >
+              <Button variant="contained" startIcon={making && format === "pdf" ? spinner : <PictureAsPdfOutlined />} onClick={() => void make("pdf")} disabled={nothingChosen || making}>
                 Create PDF
               </Button>
-            </Stack>
-          </Box>
-        ) : (
-        <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
-          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
-            <Box
-              sx={{
-                width: 44,
-                height: 44,
-                borderRadius: 3,
-                display: "grid",
-                placeItems: "center",
-                flexShrink: 0,
-                bgcolor: phase === "error" ? "error.light" : phase === "done" ? "success.light" : "#F5F3EF",
-                color: phase === "error" ? "error.main" : phase === "done" ? "success.main" : "text.primary",
-              }}
-            >
-              {phase === "error" ? (
-                <ErrorOutline />
-              ) : phase === "done" ? (
-                <CheckCircleOutline />
-              ) : (
-                <PictureAsPdfOutlined />
-              )}
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 17, letterSpacing: "-0.015em" }}>
-                {phase === "error"
-                  ? `${kind} could not be made`
-                  : phase === "done"
-                    ? "Report downloaded"
-                    : `Making your ${kind}`}
-              </Typography>
-              <Typography noWrap variant="body2" color="text.secondary">
-                {fileName || fy.name}
-              </Typography>
-            </Box>
-          </Stack>
-
-          {phase === "error" ? (
-            <Typography
-              variant="body2"
-              sx={{ bgcolor: "#FAF9F7", border: 1, borderColor: "divider", borderRadius: 2, p: 1.5, mb: 2.5 }}
-            >
-              {error}
-            </Typography>
-          ) : (
-            <>
-              <Stack direction="row" alignItems="baseline" justifyContent="space-between" sx={{ mb: 0.75 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {label}
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  {pct}%
-                </Typography>
-              </Stack>
-              <LinearProgress
-                variant="determinate"
-                value={pct}
-                sx={{
-                  height: 6,
-                  borderRadius: 99,
-                  bgcolor: "#F5F3EF",
-                  "& .MuiLinearProgress-bar": { borderRadius: 99, bgcolor: "#5C5245" },
-                }}
-              />
-              <Stack spacing={0.75} sx={{ mt: 2, mb: 2.5 }}>
-                {(format === "excel" ? [] : STEPS).map((step, index) => {
-                  const next = STEPS[index + 1]?.at ?? 1.01;
-                  const done = progress >= next || phase === "done";
-                  const active = !done && progress >= step.at;
-                  return (
-                    <Stack key={step.label} direction="row" spacing={1.25} alignItems="center">
-                      <Box
-                        sx={{
-                          width: 18,
-                          height: 18,
-                          borderRadius: "50%",
-                          display: "grid",
-                          placeItems: "center",
-                          flexShrink: 0,
-                          border: done ? "none" : "1.5px solid",
-                          borderColor: active ? "#5C5245" : "#D5CFC3",
-                          bgcolor: done ? "#5C5245" : "transparent",
-                          color: "#fff",
-                          "& svg": { fontSize: 12 },
-                        }}
-                      >
-                        {done ? <Check /> : active ? (
-                          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "#5C5245" }} />
-                        ) : null}
-                      </Box>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          fontWeight: active ? 700 : 500,
-                          color: done || active ? "text.primary" : "text.secondary",
-                        }}
-                      >
-                        {step.label}
-                      </Typography>
-                    </Stack>
-                  );
-                })}
-              </Stack>
-            </>
-          )}
-
-          <Stack direction="row" spacing={1} justifyContent="flex-end">
-            {phase === "running" ? (
-              <>
-                <Typography variant="caption" color="text.secondary" sx={{ flex: 1, alignSelf: "center" }}>
-                  You can keep working; it runs in the background.
-                </Typography>
-                <Button onClick={close} color="inherit">
-                  Cancel
-                </Button>
-              </>
-            ) : phase === "error" ? (
-              <>
-                <Button onClick={close} color="inherit">
-                  Close
-                </Button>
-                <Button variant="contained" onClick={() => startDownload()}>
-                  Try again
-                </Button>
-              </>
-            ) : (
-              <>
-                {made ? (
-                  <Button variant="outlined" startIcon={<ShareOutlined />} onClick={share}>
-                    Share on WhatsApp
-                  </Button>
-                ) : null}
-                <Button variant="contained" onClick={close}>
-                  Done
-                </Button>
-              </>
-            )}
-          </Stack>
-        </Box>
+            </DialogActions>
+          </>
         )}
       </Dialog>
 
-      <Snackbar
-        open={!!toast}
-        autoHideDuration={3000}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      />
+      <Snackbar open={!!toast} autoHideDuration={3000} onClose={() => setToast(null)} message={toast} anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
     </>
   );
 };

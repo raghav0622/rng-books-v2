@@ -5,6 +5,7 @@ import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
 import { useAccountGroupsList } from "../../group";
 import { useAccountAPI } from "../_api";
 import { AccountBook, UpdateAccountBookSchema } from "../_schema";
+import { HALF } from "./CreateAccountModal";
 
 export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
   const { updateAccountState } = useAccountAPI();
@@ -64,13 +65,13 @@ export const useUpdateAccountModal = (account: AccountBook): UseModalForm => {
           name: "accountNumber",
           type: "text",
           label: "Account number (optional)",
-          gridProps: { xs: 12, sm: 6 },
+          gridProps: HALF,
         },
         {
           name: "ifscCode",
           type: "text",
           label: "IFSC code (optional)",
-          gridProps: { xs: 12, sm: 6 },
+          gridProps: HALF,
           description: ((value: unknown) => ifscHint(value)) as never,
           inputProps: { style: { textTransform: "uppercase" }, maxLength: 14, autoCapitalize: "characters" },
         },

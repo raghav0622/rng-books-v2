@@ -1,5 +1,6 @@
 "use client";
 
+import { ToolbarRow, useInToolbarMenu } from "@/components/ToolbarMenu";
 import { APIError } from "@/rng-resource";
 import { currency, fireDate } from "@/schema-utils";
 import { Add, DeleteOutline, EditOutlined, EventRepeatOutlined } from "@mui/icons-material";
@@ -13,13 +14,14 @@ import {
   MenuItem,
   TextField,
 } from "@mui/material";
-import { Box, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
+import { Box, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import { doc, updateDoc } from "firebase/firestore";
 import { useMemo, useState } from "react";
 import { useFirestore } from "@/core/firebase";
 import { bookKind } from "../insights/classify";
 import { useCompanyWatch, useFYWatch } from "../state";
+import { tray, trayLine } from "../theme/theme";
 import { alphabetical } from "../utils/sortOrder";
 import { useYearContext } from "../year/context";
 import { RecurringForm } from "./RecurringForm";
@@ -136,7 +138,7 @@ export function RecurringDialog({
         key={item.id}
         direction="row"
         alignItems="center"
-        sx={{ pl: isNow ? 0.5 : 1.5, pr: 0.5, py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}
+        sx={{ ...trayLine, pl: isNow ? 0.25 : 1.25, pr: 0.25, py: 0.5 }}
       >
         {isNow ? (
           <Checkbox
@@ -205,11 +207,14 @@ export function RecurringDialog({
       </Stack>
     );
   };
-  const list = (rows: RecurringEntry[]) => <Box sx={{ border: 1, borderColor: "divider", borderRadius: "10px" }}>{rows.map(row)}</Box>;
+  const list = (rows: RecurringEntry[]) => <Box sx={tray}>{rows.map(row)}</Box>;
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{!draft ? "Repeating entries" : draft.id ? "Edit repeating entry" : "New repeating entry"}</DialogTitle>
+      <DialogTitle>
+        {!draft ? "Repeating entries" : draft.id ? "Edit repeating entry" : "New repeating entry"}
+        <CloseButton disabled={busy} onClick={onClose} />
+      </DialogTitle>
       {draft ? (
         <>
           {note ? <Alert severity={note.ok ? "success" : "error"} sx={{ mx: 2.5 }}>{note.text}</Alert> : null}
@@ -266,18 +271,15 @@ export function RecurringDialog({
               </Button>
             </Stack>
           </DialogContent>
-          <DialogActions>
-            <Button color="inherit" disabled={busy} onClick={onClose}>
-              Close
-            </Button>
-            {fy.locked ? null : (
+          {fy.locked ? null : (
+            <DialogActions>
               <Button variant="contained" disabled={busy || chosen.length === 0} onClick={post}>
                 {chosen.length
                   ? `Add ${chosen.length} ${chosen.length === 1 ? "entry" : "entries"}`
                   : "Nothing due"}
               </Button>
-            )}
-          </DialogActions>
+            </DialogActions>
+          )}
         </>
       )}
     </Dialog>
@@ -286,19 +288,18 @@ export function RecurringDialog({
 
 export function RecurringButton() {
   const [open, setOpen] = useState(false);
+  const inMenu = useInToolbarMenu();
   return (
     <>
-      <Tip title="Rent, EMI, LIC: add them when they are due">
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<EventRepeatOutlined />}
-          onClick={() => setOpen(true)}
-          sx={{ height: 34, whiteSpace: "nowrap" }}
-        >
-          Repeating entries
-        </Button>
-      </Tip>
+      {inMenu ? (
+        <ToolbarRow icon={<EventRepeatOutlined />} label="Repeating entries" onClick={() => setOpen(true)} />
+      ) : (
+        <Tip title="Rent, EMI, LIC: add them when they are due">
+          <Button size="small" variant="outlined" startIcon={<EventRepeatOutlined />} onClick={() => setOpen(true)} sx={{ height: 40, whiteSpace: "nowrap" }}>
+            Repeating entries
+          </Button>
+        </Tip>
+      )}
       {open ? <RecurringDialog onClose={() => setOpen(false)} /> : null}
     </>
   );

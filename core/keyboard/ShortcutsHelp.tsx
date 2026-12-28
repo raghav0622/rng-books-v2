@@ -3,11 +3,17 @@
 import { formatShortcut } from "@/components/formatShortcut";
 import { DialogContent, DialogTitle } from "@mui/material";
 import { Box, CloseButton, Dialog, Kbd, Stack, Typography } from "@/components/ui";
+import { useMemo } from "react";
+import { masonry } from "../book/masonry";
+import { Block, BlockTitle } from "../group/Block";
+import { useRoom } from "../group/Wall";
+import { trayLine } from "../theme/theme";
 
 type Row = [keys: string[], what: string];
+type Group = { title: string; rows: Row[] };
 
 /** Every shortcut, grouped the way they are used. Shared with the docs page. */
-export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = [
+const SHORTCUT_GROUPS: Group[] = [
   {
     title: "Anywhere in a company",
     rows: [
@@ -47,7 +53,7 @@ export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = 
       [["B"], "Attachments"],
       [["R"], "Repeat every month or year"],
       [["H"], "History of edits"],
-      [["Space"], "Tick it for Edit selected"],
+      [["Space"], "Tick it, to edit or delete several"],
       [["M"], "Its ⋮ menu"],
     ],
   },
@@ -60,36 +66,45 @@ export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = 
   },
 ];
 
-export function Key({ children }: { children: string }) {
-  const label = /[+]/.test(children) && children.length > 1 ? formatShortcut(children) : children;
-  return (
-    <Kbd big>{label}</Kbd>
-  );
-}
+const Key = ({ children }: { children: string }) => <Kbd big>{/[+]/.test(children) && children.length > 1 ? formatShortcut(children) : children}</Kbd>;
 
-export function ShortcutTable({ rows }: { rows: Row[] }) {
+const HEIGHT = { line: 36, title: 36 };
+const tall = (group: Group) => HEIGHT.title + group.rows.reduce((sum, [keys, what]) => sum + HEIGHT.line + (what.length > 44 || keys.length > 2 ? 18 : 0), 0);
+const GAP = 6;
+
+/** The shortcuts of each place in a block, with those of the open page first. */
+export function ShortcutBlocks({ bookPage, columns = 3 }: { bookPage?: boolean; /** So many beside each other at the most. */ columns?: number }) {
+  const { ref, width } = useRoom();
+  const shared = useMemo(() => {
+    const groups = bookPage ? [SHORTCUT_GROUPS[3], ...SHORTCUT_GROUPS.slice(0, 3)] : SHORTCUT_GROUPS;
+    return masonry(groups, Math.max(1, Math.min(columns, Math.floor((width + GAP) / (340 + GAP)))), (group) => tall(group) + GAP);
+  }, [bookPage, columns, width]);
   return (
-    <Box>
-      {rows.map(([keys, what]) => (
-        <Stack
-          key={what}
-          direction="row"
-          alignItems="center"
-          spacing={1.5}
-          sx={{ py: 0.6, "& + &": { borderTop: "1px solid #F5F3EF" } }}
-        >
-          <Stack direction="row" spacing={0.5} sx={{ width: 150, flexShrink: 0, flexWrap: "wrap", rowGap: 0.5 }}>
-            {keys.map((key) => (key === "…" ? <span key={key}>…</span> : <Key key={key}>{key}</Key>))}
-          </Stack>
-          <Typography variant="body2">{what}</Typography>
-        </Stack>
-      ))}
+    <Box ref={ref} sx={{ display: "flex", gap: `${GAP}px` }}>
+      {width ? shared.map((groups, index) => (
+        <Box key={index} sx={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: `${GAP}px`, "&& > *": { flex: "0 0 auto" }, ...(columns > 2 ? { "&& > :last-child": { flexGrow: 1 } } : null) }}>
+          {groups.map((group) => (
+            <Block key={group.title} aria-label={group.title}>
+              <BlockTitle>{group.title}</BlockTitle>
+              <Box sx={{ flex: 1, display: "flex", flexDirection: "column", gap: "3px", "& > *": { flex: "1 0 auto" } }}>
+                {group.rows.map(([keys, what]) => (
+                  <Stack key={what} direction="row" alignItems="center" gap={1.25} sx={{ ...trayLine, minHeight: HEIGHT.line - 3, px: 0.75, py: 0.5 }}>
+                    <Stack direction="row" flexWrap="wrap" alignItems="center" gap="3px" sx={{ width: 124, flexShrink: 0 }}>
+                      {keys.map((key) => (key === "…" ? <span key={key}>…</span> : <Key key={key}>{key}</Key>))}
+                    </Stack>
+                    <Typography sx={{ minWidth: 0, fontSize: 14, lineHeight: 1.3 }}>{what}</Typography>
+                  </Stack>
+                ))}
+              </Box>
+            </Block>
+          ))}
+        </Box>
+      )) : null}
     </Box>
   );
 }
 
 export function ShortcutsHelp({ onClose, bookPage }: { onClose: () => void; bookPage: boolean }) {
-  const groups = bookPage ? [SHORTCUT_GROUPS[3], ...SHORTCUT_GROUPS.slice(0, 3)] : SHORTCUT_GROUPS;
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>
@@ -97,14 +112,7 @@ export function ShortcutsHelp({ onClose, bookPage }: { onClose: () => void; book
         <CloseButton tip="Close (Esc)" onClick={onClose} />
       </DialogTitle>
       <DialogContent>
-        <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
-          {groups.map((group) => (
-            <Box key={group.title}>
-              <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>{group.title}</Typography>
-              <ShortcutTable rows={group.rows} />
-            </Box>
-          ))}
-        </Box>
+        <ShortcutBlocks bookPage={bookPage} columns={2} />
       </DialogContent>
     </Dialog>
   );

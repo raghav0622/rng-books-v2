@@ -7,6 +7,7 @@ import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useAccountsList } from "../../account";
+import { flashBooks } from "../../book/flash";
 import { examplesFrom, suggestBooks } from "../../bank/suggestBooks";
 import { deleteBillFiles, useBillStorage, useSendBill } from "../../bills/_api";
 import { EntryValues, fillFromPayment, takeBack } from "../../bills/fillFromPayment";
@@ -18,8 +19,9 @@ import { useFYWatch } from "../../state";
 import { alphabetical } from "../../utils/sortOrder";
 import { useYearContext } from "../../year/context";
 import { useVoucherAPI } from "../_api";
-import { Bill, BookType, SimpleVoucher, Twin } from "../_schema";
+import { Bill, BookEntry, BookType, SimpleVoucher, Twin } from "../_schema";
 import { duplicateKey } from "../duplicates";
+import { effectOn } from "../effect";
 import { evaluateAmount, parseSmartDate, pastNarrations, usualBooks } from "../keyboardEntry";
 import { rememberBook } from "../lastBook";
 import { type SplitPayment, readSplit } from "../split";
@@ -57,10 +59,10 @@ export type EntryFormProps = {
   onSaved?: (saved: { text: string; bookId: string }) => void;
 };
 
-export type EntryBook = { id: string; name: string; recordType: string; group?: string; locked?: boolean };
-export type EntryProblem = "book" | "date" | "linked" | "amount" | "twin";
+export type EntryBook = { id: string; name: string; recordType: string; group?: string; locked?: boolean; balance?: number };
+export type EntryProblem = "amount" | "book" | "date" | "linked" | "twin";
 
-export const SHOW_DATE = "DD-MM-YY";
+const SHOW_DATE = "DD-MM-YY";
 const today = () => dayjs().format("YYYY-MM-DD");
 
 /** The last date used, for as long as it is the same day: the next entry usually follows it. */
@@ -127,6 +129,15 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
   const linesOf = (id?: string) => (all.find((row) => row.id === id)?.transactions ?? []) as Row[];
   const bookLines = linesOf(book?.id);
   const linkedLines = linesOf(linked?.id);
+
+  /** What a book stands at once this is saved; null as long as that changes nothing in it. */
+  const balanceAfter = ({ id, balance = 0 }: EntryBook) => {
+    const first = book && { type, primaryBook: book.id, primaryBookType: book.recordType as BookType };
+    const others = split.lines ? split.used : [{ amount, book: linked }];
+    const now = others.map((line) => (first && line.amount ? effectOn(id, { ...first, amount: line.amount, secondaryBook: line.book?.id, secondaryBookType: line.book?.recordType as BookType }) : 0));
+    const change = now.reduce((sum, value) => sum + value, 0) - old.reduce((sum, entry) => sum + effectOn(id, entry), 0);
+    return Math.abs(change) < 0.005 ? null : Math.round((balance + change) * 100) / 100;
+  };
 
   /** The same payment in another company's books; a split one stays in this company. */
   const twin = useTwin({ editing, start: editing?.twin ?? prefill?.twin, book, linked, type, amount, date, rows: linkedLines as unknown as SimpleVoucher[] });
@@ -237,6 +248,7 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
   const lockedPart = whole?.parts.map((part) => findBook(part.book)).find((row) => row?.locked);
 
   const problems: Record<EntryProblem, string | null> = {
+    amount: amount === null ? "Not an amount" : amount <= 0 ? "More than zero" : null,
     book: !book ? "Pick the book" : book.locked ? "This book is locked" : null,
     date: !date
       ? "Not a date. Try 5, 5/4 or 05-04-26"
@@ -246,7 +258,6 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
     linked: lockedPart
       ? `${lockedPart.name} is locked. Unlock it to change this payment`
       : split.lines ? split.problem : !linked ? "Pick the other book" : linked.id === book?.id ? "Pick a different book" : null,
-    amount: amount === null ? "Not an amount" : amount <= 0 ? "More than zero" : null,
     twin: alone ? twin.problem : null,
   };
   const firstProblem = (Object.keys(problems) as EntryProblem[]).find((key) => problems[key]) ?? null;
@@ -324,6 +335,7 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
       // One whose other parts are gone is an ordinary entry now.
       else updateSimpleVoucher(editing, { ...payload, split: undefined });
       onClose();
+      flashBooks([book!.id, ...others.map((line) => line.book.id)]);
       return true;
     }
     setBusy(true);
@@ -362,6 +374,7 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
       if (!another) {
         onSaved?.({ text, bookId: payload.primaryBook });
         onClose();
+        flashBooks([book!.id, ...others.map((line) => line.book.id)]);
         return true;
       }
       setSaved((prev) => ({ count: (prev?.count ?? 0) + 1, text }));
@@ -402,6 +415,9 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
     },
     linked,
     setLinked: (next: EntryBook | null) => setLinkedId(next?.id ?? null),
+    balanceAfter,
+    /** The entries of the chosen book, oldest first; empty until they are read. */
+    bookLines: bookLines as unknown as BookEntry[],
     /** The books of a split payment, with what each one gets; null while there is one linked book. */
     lines: split.lines,
     left: split.left,

@@ -38,22 +38,40 @@ describe("heads with their entries in two columns", () => {
     expect([iob.left.length, iob.right.length]).toEqual([21, 20]);
   });
 
-  it("never cuts a head that fits on a page, loses an entry or fills past the end", () => {
+  it("loses no entry, never fills past the end, and cuts a head only in its middle", () => {
     for (let seed = 1; seed < 40; seed += 1) {
       const sizes = Array.from({ length: (seed * 7) % 30 + 1 }, (_, i) => ((seed * 13 + i * i * 7 + i * seed) % (i % 5 ? 9 : 40)) + 1);
       const cards = [card("Opening", 0), ...sizes.map((size, i) => card(`h${i}`, size)), card("Closing", 0)];
       const pages = fill(cards, 120, 300);
       pages.forEach((page, i) => expect(page.used).toBeLessThanOrEqual(i ? 300 : 120));
       const all = flat(pages);
-      expect(all.filter((t) => t.endsWith("continued"))).toEqual([]);
       sizes.forEach((size, i) => {
         const at = all.indexOf(`h${i}`);
-        expect(all.slice(at + 1, at + 1 + size)).toEqual(cards[i + 1].rows.map((r) => r.node));
+        const again = all.indexOf(`h${i} continued`);
+        if (again > 0) {
+          expect(again - at).toBeGreaterThan(12);
+          expect(size - all.slice(at, again).filter((t) => t.startsWith(`h${i}-`)).length).toBeGreaterThanOrEqual(6);
+        }
+        expect(all.filter((t) => t.startsWith(`h${i}-`))).toEqual(cards[i + 1].rows.map((r) => r.node));
+        // A head's own entries stand right under it.
+        expect(all.slice(at + 1, at + 1 + Math.min(size, 6))).toEqual(cards[i + 1].rows.slice(0, 6).map((r) => r.node));
       });
-      expect(all).toHaveLength(sizes.reduce((sum, size) => sum + size + 1, 0) + 3 + pages.filter((p) => p.rows.length).length);
+      const cuts = all.filter((t) => /^h\d+ continued$/.test(t)).length;
+      expect(all).toHaveLength(sizes.reduce((sum, size) => sum + size + 1, 0) + 3 + cuts + pages.filter((p) => p.rows.length).length);
       expect(all.slice(0, 2)).toEqual(["Cr side", "Opening"]);
       expect(all.slice(-2)).toEqual(["Closing", "Total"]);
     }
+  });
+
+  it("carries a long head on where it would leave half a page empty", () => {
+    // Each is a little more than half a page high, so whole ones would take a page each.
+    const pages = fill(["a", "b", "c", "d"].map((name) => card(name, 80)), 699, 700);
+    expect(pages).toHaveLength(3);
+    pages.slice(0, -1).forEach((page) => expect(page.used).toBeGreaterThan(500));
+    // Not where a head is short, or where only a little of it would go in.
+    const whole = (cards: Card<Drawn>[]) => flat(fill(cards)).filter((t) => t.endsWith("continued") && !t.startsWith("Cr"));
+    expect(whole(Array.from({ length: 9 }, (_, i) => card("s" + i, 11)))).toEqual([]);
+    expect(whole([card("a", 46), card("b", 32)])).toEqual([]);
   });
 
   it("carries a head taller than a page on, and names it again", () => {

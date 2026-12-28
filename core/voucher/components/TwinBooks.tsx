@@ -2,27 +2,20 @@
 
 import { Box, ButtonBase, IconButton, Menu, Stack, Typography } from "@/components/ui";
 import { tokens } from "@/core/theme/theme";
-import { Close, DomainAddOutlined, ExpandMore } from "@mui/icons-material";
-import { Button, CircularProgress, ListItemText, MenuItem, SxProps } from "@mui/material";
+import { YearProvider } from "@/core/year/context";
+import type { BookType } from "../_schema";
+import { effectOn } from "../effect";
+import { Close, ExpandMore } from "@mui/icons-material";
+import { Button, CircularProgress, ListItemText, MenuItem } from "@mui/material";
 import { ReactNode, useState } from "react";
+import { type Side, Goes, Stands, Tile, TileName, tiles } from "./EntryTiles";
 import type { TwinForm } from "./useTwin";
-
-/** For a payment between two companies of one person: it is written in both. */
-export function TwinButton({ twin, sx }: { twin: TwinForm; sx?: SxProps }) {
-  // On its way out it has a button of its own to stay.
-  if (!twin.possible || twin.on || twin.leaving) return null;
-  return (
-    <Button variant="outlined" color="inherit" size="small" startIcon={<DomainAddOutlined />} onClick={twin.open} sx={sx}>
-      Also in another company
-    </Button>
-  );
-}
 
 /** What saving does to the entry in the other company, while its box is closed. */
 export function TwinNote({ twin }: { twin: TwinForm }) {
   if (twin.on || !(twin.note || twin.problem)) return null;
   return (
-    <Stack direction="row" alignItems="center" gap={1} sx={{ minHeight: 40, px: 1.5, borderRadius: "10px", bgcolor: twin.leaving ? "error.light" : tokens.soft }}>
+    <Stack direction="row" alignItems="center" gap={1} sx={{ minHeight: 40, px: 1.5, borderRadius: "14px", bgcolor: twin.leaving ? "error.light" : tokens.soft }}>
       <Typography role="status" sx={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: twin.leaving ? "error.main" : "text.secondary" }}>
         {twin.problem ?? twin.note}
       </Typography>
@@ -31,16 +24,37 @@ export function TwinNote({ twin }: { twin: TwinForm }) {
   );
 }
 
-/** The company, and by `picker` its two books. */
-export function TwinBooks({ twin, picker, tried }: { twin: TwinForm; picker: (which: "book" | "linked") => ReactNode; tried: boolean }) {
-  const { company, others, book, type, problem, note } = twin;
+/** The other company, and its two books in tiles of their own. */
+export function TwinBooks({ twin, onPick, picker, tried }: { twin: TwinForm; onPick?: (side: Side) => void; picker?: (side: Side) => ReactNode; tried: boolean }) {
+  const { company, others, type, problem, note } = twin;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (!twin.on) return null;
   const pick = others.length > 1 || !company;
-  const text = problem && (tried || !twin.ready) ? problem : note ?? (book && type ? `${book.name} goes ${type === "CR" ? "up" : "down"} there` : null);
+  const text = problem && (tried || !twin.ready) ? problem : note;
+  const tile = (side: Side) => {
+    const book = twin[side];
+    const [first, second] = [twin.book, twin.linked];
+    const change =
+      book && first && type
+        ? effectOn(book.id, { type, amount: 1, primaryBook: first.id, primaryBookType: first.recordType as BookType, secondaryBook: second?.id, secondaryBookType: second?.recordType as BookType })
+        : 0;
+    const after = book && twin.balanceAfter(book);
+    return (
+      <Tile
+        key={side}
+        side={side}
+        book={book}
+        label={<Goes side={side} change={change} book={book} />}
+        foot={book ? <Stands book={book} balance={after ?? undefined} before={after === null ? null : "After "} /> : null}
+        onClick={onPick && (() => onPick(side))}
+      >
+        {picker ? picker(side) : <TileName book={book} />}
+      </Tile>
+    );
+  };
   return (
-    <Box role="group" aria-label="In another company too" data-twin sx={{ border: 1, borderColor: "divider", borderRadius: "10px", overflow: "hidden", bgcolor: "#fff" }}>
-      <Stack direction="row" alignItems="center" sx={{ pl: 1.75, pr: 0.5, minHeight: 46, bgcolor: tokens.soft }}>
+    <Box role="group" aria-label="In another company too" data-twin sx={{ p: "5px", borderRadius: "23px", bgcolor: tokens.pale, boxShadow: `inset 0 0 0 1px ${tokens.line}` }}>
+      <Stack direction="row" alignItems="center" sx={{ pl: 1.25, minHeight: 42 }}>
         <Typography component="span" sx={{ flexShrink: 0, mr: 0.75, fontSize: 14, color: "text.secondary" }}>Also in</Typography>
         <ButtonBase
           disabled={!pick}
@@ -48,7 +62,7 @@ export function TwinBooks({ twin, picker, tried }: { twin: TwinForm; picker: (wh
           onClick={(event) => setAnchor(event.currentTarget)}
           sx={{ minWidth: 0, minHeight: 40, px: 0.5, gap: 0.25, borderRadius: "8px", justifyContent: "flex-start", textAlign: "left" }}
         >
-          <Typography component="span" sx={{ minWidth: 0, fontSize: 15.5, fontWeight: 700, lineHeight: 1.2, color: company ? "text.primary" : "text.secondary" }}>
+          <Typography component="span" sx={{ minWidth: 0, fontSize: 15.5, fontWeight: 650, lineHeight: 1.2, color: company ? "text.primary" : "text.secondary" }}>
             {company?.name ?? "Pick the company"}
           </Typography>
           {pick ? <ExpandMore sx={{ fontSize: 20, color: "text.secondary" }} /> : null}
@@ -59,14 +73,17 @@ export function TwinBooks({ twin, picker, tried }: { twin: TwinForm; picker: (wh
           <Close sx={{ fontSize: 18 }} />
         </IconButton>
       </Stack>
-      {twin.ready ? (
-        <Box sx={{ borderTop: 1, borderColor: "divider", "& > * + *": { borderTop: `1px solid ${tokens.line}` } }}>
-          {picker("book")}
-          {picker("linked")}
-        </Box>
+      {twin.ready && twin.yearId ? (
+        // Its books, in the colours of its groups.
+        <YearProvider fyId={twin.yearId}>
+          <Box sx={tiles}>
+            {tile("book")}
+            {tile("linked")}
+          </Box>
+        </YearProvider>
       ) : null}
       {text ? (
-        <Typography role="status" sx={{ px: 1.75, py: 1, borderTop: `1px solid ${tokens.line}`, fontSize: 13, lineHeight: 1.3, color: problem === text && tried ? "error.main" : "text.secondary" }}>
+        <Typography role="status" sx={{ px: 1.25, py: 0.75, fontSize: 13.5, lineHeight: 1.3, ...(problem === text && tried ? { fontWeight: 600, color: "error.main" } : { color: "text.secondary" }) }}>
           {text}
         </Typography>
       ) : null}

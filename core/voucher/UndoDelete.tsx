@@ -4,14 +4,16 @@ import { APIError } from "@/rng-resource";
 import { Button, Snackbar } from "@mui/material";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { deleteBillFiles, useBillStorage } from "../bills/_api";
+import { tokens } from "../theme/theme";
 import { useYearContext } from "../year/context";
-import { SAVE_FAILED } from "../year/saveQueue";
+import { SAVE_FAILED } from "../year/saveFailed";
 import type { RemovedVoucher } from "../year/draft";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { BookEntry, Voucher } from "./_schema";
 import { booksOfEntries } from "./bulkDelete";
 
 const UNDO_MS = 8000;
+const NONE = { items: [] as RemovedVoucher[], sent: Promise.resolve(true) };
 
 type Remove = (entry: Voucher | BookEntry) => Promise<void>;
 type RemoveMany = (entries: (Voucher | BookEntry)[]) => Promise<boolean>;
@@ -37,11 +39,11 @@ export function useDeleteEntries() {
 
 /** Sits above the pages, so Undo stays while you move between books. */
 export function UndoDeleteProvider({ children }: { children: React.ReactNode }) {
-  const { mutate, whenSaved } = useYearContext();
+  const { mutate, whenSent } = useYearContext();
   const storage = useBillStorage();
   const [note, setNote] = useState<{ key: number; text: string; undo: boolean } | null>(null);
-  // Taken in this order; Undo puts them back last first.
-  const removed = useRef<RemovedVoucher[]>([]);
+  // Taken in this order; Undo puts them back last first. `sent`: whether the server took the delete.
+  const removed = useRef<{ items: RemovedVoucher[]; sent: Promise<boolean> }>(NONE);
   const key = useRef(0);
 
   const show = useCallback((text: string, undo = false) => {
@@ -51,18 +53,17 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
 
   // Once Undo is gone the deleted entry's bill files go too.
   const settle = useCallback(() => {
-    const bills = removed.current.flatMap((item) => item.voucher.bills ?? []);
-    removed.current = [];
-    if (bills.length) {
-      // Only when the delete itself was saved; a taken-back delete keeps its bills.
-      void whenSaved().then((saved) => (saved ? deleteBillFiles(storage, bills) : undefined));
-    }
-  }, [storage, whenSaved]);
+    const { items, sent } = removed.current;
+    const bills = items.flatMap((item) => item.voucher.bills ?? []);
+    removed.current = NONE;
+    // Only when the delete itself is on the server; a taken-back delete keeps its bills.
+    if (bills.length) void sent.then((saved) => (saved ? deleteBillFiles(storage, bills) : undefined));
+  }, [storage]);
 
   // The delete was taken back: there is nothing to undo.
   useEffect(() => {
     const failed = () => {
-      removed.current = [];
+      removed.current = NONE;
       setNote(null);
     };
     window.addEventListener(SAVE_FAILED, failed);
@@ -73,19 +74,17 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
     async (entry: Voucher | BookEntry) => {
       try {
         let taken: RemovedVoucher | null = null;
-        await mutate(async (draft) => {
-          // With its edit history, should it be put back.
-          await draft.ensureVoucher(entry.id);
-          taken = draft.takeVoucher(entry);
-        }, { books: bookIdsForVoucher(entry as { primaryBook: string; secondaryBook?: string }) });
+        await mutate((draft) => void (taken = draft.takeVoucher(entry)), {
+          books: bookIdsForVoucher(entry as { primaryBook: string; secondaryBook?: string }),
+        });
         settle();
-        removed.current = taken ? [taken] : [];
+        removed.current = { items: taken ? [taken] : [], sent: whenSent() };
         show("Entry deleted", true);
       } catch (error) {
         show(error instanceof APIError ? error.message : "The entry could not be deleted.");
       }
     },
-    [mutate, settle, show]
+    [mutate, settle, show, whenSent]
   );
 
   const removeMany = useCallback<RemoveMany>(
@@ -93,12 +92,11 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
       if (!entries.length) return true;
       try {
         const taken: RemovedVoucher[] = [];
-        await mutate(async (draft) => {
-          if (entries.length <= 25) await Promise.all(entries.map((entry) => draft.ensureVoucher(entry.id)));
-          entries.forEach((entry) => taken.push(draft.takeVoucher(entry)));
-        }, { books: booksOfEntries(entries as { primaryBook: string; secondaryBook?: string }[]) });
+        await mutate((draft) => entries.forEach((entry) => void taken.push(draft.takeVoucher(entry))), {
+          books: booksOfEntries(entries as { primaryBook: string; secondaryBook?: string }[]),
+        });
         settle();
-        removed.current = taken;
+        removed.current = { items: taken, sent: whenSent() };
         show(taken.length === 1 ? "Entry deleted" : `${taken.length} entries deleted`, true);
         return true;
       } catch (error) {
@@ -106,14 +104,14 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
         return false;
       }
     },
-    [mutate, settle, show]
+    [mutate, settle, show, whenSent]
   );
 
   const value = useMemo(() => ({ one: remove, many: removeMany }), [remove, removeMany]);
 
   const undo = async () => {
-    const items = removed.current;
-    removed.current = [];
+    const { items } = removed.current;
+    removed.current = NONE;
     setNote(null);
     if (!items.length) {
       return;
@@ -145,13 +143,12 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
         message={note?.text}
         action={
           note?.undo ? (
-            <Button size="small" onClick={undo} sx={{ color: "inherit", fontWeight: 800 }}>
+            <Button size="small" onClick={undo} sx={{ color: tokens.brassLight, fontWeight: 700 }}>
               Undo
             </Button>
           ) : undefined
         }
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        sx={{ bottom: { xs: 96, md: 24 } }}
       />
     </DeleteContext.Provider>
   );

@@ -2,18 +2,12 @@
 import { groupsThenBooks } from "../utils/sortOrder";
 
 import { currency, fireDateString } from "@/schema-utils";
-import { ArrowForward, Close, FolderOutlined } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  ButtonBase,
-  CircularProgress,
-  Dialog,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { ArrowBack, ArrowForward, FolderOutlined } from "@mui/icons-material";
+import { Button, CircularProgress } from "@mui/material";
+import { Box, ButtonBase, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
+import { IconToolbar } from "@/components/IconToolbar";
+import { Monogram } from "@/components/Monogram";
+import { framed } from "@/core/theme/theme";
 import Link from "@/core/navigation/Link";
 import React, { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Group } from "../group";
@@ -29,7 +23,7 @@ import { AccountToolbar } from "../book/AccountToolbar";
 import { LedgerToolbar } from "../book/LedgerToolbar";
 import { BookQuickMenu } from "../book/BookQuickMenu";
 import { GroupToolbar } from "../group/components/GroupToolbar";
-import { useManyBooksDialog } from "../book/ManyBooksDialog";
+import { useManyBooksDialog } from "../book/useManyBooksDialog";
 import { PlaylistAddOutlined } from "@mui/icons-material";
 import { AccountBook } from "../account/_schema";
 import { LedgerBook } from "../ledger/_schema";
@@ -69,7 +63,6 @@ export function StatementPreviewProvider({ children }: { children: ReactNode }) 
         maxWidth="sm"
         PaperProps={{
           sx: {
-            mt: { sm: 10 },
             maxHeight: { sm: "calc(100vh - 120px)" },
             display: "flex",
             flexDirection: "column",
@@ -92,60 +85,53 @@ export function StatementPreviewProvider({ children }: { children: ReactNode }) 
 }
 
 function Header({
-  eyebrow,
+  icon,
   title,
+  about,
   balance,
   label,
   onClose,
   onBack,
   actions,
 }: {
-  eyebrow: string;
+  icon?: ReactNode;
   title: string;
+  about: string;
   balance: number;
   label: string;
   onClose: () => void;
   onBack?: () => void;
-  /** What can be done with it (lock, edit, delete): under the balance, or behind ⋮ on phones. */
+  /** What can be done with it (lock, edit, delete): beside the name, or behind ⋮ on phones. */
   actions?: ReactNode;
 }) {
   const phone = usePhoneLayout();
   return (
     <Stack
       direction="row"
-      alignItems="flex-start"
-      spacing={1.5}
-      sx={{ px: { xs: 2, sm: 2.5 }, pt: 2.25, pb: 1.75, borderBottom: 1, borderColor: "divider" }}
+      alignItems="center"
+      gap={1.25}
+      sx={{ px: { xs: 1.5, sm: 2 }, pt: { xs: 2.25, sm: 1.75 }, pb: 1.5, borderBottom: 1, borderColor: "divider" }}
     >
+      {onBack ? (
+        <Tip title="Back">
+          <IconButton aria-label="Back" onClick={onBack} sx={[framed, { width: 38, height: 38 }]}>
+            <ArrowBack fontSize="small" />
+          </IconButton>
+        </Tip>
+      ) : (
+        <Monogram name={title} size={40}>{icon}</Monogram>
+      )}
       <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography
-          sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "text.secondary" }}
-        >
-          {onBack ? (
-            <ButtonBase onClick={onBack} sx={{ fontSize: "inherit", fontWeight: "inherit", color: "text.primary", mr: 0.75 }}>
-              ← Back
-            </ButtonBase>
-          ) : null}
-          {eyebrow}
-        </Typography>
-        <Typography sx={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.4, lineHeight: 1.25 }}>
+        <Typography component="h2" title={title} sx={{ fontWeight: 700, fontSize: { xs: 16.5, sm: 18 }, letterSpacing: "-0.015em", lineHeight: 1.25, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere" }}>
           {title}
         </Typography>
-        <Typography sx={{ mt: 0.25, fontWeight: 800, fontSize: 15, color: balanceColor(balance) }}>
-          {label}
-        </Typography>
-        {actions && !phone ? (
-          <Stack direction="row" alignItems="center" spacing={0.25} sx={{ mt: 0.75, ml: -0.75, flexWrap: "wrap" }}>
-            {actions}
-          </Stack>
-        ) : null}
+        <Stack direction="row" flexWrap="wrap" alignItems="baseline" columnGap={1}>
+          <Typography sx={{ fontWeight: 700, fontSize: 15, lineHeight: 1.4, whiteSpace: "nowrap", color: balanceColor(balance) }}>{label}</Typography>
+          <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>{about}</Typography>
+        </Stack>
       </Box>
-      {actions && phone ? <ToolbarMenu label="More">{actions}</ToolbarMenu> : null}
-      <Tooltip title="Close">
-        <IconButton aria-label="Close" onClick={onClose} sx={{ mr: "-6px !important", ml: { xs: "4px !important" } }}>
-          <Close />
-        </IconButton>
-      </Tooltip>
+      {actions ? phone ? <ToolbarMenu label="More" sx={{ width: 36, height: 36 }}>{actions}</ToolbarMenu> : <IconToolbar size={30}>{actions}</IconToolbar> : null}
+      <CloseButton inRow onClick={onClose} />
     </Stack>
   );
 }
@@ -185,7 +171,7 @@ function BookPreview({
   if (!book || !fy) {
     return (
       <Box sx={{ p: 4, textAlign: "center" }}>
-        <Typography color="text.secondary">This book is not in the year.</Typography>
+        <Typography variant="body2" color="text.secondary">This book is not in the year.</Typography>
       </Box>
     );
   }
@@ -197,8 +183,8 @@ function BookPreview({
   return (
     <>
       <Header
-        eyebrow={(kind === "account" ? "Account" : "Ledger") + " · last 10 entries"}
         title={book.name}
+        about={(kind === "account" ? "Account" : "Ledger") + ", last 10 entries"}
         balance={book.balance}
         label={money(book.balance, kind)}
         onClose={onClose}
@@ -237,19 +223,19 @@ function BookPreview({
                 sx={{
                   px: { xs: 2, sm: 2.5 },
                   py: 1,
-                  "& + &": { borderTop: "1px solid #F0F0F2" },
-                  "&:hover": { bgcolor: "#F4F4F5" },
+                  "& + &": { borderTop: "1px solid #F0EDE7" },
+                  "&:hover": { bgcolor: "#F5F3EF" },
                 }}
               >
                 <Box
                   sx={{
                     width: 30,
                     flexShrink: 0,
-                    fontSize: 11,
-                    fontWeight: 800,
+                    fontSize: 11.5,
+                    fontWeight: 700,
                     textAlign: "center",
-                    py: 0.25,
-                    borderRadius: 1,
+                    py: "3px",
+                    borderRadius: "6px",
                     color: row.type === "CR" ? "success.main" : "error.main",
                     bgcolor: row.type === "CR" ? "success.light" : "error.light",
                   }}
@@ -273,7 +259,7 @@ function BookPreview({
                   <Typography
                     sx={{
                       fontSize: 13.5,
-                      fontWeight: 800,
+                      fontWeight: 700,
                       whiteSpace: "nowrap",
                       color: row.type === "CR" ? "success.main" : "error.main",
                     }}
@@ -296,7 +282,7 @@ function BookPreview({
         direction="row"
         alignItems="center"
         spacing={1}
-        sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA" }}
+        sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAF9F7" }}
       >
         <Typography variant="caption" color="text.secondary" sx={{ flex: 1, display: { xs: "none", sm: "block" } }}>
           {entries.length} {entries.length === 1 ? "entry" : "entries"} in FY {fy.name}
@@ -308,7 +294,7 @@ function BookPreview({
           variant="outlined"
           size="small"
           endIcon={<ArrowForward />}
-          sx={{ height: 40, flex: { xs: 1, sm: "none" }, whiteSpace: "nowrap" }}
+          sx={{ minHeight: 40, flex: { xs: 1, sm: "none" }, whiteSpace: "nowrap" }}
         >
           Full statement
         </Button>
@@ -336,7 +322,7 @@ function GroupPreview({
   if (!group) {
     return (
       <Box sx={{ p: 4, textAlign: "center" }}>
-        <Typography color="text.secondary">This group is not in the year.</Typography>
+        <Typography variant="body2" color="text.secondary">This group is not in the year.</Typography>
       </Box>
     );
   }
@@ -348,8 +334,9 @@ function GroupPreview({
   return (
     <>
       <Header
-        eyebrow={"Group · " + (kind === "account" ? "Balance Sheet" : "Capital A/c")}
+        icon={<FolderOutlined />}
         title={group.name}
+        about={"Group in " + (kind === "account" ? "Balance Sheet" : "Capital A/c")}
         balance={group.balance}
         label={money(group.balance, kind)}
         onClose={onClose}
@@ -381,8 +368,8 @@ function GroupPreview({
                 alignItems="center"
                 sx={{
                   pr: isGroup ? 0 : { xs: 1, sm: 1.5 },
-                  "&:hover": { bgcolor: "#F4F4F5" },
-                  "& + &": { borderTop: "1px solid #F0F0F2" },
+                  "&:hover": { bgcolor: "#F5F3EF" },
+                  "& + &": { borderTop: "1px solid #F0EDE7" },
                 }}
               >
               <ButtonBase
@@ -407,22 +394,7 @@ function GroupPreview({
                   textAlign: "left",
                 }}
               >
-                <Box
-                  sx={{
-                    width: 30,
-                    height: 30,
-                    flexShrink: 0,
-                    borderRadius: 2,
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 13,
-                    fontWeight: 800,
-                    bgcolor: "#F4F4F5",
-                    color: "text.primary",
-                  }}
-                >
-                  {isGroup ? <FolderOutlined sx={{ fontSize: 17 }} /> : item.name?.[0]?.toUpperCase()}
-                </Box>
+                <Monogram size={32} name={item.name}>{isGroup ? <FolderOutlined sx={{ fontSize: 18 }} /> : undefined}</Monogram>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
                     {item.name}
@@ -447,7 +419,7 @@ function GroupPreview({
         direction="row"
         alignItems="center"
         spacing={1}
-        sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA" }}
+        sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: 1, borderColor: "divider", bgcolor: "#FAF9F7" }}
       >
         <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
           Tap a book for its last 10 entries
@@ -456,7 +428,7 @@ function GroupPreview({
           component={Link}
           href={sectionHref}
           onClick={onClose}
-          variant="contained"
+          variant="outlined"
           size="small"
           endIcon={<ArrowForward />}
         >

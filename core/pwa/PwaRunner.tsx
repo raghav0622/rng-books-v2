@@ -4,22 +4,11 @@ import { useEffect } from "react";
 import { useRouter } from "../navigation/useRouter";
 import { markStale } from "../navigation/freshVersion";
 import { checkReminders, notifyState, refreshDaily, wakeInBackground } from "./notify";
-import { readLastYear } from "../company/lastYear";
 import { isInstalled } from "../layout/InstallApp";
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD ?? "";
 const LOOK_AGAIN = 20 * 60 * 1000;
 const RELOADED = "rng-books:reloaded-at";
-
-/** The pages worth having offline: one of each kind opens every other of that kind. */
-export function pagesToKeep(lastYear: string | null): string[] {
-  const pages = ["/", "/docs"];
-  if (!lastYear) return pages;
-  const base = `/company/${lastYear}`;
-  const sections = ["", "/accounts", "/accounts/transfers", "/ledgers", "/groups", "/transactions", "/monthly", "/check"];
-  // Any id will do for the book pages; the service worker puts the right one in.
-  return [...pages, ...sections.map((section) => base + section), `${base}/account/any-account-page`, `${base}/ledger/any-ledger-page`];
-}
 
 /** Starts the service worker, keeps the app whole offline, and looks for new versions. */
 export function PwaRunner() {
@@ -28,27 +17,29 @@ export function PwaRunner() {
   useEffect(() => {
     // `next dev` changes its files all the time: no service worker there.
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    const workers = navigator.serviceWorker;
     let looked = Date.now();
     let stop = false;
 
-    const saveApp = async () => {
-      const registration = await navigator.serviceWorker.ready;
+    const start = async () => {
+      await workers.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
+      const { active } = await workers.ready;
       const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
       if (stop || !navigator.onLine || (saveData && !isInstalled())) return;
-      registration.active?.postMessage({ type: "save-app", pages: pagesToKeep(readLastYear()) });
+      active?.postMessage({ type: "save-app" });
     };
-    const look = async () => {
+    // The browser looks for a new version at every opening; this is for a window that stays open.
+    const look = () => {
       if (document.hidden) return;
       void checkReminders();
       if (!navigator.onLine || Date.now() - looked < LOOK_AGAIN) return;
       looked = Date.now();
-      const live = await fetch("/version", { cache: "no-store" })
-        .then((response) => (response.ok ? response.text() : ""))
-        .catch(() => "");
-      if (live && live !== BUILD) markStale();
+      void workers.getRegistration().then((registration) => registration?.update()).catch(() => undefined);
     };
-    const onMessage = (event: MessageEvent) => {
-      if (event.data?.type === "open" && typeof event.data.url === "string") router.push(event.data.url);
+    const onMessage = ({ data }: MessageEvent) => {
+      if (data?.type === "open" && typeof data.url === "string") router.push(data.url);
+      // Another version is ready on this device: the next page change opens it.
+      if (data?.type === "version" && data.build !== BUILD) markStale();
     };
     // A part of the old version is gone from the server: load the new one, once.
     const onLost = (error: unknown) => {
@@ -62,10 +53,9 @@ export function PwaRunner() {
     const onError = (event: ErrorEvent) => onLost(event.error);
     const onRejection = (event: PromiseRejectionEvent) => onLost(event.reason);
 
-    navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(BUILD)}`, { updateViaCache: "none" }).catch(() => undefined);
     // After the first screen: saving the app must not slow it down.
-    const later = window.setTimeout(saveApp, 6000);
-    navigator.serviceWorker.addEventListener("message", onMessage);
+    const later = window.setTimeout(start, 6000);
+    workers.addEventListener("message", onMessage);
     document.addEventListener("visibilitychange", look);
     window.addEventListener("focus", look);
     window.addEventListener("error", onError);
@@ -79,7 +69,7 @@ export function PwaRunner() {
     return () => {
       stop = true;
       window.clearTimeout(later);
-      navigator.serviceWorker.removeEventListener("message", onMessage);
+      workers.removeEventListener("message", onMessage);
       document.removeEventListener("visibilitychange", look);
       window.removeEventListener("focus", look);
       window.removeEventListener("error", onError);

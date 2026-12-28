@@ -1,7 +1,7 @@
 import { ifscHint } from "@/core/utils/ifsc";
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 
-import { createSelectProps, createToggleButtonsProps } from "@/rng-form/components";
+import { createSelectProps, createToggleButtonsProps } from "@/rng-form/options";
 import { fireDate } from "@/schema-utils";
 import dayjs from "dayjs";
 import { useAccountGroupsList } from "../../group";
@@ -97,7 +97,7 @@ export const useCreateAccountModal = ({
           ],
           { getOptionLabel: (option) => option.label, optionModifier: (option) => option.value }
         ),
-        toggleButtonProps: { size: "small", sx: { height: 56 } },
+        toggleButtonProps: { size: "small", sx: { height: 48 } },
         gridProps: { xs: 4, sm: 3 },
       },
       {

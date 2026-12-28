@@ -3,27 +3,22 @@
 import { AttachmentPicker } from "@/core/bills/AttachmentPicker";
 import { KeyboardOnly, useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { currency } from "@/schema-utils";
-import { Close } from "@mui/icons-material";
 import {
   Alert,
   Autocomplete,
-  Box,
   Button,
   Checkbox,
   CircularProgress,
-  Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
-  IconButton,
-  Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
-  Typography,
   useMediaQuery,
 } from "@mui/material";
+import { Box, CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import React, { useEffect, useRef, useState } from "react";
 import { drCr, kindOfRecord } from "../../utils/drcr";
@@ -259,12 +254,12 @@ function WideEntryForm({ form }: { form: EntryForm }) {
                     pick(type === "CR" ? "DR" : "CR");
                   }
                 }}
-                sx={{ height: 56 }}
+                sx={{ height: 48 }}
               >
-                <ToggleButton value="DR" sx={{ px: 2, fontWeight: 800 }}>
+                <ToggleButton value="DR" sx={{ px: 2 }}>
                   DR
                 </ToggleButton>
-                <ToggleButton value="CR" sx={{ px: 2, fontWeight: 800 }}>
+                <ToggleButton value="CR" sx={{ px: 2 }}>
                   CR
                 </ToggleButton>
               </ToggleButtonGroup>
@@ -361,32 +356,47 @@ export function EntryDialog(props: EntryFormProps) {
   const phone = useMediaQuery("(max-width:599.95px)", { noSsr: true });
   const hasKeyboard = useHasKeyboard();
   const { onClose, editing, prefill } = props;
+  const [leaving, setLeaving] = useState(false);
   return (
-    <Dialog
-      open
-      onClose={(_, reason) => {
-        // A tap beside the form must not throw away what was typed.
-        if (form.busy || (reason === "backdropClick" && form.changed)) return;
-        onClose();
-      }}
-      fullWidth
-      maxWidth="sm"
-    >
-      <DialogTitle sx={{ pr: 7 }}>
-        {editing ? "Edit entry" : prefill?.date && !prefill.files ? "Copy entry" : "New entry"}
-        {/* From another app: no page behind it said whose books these are. */}
-        {prefill?.files ? (
-          <Typography noWrap sx={{ fontSize: 13, color: "text.secondary" }}>
-            {form.fy.company?.name} · FY {form.fy.name}
-          </Typography>
-        ) : null}
-        <Tooltip title={hasKeyboard ? "Close (Esc)" : ""}>
-          <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: { xs: 8, sm: 16 }, top: 12 }}>
-            <Close />
-          </IconButton>
-        </Tooltip>
-      </DialogTitle>
-      {phone ? <PhoneEntryForm form={form} /> : <WideEntryForm form={form} />}
-    </Dialog>
+    <>
+      <Dialog
+        open
+        onClose={(_, reason) => {
+          // A tap beside the form must not throw away what was typed.
+          if (form.busy || (reason === "backdropClick" && form.changed)) return;
+          // On a phone this is the Back button, which is pressed before one thinks.
+          if (form.changed && window.matchMedia("(pointer: coarse)").matches) return setLeaving(true);
+          onClose();
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>
+          {editing ? "Edit entry" : prefill?.date && !prefill.files ? "Copy entry" : "New entry"}
+          {/* From another app: no page behind it said whose books these are. */}
+          {prefill?.files ? (
+            <Typography noWrap sx={{ fontSize: 13, color: "text.secondary" }}>
+              {form.fy.company?.name} · FY {form.fy.name}
+            </Typography>
+          ) : null}
+          <CloseButton tip={hasKeyboard ? "Close (Esc)" : ""} onClick={onClose} />
+        </DialogTitle>
+        {phone ? <PhoneEntryForm form={form} /> : <WideEntryForm form={form} />}
+      </Dialog>
+      {leaving ? (
+        <Dialog open onClose={() => setLeaving(false)} fullWidth maxWidth="xs">
+          <DialogTitle>Close without saving?</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2" color="text.secondary">
+              What you typed is lost then.
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button color="error" onClick={onClose}>Close</Button>
+            <Button variant="contained" autoFocus onClick={() => setLeaving(false)}>Keep typing</Button>
+          </DialogActions>
+        </Dialog>
+      ) : null}
+    </>
   );
 }

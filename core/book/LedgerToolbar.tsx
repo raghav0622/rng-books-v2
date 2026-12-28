@@ -1,6 +1,6 @@
 "use client";
 import { ShortcutIconButton } from "@/components";
-import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
+import { DeleteOutline, EditOutlined, LockOpenOutlined, LockOutlined } from "@mui/icons-material";
 import { ConfirmPasswordModal } from "../auth";
 import { LedgerBook, useLedgerAPI, useUpdateLedgerModal } from "../ledger";
 import { useFYWatch } from "../state";
@@ -33,9 +33,9 @@ export const LedgerToolbar: React.FC<{
         }
       >
         {ledger.locked ? (
-          <Lock fontSize="inherit" />
+          <LockOutlined fontSize="inherit" />
         ) : (
-          <LockOpen fontSize="inherit" />
+          <LockOpenOutlined fontSize="inherit" />
         )}
       </ShortcutIconButton>
       <ConvertBookButton book={ledger} />
@@ -46,7 +46,7 @@ export const LedgerToolbar: React.FC<{
         size="small"
         onClick={updateModalOpen}
       >
-        <Edit fontSize="inherit" />
+        <EditOutlined fontSize="inherit" />
       </ShortcutIconButton>
       {updateModalContent}
       <ClearBookEntriesButton book={ledger} />
@@ -63,7 +63,7 @@ export const LedgerToolbar: React.FC<{
             size="small"
             onClick={open}
           >
-            <Delete fontSize="inherit" />
+            <DeleteOutline fontSize="inherit" />
           </ShortcutIconButton>
         )}
       </ConfirmPasswordModal>

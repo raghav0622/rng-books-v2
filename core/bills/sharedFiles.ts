@@ -1,4 +1,4 @@
-/** Where the service worker leaves files shared from another app (public/sw.js). */
+/** Where the service worker leaves files shared from another app (core/pwa/sw.js). */
 const SHARED = "rng-shared";
 /** What was shared and never used does not turn up in an entry much later. */
 const TOO_OLD = 60 * 60 * 1000;

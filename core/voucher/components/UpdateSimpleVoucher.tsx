@@ -1,7 +1,7 @@
 "use client";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
-import { createSelectProps } from "@/rng-form/components";
+import { createSelectProps } from "@/rng-form/options";
 import {
   APIFormErrorHandler,
   UseModalForm,

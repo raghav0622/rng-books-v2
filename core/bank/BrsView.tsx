@@ -2,7 +2,8 @@
 
 import { currency } from "@/schema-utils";
 import { PictureAsPdfOutlined } from "@mui/icons-material";
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Alert, Button, CircularProgress } from "@mui/material";
+import { Box, Stack, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import { useState } from "react";
 import type { Brs, BrsItem } from "./brs";
@@ -57,7 +58,7 @@ export function BrsView({ brs, account, company }: { brs: Brs; account: string; 
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, px: 1.5, py: 1 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
         <Box>
-          <Typography sx={{ fontWeight: 800, fontSize: 15 }}>Bank reconciliation</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: 15 }}>Bank reconciliation</Typography>
           <Typography variant="caption" color="text.secondary">
             As on {dayjs(brs.asOn).format("DD MMM YYYY")}, the statement&apos;s last day
           </Typography>
@@ -84,7 +85,7 @@ export function BrsView({ brs, account, company }: { brs: Brs; account: string; 
       </Stack>
       {row("Balance as per books", drCr(brs.bookBalance), true)}
       {parts.map((part) => (
-        <Box key={part.title} sx={{ py: 0.5, borderTop: "1px solid #F4F4F5" }}>
+        <Box key={part.title} sx={{ py: 0.5, borderTop: "1px solid #F5F3EF" }}>
           {row(part.title, (part.sign > 0 ? "+ " : "− ") + money(part.items.reduce((sum, item) => sum + item.amount, 0)))}
           {part.items.map((item, index) => (
             <Stack key={index} direction="row" justifyContent="space-between" spacing={1} sx={{ pl: 1.5, fontSize: 12.5, color: "text.secondary" }}>

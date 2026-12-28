@@ -2,7 +2,8 @@
 
 import { APIError } from "@/rng-resource";
 import { Fingerprint } from "@mui/icons-material";
-import { Alert, Box, Button, GlobalStyles, Modal, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, GlobalStyles, Modal, TextField } from "@mui/material";
+import { Box, Stack, Typography } from "@/components/ui";
 import { FormEvent, PropsWithChildren, useCallback, useEffect, useRef, useState } from "react";
 import { useCheckPassword, usePasswordReset } from "../auth/_api";
 import { useCurrentUserStrict } from "../auth/_context";
@@ -129,7 +130,7 @@ function LockScreen({ byHand }: { byHand: boolean }) {
         >
           {hideTheRest}
           <BrandMark size={56} />
-          <Typography id="app-lock-title" component="h1" sx={{ mb: 1, fontSize: 20, fontWeight: 800, letterSpacing: -0.4 }}>
+          <Typography id="app-lock-title" component="h1" sx={{ mb: 1, fontSize: 20, fontWeight: 700, letterSpacing: "-0.015em" }}>
             RNG Books is locked
           </Typography>
           {withPassword ? (

@@ -5,20 +5,22 @@ import { POST } from "@/app/share/route";
 import { takeSharedFiles } from "@/core/bills/sharedFiles";
 
 const ORIGIN = "https://books.test";
-const code = readFileSync("public/sw.js", "utf8");
+const code = readFileSync("core/pwa/sw.js", "utf8");
 const html = (body: string) => new Response(body, { headers: { "content-type": "text/html" } });
+const EXTRA = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/badge-96.png", "/font-Roboto/Roboto-Medium.ttf", "/font-Roboto/Roboto-Black.ttf"];
 
-/** Runs sw.js with small stand-ins for the browser's caches, network and clients. */
-function start(build: string, stores = new Map<string, Map<string, Response>>()) {
+/** Runs the worker of one build with small stand-ins for the browser's caches, network and windows. */
+function start(build: string, { stores = new Map<string, Map<string, Response>>(), active = false, saveData = false } = {}) {
   const handlers: Record<string, (event: any) => void> = {};
-  const net = { online: true, pages: {} as Record<string, () => Response> };
+  const net = { online: true, pages: {} as Record<string, () => Response>, asked: [] as string[] };
   const shown: { title: string; options: any }[] = [];
   const posted: any[] = [];
   const windows: any[] = [];
   const key = (at: string | Request) => new URL(typeof at === "string" ? at : at.url, ORIGIN).href;
   const load = async (at: any) => {
-    if (!net.online) throw new TypeError("offline");
     const path = new URL(typeof at === "string" ? at : at.url ?? at.href, ORIGIN).pathname;
+    net.asked.push(path);
+    if (!net.online) throw new TypeError("offline");
     return net.pages[path]?.() ?? new Response("", { status: 404 });
   };
   const open = async (name: string) => {
@@ -37,15 +39,16 @@ function start(build: string, stores = new Map<string, Map<string, Response>>())
     };
   };
   const self: any = {
-    location: new URL(`${ORIGIN}/sw.js?v=${build}`),
+    location: new URL(`${ORIGIN}/sw.js`),
     addEventListener: (type: string, run: any) => (handlers[type] = run),
     skipWaiting: async () => undefined,
-    registration: { showNotification: async (title: string, options: any) => void shown.push({ title, options }) },
+    navigator: { connection: { saveData } },
+    registration: { active: active ? {} : null, showNotification: async (title: string, options: any) => void shown.push({ title, options }) },
     clients: { claim: async () => undefined, matchAll: async () => windows, openWindow: async (url: string) => posted.push(url) },
     Notification: { permission: "granted" },
   };
   const caches = { open, keys: async () => Array.from(stores.keys()), delete: async (name: string) => stores.delete(name) };
-  runInNewContext(code, { self, URL, Response, fetch: load, setTimeout, Promise, Date, Notification: self.Notification, caches });
+  runInNewContext(code.replace("__BUILD__", build), { self, URL, Response, fetch: load, setTimeout, Promise, Date: { now: () => Date.now() }, Notification: self.Notification, caches });
   const fire = async (type: string, event: any = {}) => {
     const waits: Promise<unknown>[] = [];
     let answer: Promise<Response> | undefined;
@@ -58,43 +61,127 @@ function start(build: string, stores = new Map<string, Map<string, Response>>())
   return { net, stores, caches, shown, posted, windows, fire, visit, say: (data: any) => fire("message", { data }) };
 }
 
-describe("offline pages", () => {
-  let sw: ReturnType<typeof start>;
-  beforeEach(() => {
-    sw = start("b1");
+describe("the saved app", () => {
+  /** What a server with this build on it answers. */
+  const deploy = (net: ReturnType<typeof start>["net"], build: string) => {
+    net.pages = {};
+    EXTRA.forEach((path) => (net.pages[path] = () => new Response(path)));
+    net.pages["/"] = net.pages["/company/y1/account/b1"] = net.pages["/docs"] = () => html(`<html data-build="${build}">`);
+    net.pages[`/_next/static/${build}.js`] = () => new Response(build);
+    net.pages[`/_next/static/app-files-${build}.json`] = () => new Response(JSON.stringify([`/_next/static/${build}.js`]));
+    net.pages["/version"] = () => new Response(build);
+  };
+  const version = (build: string, options: Parameters<typeof start>[1] = {}) => {
+    const sw = start(build, options);
+    deploy(sw.net, build);
+    return sw;
+  };
+  const file = (sw: ReturnType<typeof start>, name: string) => sw.fire("fetch", { request: { method: "GET", url: `${ORIGIN}/_next/static/${name}.js`, mode: "no-cors" } });
+  const text = async (answer: Promise<Response | undefined>) => (await answer)!.text();
+  const page = (build: string) => `<html data-build="${build}">`;
+
+  it("opens every address without the network, from one saved page", async () => {
+    const sw = version("b1");
+    await sw.fire("install");
+    sw.net.asked = [];
+    for (const path of ["/", "/docs", "/company/y1", "/company/y2/account/b2?do=entry", "/?do=shared"]) expect(await text(sw.visit(path))).toBe(page("b1"));
+    expect(await text(file(sw, "b1"))).toBe("b1");
+    expect(sw.net.asked).toEqual([]);
   });
 
-  it("opens any book from one saved book page, with that book's ids", async () => {
-    sw.net.pages["/company/yearAAAA/account/bookAAAA"] = () => html("year yearAAAA book bookAAAA");
-    await sw.visit("/company/yearAAAA/account/bookAAAA");
+  it("asks the server while the app is not saved whole, and has the page for when there is no internet", async () => {
+    const sw = version("b1", { saveData: true });
+    await sw.fire("install");
+    expect(await text(sw.visit("/company/y1/account/b1"))).toBe(page("b1"));
+    expect(sw.net.asked).toContain("/company/y1/account/b1");
     sw.net.online = false;
-    expect(await (await sw.visit("/company/yearBBBB/account/bookBBBB"))!.text()).toBe("year yearBBBB book bookBBBB");
+    expect(await text(sw.visit("/company/y7/ledger/b7"))).toBe(page("b1"));
   });
 
-  it("does not mistake a section for a book, and goes home for a page never saved", async () => {
-    sw.net.pages["/"] = () => html("home");
-    sw.net.pages["/company/yearAAAA/transactions"] = () => html("entries yearAAAA");
-    await sw.visit("/");
-    await sw.visit("/company/yearAAAA/transactions");
+  it("says so when there is no internet and nothing is saved", async () => {
+    const sw = version("b1");
     sw.net.online = false;
-    expect(await (await sw.visit("/company/yearAAAA/transactions"))!.text()).toBe("entries yearAAAA");
-    expect(sw.stores.get("rng-pages-b1")!.has(`${ORIGIN}/__page/company/*/transactions`)).toBe(true);
+    const answer = (await sw.visit("/company/y1"))!;
+    expect([answer.status, (await answer.text()).includes("No internet")]).toEqual([503, true]);
   });
 
-  it("saves every file, and lets go of them two versions later", async () => {
-    const build = (name: string, worker: ReturnType<typeof start>) => {
-      ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/badge-96.png", "/font-Roboto/Roboto-Medium.ttf", "/font-Roboto/Roboto-Black.ttf", `/_next/static/${name}.js`].forEach(
-        (path) => (worker.net.pages[path] = () => new Response(path))
-      );
-      worker.net.pages[`/_next/static/app-files-${name}.json`] = () => new Response(JSON.stringify([`/_next/static/${name}.js`]));
-      return worker.say({ type: "save-app", pages: [] });
-    };
-    const has = (name: string) => sw.stores.get("rng-files-2")!.has(`${ORIGIN}/_next/static/${name}.js`);
-    await build("b1", sw);
-    await build("b2", start("b2", sw.stores));
-    expect([has("b1"), has("b2")]).toEqual([true, true]);
-    await build("b3", start("b3", sw.stores));
-    expect([has("b1"), has("b2"), has("b3")]).toEqual([false, true, true]);
+  it("takes a new version only when all of it is here", async () => {
+    const old = version("b1");
+    await old.fire("install");
+    const next = version("b2", { stores: old.stores, active: true });
+    delete next.net.pages["/_next/static/b2.js"];
+    await expect(next.fire("install")).rejects.toThrow();
+    old.net.online = false;
+    expect(await text(old.visit("/company/y1"))).toBe(page("b1"));
+
+    deploy(next.net, "b2");
+    await next.fire("install");
+    const told: any[] = [];
+    next.windows.push({ postMessage: (message: any) => told.push({ ...message }) });
+    await next.fire("activate");
+    expect(told).toEqual([{ type: "version", build: "b2" }]);
+    next.net.online = false;
+    expect(await text(next.visit("/company/y1"))).toBe(page("b2"));
+    // A window still open on the version before gets its files.
+    expect(await text(file(next, "b1"))).toBe("b1");
+  });
+
+  it("does not keep the page of another version under its own name", async () => {
+    const sw = version("b1", { saveData: true });
+    deploy(sw.net, "b2");
+    expect(await text(sw.visit("/"))).toBe(page("b2"));
+    sw.net.online = false;
+    expect((await sw.visit("/"))!.status).toBe(503);
+  });
+
+  it("goes back to the server when a file of the saved version is gone", async () => {
+    const sw = version("b1");
+    await sw.fire("install");
+    await (await sw.caches.open("rng-files-2")).delete("/_next/static/b1.js");
+    deploy(sw.net, "b2");
+    expect((await file(sw, "b1"))!.status).toBe(404);
+    expect(await text(sw.visit("/"))).toBe(page("b2"));
+  });
+
+  it("asks the server first when the saved version is a week old", async () => {
+    vi.useFakeTimers({ now: Date.now() - 8 * 24 * 3600_000, toFake: ["Date"] });
+    const sw = version("b1");
+    await sw.fire("install");
+    vi.useRealTimers();
+    deploy(sw.net, "b2");
+    expect(await text(sw.visit("/"))).toBe(page("b2"));
+    sw.net.online = false;
+    expect(await text(sw.visit("/"))).toBe(page("b1"));
+  });
+
+  it("is saved later when the first visit could not", async () => {
+    const sw = version("b1", { saveData: true });
+    await sw.fire("install");
+    await sw.say({ type: "save-app" });
+    sw.net.asked = [];
+    expect(await text(sw.visit("/company/y1"))).toBe(page("b1"));
+    await sw.say({ type: "save-app" });
+    expect(sw.net.asked).toEqual([]);
+  });
+
+  it("lets go of files two versions later", async () => {
+    let sw = version("b1");
+    await sw.fire("install");
+    await sw.fire("activate");
+    const has = () => ["b1", "b2", "b3"].map((name) => sw.stores.get("rng-files-2")!.has(`${ORIGIN}/_next/static/${name}.js`));
+    for (const [build, kept] of [["b2", [true, true, false]], ["b3", [false, true, true]]] as const) {
+      sw = version(build, { stores: sw.stores, active: true });
+      await sw.fire("install");
+      await sw.fire("activate");
+      expect(has()).toEqual(kept);
+    }
+    expect(Array.from(sw.stores.keys()).filter((name) => name.startsWith("rng-pages-"))).toEqual(["rng-pages-b3"]);
+  });
+
+  it("leaves other addresses to the server", async () => {
+    const sw = version("b1");
+    await sw.fire("install");
+    expect(await sw.visit("/version")).toBeUndefined();
   });
 });
 

@@ -4,12 +4,10 @@ import {
   Card,
   CardContent,
   CardHeader,
-  IconButton,
   TextFieldProps as MuiTextFieldProps,
   Paper,
-  Stack,
-  Tooltip,
 } from "@mui/material";
+import { IconButton, Stack, Tip } from "@/components/ui";
 
 import { Coordinates } from "react-advanced-cropper";
 
@@ -135,7 +133,7 @@ const ImagePreview: React.FC<{
           gap={2}
           justifyContent={"flex-end"}
         >
-          <Tooltip title="Remove file">
+          <Tip title="Remove file">
           <IconButton aria-label="Remove file"
             onClick={() => {
               removeFile();
@@ -144,7 +142,7 @@ const ImagePreview: React.FC<{
           >
             <RemoveCircle color="error" fontSize="inherit" />
           </IconButton>
-          </Tooltip>
+          </Tip>
 
           <Modal open={open} onClose={handleClose}>
             <Paper
@@ -269,7 +267,7 @@ export function ImageMultiUplaod<Schema extends z.ZodTypeAny>({
           }
           action={
             <>
-              <Tooltip title={"Add Images / Docs"}>
+              <Tip title={"Add Images / Docs"}>
                 <IconButton
                   onClick={() => {
                     hiddenFileInput.current?.click();
@@ -277,7 +275,7 @@ export function ImageMultiUplaod<Schema extends z.ZodTypeAny>({
                 >
                   <AddCircle />
                 </IconButton>
-              </Tooltip>
+              </Tip>
             </>
           }
         />

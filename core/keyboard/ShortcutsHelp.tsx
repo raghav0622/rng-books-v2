@@ -1,8 +1,8 @@
 "use client";
 
 import { formatShortcut } from "@/components/formatShortcut";
-import { Box, Dialog, DialogContent, DialogTitle, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import { Close } from "@mui/icons-material";
+import { DialogContent, DialogTitle } from "@mui/material";
+import { Box, CloseButton, Dialog, Kbd, Stack, Typography } from "@/components/ui";
 
 type Row = [keys: string[], what: string];
 
@@ -62,26 +62,7 @@ export const SHORTCUT_GROUPS: { title: string; note?: string; rows: Row[] }[] = 
 export function Key({ children }: { children: string }) {
   const label = /[+]/.test(children) && children.length > 1 ? formatShortcut(children) : children;
   return (
-    <Box
-      component="kbd"
-      sx={{
-        fontFamily: "inherit",
-        fontSize: 12,
-        fontWeight: 700,
-        minWidth: 22,
-        textAlign: "center",
-        px: 0.75,
-        py: 0.2,
-        border: "1px solid #D4D4D8",
-        borderBottomWidth: 2,
-        borderRadius: 1,
-        bgcolor: "#fff",
-        color: "#27272A",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {label}
-    </Box>
+    <Kbd big>{label}</Kbd>
   );
 }
 
@@ -94,7 +75,7 @@ export function ShortcutTable({ rows }: { rows: Row[] }) {
           direction="row"
           alignItems="center"
           spacing={1.5}
-          sx={{ py: 0.6, "& + &": { borderTop: "1px solid #F4F4F5" } }}
+          sx={{ py: 0.6, "& + &": { borderTop: "1px solid #F5F3EF" } }}
         >
           <Stack direction="row" spacing={0.5} sx={{ width: 150, flexShrink: 0, flexWrap: "wrap", rowGap: 0.5 }}>
             {keys.map((key) => (key === "…" ? <span key={key}>…</span> : <Key key={key}>{key}</Key>))}
@@ -110,19 +91,15 @@ export function ShortcutsHelp({ onClose, bookPage }: { onClose: () => void; book
   const groups = bookPage ? [SHORTCUT_GROUPS[3], ...SHORTCUT_GROUPS.slice(0, 3)] : SHORTCUT_GROUPS;
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle sx={{ pr: 7 }}>
+      <DialogTitle>
         Keyboard shortcuts
-        <Tooltip title="Close (Esc)">
-          <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: 16, top: 12 }}>
-            <Close />
-          </IconButton>
-        </Tooltip>
+        <CloseButton tip="Close (Esc)" onClick={onClose} />
       </DialogTitle>
       <DialogContent>
         <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
           {groups.map((group) => (
             <Box key={group.title}>
-              <Typography sx={{ fontWeight: 800, fontSize: 14, mb: 0.5 }}>{group.title}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.5 }}>{group.title}</Typography>
               <ShortcutTable rows={group.rows} />
             </Box>
           ))}

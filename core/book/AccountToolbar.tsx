@@ -1,6 +1,6 @@
 "use client";
 import { ShortcutIconButton } from "@/components";
-import { Delete, Edit, Lock, LockOpen } from "@mui/icons-material";
+import { DeleteOutline, EditOutlined, LockOpenOutlined, LockOutlined } from "@mui/icons-material";
 import { useAccountAPI } from "../account/_api";
 import { AccountBook } from "../account/_schema";
 import { useUpdateAccountModal } from "../account/components/UpdateAccountModal";
@@ -34,9 +34,9 @@ export const AccountToolbar: React.FC<{
         }
       >
         {account.locked ? (
-          <Lock fontSize="inherit" />
+          <LockOutlined fontSize="inherit" />
         ) : (
-          <LockOpen fontSize="inherit" />
+          <LockOpenOutlined fontSize="inherit" />
         )}
       </ShortcutIconButton>
       <ConvertBookButton book={account} />
@@ -46,7 +46,7 @@ export const AccountToolbar: React.FC<{
         size="small"
         onClick={updateModalOpen}
       >
-        <Edit fontSize="inherit" />
+        <EditOutlined fontSize="inherit" />
       </ShortcutIconButton>
       {updateModalContent}
       <ClearBookEntriesButton book={account} />
@@ -63,7 +63,7 @@ export const AccountToolbar: React.FC<{
             size="small"
             onClick={open}
           >
-            <Delete fontSize="inherit" />
+            <DeleteOutline fontSize="inherit" />
           </ShortcutIconButton>
         )}
       </ConfirmPasswordModal>

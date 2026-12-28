@@ -1,11 +1,6 @@
 "use client";
-import {
-  ListItemButton,
-  ListItemButtonProps,
-  Stack,
-  Typography,
-  styled,
-} from "@mui/material";
+import { ListItemButton, ListItemButtonProps, styled } from "@mui/material";
+import { Stack, Typography } from "@/components/ui";
 import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 

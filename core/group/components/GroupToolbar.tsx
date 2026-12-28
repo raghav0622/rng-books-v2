@@ -1,6 +1,6 @@
 "use client";
 import { ShortcutIconButton } from "@/components";
-import { Delete, Edit } from "@mui/icons-material";
+import { DeleteOutline, EditOutlined } from "@mui/icons-material";
 import { ConfirmPasswordModal } from "../../auth";
 import { useFYWatch } from "../../state";
 import { useGroupAPI } from "../_api";
@@ -27,7 +27,7 @@ export const GroupToolbar: React.FC<{
         shortcut={shortcut ? "SHIFT+E" : undefined}
         onClick={updateModalOpen}
       >
-        <Edit fontSize="inherit" />
+        <EditOutlined fontSize="inherit" />
       </ShortcutIconButton>
 
       {updateModalContent}
@@ -47,7 +47,7 @@ export const GroupToolbar: React.FC<{
             size="small"
             onClick={open}
           >
-            <Delete fontSize="inherit" />
+            <DeleteOutline fontSize="inherit" />
           </ShortcutIconButton>
         )}
       </ConfirmPasswordModal>

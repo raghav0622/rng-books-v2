@@ -5,15 +5,13 @@ import {
   Alert,
   Autocomplete,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Stack,
   TextField,
-  Typography,
 } from "@mui/material";
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { Dialog, Stack, Typography } from "@/components/ui";
+import { useMemo, useState } from "react";
 import { Group } from "../group";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";
@@ -21,19 +19,7 @@ import { useYearContext } from "../year/context";
 import { parseBookNames } from "./manyBooks";
 
 /** Ledgers (or accounts) by the dozen: pick a group, paste the names, one per line. */
-export function useManyBooksDialog(): { open: (groupId?: string) => void; content: ReactNode } {
-  const [state, setState] = useState<{ groupId: string | null; key: number } | null>(null);
-  const open = useCallback(
-    (groupId?: string) => setState((prev) => ({ groupId: groupId ?? null, key: (prev?.key ?? 0) + 1 })),
-    []
-  );
-  const content = state ? (
-    <ManyBooksDialog key={state.key} initialGroup={state.groupId} onClose={() => setState(null)} />
-  ) : null;
-  return { open, content };
-}
-
-function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: string | null; onClose: () => void }) {
+export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: string | null; onClose: () => void }) {
   const fy = useFYWatch();
   const { mutate } = useYearContext();
   const groups = useMemo(

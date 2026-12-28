@@ -39,14 +39,17 @@ import {
   voucherDocData,
   yearCollection,
 } from "./io";
+import { voucherOf } from "./docs";
+import { lastChanges, withHistory } from "./history";
 import { readEntries, unreadable } from "./readEntries";
+import { newStamp, withSave } from "./saves";
 import { YearData } from "./types";
 import { capitalCarryForward, normalizeAccount, normalizeLedger } from "./watch";
 
 /** Deleted entries kept to be put back; the header holds them, so not too many. */
 const KEEP_DELETED = 100;
 
-export const newStamp = () => uuidv4().slice(0, 13);
+export { newStamp };
 
 type BookRef = {
   primaryBook: string;
@@ -101,6 +104,7 @@ export function cloneYearData(data: YearData): YearData {
     ledgers: toFirestorePayload(data.ledgers),
     groups: toFirestorePayload(data.groups),
     vouchers: toFirestorePayload(data.vouchers),
+    unread: { ...data.unread },
     entries: toFirestorePayload(data.entries),
     entriesLoaded: { ...data.entriesLoaded },
     entriesStamp: { ...data.entriesStamp },
@@ -113,6 +117,8 @@ export function cloneYearData(data: YearData): YearData {
 export type RemovedVoucher = {
   voucher: Voucher;
   positions: Record<string, number>;
+  /** Its own document was not read: the server has edit history that is not here. */
+  unread: boolean;
 };
 
 /** The entry as it was, added to its edit history (last 10 kept). */
@@ -127,7 +133,7 @@ export function withChange(previous: Voucher): EntryChange[] {
     primaryBook: previous.primaryBook,
     secondaryBook: previous.secondaryBook || undefined,
   }) as EntryChange;
-  return [...(previous.history ?? []), change].slice(-10);
+  return lastChanges([...(previous.history ?? []), change]);
 }
 
 /** The form gives back a day, maybe at another time of it: the same day is no change. */
@@ -149,10 +155,14 @@ export class YearDraft {
     deleteVouchers: new Set<string>(),
     deleteEntries: new Set<string>(),
   };
+  /** Deleted without reading their own document. */
+  private deletedUnread = new Set<string>();
 
   constructor(
     public data: YearData,
-    private db: Firestore
+    private db: Firestore,
+    /** Entries deleted here that the server may still have: never taken from there again. */
+    private gone: ReadonlySet<string> = new Set()
   ) {}
 
   isDirty() {
@@ -310,27 +320,33 @@ export class YearDraft {
       query(yearCollection(this.db, fyId, "vouchers"), where("userId", "==", userId))
     );
     const next = { ...this.data.vouchers };
+    const unread = { ...this.data.unread };
     snap.docs.forEach((row) => {
-      if (this.dirty.vouchers.has(row.id) || this.dirty.deleteVouchers.has(row.id)) {
+      if (this.gone.has(row.id) || this.dirty.deleteVouchers.has(row.id)) {
         return;
       }
-      const { userId: _userId, fyId: _fyId, ...voucher } = row.data() as Voucher & {
-        userId?: string;
-        fyId?: string;
-      };
-      next[row.id] = voucher as Voucher;
+      // One that is here is as new as the books, or newer: only its history may be short.
+      if (!next[row.id]) next[row.id] = voucherOf(row.data());
+      else if (unread[row.id]) next[row.id] = withHistory(next[row.id], voucherOf(row.data()).history);
+      delete unread[row.id];
     });
     if (snap.metadata?.fromCache && this.data.header.transactionIds.some((id) => !next[id])) {
       throw unreadable();
     }
     this.data.vouchers = next;
+    this.data.unread = unread;
     this.data.vouchersLoaded = true;
     this.data.transactionsLoaded = true;
   }
 
-  /** One voucher (one read), for an edit that must keep its history. */
+  /** Whether the entry's own document, with its edit history, was not read. */
+  private isUnread(id: string) {
+    return !this.data.vouchers[id] || !!this.data.unread?.[id];
+  }
+
+  /** One entry's own document (one read), for its edit history or for one that is in no book. */
   async ensureVoucher(id: string) {
-    if (this.data.vouchers[id] || this.dirty.deleteVouchers.has(id)) {
+    if (!this.isUnread(id) || this.gone.has(id) || this.dirty.deleteVouchers.has(id)) {
       return;
     }
     const snap = await getDoc(doc(yearCollection(this.db, this.data.header.id, "vouchers"), id)).catch((error) => {
@@ -341,11 +357,15 @@ export class YearDraft {
     if (!snap?.exists()) {
       return;
     }
-    const { userId, fyId: _fyId, ...voucher } = snap.data() as Voucher & { userId?: string; fyId?: string };
-    if (userId !== this.data.header.userId) {
+    const data = snap.data();
+    if (data.userId !== this.data.header.userId) {
       return;
     }
-    this.data.vouchers = { ...this.data.vouchers, [id]: toFirestorePayload(voucher) as Voucher };
+    const read = voucherOf(data);
+    const here = this.data.vouchers[id];
+    this.data.vouchers = { ...this.data.vouchers, [id]: here ? withHistory(here, read.history) : read };
+    const { [id]: _read, ...unread } = this.data.unread ?? {};
+    this.data.unread = unread;
   }
 
   /** The books of `voucher` that are here but do not have it. */
@@ -379,6 +399,51 @@ export class YearDraft {
     });
     this.forgetDeleted(vouchers.map((voucher) => voucher.id));
     return count;
+  }
+
+  /**
+   * What was made here while another device saved: new groups and books, then
+   * the entries. Gives the entries that have no place in the year any more.
+   */
+  bringIn({ groups, accounts, ledgers, vouchers }: { groups: Group[]; accounts: AccountBook[]; ledgers: LedgerBook[]; vouchers: Voucher[] }): Voucher[] {
+    this.touch();
+    groups.forEach((group) => {
+      if (this.data.groups[group.id]) return;
+      this.data.groups[group.id] = group;
+      this.dirty.groups.add(group.id);
+      this.rememberId("groupIds", group.id);
+    });
+    // A book of the same name made on both devices becomes one.
+    const instead = new Map<string, string>();
+    const add = <T extends Book>(book: T, there: Record<string, T>, set: (book: T) => void) => {
+      if (this.bookOf(book.id)) return;
+      const twin = Object.values(there).find((other) => other.name === book.name);
+      if (twin) return void instead.set(book.id, twin.id);
+      const { entriesStamp: _stamp, ...rest } = book;
+      set({ ...rest, balance: 0, transactionCount: 0, lastTransactionDate: (book as AccountBook).openDate, transactions: [] } as unknown as T);
+    };
+    accounts.forEach((account) => add(account, this.data.accounts, (book) => this.setAccount(book)));
+    ledgers.forEach((ledger) => add(ledger, this.data.ledgers, (book) => this.setLedger(book)));
+    const placed = vouchers.map((voucher) => {
+      let next = voucher as Voucher;
+      instead.forEach((to, from) => {
+        next = remapBookId(next, from, to);
+      });
+      return next;
+    });
+    // An opening goes only where there is none.
+    const opened = (id: string) => (this.data.entries[id] ?? []).some((row) => row.transacionCategory === "open");
+    this.putBack(placed.filter((voucher) => voucher.transacionCategory === "simple" || !opened(voucher.primaryBook)));
+    const listed = () => new Set(this.data.header.transactionIds);
+    // On the books' pages already, from a save that was cut off, but not in the year's own list.
+    let there = listed();
+    placed.forEach((voucher) => {
+      if (there.has(voucher.id) || isCapitalVoucher(voucher)) return;
+      const rows = [voucher.primaryBook, voucher.secondaryBook].filter((id): id is string => !!id).map((id) => this.data.entries[id] ?? []);
+      if (rows.every((lines) => lines.some((row) => row.id === voucher.id))) this.addVoucher(voucher);
+    });
+    there = listed();
+    return vouchers.filter((voucher) => !there.has(voucher.id));
   }
 
   private forgetDeleted(ids: string[]) {
@@ -809,6 +874,7 @@ export class YearDraft {
     if (!voucher) {
       throw new APIError("This entry was already deleted.");
     }
+    const unread = this.isUnread(data.id);
     const positions: Record<string, number> = {};
     [voucher.primaryBook, voucher.secondaryBook].forEach((bookId) => {
       const index = bookId
@@ -821,10 +887,10 @@ export class YearDraft {
     this.deleteVoucher(voucher);
     const deletedEntries = [{ at: new Date(), voucher }, ...(this.data.header.deletedEntries ?? [])].slice(0, KEEP_DELETED);
     this.data.header = { ...this.data.header, deletedEntries };
-    return { voucher, positions };
+    return { voucher, positions, unread };
   }
 
-  restoreVoucher({ voucher, positions }: RemovedVoucher) {
+  restoreVoucher({ voucher, positions, unread }: RemovedVoucher) {
     this.touch();
     if (this.data.header.transactionIds.includes(voucher.id)) {
       return;
@@ -842,6 +908,7 @@ export class YearDraft {
       }
     }
     this.addVoucher(voucher);
+    if (unread) this.data.unread = { ...this.data.unread, [voucher.id]: true };
     this.forgetDeleted([voucher.id]);
     Object.entries(positions).forEach(([bookId, index]) =>
       this.placeEntry(bookId, voucher.id, index)
@@ -1205,9 +1272,15 @@ export class YearDraft {
     this.deleteLedger(sourceId);
   }
 
-  /** Call before commit so the header revision matches this batch (incl. subcollection-only saves). */
-  applyRevisionForCommit(nextRevision: number) {
-    this.data.header = { ...this.data.header, revision: nextRevision };
+  /** Call before `operations`: the header gets its next revision and remembers what this save writes. */
+  sign(id: string) {
+    const { dirty } = this;
+    const books = [dirty.accounts, dirty.ledgers, dirty.entries, dirty.deleteAccounts, dirty.deleteLedgers, dirty.deleteEntries];
+    this.data.header = withSave(this.data.header, {
+      id,
+      books: Array.from(new Set(books.flatMap((ids) => Array.from(ids)))),
+      groups: Array.from(new Set([...Array.from(dirty.groups), ...Array.from(dirty.deleteGroups)])),
+    });
     this.dirty.header = true;
   }
 
@@ -1278,6 +1351,7 @@ export class YearDraft {
         kind: "set",
         ref: doc(yearCollection(this.db, fyId, "vouchers"), id),
         data: voucherDocData(voucher, userId, fyId),
+        ...(this.data.unread?.[id] ? { more: true as const } : {}),
       });
     });
     this.dirty.entries.forEach((id) => {
@@ -1311,10 +1385,13 @@ export class YearDraft {
         ref: doc(yearCollection(this.db, fyId, "groups"), id),
       });
     });
+    // Many at once go without their edit history: it would be one read for each.
+    const withMore = this.deletedUnread.size <= 25;
     this.dirty.deleteVouchers.forEach((id) => {
       ops.push({
         kind: "delete",
         ref: doc(yearCollection(this.db, fyId, "vouchers"), id),
+        ...(withMore && this.deletedUnread.has(id) ? { more: true as const } : {}),
       });
     });
     this.dirty.deleteEntries.forEach((id) => {
@@ -1372,6 +1449,8 @@ export class YearDraft {
   }
 
   private addVoucher(voucher: Voucher) {
+    const { id } = voucher;
+    if (!this.data.vouchers[id] && this.data.header.transactionIds.includes(id)) this.data.unread = { ...this.data.unread, [id]: true };
     this.data.vouchers[voucher.id] = voucher;
     this.dirty.vouchers.add(voucher.id);
     this.dirty.deleteVouchers.delete(voucher.id);
@@ -1379,6 +1458,7 @@ export class YearDraft {
   }
 
   private removeVoucher(id: string) {
+    if (this.isUnread(id)) this.deletedUnread.add(id);
     delete this.data.vouchers[id];
     this.dirty.vouchers.delete(id);
     this.dirty.deleteVouchers.add(id);

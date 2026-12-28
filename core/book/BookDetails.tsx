@@ -1,7 +1,8 @@
 "use client";
 
 import { CheckRounded, ContentCopyRounded } from "@mui/icons-material";
-import { Box, Button, ButtonBase, Snackbar, Stack, Tooltip, Typography } from "@mui/material";
+import { Button, Snackbar } from "@mui/material";
+import { Box, ButtonBase, Stack, Tip, Typography } from "@/components/ui";
 import { useCallback, useState } from "react";
 import { BookDetail, bookDetailsText } from "./bookInfo";
 
@@ -49,7 +50,7 @@ export function useCopy() {
 function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail) => void }) {
   const [done, setDone] = useState(false);
   return (
-    <Tooltip title={`Copy ${row.label}`}>
+    <Tip title={`Copy ${row.label}`}>
       <ButtonBase
         aria-label={`Copy ${row.label}, ${row.display ?? row.value}`}
         onClick={() => {
@@ -67,7 +68,7 @@ function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail
           bgcolor: "#fff",
           minWidth: 0,
           maxWidth: "100%",
-          "&:hover": { borderColor: "#A1A1AA" },
+          "&:hover": { borderColor: "#A69D8F" },
           "& svg": { fontSize: 14, color: "text.secondary" },
         }}
       >
@@ -77,7 +78,7 @@ function DetailChip({ row, onCopy }: { row: BookDetail; onCopy: (row: BookDetail
         </Typography>
         {done ? <CheckRounded color="success" /> : <ContentCopyRounded />}
       </ButtonBase>
-    </Tooltip>
+    </Tip>
   );
 }
 

@@ -68,12 +68,12 @@ const C = {
   red: "#B42318",
 };
 
-const amount = (value: number) =>
-  new Intl.NumberFormat("en-IN", {
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 2,
-    signDisplay: "never",
-  }).format(value);
+const twoPaise = new Intl.NumberFormat("en-IN", {
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
+  signDisplay: "never",
+});
+const amount = (value: number) => twoPaise.format(value);
 
 const entryCount = (entries: unknown[]) => `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`;
 const sided = (value: number, kind: "account" | "ledger") => `${amount(value)} ${drCr(value, kind)}`;

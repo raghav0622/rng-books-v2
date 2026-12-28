@@ -1,7 +1,5 @@
 import { readEntries, unreadable } from "./readEntries";
-import { stampOf } from "./io";
-import type { DeletedEntry } from "./types";
-import { readCheckNotes } from "../insights/checkNotes";
+import { bookOf, headerOf } from "./docs";
 import { fireDate, toFirestorePayload } from "@/schema-utils";
 import {
   Firestore,
@@ -27,12 +25,11 @@ import {
   isSplitHeader,
   ledgerDocData,
   voucherDocData,
+  wholeSave,
   yearCollection,
   type Op,
 } from "./io";
 import { docOwnedByUser } from "../ownership";
-import { normalizeCapitalCarryFoward } from "./capital-header";
-import { readRevision } from "./revision";
 import { FyHeader } from "./types";
 import { normalizeAccount, normalizeLedger } from "./watch";
 
@@ -83,15 +80,10 @@ export async function ensureSplitYear(
     groupIds: groups.map((row) => row.id),
     transactionIds: vouchers.map((row) => row.id),
     storage: "split",
+    ...wholeSave(),
   };
 
-  const ops: Op[] = [
-    {
-      kind: "merge",
-      ref,
-      data: headerIndexData(header),
-    },
-  ];
+  const ops: Op[] = [];
 
   accounts.forEach((account) => {
     const transactions = (account.transactions || []) as BookEntry[];
@@ -137,13 +129,10 @@ export async function ensureSplitYear(
     });
   });
 
+  // The header last: cut off before it, the year is still the old one and is split again.
   await commitOps(db, ops);
+  await commitOps(db, [{ kind: "merge", ref, data: headerIndexData(header) }]);
   return true;
-}
-
-/** Firestore gives its own dates back; the screen wants plain ones. */
-export function readDeletedEntries(value: unknown): DeletedEntry[] {
-  return Array.isArray(value) ? (toFirestorePayload(value) as DeletedEntry[]) : [];
 }
 
 export async function readSplitHeader(
@@ -159,25 +148,7 @@ export async function readSplitHeader(
   if (!docOwnedByUser(data.userId as string | undefined, userId) || !isSplitHeader(data)) {
     return null;
   }
-  return {
-    id: snap.id,
-    companyId: String(data.companyId),
-    userId: String(data.userId),
-    name: String(data.name),
-    fyStart: fireDate(data.fyStart as Date),
-    fyEnd: fireDate(data.fyEnd as Date),
-    locked: Boolean(data.locked),
-    capitalBackForward: Number(data.capitalBackForward || 0),
-    capitalCarryFoward: normalizeCapitalCarryFoward(data),
-    accountsIds: (data.accountsIds as string[]) || [],
-    ledgersIds: (data.ledgersIds as string[]) || [],
-    groupIds: (data.groupIds as string[]) || [],
-    transactionIds: (data.transactionIds as string[]) || [],
-    storage: "split",
-    revision: readRevision(data.revision),
-    checkNotes: readCheckNotes(data.checkNotes),
-    deletedEntries: readDeletedEntries(data.deletedEntries),
-  };
+  return headerOf(snap.id, data);
 }
 
 export async function loadSummaryMaps<T extends { id: string }>(
@@ -198,18 +169,9 @@ export function summaryMapFromDocs<T extends { id: string }>(
 ) {
   const map: Record<string, T> = {};
   docs.forEach((row) => {
-    const { userId: _userId, fyId: _fyId, transactions, watch, ...rest } =
-      row.data() as Record<string, unknown>;
-    void watch;
-    const entriesStamp = stampOf(transactions);
-    map[row.id] = cleanDoc(entriesStamp ? { ...rest, entriesStamp } : rest) as T;
+    map[row.id] = bookOf<T>(row.data() as Record<string, unknown>);
   });
   return map;
-}
-
-function cleanDoc<T>(value: Record<string, unknown>) {
-  const out = toFirestorePayload(value);
-  return out as T;
 }
 
 /**

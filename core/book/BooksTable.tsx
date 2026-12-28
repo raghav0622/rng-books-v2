@@ -3,7 +3,8 @@
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { currency, fireDateString } from "@/schema-utils";
 import { ArrowDownward, ArrowUpward, ChevronRight, ExpandMore, UnfoldLess, UnfoldMore, VisibilityOutlined } from "@mui/icons-material";
-import { Box, ButtonBase, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, ButtonBase, IconButton, Stack, Tip, Typography } from "@/components/ui";
+import { framed, tokens } from "@/core/theme/theme";
 import Link from "@/core/navigation/Link";
 import { ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Group } from "../group/_schema";
@@ -44,7 +45,7 @@ const row = {
   alignItems: "center",
   height: ROW,
   pr: { xs: 0, md: 0.5 },
-  "&:hover": { bgcolor: "#F4F4F5" },
+  "&:hover": { bgcolor: "#F5F3EF" },
   // On phones the buttons are always there, one under the other at the right end.
   // On wide screens they show when the row is pointed at; hidden they take no
   // room, so long names show in full.
@@ -55,13 +56,15 @@ const row = {
 const CARD_WIDTH = 330;
 const CARD_GAP = 10;
 
-/** Width of the grid, so it can choose how many columns fit. */
+let lastWidth = 0;
+
+/** Width of the grid, so it can choose how many columns fit. It opens as wide as it last was. */
 function useWidth() {
   const [node, setNode] = useState<HTMLElement | null>(null);
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(lastWidth);
   useLayoutEffect(() => {
     if (!node) return;
-    const measure = () => setWidth(node.clientWidth);
+    const measure = () => setWidth((lastWidth = node.clientWidth));
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(node);
@@ -157,7 +160,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
   );
   const line = (item: BooksTableRow) =>
             item.type === "group" ? (
-              <Box key={"g-" + item.id} sx={{ ...row, borderRadius: 1.5, bgcolor: item.depth === 0 ? "#F4F4F5" : "transparent" }}>
+              <Box key={"g-" + item.id} sx={{ ...row, borderRadius: 1.5, bgcolor: item.depth === 0 ? "#F5F3EF" : "transparent" }}>
                 <ButtonBase
                   onClick={() => toggle(item.id)}
                   disabled={!!filter}
@@ -165,7 +168,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
                   sx={{ flex: 1, minWidth: 0, height: "100%", justifyContent: "flex-start", pl: `${2 + item.depth * 14}px` }}
                 >
                   {item.open ? <ExpandMore sx={{ fontSize: 16, color: "text.secondary" }} /> : <ChevronRight sx={{ fontSize: 16, color: "text.secondary" }} />}
-                  <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 14.5, md: 12.75 }, ml: 0.25 }}>{item.name}</Typography>
+                  <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 14.5, md: 12.75 }, ml: 0.25 }}>{item.name}</Typography>
                   <Typography sx={{ fontSize: { xs: 12.5, md: 11 }, color: "text.disabled", fontWeight: 700, ml: 0.75 }}>{item.books}</Typography>
                 </ButtonBase>
                 {openPreview ? (
@@ -173,7 +176,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
                     <VisibilityOutlined sx={{ fontSize: { xs: 19, md: 15 } }} />
                   </IconButton>
                 ) : null}
-                <Typography sx={{ fontWeight: 800, fontSize: { xs: 14, md: 12.5 }, color: "text.secondary", whiteSpace: "nowrap", ml: 0.5, pr: { md: 0.5 } }}>{money(item.balance, kind)}</Typography>
+                <Typography sx={{ fontWeight: 700, fontSize: { xs: 14, md: 12.5 }, color: "text.secondary", whiteSpace: "nowrap", ml: 0.5, pr: { md: 0.5 } }}>{money(item.balance, kind)}</Typography>
               </Box>
             ) : (
               <Box
@@ -232,7 +235,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
             setSort({ key, dir });
           }}
         />
-        <Stack direction="row" alignItems="center" role="group" aria-label="Sort by" sx={{ display: { xs: "none", md: "flex" }, border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", overflow: "hidden" }}>
+        <Stack direction="row" alignItems="center" role="group" aria-label="Sort by" sx={{ display: { xs: "none", md: "flex" }, p: "2px", gap: "2px", border: `1px solid ${tokens.edge}`, borderRadius: "9px", bgcolor: "background.paper" }}>
           {SORTS.map(({ key, label }) => {
             const active = sort.key === key;
             const Arrow = sort.dir === "asc" ? ArrowUpward : ArrowDownward;
@@ -241,7 +244,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
                 key={key}
                 aria-pressed={active}
                 onClick={() => sortBy(key)}
-                sx={{ px: 1.1, height: 32, gap: 0.25, fontSize: 12.5, fontWeight: 700, color: active ? "text.primary" : "text.secondary", bgcolor: active ? "#EDEDEF" : "transparent" }}
+                sx={{ px: 1.1, height: 30, gap: 0.25, borderRadius: "6px", fontSize: 12.5, fontWeight: 600, color: active ? "text.primary" : "text.secondary", bgcolor: active ? tokens.wash : "transparent", transition: "background-color .15s", "&:hover": { bgcolor: active ? tokens.wash : tokens.hover, color: "text.primary" }, "&:focus-visible": { outlineOffset: -2 } }}
               >
                 {label}
                 {active ? <Arrow sx={{ fontSize: 14 }} /> : null}
@@ -249,19 +252,19 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
             );
           })}
         </Stack>
-        <Tooltip title={allClosed ? "Open all groups" : "Close all groups"}>
+        <Tip title={allClosed ? "Open all groups" : "Close all groups"}>
           <span>
             <IconButton
               size="small"
               disabled={!!filter || !groupIds.length}
               aria-label={allClosed ? "Open all groups" : "Close all groups"}
               onClick={() => saveClosed(new Set(allClosed ? [] : groupIds))}
-              sx={{ width: { xs: 40, md: "auto" }, height: { xs: 40, md: "auto" }, border: { xs: 1, md: 0 }, borderColor: { xs: "divider" }, bgcolor: { xs: "#fff", md: "transparent" }, color: { xs: "text.primary", md: "action.active" } }}
+              sx={[framed, { width: { xs: 40, md: 36 }, height: { xs: 40, md: 36 } }]}
             >
               {allClosed ? <UnfoldMore fontSize="small" /> : <UnfoldLess fontSize="small" />}
             </IconButton>
           </span>
-        </Tooltip>
+        </Tip>
         {phone ? null : actions}
         {phone ? null : totalsLine}
       </Stack>
@@ -283,7 +286,7 @@ export function BooksTable({ kind, roots, actions }: { kind: "account" | "ledger
               {cards.map((card) => (
                 <Box
                   key={card.id}
-                  sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", p: 0.5, transition: "box-shadow .15s", "&:hover": { boxShadow: "0 6px 18px -10px rgba(0,0,0,.25)" } }}
+                  sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", p: 0.5, boxShadow: tokens.shadowSm, transition: "box-shadow .15s", "&:hover": { boxShadow: tokens.shadowMd } }}
                 >
                   {card.kind === "group" ? null : (
                     <Typography sx={{ height: ROW, lineHeight: `${rowHeight}px`, px: 1, fontSize: { xs: 13, md: 12 }, fontWeight: 700, color: "text.secondary" }}>

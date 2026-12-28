@@ -1,77 +1,28 @@
 "use client";
 
-import { pickFirebaseConfig } from "@/core/firebaseConfig";
-import { getAuth } from "firebase/auth";
-import {
-  Firestore,
-  getFirestore,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-} from "firebase/firestore";
-
-import { AppShellSkeleton } from "@/components/Skeletons";
-import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
-import React, { PropsWithChildren, Suspense } from "react";
-import {
-  AuthProvider,
-  FirebaseAppProvider,
-  FirestoreProvider,
-  useFirebaseApp,
-  useFirestoreDocData,
-  useSigninCheck,
-} from "reactfire";
+import "@/core/start";
+import { PropsWithChildren, ReactNode, Suspense, useEffect } from "react";
+import { BOOT_CSS, BOOT_HTML, BOOT_SCRIPT } from "./bootFrame";
 
 import {
   LayoutProvider,
-  LoginPage,
   ThemeRegistry,
   UserProvider,
 } from "@/core";
-import { User } from "@/core/auth/_schema";
+import { LoginPage } from "@/core/auth/loginFile";
+import { useSignIn } from "@/core/auth/signIn";
+import { firebase, hasFirebase } from "@/core/firebase";
 import { INSTALL_SCRIPT } from "@/core/layout/InstallApp";
 import { AppLockGate } from "@/core/lock/AppLockGate";
 import { PwaRunner } from "@/core/pwa/PwaRunner";
-import { useUserResource } from "@/core/resources";
+import { usePathname } from "@/core/navigation/address";
 import { RouteProgress } from "@/core/navigation/RouteProgress";
-
-/** Draw the app frame at once instead of a full-screen splash. */
-function BootScreen() {
-  if (typeof window !== "undefined" && window.location.pathname.startsWith("/docs")) {
-    return null;
-  }
-  return <AppShellSkeleton />;
-}
-
-const NoSSRWrapper = dynamic(
-  () =>
-    Promise.resolve((props: React.PropsWithChildren) => (
-      <React.Fragment>{props.children}</React.Fragment>
-    )),
-  {
-    ssr: false,
-    loading: BootScreen,
-  }
-);
-
-// NEXT_PUBLIC_* values are inlined at build time only when written out in full.
-const firebaseConfig = pickFirebaseConfig(
-  {
-    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-    NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
-  },
-  process.env.NODE_ENV
-);
+import { InBrowser, Waiting } from "@/core/navigation/starting";
+import { sendLeft } from "@/core/year/sessions";
 
 function FirebaseNotConfigured() {
   return (
-    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", color: "#3F3F46", padding: 24 }}>
+    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", color: "#43382C", padding: 24 }}>
       <div style={{ maxWidth: 460 }}>
         <h1 style={{ fontSize: 20, margin: "0 0 8px" }}>Firebase project is not set</h1>
         <p style={{ margin: 0, lineHeight: 1.6 }}>
@@ -84,100 +35,34 @@ function FirebaseNotConfigured() {
   );
 }
 
-let firestoreInstance: Firestore | null = null;
+/** The app of whoever is signed in; the login page for nobody. The docs are public. */
+function SignedInOnly({ children }: PropsWithChildren) {
+  const { person, confirmed } = useSignIn();
+  const isDocs = usePathname() === "/docs";
+  const uid = person?.id;
 
-/**
- * Firestore with an on-device cache: data opened before shows at once (and works
- * offline) while the server catches up, and resumed listeners read less.
- */
-function getAppFirestore(app: Parameters<typeof getFirestore>[0]) {
-  if (!firestoreInstance) {
-    try {
-      firestoreInstance = initializeFirestore(app, {
-        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-      });
-    } catch {
-      // Already initialised (hot reload) or no IndexedDB: use the plain instance.
-      firestoreInstance = getFirestore(app);
-    }
-  }
-  return firestoreInstance;
-}
+  // What an earlier visit could not send, also of years that are not opened now.
+  useEffect(() => {
+    if (uid && confirmed) void sendLeft(uid, firebase().db);
+  }, [uid, confirmed]);
 
-const FirebaseProviders: React.FC<PropsWithChildren> = ({ children }) => {
-  const app = useFirebaseApp();
-  const auth = getAuth(app);
-  const firestore = getAppFirestore(app);
+  if (isDocs) return <>{children}</>;
+  if (!person) return confirmed ? <Suspense fallback={null}><LoginPage /></Suspense> : null;
   return (
-    <AuthProvider sdk={auth}>
-      <FirestoreProvider sdk={firestore}>{children}</FirestoreProvider>
-    </AuthProvider>
-  );
-};
-
-const FirebaseWrapper: React.FC<PropsWithChildren> = ({ children }) => {
-  if (!firebaseConfig) {
-    return <FirebaseNotConfigured />;
-  }
-  return (
-    <FirebaseAppProvider firebaseConfig={firebaseConfig} suspense={true}>
-      <FirebaseProviders>
-        <LayoutProvider>{children}</LayoutProvider>
-      </FirebaseProviders>
-    </FirebaseAppProvider>
-  );
-};
-
-// export const metadata = {
-//   title: "RNG Books",
-//   description: "Accounting Books Keeping Software",
-// };
-
-const SignedInApp: React.FC<PropsWithChildren & { uid: string }> = ({
-  uid,
-  children,
-}) => {
-  const { getRef } = useUserResource();
-  const user = useFirestoreDocData(getRef(uid), { suspense: true }).data as
-    | User
-    | undefined;
-
-  if (!user?.id) {
-    return <LoginPage />;
-  }
-
-  return (
-    <UserProvider value={user}>
+    <UserProvider value={person}>
       <AppLockGate>{children}</AppLockGate>
     </UserProvider>
   );
-};
-
-const Authenticate: React.FC<PropsWithChildren> = ({ children }) => {
-  // The docs are public: readable before signing in.
-  if (usePathname()?.startsWith("/docs")) {
-    return <>{children}</>;
-  }
-  return <AuthenticateInner>{children}</AuthenticateInner>;
-};
-
-const AuthenticateInner: React.FC<PropsWithChildren> = ({ children }) => {
-  const { data } = useSigninCheck({ suspense: true });
-
-  if (!data.signedIn || !data.user) {
-    return <LoginPage />;
-  }
-
-  return <SignedInApp uid={data.user.uid}>{children}</SignedInApp>;
-};
+}
 
 export default function RootLayout({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <html lang="en-IN" suppressHydrationWarning>
+    // The service worker keeps only its own build's page, and knows it by this name.
+    <html lang="en-IN" data-build={process.env.NEXT_PUBLIC_BUILD} suppressHydrationWarning>
       <head>
         <title>RNG Books</title>
         <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
@@ -188,31 +73,38 @@ export default function RootLayout({
         <meta property="og:image" content="https://rng-books-v2.vercel.app/icon-512.png" />
         <meta name="twitter:card" content="summary" />
         <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="preconnect" href="https://firestore.googleapis.com" />
+        <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossOrigin="" />
+        <link rel="preconnect" href="https://securetoken.googleapis.com" crossOrigin="" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="description" content="Indian account books: ledgers, statements and reports" />
         <meta name="apple-mobile-web-app-title" content="RNG Books" />
-        <meta name="theme-color" content="#F6F6F7" />
-        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
+        <meta name="theme-color" content="#F6F5F2" />
+        <style dangerouslySetInnerHTML={{ __html: BOOT_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT + INSTALL_SCRIPT }} />
       </head>
       <body suppressHydrationWarning>
-        <NoSSRWrapper>
+        <div id="boot" aria-hidden dangerouslySetInnerHTML={{ __html: BOOT_HTML }} />
+        <InBrowser>
           <ThemeRegistry>
             <Suspense fallback={null}>
               <RouteProgress />
               <PwaRunner />
             </Suspense>
-            <Suspense fallback={<BootScreen />}>
-              <FirebaseWrapper>
-                <Authenticate>
-                  <Suspense fallback={<BootScreen />}>{children}</Suspense>
-                </Authenticate>
-              </FirebaseWrapper>
-            </Suspense>
+            {hasFirebase ? (
+              <LayoutProvider>
+                <SignedInOnly>
+                  <Suspense fallback={<Waiting />}>{children}</Suspense>
+                </SignedInOnly>
+              </LayoutProvider>
+            ) : (
+              <FirebaseNotConfigured />
+            )}
           </ThemeRegistry>
-        </NoSSRWrapper>
+        </InBrowser>
       </body>
     </html>
   );

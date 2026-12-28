@@ -1,7 +1,8 @@
 "use client";
 
 import { AttachFile, Close, PhotoCameraOutlined, PictureAsPdfOutlined } from "@mui/icons-material";
-import { Box, Button, ButtonBase, ButtonProps, Dialog, IconButton, Stack, useMediaQuery } from "@mui/material";
+import { Button, ButtonProps, useMediaQuery } from "@mui/material";
+import { Box, ButtonBase, Dialog, IconButton, Stack } from "@/components/ui";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { MAX_BILLS, PickedFile } from "./shrinkImage";
 
@@ -33,7 +34,8 @@ export function AttachmentButtons({
   return (
     <>
       {touch ? (
-        <Button {...button} disabled={disabled} startIcon={<PhotoCameraOutlined />} onClick={() => camera.current?.click()}>
+        // Two buttons, one of them leads.
+        <Button {...button} variant={button.variant === "contained" ? "outlined" : button.variant} disabled={disabled} startIcon={<PhotoCameraOutlined />} onClick={() => camera.current?.click()}>
           Take photo
         </Button>
       ) : null}
@@ -46,7 +48,7 @@ export function AttachmentButtons({
   );
 }
 
-const ON_PHOTO = { bgcolor: "rgba(39,39,42,.72)", color: "#fff", "&:hover": { bgcolor: "#27272A" } };
+const ON_PHOTO = { bgcolor: "rgba(51,43,33,.72)", color: "#fff", "&:hover": { bgcolor: "#332B21" } };
 
 function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -61,7 +63,7 @@ function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
   return (
     <Box
       title={file.name}
-      sx={{ position: "relative", width: 64, height: 64, flexShrink: 0, borderRadius: 2.5, border: 1, borderColor: "divider", bgcolor: "#F4F4F5", color: "text.secondary", display: "grid", placeItems: "center", overflow: "hidden" }}
+      sx={{ position: "relative", width: 64, height: 64, flexShrink: 0, borderRadius: 2.5, border: 1, borderColor: "divider", bgcolor: "#F5F3EF", color: "text.secondary", display: "grid", placeItems: "center", overflow: "hidden" }}
     >
       {photo && url ? (
         <ButtonBase aria-label={`Show ${file.name}`} onClick={() => setLarge(true)} sx={{ width: "100%", height: "100%" }}>

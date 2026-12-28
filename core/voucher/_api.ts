@@ -1,6 +1,6 @@
 "use client";
 
-import { reportSaveFailed } from "@/core/year/saveQueue";
+import { reportSaveFailed } from "@/core/year/saveFailed";
 import { useYearContext } from "../year/context";
 import {
   bookIdsForSimplePayload,
@@ -67,10 +67,7 @@ export const useVoucherAPI = () => {
     },
     updateSimpleVoucher: (previous: SimpleVoucher, payload: UpdateSimpleVoucher) => {
       mutate(
-        async (draft) => {
-          await draft.ensureVoucher(previous.id);
-          draft.updateSimpleVoucher(previous, payload);
-        },
+        (draft) => draft.updateSimpleVoucher(previous, payload),
         {
           books: Array.from(
             new Set(
@@ -89,18 +86,12 @@ export const useVoucherAPI = () => {
       payload: UpdateSpecialVoucher
     ) => {
       mutate(
-        async (draft) => {
-          await draft.ensureVoucher(previous.id);
-          draft.updateSpecialVoucher(previous, payload);
-        },
+        (draft) => draft.updateSpecialVoucher(previous, payload),
         { books: bookIdsForVoucher(previous) }
       ).catch(reportSaveFailed);
     },
     updateVoucherState: (id: string, updater: (current: Voucher) => Voucher) => {
-      mutate(async (draft) => {
-        await draft.ensureVoucher(id);
-        draft.updateVoucher(id, updater);
-      }).catch(reportSaveFailed);
+      mutate((draft) => draft.updateVoucher(id, updater)).catch(reportSaveFailed);
     },
   };
 };

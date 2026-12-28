@@ -73,7 +73,7 @@ export function useEntryForm({ defaultBookId, prefill, editing, onClose, onSaved
   const fyStart = fireDate(fy.fyStart);
   const fyEnd = fireDate(fy.fyEnd);
   const { createSimpleVoucher, updateSimpleVoucher, findDuplicateEntry } = useVoucherAPI();
-  const { ensureBookEntries, whenSaved } = useYearContext();
+  const { ensureBookEntries } = useYearContext();
   const { accounts } = useAccountsList();
   const { ledgers } = useLedgersList();
   const storage = useBillStorage();
@@ -216,9 +216,6 @@ export function useEntryForm({ defaultBookId, prefill, editing, onClose, onSaved
       }
       sent = await sendFiles();
       await createSimpleVoucher(payload, sent);
-      const bills = sent?.bills;
-      // Taken back because it could not be saved: its files go too.
-      if (bills) void whenSaved().then((kept) => (kept ? undefined : deleteBillFiles(storage, bills)));
       warnedKey.current = null;
       lastUsed.date = payload.date;
       lastUsed.on = today();

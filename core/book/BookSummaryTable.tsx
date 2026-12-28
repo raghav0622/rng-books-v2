@@ -2,10 +2,11 @@
 
 import { currency } from "@/schema-utils";
 import { ExpandLess, ExpandMore } from "@mui/icons-material";
-import { Box, ButtonBase, Stack, Typography } from "@mui/material";
+import { Box, ButtonBase, Stack, Typography } from "@/components/ui";
 import { useMemo, useState } from "react";
 import { summarySides, type SummaryInput } from "../report-pdf/bookSummary";
 import type { Line } from "../report-pdf/statementLines";
+import { ruledOff } from "../theme/theme";
 
 const KEY = "rng-books:book-summary-open";
 /** As it was left; at first open, but on a phone closed: the entries come first there. */
@@ -21,10 +22,7 @@ function startsOpen() {
 function Side({ title, lines, total }: { title: string; lines: Line[]; total: number }) {
   return (
     <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
-      <Stack direction="row" sx={{ px: 1.25, py: 0.4, bgcolor: "#F4F4F5" }}>
-        <Typography sx={{ flex: 1, fontSize: 10, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>{title}</Typography>
-        <Typography sx={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>₹</Typography>
-      </Stack>
+      <Typography sx={{ px: 1.25, py: 0.35, fontSize: 12, fontWeight: 600, color: "text.secondary", bgcolor: "#FAF9F7", borderBottom: "1px solid #F0EDE7" }}>{title}</Typography>
       {/* Long lists scroll inside, so the total stays in view; not on phones, where the page scrolls. */}
       <Box sx={{ flex: 1, maxHeight: { md: 220 }, overflowY: "auto", "& p": { fontSize: { xs: 13.5, md: 12 }, lineHeight: { xs: 1.8, md: 1.6 } } }}>
         {lines.map((line, index) => (
@@ -32,20 +30,20 @@ function Side({ title, lines, total }: { title: string; lines: Line[]; total: nu
             key={line.name}
             direction="row"
             gap={1}
-            sx={{ px: 1.25, py: 0.2, bgcolor: index % 2 ? "#FAFAFA" : "transparent" }}
+            sx={{ px: 1.25, py: 0.2, bgcolor: index % 2 ? "#FAF9F7" : "transparent" }}
           >
-            <Typography noWrap title={line.name} sx={{ flex: 1, minWidth: 0, fontWeight: line.bold ? 700 : 500, color: line.bold ? "text.primary" : "#3F3F46" }}>
+            <Typography noWrap title={line.name} sx={{ flex: 1, minWidth: 0, fontWeight: line.bold ? 650 : 450, color: line.bold ? "text.primary" : "#43382C" }}>
               {line.name}
             </Typography>
-            <Typography sx={{ fontWeight: line.bold ? 700 : 500, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+            <Typography sx={{ fontWeight: line.bold ? 650 : 500, whiteSpace: "nowrap" }}>
               {currency(line.balance).trim()}
             </Typography>
           </Stack>
         ))}
       </Box>
-      <Stack direction="row" sx={{ px: 1.25, py: 0.4, borderTop: "1px solid #D4D4D8" }}>
-        <Typography sx={{ flex: 1, fontSize: 12, fontWeight: 800 }}>Total</Typography>
-        <Typography sx={{ fontSize: 12, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{currency(total).trim()}</Typography>
+      <Stack direction="row" sx={{ px: 1.25, pt: 0.5, pb: 0.75, borderTop: "1px solid #D5CFC3", "& p": { fontSize: { xs: 13.5, md: 12.5 }, fontWeight: 700 } }}>
+        <Typography sx={{ flex: 1 }}>Total</Typography>
+        <Typography sx={ruledOff}>{currency(total).trim()}</Typography>
       </Stack>
     </Box>
   );
@@ -71,9 +69,9 @@ export function BookSummaryTable(props: SummaryInput) {
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", overflow: "hidden" }}>
       <ButtonBase onClick={toggle} aria-expanded={open} sx={{ width: "100%", minHeight: { xs: 40, md: 30 }, justifyContent: "flex-start", px: 1.25, gap: 1 }}>
-        <Typography sx={{ flex: 1, textAlign: "left", fontSize: { xs: 13.5, md: 12.5 }, fontWeight: 700, color: "text.secondary" }}>
+        <Typography sx={{ flex: 1, textAlign: "left", fontSize: { xs: 14, md: 13 }, fontWeight: 600 }}>
           Summary by book
-          <Box component="span" sx={{ ml: 1, fontWeight: 500 }}>
+          <Box component="span" sx={{ ml: 1, fontWeight: 400, color: "text.secondary" }}>
             {sides.left.length} Dr, {sides.right.length} Cr
           </Box>
         </Typography>
@@ -86,7 +84,7 @@ export function BookSummaryTable(props: SummaryInput) {
             gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
             borderTop: 1,
             borderColor: "divider",
-            "& > :first-of-type": { borderRight: { md: "1px solid #E4E4E7" }, borderBottom: { xs: "1px solid #E4E4E7", md: "none" } },
+            "& > :first-of-type": { borderRight: { md: "1px solid #E6E2DA" }, borderBottom: { xs: "1px solid #E6E2DA", md: "none" } },
           }}
         >
           <Side title="Dr" lines={sides.left} total={sides.leftTotal} />

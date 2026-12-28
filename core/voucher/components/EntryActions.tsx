@@ -14,42 +14,22 @@ import {
   OpenInNew,
 } from "@mui/icons-material";
 import {
-  Box,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   ListItemIcon,
   ListItemText,
-  Menu,
   MenuItem,
-  Stack,
-  Tooltip,
 } from "@mui/material";
+import { Box, Dialog, IconButton, Menu, Stack, Tip } from "@/components/ui";
 import { useRouter } from "@/core/navigation/useRouter";
-import dynamic from "next/dynamic";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useFYWatch } from "../../state";
+import { BillsDialog, EntryDialog, HistoryDialog, RecurringDialog } from "../../windows";
 import { useDeleteEntry } from "../UndoDelete";
 import { BookEntry, SimpleVoucher, SpecialVoucher, Voucher } from "../_schema";
-import { EntryDialog } from "./EntryDialog";
 import { useUpdateSpecialTransactionModal } from "./UpdateSimpleVoucher";
-
-// Opened now and then, so they are not part of every page's first load.
-const BillsDialog = dynamic(
-  () => import("../../bills/BillsDialog").then((m) => m.BillsDialog),
-  { ssr: false }
-);
-const HistoryDialog = dynamic(
-  () => import("./HistoryDialog").then((m) => m.HistoryDialog),
-  { ssr: false }
-);
-const RecurringDialog = dynamic(
-  () => import("../../recurring/RecurringDialog").then((m) => m.RecurringDialog),
-  { ssr: false }
-);
 
 type Action = "edit" | "copy" | "repeat" | "bills" | "history";
 
@@ -190,15 +170,15 @@ export function EntryActions({
   const rowMarker = <span ref={marker} hidden />;
 
   const billsIcon = bills ? (
-    <Tooltip title={bills === 1 ? "See the attachment" : `See ${bills} attachments`}>
+    <Tip title={bills === 1 ? "See the attachment" : `See ${bills} attachments`}>
       <IconButton size="small" aria-label="See attachments" onClick={() => start("bills")} sx={TOUCH}>
         <AttachFile fontSize="inherit" />
       </IconButton>
-    </Tooltip>
+    </Tip>
   ) : null;
 
-  const item = (label: string, icon: ReactNode, run: () => void) => (
-    <MenuItem key={label} onClick={run}>
+  const item = (label: string, icon: ReactNode, run: () => void, deletes = false) => (
+    <MenuItem key={label} onClick={run} sx={deletes ? { color: "error.main", "& .MuiListItemIcon-root": { color: "inherit" } } : undefined}>
       <ListItemIcon>{icon}</ListItemIcon>
       <ListItemText>{label}</ListItemText>
     </MenuItem>
@@ -263,7 +243,7 @@ export function EntryActions({
   }
 
   const more = (
-    <Tooltip title="More">
+    <Tip title="More">
       <IconButton
         size="small"
         aria-label="More actions"
@@ -272,7 +252,7 @@ export function EntryActions({
       >
         <MoreVert fontSize="inherit" />
       </IconButton>
-    </Tooltip>
+    </Tip>
   );
 
   return (
@@ -284,18 +264,18 @@ export function EntryActions({
           {moves.map(({ label, Icon, run }) => (
             <Slot key={label}>
               {run ? (
-                <Tooltip title={`${label} (same date)`}>
+                <Tip title={`${label} (same date)`}>
                   <IconButton size="small" aria-label={`${label} (same date)`} onClick={run}>
                     <Icon fontSize="inherit" />
                   </IconButton>
-                </Tooltip>
+                </Tip>
               ) : null}
             </Slot>
           ))}
           <Slot>{more}</Slot>
           <Slot>
             {simple ? (
-              <Tooltip title="Delete entry">
+              <Tip title="Delete entry">
                 <IconButton
                   size="small"
                   aria-label="Delete entry"
@@ -304,7 +284,7 @@ export function EntryActions({
                 >
                   <DeleteOutline fontSize="inherit" />
                 </IconButton>
-              </Tooltip>
+              </Tip>
             ) : null}
           </Slot>
         </Stack>
@@ -357,7 +337,7 @@ export function EntryActions({
               item("Delete", <DeleteOutline fontSize="small" />, () => {
                 setAnchor(null);
                 void deleteEntry(entry);
-              }),
+              }, true),
           ]}
         </Menu>
       ) : null}

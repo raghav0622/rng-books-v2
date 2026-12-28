@@ -1,4 +1,5 @@
 import type { YearData } from "./types";
+import { withHistory } from "./history";
 
 /**
  * Adds what `loaded` has read to `latest`, keeping everything `latest` already
@@ -27,8 +28,14 @@ export function mergeLoaded(latest: YearData, loaded: YearData): YearData {
   }
   const known = new Set(latest.header.transactionIds);
   const vouchers = { ...latest.vouchers };
+  const unread = { ...latest.unread };
   Object.keys(loaded.vouchers).forEach((id) => {
-    if (!vouchers[id] && known.has(id)) vouchers[id] = loaded.vouchers[id];
+    if (!vouchers[id]) {
+      if (known.has(id)) vouchers[id] = loaded.vouchers[id];
+    } else if (unread[id] && !loaded.unread?.[id]) {
+      vouchers[id] = withHistory(vouchers[id], loaded.vouchers[id].history);
+      delete unread[id];
+    }
   });
-  return { ...latest, entries, entriesLoaded, entriesStamp, vouchers, vouchersLoaded: loaded.vouchersLoaded, transactionsLoaded };
+  return { ...latest, entries, entriesLoaded, entriesStamp, vouchers, unread, vouchersLoaded: loaded.vouchersLoaded, transactionsLoaded };
 }

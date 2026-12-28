@@ -1,7 +1,9 @@
 "use client";
 
 import { MoreVert } from "@mui/icons-material";
-import { ButtonBase, IconButton, IconButtonProps, Popover, Stack } from "@mui/material";
+import { IconButtonProps, Popover } from "@mui/material";
+import { ButtonBase, IconButton, Stack } from "@/components/ui";
+import { framed } from "@/core/theme/theme";
 import { ReactNode, createContext, useContext, useState } from "react";
 
 const InMenu = createContext(false);
@@ -66,7 +68,8 @@ export function ToolbarMenu({ label, lazy, sx, children }: { label: string; lazy
           setAnchor(event.currentTarget);
         }}
         sx={[
-          { display: empty ? "none" : undefined, width: 40, height: 40, flexShrink: 0, border: 1, borderColor: "divider", bgcolor: "#fff" },
+          framed,
+          empty && { display: "none" },
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
@@ -80,7 +83,7 @@ export function ToolbarMenu({ label, lazy, sx, children }: { label: string; lazy
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { mt: 0.75, minWidth: 240, borderRadius: "14px", border: 1, borderColor: "divider" } } }}
+        slotProps={{ paper: { sx: { minWidth: 240 } } }}
       >
         <InMenu.Provider value={true}>
           <Stack

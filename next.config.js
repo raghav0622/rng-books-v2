@@ -1,3 +1,5 @@
+const path = require("path");
+
 // One name for this build. Kept in the environment because Next reads this file
 // again in its worker processes.
 const BUILD = (process.env.RNG_BUILD =
@@ -39,20 +41,20 @@ const nextConfig = {
   ],
   // Lets a production build run next to `next dev` without sharing .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  experimental: {
-    // Every page here is drawn in the browser from data already in memory; the
-    // server only sends an empty frame. Keep that frame, so a page opened (or
-    // hovered) once opens again without waiting for the network.
-    staleTimes: { dynamic: 3600, static: 3600 },
-  },
+  // Every page is drawn in the browser (screens/AppPages.tsx); the server sends
+  // one empty frame for all of them, ready at the edge for any address.
+  rewrites: async () => [{ source: "/company/:path*", destination: "/" }],
   // `next dev` forgets a page after a minute and compiles it again. Keep them.
   onDemandEntries: { maxInactiveAge: 60 * 60 * 1000, pagesBufferLength: 40 },
+  // The icons are made with our own light block (components/ui).
+  turbopack: { resolveAlias: { "@mui/material/utils": "./components/ui/muiUtils.tsx" } },
   modularizeImports: {
     "@mui/icons-material": {
       transform: "@mui/icons-material/{{member}}",
     },
   },
   webpack: (config, { isServer, dev }) => {
+    config.resolve.alias["@mui/material/utils$"] = path.join(__dirname, "components/ui/muiUtils.tsx");
     if (!isServer) {
       config.output.globalObject = "self";
       if (!dev) config.plugins.push(new AppFilesPlugin());

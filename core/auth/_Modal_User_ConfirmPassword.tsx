@@ -3,7 +3,7 @@ import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { string } from "@/schema-utils";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { useRouter } from "@/core/navigation/useRouter";
-import { useAuth } from "reactfire";
+import { useAuth } from "@/core/firebase";
 import { z } from "zod";
 import { useCurrentUserStrict } from "./_context";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { reportSaveFailed } from "@/core/year/saveQueue";
+import { reportSaveFailed } from "@/core/year/saveFailed";
 import { AccountBook } from "../account/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { useYearContext } from "../year/context";

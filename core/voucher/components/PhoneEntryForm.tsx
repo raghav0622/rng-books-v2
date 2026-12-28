@@ -5,18 +5,15 @@ import { currency } from "@/schema-utils";
 import { ChevronLeft, ChevronRight } from "@mui/icons-material";
 import {
   Alert,
-  Box,
   Button,
-  ButtonBase,
   Chip,
   CircularProgress,
   DialogActions,
   DialogContent,
-  IconButton,
   InputBase,
-  Stack,
-  Typography,
 } from "@mui/material";
+import { Box, ButtonBase, IconButton, Stack, Typography } from "@/components/ui";
+import { tokens, typeBox } from "@/core/theme/theme";
 import dayjs from "dayjs";
 import { ReactNode, useRef, useState } from "react";
 import { BookSheet } from "./BookSheet";
@@ -27,9 +24,9 @@ const LABEL = { width: 104, flexShrink: 0, fontSize: 14, color: "text.secondary"
 const CARD = {
   border: 1,
   borderColor: "divider",
-  borderRadius: 3,
+  borderRadius: "10px",
   overflow: "hidden",
-  "&& > * + *": { borderTop: "1px solid #EBEBED" },
+  "&& > * + *": { borderTop: "1px solid #ECE9E3" },
 };
 
 /** "Today" and "24 Dec 2026", or "1 Apr 2026" and "Wed": side by side, one under the other on a small phone. */
@@ -76,7 +73,7 @@ function Suggestions({ label, items, onPick }: { label: string; items: { id: str
       sx={{ px: 1.25, pb: 1.25, borderTop: "0 !important", overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}
     >
       {items.map((item) => (
-        <Chip key={item.id} label={item.text} variant="outlined" onClick={() => onPick(item.id)} sx={{ height: 36, maxWidth: 230, flexShrink: 0, fontSize: 14, borderRadius: 2.5, borderColor: "#D4D4D8" }} />
+        <Chip key={item.id} label={item.text} variant="outlined" onClick={() => onPick(item.id)} sx={{ height: 36, maxWidth: 230, flexShrink: 0, fontSize: 14 }} />
       ))}
     </Stack>
   );
@@ -136,7 +133,7 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
             <Stack
               direction="row"
               alignItems="center"
-              sx={{ px: 1.75, border: 1, borderColor: problem("amount") ? "error.main" : "divider", borderRadius: 3, "&:focus-within": { borderColor: "primary.main", boxShadow: "0 0 0 3px rgba(82,82,91,.12)" } }}
+              sx={{ ...typeBox, px: 1.75, borderRadius: "10px", ...(problem("amount") ? { borderColor: "error.main" } : null) }}
             >
               <Typography aria-hidden sx={{ mr: 0.75, fontSize: 24, fontWeight: 700, color: "text.secondary" }}>
                 ₹
@@ -152,7 +149,7 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
                 }}
                 placeholder="0"
                 inputProps={{ inputMode: "decimal", enterKeyHint: "next", autoComplete: "off", "aria-label": "Amount" }}
-                sx={{ flex: 1, "& input": { py: 1, fontSize: "28px !important", fontWeight: 800, letterSpacing: -0.5 } }}
+                sx={{ flex: 1, "& input": { py: 1, fontSize: "28px !important", fontWeight: 700, letterSpacing: "-0.02em" } }}
               />
               {/* With commas: a zero too many shows at once. */}
               {amount !== null && amount >= 1000 ? (
@@ -172,9 +169,9 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
                   role="radio"
                   aria-checked={on}
                   onClick={() => form.setType(value)}
-                  sx={{ minHeight: 54, px: 1.25, py: 0.75, flexDirection: "column", borderRadius: 3, border: "1.5px solid", borderColor: on ? `${color}.main` : "divider", bgcolor: on ? `${color}.light` : "#fff", color: on ? `${color}.main` : "text.primary" }}
+                  sx={{ minHeight: 54, px: 1.25, py: 0.75, flexDirection: "column", borderRadius: "10px", border: "1.5px solid", borderColor: on ? `${color}.main` : tokens.edge, bgcolor: on ? `${color}.light` : "#fff", color: on ? `${color}.main` : "text.primary", boxShadow: on ? "none" : tokens.shadowSm, transition: "background-color .15s, border-color .15s, color .15s" }}
                 >
-                  <Typography sx={{ fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{value}</Typography>
+                  <Typography sx={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>{value}</Typography>
                   {/* A long name is cut short, never the word up or down. */}
                   <Stack component="span" direction="row" gap={0.5} sx={{ maxWidth: "100%", fontSize: 13, fontWeight: 500, color: on ? "inherit" : "text.secondary" }}>
                     <Typography component="span" noWrap sx={{ fontSize: "inherit", fontWeight: "inherit" }}>{book?.name ?? "Book"}</Typography>
@@ -197,7 +194,7 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
             )}
             <Stack direction="row" alignItems="center" sx={{ minHeight: 50, pl: 1.75, pr: 0.5 }}>
               <Typography sx={LABEL}>Date</Typography>
-              <Box sx={{ position: "relative", flex: 1, minWidth: 0, py: 0.75, borderRadius: 2, "&:focus-within": { outline: "2px solid #A1A1AA" } }}>
+              <Box sx={{ position: "relative", flex: 1, minWidth: 0, py: 0.75, borderRadius: 2, "&:focus-within": { outline: `2px solid ${tokens.brass}` } }}>
                 {date ? <DayName date={date} /> : <Typography sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{form.dateText}</Typography>}
                 {problem("date") ? <Typography sx={{ fontSize: 13, color: "error.main" }}>{problem("date")}</Typography> : null}
                 {/* The phone's own calendar opens on a tap anywhere on the date. */}

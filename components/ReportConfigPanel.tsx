@@ -6,17 +6,8 @@ import {
   MenuBookOutlined,
   TuneOutlined,
 } from "@mui/icons-material";
-import {
-  Autocomplete,
-  Box,
-  ButtonBase,
-  Chip,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
+import { Autocomplete, Chip, Switch, TextField, useMediaQuery } from "@mui/material";
+import { Box, ButtonBase, Stack, Typography } from "@/components/ui";
 import { ReactNode } from "react";
 
 export type ReportPreset = "full" | "book" | "custom";
@@ -107,7 +98,7 @@ export function buildConfig(
 
 /** Switches two by two, so the window fits the screen; one below the other on phones. */
 const panel = {
-  border: "1px solid #E4E4E7",
+  border: "1px solid #E6E2DA",
   borderRadius: 3,
   px: 1.75,
   py: 0.5,
@@ -143,16 +134,16 @@ function PresetCard({
         py: 1.1,
         borderRadius: 3,
         border: "1.5px solid",
-        borderColor: active ? "#52525B" : "#E4E4E7",
-        bgcolor: active ? "#FAFAFA" : "#fff",
+        borderColor: active ? "#5C5245" : "#E6E2DA",
+        bgcolor: active ? "#FAF9F7" : "#fff",
         opacity: disabled ? 0.45 : 1,
         transition: "border-color .15s",
-        "&:hover": { borderColor: active ? "#52525B" : "#A1A1AA" },
+        "&:hover": { borderColor: active ? "#5C5245" : "#A69D8F" },
       }}
     >
       <Stack direction="row" alignItems="center" gap={0.75} sx={{ "& svg": { fontSize: 18 } }}>
         {icon}
-        <Typography sx={{ fontWeight: 800, fontSize: 14 }}>{title}</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{title}</Typography>
       </Stack>
       <Typography sx={{ fontSize: 12, color: "text.secondary", lineHeight: 1.4, mt: 0.25 }}>{text}</Typography>
     </ButtonBase>
@@ -233,7 +224,7 @@ export function ReportConfigPanel({
       </Stack>
 
       {preset === "book" && currentBook ? (
-        <Box sx={{ mt: 2, border: "1px solid #E4E4E7", borderRadius: 3, px: 1.75, py: 0.75 }}>
+        <Box sx={{ mt: 2, border: "1px solid #E6E2DA", borderRadius: 3, px: 1.75, py: 0.75 }}>
           <Choice
             label="Show"
             value={custom.thisBook}

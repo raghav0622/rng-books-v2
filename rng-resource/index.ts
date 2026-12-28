@@ -1,7 +1,7 @@
 "use client";
 
 import { collection, doc, QueryDocumentSnapshot } from "firebase/firestore";
-import { useFirestore } from "reactfire";
+import { useFirestore } from "@/core/firebase";
 import { z } from "zod";
 
 export type Resource<Schema extends z.ZodType<any, any>> = {

@@ -1,5 +1,5 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
-import { createSelectProps } from "@/rng-form/components";
+import { createSelectProps } from "@/rng-form/options";
 import { APIError } from "@/rng-resource";
 import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
 import { useGroupAPI, useGroupsList } from "../_api";

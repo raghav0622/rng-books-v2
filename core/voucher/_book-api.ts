@@ -1,4 +1,4 @@
-import { reportSaveFailed } from "@/core/year/saveQueue";
+import { reportSaveFailed } from "@/core/year/saveFailed";
 import { useAccountAPI } from "../account";
 import { useLedgerAPI } from "../ledger";
 import { useYearContext } from "../year/context";

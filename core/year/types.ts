@@ -4,6 +4,7 @@ import { Group } from "../group/_schema";
 import type { CheckNote } from "../insights/checkNotes";
 import { LedgerBook } from "../ledger/_schema";
 import { BookEntry, Voucher } from "../voucher/_schema";
+import type { SaveNote } from "./saves";
 
 export type DeletedEntry = { at: Date; voucher: Voucher };
 
@@ -25,6 +26,8 @@ export type FyHeader = {
   storage: "split";
   /** Bumped on every successful save; used to detect stale tabs. */
   revision?: number;
+  /** The last saves, oldest first, and what each one wrote (see saves.ts). */
+  saves?: SaveNote[];
   /** "Fine" ticks and comments on the lines of Check books. */
   checkNotes?: CheckNote[];
   /** The last entries deleted by hand, newest first, so they can be put back later. */
@@ -38,6 +41,8 @@ export type YearData = {
   ledgers: Record<string, LedgerBook>;
   groups: Record<string, Group>;
   vouchers: Record<string, Voucher>;
+  /** Entries changed here without reading their own document first: it has edit history that is not here. */
+  unread?: Record<string, true>;
   entries: Record<string, BookEntry[]>;
   entriesLoaded: Record<string, true>;
   /** The stamp each book's loaded entries were read with; older than the book's own means read again. */

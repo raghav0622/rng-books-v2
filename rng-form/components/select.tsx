@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useController } from "react-hook-form";
 import { z } from "zod";
 import { useRenderItemLogic } from "../helpers/useRenderItemLogic";
+import type { createSelectPropsProps } from "../options";
 import { BaseItem } from "../types";
 
 export type SelectProps<
@@ -16,20 +17,6 @@ export type SelectProps<
   type: "select";
   options: Option[];
 } & createSelectPropsProps<Option>;
-
-export type createSelectPropsProps<Option> = {
-  getOptionLabel: (option: Option) => string;
-  optionModifier?: (option: Option) => unknown;
-  groupBy?: (option: Option) => string;
-  isOptionEqualToValue: (option: Option, value: Option) => boolean;
-};
-
-export function createSelectProps<Option>(
-  options: Option[],
-  props: createSelectPropsProps<Option>
-) {
-  return { options, ...props };
-}
 
 export function Select<
   Schema extends z.ZodTypeAny,

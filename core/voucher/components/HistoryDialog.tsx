@@ -1,18 +1,8 @@
 "use client";
 
 import { currency, fireDate } from "@/schema-utils";
-import { Close } from "@mui/icons-material";
-import {
-  Box,
-  CircularProgress,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { CircularProgress, DialogContent, DialogTitle } from "@mui/material";
+import { Box, CloseButton, Dialog, Stack, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import { useFYWatch } from "../../state";
@@ -89,13 +79,9 @@ export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; 
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ pr: 7 }}>
+      <DialogTitle>
         Entry history
-        <Tooltip title="Close">
-          <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: 16, top: 12 }}>
-            <Close />
-          </IconButton>
-        </Tooltip>
+        <CloseButton onClick={onClose} />
       </DialogTitle>
       <DialogContent>
         {loading && !history.length ? (
@@ -111,7 +97,7 @@ export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; 
         <Stack spacing={1.5}>
           {versions.map(({ title, version, newer }) => (
             <Box key={title} sx={{ border: 1, borderColor: "divider", borderRadius: 2, px: 1.5, py: 1 }}>
-              <Typography sx={{ fontWeight: 800, fontSize: 13.5, mb: 0.5 }}>{title}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: 13.5, mb: 0.5 }}>{title}</Typography>
               {FIELDS.map(({ key, label }) => {
                 const text = show(key, version[key]);
                 const changed = newer !== undefined && text !== show(key, newer[key]);
@@ -124,7 +110,7 @@ export function HistoryDialog({ entry, onClose }: { entry: Voucher | BookEntry; 
                         minWidth: 0,
                         overflowWrap: "anywhere",
                         fontWeight: changed ? 800 : 500,
-                        bgcolor: changed ? "#FEF3C7" : "transparent",
+                        bgcolor: changed ? "#FAF1DC" : "transparent",
                         px: changed ? 0.5 : 0,
                         borderRadius: 0.5,
                       }}

@@ -4,19 +4,16 @@ import { APIError } from "@/rng-resource";
 import { CloudDownloadOutlined, History, SettingsBackupRestore } from "@mui/icons-material";
 import {
   Alert,
-  Box,
   Button,
-  Dialog,
+  ButtonProps,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   LinearProgress,
   Snackbar,
-  Stack,
-  Tooltip,
-  Typography,
 } from "@mui/material";
+import { Box, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
+import { framed } from "@/core/theme/theme";
 import dayjs from "dayjs";
 import FileSaver from "file-saver";
 import { useEffect, useRef, useState } from "react";
@@ -53,19 +50,19 @@ export function BackupButton({ company }: { company: Company }) {
 
   return (
     <>
-      <Tooltip title="Download backup (all years)">
+      <Tip title="Download backup (all years)">
         <span>
           <IconButton
             size="small"
             aria-label="Download backup"
             disabled={busy || !company.fy?.length}
             onClick={run}
-            sx={{ border: 1, borderColor: "divider" }}
+            sx={framed}
           >
             <CloudDownloadOutlined fontSize="small" />
           </IconButton>
         </span>
-      </Tooltip>
+      </Tip>
       <Snackbar
         open={!!note}
         autoHideDuration={busy ? null : 5000}
@@ -112,7 +109,7 @@ function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup |
           <Stack spacing={1.5}>
             {backup && counts ? (
               <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 2 }}>
-                <Typography sx={{ fontWeight: 800 }}>{backup.company.name}</Typography>
+                <Typography sx={{ fontWeight: 700 }}>{backup.company.name}</Typography>
                 <Typography variant="body2" color="text.secondary">
                   {counts.years} {counts.years === 1 ? "year" : "years"} · {counts.books} books ·{" "}
                   {counts.entries.toLocaleString("en-IN")} {counts.entries === 1 ? "entry" : "entries"}
@@ -155,7 +152,7 @@ function RestoreDialog({ backup, error: readError, onClose }: { backup: Backup |
 }
 
 /** Pick a downloaded backup file and bring it back as a new company. */
-export function RestoreButton({ label = "Restore backup" }: { label?: string }) {
+export function RestoreButton({ label = "Restore backup", sx }: { label?: string; sx?: ButtonProps["sx"] }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<{ backup: Backup | null; error?: string } | null>(null);
 
@@ -182,7 +179,7 @@ export function RestoreButton({ label = "Restore backup" }: { label?: string }) 
         hidden
         onChange={(event) => pick(event.target.files?.[0])}
       />
-      <Button size="small" variant="outlined" startIcon={<SettingsBackupRestore />} onClick={() => inputRef.current?.click()}>
+      <Button size="small" variant="outlined" startIcon={<SettingsBackupRestore />} onClick={() => inputRef.current?.click()} sx={sx}>
         {label}
       </Button>
       {picked ? <RestoreDialog backup={picked.backup} error={picked.error} onClose={() => setPicked(null)} /> : null}
@@ -251,7 +248,7 @@ export function CloudBackupsButton({ company }: { company: Company }) {
 
   return (
     <>
-      <Tooltip title="Backups: restore, upload or save">
+      <Tip title="Backups: restore, upload or save">
         <span>
           <IconButton
             size="small"
@@ -261,12 +258,12 @@ export function CloudBackupsButton({ company }: { company: Company }) {
               setOpen(true);
               void load();
             }}
-            sx={{ border: 1, borderColor: "divider" }}
+            sx={framed}
           >
             <History fontSize="small" />
           </IconButton>
         </span>
-      </Tooltip>
+      </Tip>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Backups · {company.name}</DialogTitle>
         <DialogContent>
@@ -335,8 +332,8 @@ export function CloudBackupsButton({ company }: { company: Company }) {
               try {
                 await runIfDue(company.id, true);
                 await load();
-              } catch {
-                setError("The backup could not be saved. Check the connection and try again.");
+              } catch (err) {
+                setError(message(err, "The backup could not be saved. Check the connection and try again."));
               } finally {
                 setBusy(false);
               }

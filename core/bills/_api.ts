@@ -11,7 +11,7 @@ import {
   type FirebaseStorage,
   type StorageReference,
 } from "firebase/storage";
-import { useFirebaseApp } from "reactfire";
+import { useFirebaseApp } from "@/core/firebase";
 import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth/_context";
 import { useYearContext } from "../year/context";
@@ -92,13 +92,12 @@ export async function deleteYearBills(storage: FirebaseStorage, userId: string, 
 export function useEntryBills(entry: Voucher | BookEntry) {
   const storage = useBillStorage();
   const send = useSendBill();
-  const { mutate, whenSaved } = useYearContext();
+  const { mutate, whenSent } = useYearContext();
   const bills = entry.bills ?? [];
 
   const save = (change: (current: Bill[]) => Bill[]) =>
     mutate(
-      async (draft) => {
-        await draft.ensureVoucher(entry.id);
+      (draft) => {
         const current = draft.getVoucher(entry.id)?.bills ?? [];
         draft.setVoucherBills(entry.id, change(current));
       },
@@ -117,8 +116,8 @@ export function useEntryBills(entry: Voucher | BookEntry) {
 
   const remove = async (bill: Bill) => {
     await save((current) => current.filter((item) => item.path !== bill.path));
-    // Not if the change was taken back: the entry still has this bill.
-    void whenSaved().then((saved) => (saved ? deleteBillFiles(storage, [bill]) : undefined));
+    // Only once the server knows: if the change is taken back, the entry still has this bill.
+    void whenSent().then((sent) => (sent ? deleteBillFiles(storage, [bill]) : undefined));
   };
 
   const url = async (bill: Bill) => {

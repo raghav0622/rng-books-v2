@@ -1,92 +1,102 @@
 "use client";
 
+import { IconButton, Stack } from "@/components/ui";
 import { notifyIfAway } from "@/core/pwa/notify";
-import { CloudDoneOutlined, CloudOffOutlined, ErrorOutline } from "@mui/icons-material";
-import { Chip } from "@mui/material";
-import { waitForPendingWrites } from "firebase/firestore";
-import { SAVE_FAILED } from "../year/saveQueue";
+import { tokens } from "@/core/theme/theme";
+import { Close, CloudDoneOutlined, CloudOffOutlined, CloudUploadOutlined, ErrorOutline } from "@mui/icons-material";
 import { useEffect, useState } from "react";
-import { useFirestore } from "reactfire";
+import { SAVE_FAILED } from "../year/saveFailed";
+import { useUnsent } from "../year/sessions";
 
-type Note = "offline" | "syncing" | "synced" | "failed" | "unsaved" | null;
+/** Most changes are with the server before anyone could read a note about them. */
+const LONG = 4000;
 
-/** A small note at the bottom while there is no connection, and when it is back. */
+function useOffline() {
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
+  useEffect(() => {
+    const look = () => setOffline(!navigator.onLine);
+    window.addEventListener("online", look);
+    window.addEventListener("offline", look);
+    return () => {
+      window.removeEventListener("online", look);
+      window.removeEventListener("offline", look);
+    };
+  }, []);
+  return offline;
+}
+
+/** A small note at the bottom: no connection, changes that still wait, or one that was not saved. */
 export function OfflineNote() {
-  const db = useFirestore();
-  const [note, setNote] = useState<Note>(() =>
-    typeof navigator !== "undefined" && !navigator.onLine ? "offline" : null
-  );
-
-  const [reason, setReason] = useState("");
+  const offline = useOffline();
+  const unsent = useUnsent();
+  const waits = unsent > 0;
+  const [state, setState] = useState<"quiet" | "waiting" | "sent">("quiet");
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    let timer = 0;
-    const offline = () => {
-      window.clearTimeout(timer);
-      setNote("offline");
-    };
-    const online = () => {
-      setNote((current) => {
-        if (current !== "offline") return current;
-        waitForPendingWrites(db).then(
-          () => {
-            setNote("synced");
-            notifyIfAway("All changes saved", "What you entered offline is now in your books.");
-            timer = window.setTimeout(() => setNote(null), 4000);
-          },
-          () => setNote("failed")
-        );
-        return "syncing";
-      });
-    };
-    const failed = () => setNote("failed");
-    const unsaved = (event: Event) => {
-      window.clearTimeout(timer);
-      setReason((event as CustomEvent<string>).detail);
-      setNote("unsaved");
-    };
-    window.addEventListener(SAVE_FAILED, unsaved);
-    window.addEventListener("offline", offline);
-    window.addEventListener("online", online);
-    window.addEventListener("rng:offline-save-failed", failed);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener(SAVE_FAILED, unsaved);
-      window.removeEventListener("offline", offline);
-      window.removeEventListener("online", online);
-      window.removeEventListener("rng:offline-save-failed", failed);
-    };
-  }, [db]);
+    if (!waits) return setState((now) => (now === "waiting" ? "sent" : now));
+    const timer = window.setTimeout(() => setState("waiting"), offline ? 0 : LONG);
+    return () => window.clearTimeout(timer);
+  }, [waits, offline]);
 
-  if (!note) return null;
-  const view = {
-    offline: { icon: <CloudOffOutlined />, label: "Offline · changes are kept on this device", color: "#3F3F46" },
-    syncing: { icon: <CloudOffOutlined />, label: "Back online · sending changes…", color: "#3F3F46" },
-    synced: { icon: <CloudDoneOutlined />, label: "All changes saved", color: "#15803D" },
-    failed: { icon: <ErrorOutline />, label: "A change made offline could not be saved. Reload the page.", color: "#B42318" },
-    unsaved: { icon: <ErrorOutline />, label: `Last change was not saved and is taken back. ${reason}`, color: "#B42318" },
-  }[note];
+  useEffect(() => {
+    if (state !== "sent") return;
+    notifyIfAway("All changes saved", "What you entered offline is now in your books.");
+    const timer = window.setTimeout(() => setState("quiet"), LONG);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  useEffect(() => {
+    const failed = (event: Event) => setProblem((event as CustomEvent<string>).detail);
+    window.addEventListener(SAVE_FAILED, failed);
+    return () => window.removeEventListener(SAVE_FAILED, failed);
+  }, []);
+
+  const changes = unsent === 1 ? "1 change" : `${unsent} changes`;
+  const view =
+    problem ? { icon: <ErrorOutline />, label: problem, color: "error.main" }
+    : offline ? { icon: <CloudOffOutlined />, label: waits ? `No internet. ${changes} kept on this device` : "No internet. You can go on working", color: tokens.umberDeep }
+    : state === "waiting" && waits ? { icon: <CloudUploadOutlined />, label: `Sending ${changes}…`, color: tokens.umberDeep }
+    : state === "sent" ? { icon: <CloudDoneOutlined />, label: "All changes saved", color: "success.main" }
+    : null;
+  if (!view) return null;
   return (
-    <Chip
+    <Stack
       role="status"
-      icon={view.icon}
-      label={view.label}
-      onDelete={note === "failed" || note === "unsaved" ? () => setNote(null) : undefined}
+      direction="row"
+      alignItems="center"
+      spacing={1}
       sx={{
         position: "fixed",
         left: "50%",
         transform: "translateX(-50%)",
         bottom: { xs: "calc(72px + env(safe-area-inset-bottom))", md: 16 },
         zIndex: 1400,
+        width: "max-content",
+        maxWidth: "min(620px, calc(100vw - 24px))",
+        minHeight: 36,
+        py: 0.75,
+        pl: 1.5,
+        pr: problem ? 0.75 : 1.75,
+        borderRadius: "10px",
         bgcolor: view.color,
         color: "#fff",
-        maxWidth: "calc(100vw - 24px)",
-        height: "auto",
-        minHeight: 32,
-        "& .MuiChip-label": { whiteSpace: "normal", py: 0.5 },
-        boxShadow: 3,
-        "& .MuiChip-icon, & .MuiChip-deleteIcon": { color: "#fff" },
+        fontSize: 13.5,
+        fontWeight: 600,
+        lineHeight: 1.4,
+        boxShadow: tokens.shadowMd,
+        "& > svg": { fontSize: 20, flexShrink: 0 },
+        // "Saved" or "Undo" is there at the moment: this one stands above it.
+        "body:has(.MuiSnackbar-root) &": { bottom: { xs: "calc(138px + env(safe-area-inset-bottom))", md: 80 } },
       }}
-    />
+    >
+      {view.icon}
+      <span>{view.label}</span>
+      {problem ? (
+        <IconButton aria-label="Close" onClick={() => setProblem(null)} sx={{ p: 0.75, flexShrink: 0, color: "inherit", "& svg": { fontSize: 18 } }}>
+          <Close />
+        </IconButton>
+      ) : null}
+    </Stack>
   );
 }

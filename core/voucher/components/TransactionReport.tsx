@@ -4,13 +4,9 @@ import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { Check, Close, DeleteOutline } from "@mui/icons-material";
 import {
   Alert,
-  Box,
   Button,
-  ButtonBase,
   Checkbox,
-  IconButton,
   Paper,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -18,10 +14,9 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
-  Tooltip,
-  Typography,
   styled,
 } from "@mui/material";
+import { Box, ButtonBase, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import Link from "@/core/navigation/Link";
 import { RowChunks, usePhoneLayout, useRowWindow, useTightLayout } from "@/components/LongList";
 import { SortButton } from "@/components/SortButton";
@@ -50,6 +45,7 @@ import { ListFilter, rowMatches } from "../../keyboard/ListFilter";
 import { useFYWatch } from "../../state";
 import { EntrySortKey, SERIAL_ORDER, isSerialOrder, sortEntries } from "../../book/sortEntries";
 import { nextSort } from "../../utils/sortRows";
+import { ruledOff } from "../../theme/theme";
 
 const SORTS: [`${EntrySortKey}:${"asc" | "desc"}`, string][] = [
   ["serial:asc", "Serial, first to last"],
@@ -217,9 +213,11 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
 
   return (
     <Stack gap={1.5}>
+      {/* One row where there is room for both. */}
+      <Stack direction="row" gap={1} alignItems="center" justifyContent="space-between" flexWrap="wrap">
       <PeriodChips chips={chips} value={period} onChange={setPeriod} />
       {allTransactions.length > 0 ? (
-        <Stack direction="row" gap={1} alignItems="center">
+        <Stack direction="row" gap={1} alignItems="center" sx={{ flex: "1 1 240px", maxWidth: { lg: 330 } }}>
           <ListFilter value={filter} onChange={setFilter} placeholder="Filter: narration, book, amount" count={transactions.length} />
           <SortButton
             options={SORTS}
@@ -231,11 +229,12 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
           />
         </Stack>
       ) : null}
+      </Stack>
 
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", md: "repeat(4, minmax(0,1fr))" },
+          gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", sm: "repeat(4, minmax(0,1fr))" },
           border: 1,
           borderColor: "divider",
           borderRadius: 3,
@@ -254,12 +253,12 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
             sx={{
               px: { xs: 1.25, md: 1.75 },
               py: 1,
-              borderLeft: { xs: index % 2 ? "1px solid #E6E8F2" : "none", md: index ? "1px solid #E6E8F2" : "none" },
-              borderTop: { xs: index > 1 ? "1px solid #E6E8F2" : "none", md: "none" },
+              borderLeft: { xs: index % 2 ? "1px solid #E6E2DA" : "none", sm: index ? "1px solid #E6E2DA" : "none" },
+              borderTop: { xs: index > 1 ? "1px solid #E6E2DA" : "none", sm: "none" },
               minWidth: 0,
             }}
           >
-            <Typography sx={{ fontSize: { xs: 12, md: 11 }, fontWeight: 600, color: "text.secondary" }}>
+            <Typography sx={{ fontSize: 12.5, lineHeight: 1.4, color: "text.secondary" }}>
               {stat.label}
               {stat.count !== undefined ? (
                 <Box component="span" sx={{ ml: 0.5, color: "text.disabled" }}>
@@ -267,7 +266,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                 </Box>
               ) : null}
             </Typography>
-            <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: 15, md: 16 }, color: stat.color, letterSpacing: -0.2 }}>
+            <Typography noWrap sx={{ fontWeight: 700, fontSize: { xs: 15.5, md: 17 }, lineHeight: 1.4, letterSpacing: "-0.01em", color: stat.color }}>
               {stat.value}
             </Typography>
           </Box>
@@ -303,27 +302,25 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
             px: 1,
             py: 0.75,
             borderRadius: 99,
-            color: "#27272A",
             bgcolor: "rgba(255,255,255,.96)",
-            border: "1px solid #E4E4E7",
+            border: "1px solid #E6E2DA",
             backdropFilter: "blur(10px)",
-            boxShadow: "0 12px 30px -12px rgba(0,0,0,.2)",
+            boxShadow: "0 2px 6px rgba(52,40,20,.06), 0 14px 34px -12px rgba(52,40,20,.35)",
             maxWidth: "100%",
             overflowX: "auto",
             "& > *": { flexShrink: 0 },
           }}
         >
-          <Tooltip title="Clear the selection">
+          <Tip title="Clear the selection">
             <IconButton size="small" aria-label="Clear the selection" onClick={() => setSelectedIds([])}>
               <Close fontSize="small" />
             </IconButton>
-          </Tooltip>
+          </Tip>
           <Typography sx={{ fontWeight: 700, fontSize: 13.5, pr: 0.5 }}>
             {selected.length} selected
           </Typography>
           <Button
             size="small"
-            sx={{ color: "#52525B" }}
             disabled={allSelected}
             onClick={() => setSelectedIds(transactions.map((row) => row.id))}
           >
@@ -397,11 +394,11 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                     width: 36,
                     height: 36,
                     flexShrink: 0,
-                    borderRadius: 2,
+                    borderRadius: "8px",
                     display: "grid",
                     placeItems: "center",
-                    fontSize: 11.5,
-                    fontWeight: 800,
+                    fontSize: 12,
+                    fontWeight: 700,
                     color: row.type === "CR" ? "success.main" : "error.main",
                     bgcolor: row.type === "CR" ? "success.light" : "error.light",
                   }}
@@ -426,7 +423,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   <Typography
                     sx={{
                       fontSize: 14.5,
-                      fontWeight: 800,
+                      fontWeight: 700,
                       whiteSpace: "nowrap",
                       color: row.type === "CR" ? "success.main" : "error.main",
                     }}
@@ -452,7 +449,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
           borderRadius: 3,
           borderColor: "divider",
           "& .MuiTableCell-root": { py: 0.6, px: tight ? 0.75 : 1.25, fontSize: 13.25 },
-          "& .MuiTableCell-head": { py: 0.9, fontSize: 11, whiteSpace: "nowrap" },
+          "& .MuiTableCell-head": { py: 0.7, fontSize: 12.5, whiteSpace: "nowrap" },
           "& .MuiTableCell-paddingCheckbox": tight ? { width: 34, px: 0 } : {},
           "& .MuiIconButton-root": { p: 0.5 },
         }}
@@ -559,7 +556,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
               </StyledTableRow>
             )} />
             {transactions.length > 0 ? (
-              <TableRow>
+              <TableRow sx={{ "& > .MuiTableCell-root": { borderTop: "1px solid #BDB4A4", borderBottom: 0, pt: 0.9, pb: 1 } }}>
                 <TableCell
                   colSpan={editsLocked ? 3 : 4}
                   sx={{ fontWeight: 700 }}
@@ -570,16 +567,16 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                   align="right"
                   sx={{ color: typeColor(drType), fontWeight: 700 }}
                 >
-                  {drTotal ? currency(drTotal) : ""}
+                  {drTotal ? <Box component="span" sx={ruledOff}>{currency(drTotal)}</Box> : ""}
                 </TableCell>
                 <TableCell
                   align="right"
                   sx={{ color: typeColor(crType), fontWeight: 700 }}
                 >
-                  {crTotal ? currency(crTotal) : ""}
+                  {crTotal ? <Box component="span" sx={ruledOff}>{currency(crTotal)}</Box> : ""}
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
-                  {money(closingBalance, kind)}
+                  <Box component="span" sx={ruledOff}>{money(closingBalance, kind)}</Box>
                 </TableCell>
                 <TableCell />
               </TableRow>

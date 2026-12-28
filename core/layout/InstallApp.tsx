@@ -3,15 +3,13 @@
 import { InstallMobileOutlined } from "@mui/icons-material";
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   ListItemIcon,
   MenuItem,
-  Stack,
-  Typography,
 } from "@mui/material";
+import { Dialog, Stack, Typography } from "@/components/ui";
 import { useEffect, useState } from "react";
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
@@ -70,12 +68,12 @@ export function InstallBar() {
     } catch {}
   };
   return (
-    <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} sx={{ px: 1.5, py: 0.75, mb: 1.25, border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" }}>
+    <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} sx={{ px: 1.5, py: 0.75, mb: 1.25, border: 1, borderColor: "divider", borderRadius: "10px", bgcolor: "background.paper" }}>
       <InstallMobileOutlined fontSize="small" sx={{ color: "text.secondary" }} />
-      <Typography sx={{ flex: "1 1 200px", fontSize: 13, fontWeight: 600 }}>
+      <Typography sx={{ flex: "1 1 240px", fontSize: 13.5, fontWeight: 500 }}>
         {offer ? "Install RNG Books: opens in its own window, also without internet." : "Add RNG Books to your Home Screen: tap Share, then Add to Home Screen."}
       </Typography>
-      <Button size="small" color="inherit" onClick={hide}>
+      <Button size="small" color="inherit" onClick={hide} sx={{ ml: "auto" }}>
         Not now
       </Button>
       {offer ? (

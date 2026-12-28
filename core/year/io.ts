@@ -16,15 +16,17 @@ import { Group, normalizeGroups } from "../group/_schema";
 import { LedgerBook } from "../ledger/_schema";
 import { BookEntry, Voucher } from "../voucher/_schema";
 import { docOwnedByUser } from "../ownership";
+import { newStamp, type SaveNote } from "./saves";
 import { FyHeader } from "./types";
 import { normalizeAccount, normalizeLedger } from "./watch";
 
 const CHUNK = 400;
 
 export type Op =
-  | { kind: "set"; ref: DocumentReference; data: Record<string, unknown> }
+  /** `more`: the entry's document on the server has edit history this device did not read. */
+  | { kind: "set"; ref: DocumentReference; data: Record<string, unknown>; more?: true }
   | { kind: "merge"; ref: DocumentReference; data: Record<string, unknown> }
-  | { kind: "delete"; ref: DocumentReference };
+  | { kind: "delete"; ref: DocumentReference; more?: true };
 
 export function fyDoc(db: Firestore, fyId: string) {
   return doc(db, "fy", fyId);
@@ -56,45 +58,6 @@ export async function commitOps(db: Firestore, ops: Op[]) {
     });
     await batch.commit();
   }
-}
-
-/**
- * Offline: hand every batch to Firestore at once. Each lands in the device's
- * write queue straight away and is sent when the connection is back, even if
- * the app is closed in between. The promise settles only once they are sent.
- */
-export function queueOps(db: Firestore, ops: Op[]): Promise<void> {
-  const commits: Promise<void>[] = [];
-  for (let index = 0; index < ops.length; index += CHUNK) {
-    const batch = writeBatch(db);
-    ops.slice(index, index + CHUNK).forEach((op) => {
-      if (op.kind === "delete") {
-        batch.delete(op.ref);
-      } else if (op.kind === "merge") {
-        batch.set(op.ref, op.data, { merge: true });
-      } else {
-        batch.set(op.ref, op.data);
-      }
-    });
-    commits.push(batch.commit());
-  }
-  return Promise.all(commits).then(() => undefined);
-}
-
-/** True when the connection drops before the server has answered. */
-export function untilSentOrOffline(sent: Promise<void>): Promise<boolean> {
-  return new Promise((resolve, reject) => {
-    const offline = () => finish(() => resolve(true));
-    const finish = (settle: () => void) => {
-      window.removeEventListener("offline", offline);
-      settle();
-    };
-    window.addEventListener("offline", offline);
-    sent.then(
-      () => finish(() => resolve(false)),
-      (error) => finish(() => reject(error))
-    );
-  });
 }
 
 function withoutLines<T extends { transactions?: unknown; entriesStamp?: string }>(book: T) {
@@ -204,12 +167,22 @@ export function headerIndexData(header: FyHeader) {
     storage: "split" as const,
     revision: header.revision ?? 0,
     // Left out when not known, so a save never wipes what is stored.
+    saves: header.saves,
     checkNotes: header.checkNotes,
     deletedEntries: header.deletedEntries,
   });
 }
 
-/** Create or replace a year in the split shape. Does not write embedded arrays. */
+/** Says that all of the year is new: a device that has an older copy reads everything. */
+export const wholeSave = (): Required<Pick<FyHeader, "revision" | "saves">> => {
+  const note: SaveNote = { id: newStamp(), rev: 1, from: "", books: [], groups: [], all: true };
+  return { revision: 1, saves: [note] };
+};
+
+/**
+ * Create or replace a year in the split shape. Does not write embedded arrays.
+ * The header comes last: until it is there, no device takes a part for the whole.
+ */
 export async function syncFullYear(db: Firestore, fy: FY) {
   const userId = fy.userId;
   const fyId = fy.id;
@@ -223,33 +196,33 @@ export async function syncFullYear(db: Firestore, fy: FY) {
   const ledgers = (fy.ledgers || []).map((ledger) => normalizeLedger(ledger));
   const vouchers = fy.transactions || [];
 
-  const ops: Op[] = [
-    {
-      kind: "set",
-      ref,
-      data: {
-        ...headerIndexData({
-          id: fy.id,
-          companyId: fy.companyId,
-          userId,
-          name: fy.name,
-          fyStart: fireDate(fy.fyStart),
-          fyEnd: fireDate(fy.fyEnd),
-          locked: fy.locked,
-          capitalBackForward: fy.capitalBackForward || 0,
-          capitalCarryFoward: fy.capitalCarryFoward || 0,
-          accountsIds: accounts.map((account) => account.id),
-          ledgersIds: ledgers.map((ledger) => ledger.id),
-          groupIds: groups.map((group) => group.id),
-          transactionIds: vouchers.map((voucher) => voucher.id),
-          storage: "split",
-          checkNotes: fy.checkNotes,
-          deletedEntries: fy.deletedEntries,
-        }),
-        locked: Boolean(fy.locked),
-      },
+  const header: Op = {
+    kind: "set",
+    ref,
+    data: {
+      ...headerIndexData({
+        id: fy.id,
+        companyId: fy.companyId,
+        userId,
+        name: fy.name,
+        fyStart: fireDate(fy.fyStart),
+        fyEnd: fireDate(fy.fyEnd),
+        locked: fy.locked,
+        capitalBackForward: fy.capitalBackForward || 0,
+        capitalCarryFoward: fy.capitalCarryFoward || 0,
+        accountsIds: accounts.map((account) => account.id),
+        ledgersIds: ledgers.map((ledger) => ledger.id),
+        groupIds: groups.map((group) => group.id),
+        transactionIds: vouchers.map((voucher) => voucher.id),
+        storage: "split",
+        checkNotes: fy.checkNotes,
+        deletedEntries: fy.deletedEntries,
+        ...wholeSave(),
+      }),
+      locked: Boolean(fy.locked),
     },
-  ];
+  };
+  const ops: Op[] = [];
 
   accounts.forEach((account) => {
     ops.push({
@@ -308,6 +281,7 @@ export async function syncFullYear(db: Firestore, fy: FY) {
     ...accounts.map((row) => row.id),
     ...ledgers.map((row) => row.id),
   ]);
+  await commitOps(db, [header]);
 }
 
 async function deleteMissing(

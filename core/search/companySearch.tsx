@@ -12,7 +12,7 @@ import {
   FileDownloadOutlined,
   KeyboardOutlined,
   PostAddOutlined,
-  InsightsOutlined,
+  BalanceOutlined,
   MenuBookOutlined,
   MenuBookRounded,
   ReceiptLongOutlined,
@@ -48,7 +48,7 @@ export function useCompanySearchItems(actions: {
     const groupName = new Map(fy.groups.map((group) => [group.id, group.name]));
 
     const pages: SearchItem[] = [
-      { id: "statements", group: "Pages", label: "Statements", sublabel: "Balance sheet and capital account", href: base, icon: <InsightsOutlined /> },
+      { id: "statements", group: "Pages", label: "Statements", sublabel: "Balance sheet and capital account", href: base, icon: <BalanceOutlined /> },
       { id: "accounts", group: "Pages", label: "Accounts", sublabel: "Cash, bank and assets", href: base + "/accounts", icon: <AccountBalanceWalletOutlined /> },
       { id: "transfers", group: "Pages", label: "Account to account", sublabel: "Money moved between your accounts", keywords: "transfer contra cash bank deposit withdraw", href: base + "/accounts/transfers", icon: <SwapHorizOutlined /> },
       { id: "ledgers", group: "Pages", label: "Ledgers", sublabel: "Capital, income and expense", href: base + "/ledgers", icon: <MenuBookOutlined /> },

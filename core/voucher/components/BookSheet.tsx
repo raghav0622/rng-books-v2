@@ -5,7 +5,9 @@ import { rowMatches } from "@/core/keyboard/ListFilter";
 import { useCreateLedgerModal } from "@/core/ledger/components/CreateLedgerModal";
 import { useFYWatch } from "@/core/state";
 import { Add, Check, Close, Search } from "@mui/icons-material";
-import { Box, Button, ButtonBase, Dialog, IconButton, InputBase, Stack, Typography } from "@mui/material";
+import { Button, InputBase } from "@mui/material";
+import { Box, ButtonBase, CloseButton, Dialog, IconButton, Stack, Typography } from "@/components/ui";
+import { typeBox } from "@/core/theme/theme";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import type { EntryBook } from "./useEntryForm";
 
@@ -63,7 +65,7 @@ export function BookSheet({
     <ButtonBase
       key={book.id}
       onClick={() => onPick(book)}
-      sx={{ width: "100%", minHeight: 48, px: 1.75, py: 0.75, gap: 1.25, justifyContent: "flex-start", textAlign: "left", borderBottom: "1px solid #F0F0F1" }}
+      sx={{ width: "100%", minHeight: 48, px: 1.75, py: 0.75, gap: 1.25, justifyContent: "flex-start", textAlign: "left", borderBottom: "1px solid #F0EDE7" }}
     >
       <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.25 }}>{book.name}</Typography>
       {group ? (
@@ -78,19 +80,17 @@ export function BookSheet({
   return (
     // The search box waits for a tap: the keyboard would hide half of the list.
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" TransitionProps={{}} PaperProps={{ sx: { height: { xs: "100%", sm: 560 } } }}>
-      <Stack direction="row" alignItems="center" sx={{ pl: 1.75, pr: 0.75, pt: 1 }}>
-        <Typography component="h2" sx={{ flex: 1, fontSize: 17, fontWeight: 800, letterSpacing: -0.3 }}>
+      <Stack direction="row" alignItems="center" sx={{ pl: 1.75, pr: 1.25, pt: { xs: 1.75, sm: 1.25 }, pb: 0.5 }}>
+        <Typography component="h2" sx={{ flex: 1, fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em" }}>
           {title}
         </Typography>
-        <IconButton aria-label="Close" onClick={onClose}>
-          <Close />
-        </IconButton>
+        <CloseButton inRow tip="" onClick={onClose} />
       </Stack>
       <Stack
         direction="row"
         alignItems="center"
         gap={1}
-        sx={{ mx: 1.75, mt: 0.5, mb: 1.25, px: 1.5, height: 46, flexShrink: 0, border: 1, borderColor: "divider", borderRadius: 3, "&:focus-within": { borderColor: "primary.main" } }}
+        sx={{ ...typeBox, mx: 1.75, mt: 0.5, mb: 1.25, px: 1.5, height: 46, flexShrink: 0 }}
       >
         <Search sx={{ fontSize: 20, color: "text.secondary" }} />
         <InputBase
@@ -115,7 +115,7 @@ export function BookSheet({
         {sections.map((section, index) => (
           <Box key={section.label} component="section" aria-label={section.label}>
             <Typography
-              sx={{ position: "sticky", top: 0, zIndex: 1, px: 1.75, py: 0.75, fontSize: 13, fontWeight: 700, color: "text.secondary", bgcolor: "#F6F6F7" }}
+              sx={{ position: "sticky", top: 0, zIndex: 1, px: 1.75, py: 0.75, fontSize: 13, fontWeight: 700, color: "text.secondary", bgcolor: "#F6F5F2" }}
             >
               {section.label}
             </Typography>

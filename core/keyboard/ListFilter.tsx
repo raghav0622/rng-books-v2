@@ -1,7 +1,8 @@
 "use client";
 
 import { Close, FilterList } from "@mui/icons-material";
-import { IconButton, InputAdornment, TextField } from "@mui/material";
+import { InputAdornment, TextField } from "@mui/material";
+import { IconButton, Kbd } from "@/components/ui";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { KeyboardOnly } from "./hasKeyboard";
@@ -103,7 +104,7 @@ export function ListFilter({
         endAdornment: text ? (
           <InputAdornment position="end">
             {count !== undefined && value ? (
-              <span style={{ fontSize: 12, color: "#71717A", marginRight: 4, whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 12, color: "#756C5F", marginRight: 4, whiteSpace: "nowrap" }}>
                 {count} found
               </span>
             ) : null}
@@ -113,15 +114,12 @@ export function ListFilter({
           </InputAdornment>
         ) : (
           <InputAdornment position="end">
-            <KeyboardOnly><span
-              style={{ fontSize: 11, fontWeight: 700, color: "#71717A", border: "1px solid #E4E4E7", borderRadius: 4, padding: "0 5px" }}
-            >
-              /
-            </span></KeyboardOnly>
+            <KeyboardOnly><Kbd>/</Kbd></KeyboardOnly>
           </InputAdornment>
         ),
       }}
-      sx={{ width: { xs: "100%", sm: 320 }, flexShrink: 1, minWidth: 0, bgcolor: "background.paper", borderRadius: 3 }}
+      // On wide screens it takes the room the rest of its row leaves.
+      sx={{ flex: { xs: "1 1 0", md: "1 1 200px" }, minWidth: 0, maxWidth: { md: 340 } }}
     />
   );
 }

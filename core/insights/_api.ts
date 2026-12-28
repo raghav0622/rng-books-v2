@@ -1,7 +1,7 @@
 "use client";
 
 import { fireDate } from "@/schema-utils";
-import { useFirestore } from "reactfire";
+import { useFirestore } from "@/core/firebase";
 import { useCurrentUserStrict } from "../auth/_context";
 import type { FYLink } from "../company-fy-link/_schema";
 import type { Group } from "../group/_schema";

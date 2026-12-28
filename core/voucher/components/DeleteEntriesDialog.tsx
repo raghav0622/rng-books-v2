@@ -2,14 +2,8 @@
 
 import { ShortcutIconButton } from "@/components";
 import { DeleteSweepOutlined } from "@mui/icons-material";
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Typography,
-} from "@mui/material";
+import { Button, DialogActions, DialogContent, DialogTitle } from "@mui/material";
+import { Dialog, Typography } from "@/components/ui";
 import { useState } from "react";
 import { useYearContext } from "../../year/context";
 import type { BookEntry } from "../_schema";
@@ -49,7 +43,7 @@ export function DeleteEntriesDialog({
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800 }}>{title}</DialogTitle>
+      <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Typography variant="body2">
           {count === 0

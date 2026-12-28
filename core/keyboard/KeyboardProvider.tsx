@@ -1,25 +1,19 @@
 "use client";
 
 import { Button, Snackbar } from "@mui/material";
-import dynamic from "next/dynamic";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useAsked, usePathname } from "@/core/navigation/address";
+import { readPlace } from "@/core/navigation/place";
 import { useRouter } from "@/core/navigation/useRouter";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { dayInName, takeSharedFiles } from "../bills/sharedFiles";
 import { useAppLock } from "../lock/appLock";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";
-import { EntryDialog } from "../voucher/components/EntryDialog";
+import { EntryDialog, RecurringDialog, ShortcutsHelp } from "../windows";
 import { EntryPrefill, lastEntryBookId } from "../voucher/components/useEntryForm";
 import { KeyboardContext, KeyboardValue } from "./keyboardContext";
-import { ShortcutsHelp } from "./ShortcutsHelp";
 
 export { useKeyboard } from "./keyboardContext";
-
-const RecurringDialog = dynamic(
-  () => import("../recurring/RecurringDialog").then((m) => m.RecurringDialog),
-  { ssr: false }
-);
 
 export const OPEN_REPORT_EVENT = "rng:open-report";
 export const OPEN_SHORTCUTS_EVENT = "rng:shortcuts";
@@ -75,8 +69,8 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   const [help, setHelp] = useState(false);
 
   const page = useMemo(() => {
-    const match = /\/company\/[^/]+\/(account|ledger)\/([^/?#]+)/.exec(pathname ?? "");
-    return match ? { kind: match[1] as "account" | "ledger", id: match[2] } : null;
+    const place = readPlace(pathname);
+    return place.page === "book" ? { kind: place.kind, id: place.bookId } : null;
   }, [pathname]);
   const currentBookId = page?.id ?? null;
 
@@ -102,12 +96,12 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   }, [openEntry]);
   // "?do=entry" and "?do=monthly" come from notifications and the app icon's menu,
   // "?do=shared" from the phone's share list.
-  const wanted = useSearchParams()?.get("do");
+  const wanted = useAsked("do");
   const locked = !!useAppLock()?.locked;
   useEffect(() => {
     // Nothing opens behind the lock screen; it waits for the finger.
     if (!wanted || locked) return;
-    window.history.replaceState(null, "", window.location.pathname);
+    router.replace(window.location.pathname);
     if (wanted === "entry") openEntry();
     if (wanted === "shared") void openShared();
     if (wanted === "monthly") openRecurring();
@@ -194,7 +188,7 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
           savedBook && savedBook.id !== currentBookId ? (
             <Button
               size="small"
-              sx={{ color: "inherit", fontWeight: 800 }}
+              sx={{ color: "inherit", fontWeight: 700 }}
               onClick={() => {
                 setSaved(null);
                 router.push(`/company/${fy.id}/${savedBook.recordType === "account-book" ? "account" : "ledger"}/${savedBook.id}`);
@@ -205,7 +199,6 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
           ) : undefined
         }
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        sx={{ bottom: { xs: "calc(80px + env(safe-area-inset-bottom))", md: 24 } }}
       />
       {recurring ? <RecurringDialog onClose={() => setRecurring(false)} /> : null}
       {help ? <ShortcutsHelp onClose={() => setHelp(false)} bookPage={!!page} /> : null}

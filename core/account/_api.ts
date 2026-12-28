@@ -1,6 +1,6 @@
 "use client";
 
-import { reportSaveFailed } from "@/core/year/saveQueue";
+import { reportSaveFailed } from "@/core/year/saveFailed";
 import { useYearContext } from "../year/context";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { useAccountsWatch } from "../year/hooks";

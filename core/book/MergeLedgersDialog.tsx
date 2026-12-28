@@ -7,14 +7,12 @@ import {
   Alert,
   Autocomplete,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Stack,
   TextField,
-  Typography,
 } from "@mui/material";
+import { Dialog, Stack, Typography } from "@/components/ui";
 import { useRouter } from "@/core/navigation/useRouter";
 import { useState } from "react";
 import { LedgerBook, useLedgersList } from "../ledger";
@@ -74,8 +72,8 @@ export function MergeLedgersButton({ ledger }: { ledger: LedgerBook }) {
       <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
         <DialogTitle>Merge ledger</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography color="text.secondary">
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
               Move every entry from <strong>{ledger.name}</strong> into another
               ledger. Transfers between the two are removed.{" "}
               {ledger.name} is deleted after the merge. This saves immediately.

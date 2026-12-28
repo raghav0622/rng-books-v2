@@ -3,7 +3,7 @@
 import { APIError } from "@/rng-resource";
 import { fireDate, toFirestorePayload } from "@/schema-utils";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { useFirestore } from "reactfire";
+import { useFirestore } from "@/core/firebase";
 import { AccountBook } from "../account";
 import { openingEntryForBook } from "./opening-entry";
 import { Company } from "../company";
@@ -22,6 +22,9 @@ import { buildCapitalVoucher } from "../voucher/capital";
 import { newStamp } from "../year/draft";
 import { commitOps, syncFullYear, voucherDocData, yearCollection } from "../year/io";
 import type { Voucher } from "../voucher/_schema";
+import { withSave } from "../year/saves";
+import { needAllSent } from "../year/sessions";
+import { FyHeader } from "../year/types";
 import { assertLockedForNext } from "./yearLock";
 import { ensureSplitYear, loadSplitYearAsFy } from "../year/migrate";
 import { CreateFYPayload, FY } from "./_schema";
@@ -142,6 +145,7 @@ export const useCarryForwardYear = () => {
 
   return async (company: Company): Promise<FY> => {
     assertDocOwnedByUser(company.userId, userId);
+    await needAllSent(userId, db);
     const companySnap = await getDoc(getCompanyRef(company.id));
     if (!companySnap.exists()) {
       throw new APIError("The company could not be read.");
@@ -295,9 +299,10 @@ export const useCarryForwardYear = () => {
     // The old year only gets its capital closing; its books are not written again.
     const before = new Set((previous.transactions || []).map((voucher) => voucher.id));
     const after = new Set(previousTransactions.map((voucher) => voucher.id as string));
+    const { revision, saves } = withSave(previous as Pick<FyHeader, "revision" | "saves">, { id: newStamp(), books: [], groups: [] });
     const voucherDoc = (voucherId: string) => doc(yearCollection(db, previous.id, "vouchers"), voucherId);
     await commitOps(db, [
-      { kind: "merge", ref: getRef(previous.id), data: { transactionIds: Array.from(after) } },
+      { kind: "merge", ref: getRef(previous.id), data: { transactionIds: Array.from(after), revision, saves } },
       ...previousTransactions
         .filter((voucher) => !before.has(voucher.id as string))
         .map((voucher) => ({ kind: "set" as const, ref: voucherDoc(voucher.id as string), data: voucherDocData(voucher as Voucher, storedCompany.userId, previous.id) })),

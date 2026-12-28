@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, ButtonProps, Tooltip } from "@mui/material";
+import { Button, ButtonProps } from "@mui/material";
+import { Tip } from "@/components/ui";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "./formatShortcut";
@@ -30,10 +31,10 @@ export const ShortcutButton: React.FC<ShortcutButtonProps> = ({
   });
 
   return (
-    <Tooltip title={shortcut && hasKeyboard ? `${title} (${formatShortcut(shortcut)})` : title}>
+    <Tip title={shortcut && hasKeyboard ? `${title} (${formatShortcut(shortcut)})` : title}>
       <Button {...rest} onClick={onClick}>
         {children}
       </Button>
-    </Tooltip>
+    </Tip>
   );
 };

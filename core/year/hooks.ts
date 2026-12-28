@@ -51,14 +51,14 @@ export function useNewGroupGroupOptions() {
 
 export function useBookEntries(bookId: string) {
   const ctx = useYearContext();
-  const { ensureBookEntries } = ctx;
-  const [loading, setLoading] = useState(true);
+  const { ensureBookEntries, hasEntries } = ctx;
+  const [loading, setLoading] = useState(() => !hasEntries(bookId));
 
   // Depend on the stable loader, not on ctx: loading entries replaces the
   // year data, which makes a new ctx and would start the load again forever.
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (!hasEntries(bookId)) setLoading(true);
     ensureBookEntries(bookId).finally(() => {
       if (!cancelled) {
         setLoading(false);
@@ -67,7 +67,7 @@ export function useBookEntries(bookId: string) {
     return () => {
       cancelled = true;
     };
-  }, [bookId, ensureBookEntries]);
+  }, [bookId, ensureBookEntries, hasEntries]);
 
   const fy = ctx.fy;
   const account = fy?.accounts.find((row) => row.id === bookId);

@@ -78,9 +78,11 @@ export const CASH_RECEIPT_LIMIT = 200000;
 /** From here on, counting all that is still unpaid, a loan is not taken or repaid in cash. */
 export const CASH_LOAN_LIMIT = 20000;
 
+const whole = new Intl.NumberFormat("en-IN");
+const withPaise = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const rupees = (value: number) => {
   const paise = Math.round(Math.abs(value) * 100);
-  return "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  return "₹" + (paise % 100 ? withPaise : whole).format(paise / 100);
 };
 export const total = (lines: { amount: number }[]) => lines.reduce((sum, line) => sum + line.amount, 0);
 export const signed = (lines: Row[]) => lines.reduce((sum, line) => sum + (line.type === "CR" ? line.amount : -line.amount), 0);

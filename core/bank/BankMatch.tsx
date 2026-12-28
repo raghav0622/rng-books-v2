@@ -2,21 +2,18 @@
 
 import { APIError } from "@/rng-resource";
 import { currency, fireDate, fireDateString, isWithinDays } from "@/schema-utils";
-import { UploadFile } from "@mui/icons-material";
+import { UploadFileOutlined } from "@mui/icons-material";
 import {
   Alert,
   Autocomplete,
-  Box,
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Stack,
   TextField,
-  Typography,
 } from "@mui/material";
+import { Box, Dialog, Stack, Typography } from "@/components/ui";
 import { ReactNode, useMemo, useRef, useState } from "react";
 import type { AccountBook } from "../account/_schema";
 import { useFYWatch } from "../state";
@@ -37,7 +34,7 @@ const signed = (type: "CR" | "DR", amount: number) =>
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <Box>
-      <Typography sx={{ fontWeight: 800, fontSize: 14.5 }}>{title}</Typography>
+      <Typography sx={{ fontWeight: 700, fontSize: 14.5 }}>{title}</Typography>
       <Typography variant="caption" color="text.secondary">
         {hint}
       </Typography>
@@ -48,24 +45,29 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   );
 }
 
+/** Computers: the boxes for the books stand under each other, and so do the amounts. */
+const PICK = 320;
+const AMOUNT = 116;
+
 function Line({
   text,
   sub,
   right,
   color,
   start,
-  below,
+  pick,
 }: {
   text: string;
   sub: string;
   right: ReactNode;
   color: string;
   start?: ReactNode;
-  below?: ReactNode;
+  /** Beside the text; on phones under it. */
+  pick?: ReactNode;
 }) {
   return (
     <Box sx={{ px: 1, py: 0.75, "& + &": { borderTop: 1, borderColor: "divider" } }}>
-      <Stack direction="row" alignItems="center" spacing={0.75}>
+      <Stack direction="row" alignItems="center" columnGap={0.75} sx={{ flexWrap: { xs: "wrap", sm: "nowrap" } }}>
         {start}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography noWrap title={text} sx={{ fontSize: 13, fontWeight: 600 }}>
@@ -75,9 +77,9 @@ function Line({
             {sub}
           </Typography>
         </Box>
-        <Typography sx={{ fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", textAlign: "right", color }}>{right}</Typography>
+        {pick ? <Box sx={{ order: { xs: 1, sm: 0 }, width: { xs: "100%", sm: PICK }, mt: { xs: 0.75, sm: 0 }, flexShrink: 0 }}>{pick}</Box> : null}
+        <Typography sx={{ minWidth: { sm: AMOUNT }, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", color }}>{right}</Typography>
       </Stack>
-      {below}
     </Box>
   );
 }
@@ -246,7 +248,7 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
                 ].map(([label, count]) => (
                   <Box key={label} sx={{ border: 1, borderColor: "divider", borderRadius: 2, px: 1.25, py: 0.75 }}>
                     <Typography sx={{ fontSize: 11.5, color: "text.secondary", fontWeight: 600 }}>{label}</Typography>
-                    <Typography sx={{ fontSize: 19, fontWeight: 800 }}>{count}</Typography>
+                    <Typography sx={{ fontSize: 19, fontWeight: 700 }}>{count}</Typography>
                   </Box>
                 ))}
               </Box>
@@ -266,8 +268,10 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
               {result.missing.length ? (
                 <Section title="Not in your books" hint="Pick the other book for each line, then add them.">
                   {locked ? null : (
-                    <Box sx={{ p: 1, borderBottom: 1, borderColor: "divider", bgcolor: "#FAFAFA" }}>
-                      {picker("Same book for all", common, setCommon)}
+                    <Box sx={{ px: 1, pt: 1.5, pb: 1, borderBottom: 1, borderColor: "divider", bgcolor: "#FAF9F7" }}>
+                      <Box sx={{ width: { sm: PICK }, ml: { sm: "auto" }, mr: { sm: `${AMOUNT + 6}px` } }}>
+                        {picker("Same book for all", common, setCommon)}
+                      </Box>
                     </Box>
                   )}
                   {result.missing.map((line) => (
@@ -295,19 +299,17 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
                           />
                         )
                       }
-                      below={
-                        locked || left[line.id] ? null : (
-                          <Box sx={{ mt: 0.75, ml: { sm: 4.5 }, maxWidth: 420 }}>
-                            {picker("Linked book", linkOf(line.id), (id) =>
+                      pick={
+                        locked || left[line.id]
+                          ? null
+                          : picker("Linked book", linkOf(line.id), (id) =>
                               setLinks((prev) => {
                                 const next = { ...prev };
                                 if (id) next[line.id] = id;
                                 else delete next[line.id];
                                 return next;
                               })
-                            )}
-                          </Box>
-                        )
+                            )
                       }
                     />
                   ))}
@@ -363,7 +365,7 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
         </Button>
         <Button
           variant={statement ? "outlined" : "contained"}
-          startIcon={<UploadFile />}
+          startIcon={<UploadFileOutlined />}
           disabled={busy}
           onClick={() => inputRef.current?.click()}
         >

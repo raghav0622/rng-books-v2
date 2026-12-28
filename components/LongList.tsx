@@ -1,9 +1,11 @@
 "use client";
 
 import { useMediaQuery } from "@mui/material";
-import { ReactNode, memo, useEffect, useRef, useState } from "react";
+import { ReactNode, memo, startTransition, useEffect, useRef, useState } from "react";
 
 const STEP = 50;
+/** A screenful first, so the page is there at once; the next rows follow right behind it. */
+const firstStep = () => Math.min(STEP, Math.max(20, Math.ceil(window.innerHeight / 34)));
 /** Rows are added this far before they scroll into view, so the end is never seen. */
 const AHEAD = "1600px 0px";
 
@@ -19,8 +21,9 @@ export const useTightLayout = () => useMediaQuery("(max-width:1199.95px)", { noS
  * `resetKey` (sort, filter, book) starts again from the top.
  */
 export function useRowWindow(total: number, resetKey: string) {
-  const [state, setState] = useState({ key: resetKey, count: STEP });
-  const count = state.key === resetKey ? state.count : STEP;
+  const [first] = useState(firstStep);
+  const [state, setState] = useState({ key: resetKey, count: first });
+  const count = state.key === resetKey ? state.count : first;
   const mark = useRef<HTMLDivElement>(null);
   const more = count < total;
 
@@ -28,7 +31,7 @@ export function useRowWindow(total: number, resetKey: string) {
     if (!more || !mark.current) return;
     const watch = new IntersectionObserver(
       (seen) => {
-        if (seen.some((item) => item.isIntersecting)) setState({ key: resetKey, count: count + STEP });
+        if (seen.some((item) => item.isIntersecting)) startTransition(() => setState({ key: resetKey, count: count + STEP }));
       },
       { rootMargin: AHEAD }
     );
@@ -58,8 +61,9 @@ const Chunk = memo(
  */
 export function RowChunks<Row>({ rows, count, deps, render }: ChunkProps<Row> & { count: number }) {
   const chunks: ReactNode[] = [];
-  for (let at = 0; at < Math.min(count, rows.length); at += STEP) {
-    chunks.push(<Chunk key={at} rows={rows.slice(at, at + STEP)} deps={deps} render={render} />);
+  // The first block is the screenful, all later ones are whole steps.
+  for (let at = 0, to = count % STEP || STEP; at < Math.min(count, rows.length); at = to, to += STEP) {
+    chunks.push(<Chunk key={at} rows={rows.slice(at, to)} deps={deps} render={render} />);
   }
   return <>{chunks}</>;
 }

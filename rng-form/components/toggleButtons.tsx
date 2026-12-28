@@ -1,15 +1,11 @@
-import {
-  FormControl,
-  FormHelperText,
-  ToggleButtonGroup,
-  ToggleButtonGroupProps,
-  Typography,
-} from "@mui/material";
+import { FormControl, FormHelperText, ToggleButtonGroup, ToggleButtonGroupProps } from "@mui/material";
+import { Typography } from "@/components/ui";
 import MuiToggleButton from "@mui/material/ToggleButton";
 import Grid from "@mui/material/Unstable_Grid2"; // Grid version 2
 import { useController } from "react-hook-form";
 import { z } from "zod";
 import { useRenderItemLogic } from "../helpers/useRenderItemLogic";
+import type { createToggleButtonsPropsProps } from "../options";
 import { BaseItem } from "../types";
 
 export type ToggleButtonsProps<Schema extends z.ZodTypeAny, Option> = Omit<
@@ -26,18 +22,6 @@ export type ToggleButtonsProps<Schema extends z.ZodTypeAny, Option> = Omit<
   label?: string;
   toggleButtonProps?: ToggleButtonGroupProps;
 };
-
-export type createToggleButtonsPropsProps<Option> = {
-  getOptionLabel: (option: Option) => string;
-  optionModifier?: (option: Option) => unknown;
-};
-
-export function createToggleButtonsProps<Option>(
-  options: Option[],
-  props: createToggleButtonsPropsProps<Option>
-) {
-  return { options, ...props };
-}
 
 export function ToggleButton<
   Schema extends z.ZodTypeAny,

@@ -1,6 +1,7 @@
 "use client";
 
-import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
+import { IconButtonProps } from "@mui/material";
+import { IconButton, Tip } from "@/components/ui";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "./formatShortcut";
@@ -22,6 +23,7 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
 }) => {
   const hasKeyboard = useHasKeyboard();
   const inMenu = useInToolbarMenu();
+  const danger = rest.color === "error";
   useHotkeys(shortcut || "", (e) => {
     (async function () {
       if (typeof shortcut !== "undefined" && typeof onClick !== "undefined") {
@@ -32,14 +34,25 @@ export const ShortcutIconButton: React.FC<ShortcutIconButtonProps> = ({
   });
 
   if (inMenu) {
-    return <ToolbarRow icon={children} label={title} danger={rest.color === "error"} disabled={rest.disabled} onClick={onClick} />;
+    return <ToolbarRow icon={children} label={title} danger={danger} disabled={rest.disabled} onClick={onClick} />;
   }
 
   return (
-    <Tooltip title={shortcut && hasKeyboard ? `${title} (${formatShortcut(shortcut)})` : title}>
-      <IconButton {...rest} onClick={onClick}>
+    <Tip title={shortcut && hasKeyboard ? `${title} (${formatShortcut(shortcut)})` : title}>
+      {/* What deletes stands last and turns red only when pointed at. */}
+      <IconButton
+        aria-label={title}
+        {...rest}
+        color={danger ? "info" : rest.color}
+        data-danger={danger || undefined}
+        onClick={onClick}
+        sx={[
+          danger && { order: 1, "&:hover, &:focus-visible": { color: "error.main", bgcolor: "error.light" } },
+          ...(Array.isArray(rest.sx) ? rest.sx : [rest.sx]),
+        ]}
+      >
         {children}
       </IconButton>
-    </Tooltip>
+    </Tip>
   );
 };

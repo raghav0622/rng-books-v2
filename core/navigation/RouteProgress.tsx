@@ -1,19 +1,15 @@
 "use client";
 
-import { Box } from "@mui/material";
-import { usePathname } from "next/navigation";
+import { Box } from "@/components/ui";
+import { tokens } from "@/core/theme/theme";
 import { useEffect } from "react";
 import { doneProgress, usePendingPath } from "./progress";
 
 const GIVE_UP_MS = 20000;
 
-/** Thin grey line at the top while the next page opens. */
+/** Thin brass line at the top while the next page opens. */
 export function RouteProgress() {
-  const pathname = usePathname();
   const pending = usePendingPath();
-
-  // The new page is on screen.
-  useEffect(() => doneProgress(), [pathname]);
 
   useEffect(() => {
     if (!pending) return;
@@ -29,7 +25,7 @@ export function RouteProgress() {
         position: "fixed",
         inset: "0 0 auto 0",
         height: 2.5,
-        bgcolor: "#52525B",
+        background: `linear-gradient(90deg, ${tokens.brass}, ${tokens.brassLight})`,
         zIndex: 2000,
         pointerEvents: "none",
         transformOrigin: "left",

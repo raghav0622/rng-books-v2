@@ -3,8 +3,9 @@
 import { useKeyboard } from "@/core/keyboard/keyboardContext";
 import { HeaderTitleContext } from "@/core/layout/headerTitle";
 import { NewEntryButton } from "@/core/voucher/components/NewEntryButton";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@/components/ui";
 import { ReactNode, useContext, useEffect } from "react";
+import { Monogram } from "./Monogram";
 
 /**
  * Compact page title row with "New entry" on its right. On phones the page's
@@ -50,25 +51,14 @@ export function PageHeader({
     >
       <Box sx={{ minWidth: 0, flex: "1 1 0", display: wide }}>
         {eyebrow && !inYear ? (
-          <Typography
-            sx={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: 1.2,
-              textTransform: "uppercase",
-              color: "primary.main",
-              mb: 0.25,
-            }}
-          >
-            {eyebrow}
-          </Typography>
+          <Typography sx={{ fontSize: 13, lineHeight: 1.3, color: "text.secondary" }}>{eyebrow}</Typography>
         ) : null}
         <Typography
           component="h1"
           sx={{
-            fontWeight: 800,
-            letterSpacing: -0.6,
-            lineHeight: 1.15,
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
+            lineHeight: 1.2,
             fontSize: { xs: "1.35rem", md: "1.6rem" },
           }}
         >
@@ -125,7 +115,7 @@ export function EmptyState({
       sx={{
         border: "1px dashed",
         borderColor: "divider",
-        borderRadius: 4,
+        borderRadius: "12px",
         bgcolor: "background.paper",
         px: 3,
         py: { xs: 4, md: 5 },
@@ -133,21 +123,9 @@ export function EmptyState({
       }}
     >
       {icon ? (
-        <Box
-          sx={{
-            width: 52,
-            height: 52,
-            borderRadius: 3.5,
-            display: "grid",
-            placeItems: "center",
-            bgcolor: "action.selected",
-            color: "primary.main",
-            mb: 0.5,
-            "& svg": { fontSize: 26 },
-          }}
-        >
+        <Monogram size={52} sx={{ mb: 0.5, borderRadius: "12px", "& svg": { fontSize: 26 } }}>
           {icon}
-        </Box>
+        </Monogram>
       ) : null}
       <Typography variant="h6">{title}</Typography>
       {children ? (

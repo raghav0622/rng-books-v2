@@ -2,7 +2,8 @@
 
 import { ToolbarRow, useInToolbarMenu } from "@/components/ToolbarMenu";
 import { CompareArrows } from "@mui/icons-material";
-import { Button, Tooltip } from "@mui/material";
+import { Button } from "@mui/material";
+import { Tip } from "@/components/ui";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { AccountBook } from "../account/_schema";
@@ -19,7 +20,7 @@ export function BankMatchButton({ account }: { account: AccountBook }) {
       {inMenu ? (
         <ToolbarRow icon={<CompareArrows />} label="Match bank statement" onClick={() => setOpen(true)} />
       ) : (
-        <Tooltip title="Compare with the statement from your bank">
+        <Tip title="Compare with the statement from your bank">
           <Button
             size="small"
             variant="text"
@@ -29,7 +30,7 @@ export function BankMatchButton({ account }: { account: AccountBook }) {
           >
             Match bank
           </Button>
-        </Tooltip>
+        </Tip>
       )}
       {open ? <BankMatchDialog account={account} onClose={() => setOpen(false)} /> : null}
     </>

@@ -8,14 +8,15 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { useCurrentUserStrict } from "../auth";
-import { Company, useComapanyData } from "../company";
+import { Company } from "../company";
 import { FY } from "../fy";
 import { assertDocOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
-import { FYLink, createFYLinkData } from "./_schema";
-import { useFirestore } from "reactfire";
+import { type FYLink, createFYLinkData } from "./_schema";
+import { useFirestore } from "@/core/firebase";
 import { deleteYearBills, useBillStorage } from "../bills/_api";
 import { deleteYearData } from "../year/io";
+import { forgetYear, needAllSent } from "../year/sessions";
 
 export const useLinkFYToCompany = () => {
   const { getRef: getRefByID } = useCompanyResource();
@@ -40,27 +41,6 @@ export const useLinkFYToCompany = () => {
   };
 };
 
-export const useUpdateLinkData = () => {
-  const { getRef: getRefByID } = useCompanyResource();
-  const { getByIdStrict } = useComapanyData();
-
-  return async (payload: FYLink) => {
-    const data = getByIdStrict(payload.companyId);
-    const companyRef = getRefByID(payload.companyId);
-
-    const newFY = data.fy.map((d) => {
-      if (d.id === payload.id) {
-        return payload;
-      }
-      return d;
-    });
-
-    await updateDoc(companyRef, {
-      fy: newFY,
-    });
-  };
-};
-
 export const useDeleteFYLink = (fy: FYLink | FY) => {
   const { getRef: getRefByID } = useCompanyResource();
   const { getRef: getFYRef } = useFYResource();
@@ -69,6 +49,8 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
   const storage = useBillStorage();
 
   return async () => {
+    // Nothing may still be on its way into the year that is being deleted.
+    await needAllSent(userId, db);
     const companySnap = await getDoc(getRefByID(fy.companyId));
     if (!companySnap.exists()) {
       throw new APIError("The company could not be read.");
@@ -93,5 +75,6 @@ export const useDeleteFYLink = (fy: FYLink | FY) => {
 
     await updateDoc(getRefByID(fy.companyId), { fy: nextLinks });
     await deleteDoc(getFYRef(fy.id));
+    await forgetYear(userId, fy.id);
   };
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { reportSaveFailed } from "@/core/year/saveQueue";
+import { reportSaveFailed } from "@/core/year/saveFailed";
 import { useYearContext } from "../year/context";
 import { useVouchersList } from "./_api";
 import { findCapitalVoucher } from "./capital-pure";

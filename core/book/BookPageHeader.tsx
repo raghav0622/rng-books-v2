@@ -1,26 +1,21 @@
 "use client";
 
 import { usePhoneLayout, useTightLayout } from "@/components/LongList";
+import { IconToolbar } from "@/components/IconToolbar";
+import { Monogram } from "@/components/Monogram";
 import { ToolbarMenu } from "@/components/ToolbarMenu";
 import { HEADER_HEIGHT } from "@/core/layout/constants";
 import { money } from "@/core/utils/drcr";
 import { NewEntryButton } from "@/core/voucher/components/NewEntryButton";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@/components/ui";
 import { ReactNode } from "react";
 import { BookDetail, BookDetailsBar } from "./BookDetails";
 
-const label = {
-  fontSize: 11,
-  fontWeight: 700,
-  letterSpacing: 1,
-  textTransform: "uppercase",
-  color: "text.secondary",
-  lineHeight: 1.2,
-} as const;
+const label = { fontSize: 12.5, color: "text.secondary", lineHeight: 1.3 } as const;
 
 /**
  * Sticky book header. Phones: name over balance, then "New entry" and one ⋮
- * with the book's actions. Wide screens: the actions are icons in a pill bar,
+ * with the book's actions. Wide screens: the actions are icons in one frame,
  * behind ⋮ too where that bar would leave no room for the name.
  */
 export function BookPageHeader({
@@ -63,10 +58,10 @@ export function BookPageHeader({
         {phone ? (
           <Stack direction="row" alignItems="center" spacing={0.75}>
             <Box sx={{ minWidth: 0, flex: 1, pl: 0.25 }}>
-              <Typography component="h1" noWrap title={name} sx={{ fontWeight: 800, fontSize: 16, letterSpacing: -0.3, lineHeight: 1.25 }}>
+              <Typography component="h1" noWrap title={name} sx={{ fontWeight: 700, fontSize: 16.5, letterSpacing: "-0.015em", lineHeight: 1.25 }}>
                 {name}
               </Typography>
-              <Typography noWrap sx={{ fontWeight: 800, fontSize: 14.5, letterSpacing: -0.2, lineHeight: 1.3, color }}>
+              <Typography noWrap sx={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3, color }}>
                 {amount}
               </Typography>
             </Box>
@@ -76,56 +71,21 @@ export function BookPageHeader({
         ) : (
           <Stack direction="row" gap={2} alignItems="center" sx={{ maxWidth: 1536, mx: "auto" }}>
             <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0, flex: 1 }}>
-              <Box
-                sx={{
-                  display: "grid",
-                  width: 40,
-                  height: 40,
-                  flexShrink: 0,
-                  borderRadius: 2.5,
-                  placeItems: "center",
-                  fontWeight: 800,
-                  fontSize: 17,
-                  color: "#fff",
-                  background: "linear-gradient(135deg, #A1A1AA 0%, #71717A 100%)",
-                  boxShadow: "0 8px 18px -10px rgba(0,0,0,.35)",
-                }}
-              >
-                {name?.[0]?.toUpperCase()}
-              </Box>
+              <Monogram name={name} size={40} />
               <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography sx={label}>{kind}</Typography>
-                <Typography component="h1" noWrap title={name} sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>
+                <Typography component="h1" noWrap title={name} sx={{ fontWeight: 700, fontSize: 19, letterSpacing: "-0.02em", lineHeight: 1.25 }}>
                   {name}
                 </Typography>
+                <Typography sx={label}>{kind}</Typography>
               </Box>
               <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-                <Typography sx={label}>Balance</Typography>
-                <Typography sx={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.4, whiteSpace: "nowrap", color }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 20, letterSpacing: "-0.015em", lineHeight: 1.2, whiteSpace: "nowrap", color }}>
                   {amount}
                 </Typography>
+                <Typography sx={label}>Balance</Typography>
               </Box>
             </Stack>
-            {tight ? menu : (
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={0.25}
-                sx={{
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 3,
-                  bgcolor: "background.default",
-                  px: 0.5,
-                  py: 0.25,
-                  "& > *": { flexShrink: 0 },
-                  "& .MuiIconButton-root": { width: 34, height: 34, fontSize: 19 },
-                  "&:empty": { display: "none" },
-                }}
-              >
-                {children}
-              </Stack>
-            )}
+            {tight ? menu : <IconToolbar>{children}</IconToolbar>}
           </Stack>
         )}
         {details && !phone ? <BookDetailsBar details={details} /> : null}

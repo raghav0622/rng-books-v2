@@ -212,16 +212,18 @@ export const FinancialYearSchema = z.object({
 
 export type FinancialYear = z.infer<typeof FinancialYearSchema>;
 
+/** Made once: setting it up takes far longer than writing an amount with it. */
+const rupees = new Intl.NumberFormat("en-in", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
+  signDisplay: "never",
+});
+
 export const currency = (num: number, withPostfix?: boolean) => {
   const postfix = withPostfix ? (num < 0 ? "DR" : "CR") : "";
-
-  return `${new Intl.NumberFormat("en-in", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 2,
-    signDisplay: "never",
-  }).format(num)} ${postfix}`;
+  return `${rupees.format(num)} ${postfix}`;
 };
 
 type FirestoreTimestamp = { toDate: () => Date };

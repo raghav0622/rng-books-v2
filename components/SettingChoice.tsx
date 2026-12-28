@@ -1,6 +1,7 @@
 "use client";
 
-import { Stack, Switch, Typography } from "@mui/material";
+import { Switch } from "@mui/material";
+import { Stack, Typography } from "@/components/ui";
 import { ReactNode } from "react";
 
 /** One line of a settings window: what it is, what it does, and what sets it. */

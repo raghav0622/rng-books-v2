@@ -1,7 +1,7 @@
 "use client";
 
 import { BookSkeleton, PageSkeleton } from "@/components/Skeletons";
-import { Box } from "@mui/material";
+import { Box } from "@/components/ui";
 import { ReactNode, useEffect, useState } from "react";
 import { usePendingPath } from "./progress";
 

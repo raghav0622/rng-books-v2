@@ -10,22 +10,27 @@ import {
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import { clearIndexedDbPersistence, setDoc, terminate } from "firebase/firestore";
-import { useRouter } from "@/core/navigation/useRouter";
-import { useEffect } from "react";
-import { useAuth, useFirestore, useSigninCheck } from "reactfire";
+import { useAuth, useFirestore } from "@/core/firebase";
+import { forgetCompanies } from "../company/list";
 import { turnOffLock } from "../lock/appLock";
 import { useUserResource } from "../resources";
+import { forgetDevice } from "../year/sessions";
 import { CreateUser, User, UserLogin } from "./_schema";
+import { forgetPerson } from "./signIn";
 
 export const useLogout = () => {
   const auth = useAuth();
   const db = useFirestore();
 
   const mutate = async () => {
+    // This person's books leave the device; what was not sent yet goes with them.
+    forgetPerson();
+    forgetCompanies();
+    await forgetDevice();
     await auth.signOut();
     // It guarded this person's books; whoever signs in next starts without it.
     turnOffLock();
-    // Remove this account's books from the on-device cache, then reload clean.
+    // Firestore's own copy too, then reload clean.
     try {
       await terminate(db);
       await clearIndexedDbPersistence(db);
@@ -36,35 +41,6 @@ export const useLogout = () => {
   };
 
   return mutate;
-};
-
-export type AuthorizationProps = {
-  redirectAuthenticatedTo?: string;
-  redirectUnAuthenticatedTo?: string;
-};
-
-export const useAuthorization = ({
-  redirectAuthenticatedTo,
-  redirectUnAuthenticatedTo,
-}: AuthorizationProps) => {
-  const {
-    data: { signedIn },
-  } = useSigninCheck({
-    suspense: true,
-  });
-  const router = useRouter();
-
-  useEffect(() => {
-    if (signedIn) {
-      if (redirectAuthenticatedTo) {
-        router.push(redirectAuthenticatedTo);
-      }
-    } else {
-      if (redirectUnAuthenticatedTo) {
-        router.push(redirectUnAuthenticatedTo);
-      }
-    }
-  }, [signedIn, redirectAuthenticatedTo, redirectUnAuthenticatedTo]);
 };
 
 export const useLogin = () => {

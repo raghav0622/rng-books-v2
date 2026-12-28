@@ -2,8 +2,11 @@
 
 import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
-import { Close, KeyboardReturn, Search } from "@mui/icons-material";
-import { Box, ButtonBase, Dialog, IconButton, InputBase, Stack, Typography } from "@mui/material";
+import { Monogram } from "@/components/Monogram";
+import { barHeight, tokens } from "@/core/theme/theme";
+import { KeyboardReturn, Search } from "@mui/icons-material";
+import { InputBase } from "@mui/material";
+import { Box, ButtonBase, CloseButton, Dialog, Kbd, Stack, Typography } from "@/components/ui";
 import { useRouter } from "@/core/navigation/useRouter";
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -120,24 +123,23 @@ export function SearchPalette({
         onClick={() => setOpen(true)}
         aria-label="Search"
         sx={{
-          height: { xs: 36, sm: 38 },
+          ...barHeight,
           // Takes the room the top bar has left, down to its icon.
-          width: { xs: 36, sm: "auto" },
           flex: { xs: "none", sm: "1 1 45px" },
-          minWidth: { xs: 36, sm: 45, lg: 180 },
+          "&&": { minWidth: { sm: 45, lg: 180 } },
           maxWidth: { sm: 180, md: 220, lg: 320 },
           containerType: { sm: "inline-size" },
           px: { xs: 0, sm: 1.5 },
           gap: 1,
           justifyContent: { xs: "center", sm: "flex-start" },
-          borderRadius: 2.5,
-          border: 1,
-          borderColor: "divider",
+          borderRadius: "8px",
+          border: `1px solid ${tokens.edge}`,
           bgcolor: "background.paper",
+          boxShadow: tokens.shadowSm,
           color: "text.secondary",
           fontSize: 14,
           transition: "border-color .15s",
-          "&:hover": { borderColor: "#A1A1AA" },
+          "&:hover": { borderColor: tokens.edgeStrong },
         }}
       >
         <Search sx={{ fontSize: 19 }} />
@@ -149,17 +151,9 @@ export function SearchPalette({
           sx={{
             display: { xs: "none", md: hasKeyboard ? "inline" : "none" },
             "@container (max-width: 140px)": { display: "none" },
-            fontSize: 11,
-            fontWeight: 700,
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 1,
-            px: 0.6,
-            py: 0.1,
-            whiteSpace: "nowrap",
           }}
         >
-          {formatShortcut("ctrl+k")}
+          <Kbd>{formatShortcut("ctrl+k")}</Kbd>
         </Box>
       </ButtonBase>
 
@@ -168,7 +162,7 @@ export function SearchPalette({
         onClose={() => setOpen(false)}
         fullWidth
         maxWidth="sm"
-        PaperProps={{ sx: { mt: { sm: 10 }, height: { xs: "100%", sm: "auto" }, overflow: "hidden" } }}
+        PaperProps={{ sx: { height: { xs: "100%", sm: "auto" }, overflow: "hidden" } }}
       >
         <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 2, py: 1.25, borderBottom: 1, borderColor: "divider" }}>
           <Search sx={{ color: "text.secondary" }} />
@@ -193,13 +187,9 @@ export function SearchPalette({
             sx={{ fontSize: 16, fontWeight: 500 }}
           />
           {hasKeyboard ? (
-            <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: 1, px: 0.6 }}>
-              Esc
-            </Box>
+            <Kbd>Esc</Kbd>
           ) : (
-            <IconButton aria-label="Close" onClick={() => setOpen(false)} sx={{ mr: -1 }}>
-              <Close />
-            </IconButton>
+            <CloseButton inRow tip="" onClick={() => setOpen(false)} sx={{ mr: "-6px" }} />
           )}
         </Stack>
         <Box ref={listRef} sx={{ maxHeight: { sm: 440 }, flex: { xs: 1, sm: "none" }, minHeight: 0, overflowY: "auto", py: 0.5 }}>
@@ -214,7 +204,7 @@ export function SearchPalette({
               return (
                 <React.Fragment key={item.group + item.id}>
                   {header ? (
-                    <Typography sx={{ px: 2, pt: 1.25, pb: 0.5, fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "text.secondary" }}>
+                    <Typography sx={{ px: 2, pt: 1.25, pb: 0.5, fontSize: 12.5, fontWeight: 600, color: "text.secondary" }}>
                       {header}
                     </Typography>
                   ) : null}
@@ -229,27 +219,14 @@ export function SearchPalette({
                       gap: 1.25,
                       px: 1.25,
                       py: 0.9,
-                      borderRadius: 2,
+                      borderRadius: "8px",
                       textAlign: "left",
-                      bgcolor: index === active ? "#F4F4F5" : "transparent",
+                      bgcolor: index === active ? tokens.hover : "transparent",
                     }}
                   >
-                    <Box
-                      sx={{
-                        width: 30,
-                        height: 30,
-                        flexShrink: 0,
-                        borderRadius: 2,
-                        display: "grid",
-                        placeItems: "center",
-                        fontSize: 13,
-                        fontWeight: 800,
-                        bgcolor: index === active ? "#fff" : "#F4F4F5",
-                        "& svg": { fontSize: 17 },
-                      }}
-                    >
-                      {item.icon ?? item.label?.[0]?.toUpperCase()}
-                    </Box>
+                    <Monogram size={32} name={item.label} sx={{ "& svg": { fontSize: 18 } }}>
+                      {item.icon}
+                    </Monogram>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
                         {item.label}
@@ -272,7 +249,7 @@ export function SearchPalette({
             })
           )}
         </Box>
-        <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider", bgcolor: "#FAFAFA", fontSize: 12, color: "text.secondary" }}>
+        <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider", bgcolor: "#FAF9F7", fontSize: 12, color: "text.secondary" }}>
           {hasKeyboard ? <span>↑ ↓ to move</span> : null}
           {hasKeyboard ? <span>Enter to open</span> : null}
           <span>Try “rent 45000” to post</span>

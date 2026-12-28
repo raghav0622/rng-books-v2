@@ -12,24 +12,19 @@ import { fireDate } from "@/schema-utils";
 import {
   Check,
   CheckCircleOutline,
-  Download,
+  FileDownloadOutlined,
   ErrorOutline,
   PictureAsPdfOutlined,
   ShareOutlined,
   TableViewOutlined,
 } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Dialog,
-  LinearProgress,
-  Snackbar,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Button, LinearProgress, Snackbar } from "@mui/material";
+import { Box, Dialog, Stack, Typography } from "@/components/ui";
+import { barButton } from "@/core/theme/theme";
 import dayjs from "dayjs";
 import FileSaver from "file-saver";
-import { useParams } from "next/navigation";
+import { usePathname } from "@/core/navigation/address";
+import { readPlace } from "@/core/navigation/place";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CustomReport,
@@ -96,8 +91,9 @@ const CUSTOM_KEY = "rng-books:pdf-custom";
 
 export const DownloadReport = () => {
   const fy = useFYWatch();
-  const { ensureFullYear, ensureBookEntries, snapshotFy } = useYearContext();
-  const params = useParams<{ book_id?: string }>();
+  const { ensureVouchers, ensureBookEntries, snapshotFy } = useYearContext();
+  const place = readPlace(usePathname());
+  const openBookId = place.page === "book" ? place.bookId : null;
   const books = useMemo(
     () => [
       ...alphabetical(fy.ledgers).map((b) => ({ id: b.id, name: b.name, kind: "Ledger" as const })),
@@ -105,7 +101,7 @@ export const DownloadReport = () => {
     ],
     [fy.ledgers, fy.accounts]
   );
-  const currentBook = books.find((b) => b.id === params?.book_id) ?? null;
+  const currentBook = books.find((b) => b.id === openBookId) ?? null;
   const [preset, setPreset] = useState<ReportPreset>("full");
   const chips = useMemo(
     () => fyPeriodChips(fy.name, fireDate(fy.fyStart), fireDate(fy.fyEnd)),
@@ -201,7 +197,7 @@ export const DownloadReport = () => {
       const needsAll = !!periodLabel && (config.statements || config.summaries);
       if (needsAll || ((needsEntries || periodLabel) && config.bookIds.length)) {
         if (needsAll || config.bookIds.length >= books.length) {
-          await ensureFullYear();
+          await ensureVouchers();
         } else {
           for (const id of config.bookIds) {
             await ensureBookEntries(id);
@@ -333,14 +329,8 @@ export const DownloadReport = () => {
         variant="outlined"
         shortcut={"SHIFT+P"}
         onClick={openConfigure}
-        startIcon={<Download />}
-        sx={{
-          height: 36,
-          minWidth: 36,
-          flexShrink: 0,
-          px: { xs: 0, sm: 1.5 },
-          "& .MuiButton-startIcon": { mr: { xs: 0, sm: 0.75 }, ml: { xs: 0, sm: -0.5 } },
-        }}
+        startIcon={<FileDownloadOutlined />}
+        sx={barButton}
       >
         <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
           Report
@@ -357,7 +347,7 @@ export const DownloadReport = () => {
         {phase === "configure" ? (
           <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
             <Box sx={{ overflowY: "auto", minHeight: 0, p: { xs: 2, sm: 2.5 }, pb: { xs: 1.5, sm: 1.5 } }}>
-            <Typography sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>Report</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: 18, letterSpacing: "-0.015em" }}>Report</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {fy.company?.name} · FY {fy.name}
             </Typography>
@@ -382,7 +372,7 @@ export const DownloadReport = () => {
               currentBook={currentBook}
             />
             </Box>
-            <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ flexShrink: 0, px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: "1px solid #E4E4E7" }}>
+            <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end" sx={{ flexShrink: 0, px: { xs: 2, sm: 2.5 }, py: 1.5, borderTop: "1px solid #E6E2DA" }}>
               <Button onClick={close} color="inherit">
                 Cancel
               </Button>
@@ -396,7 +386,7 @@ export const DownloadReport = () => {
               </Button>
               <Button
                 variant="contained"
-                startIcon={<Download />}
+                startIcon={<FileDownloadOutlined />}
                 onClick={() => startDownload("pdf")}
                 disabled={nothingChosen}
               >
@@ -415,7 +405,7 @@ export const DownloadReport = () => {
                 display: "grid",
                 placeItems: "center",
                 flexShrink: 0,
-                bgcolor: phase === "error" ? "error.light" : phase === "done" ? "success.light" : "#F4F4F5",
+                bgcolor: phase === "error" ? "error.light" : phase === "done" ? "success.light" : "#F5F3EF",
                 color: phase === "error" ? "error.main" : phase === "done" ? "success.main" : "text.primary",
               }}
             >
@@ -428,7 +418,7 @@ export const DownloadReport = () => {
               )}
             </Box>
             <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: -0.3 }}>
+              <Typography sx={{ fontWeight: 700, fontSize: 17, letterSpacing: "-0.015em" }}>
                 {phase === "error"
                   ? `${kind} could not be made`
                   : phase === "done"
@@ -444,7 +434,7 @@ export const DownloadReport = () => {
           {phase === "error" ? (
             <Typography
               variant="body2"
-              sx={{ bgcolor: "#FAFAFA", border: 1, borderColor: "divider", borderRadius: 2, p: 1.5, mb: 2.5 }}
+              sx={{ bgcolor: "#FAF9F7", border: 1, borderColor: "divider", borderRadius: 2, p: 1.5, mb: 2.5 }}
             >
               {error}
             </Typography>
@@ -454,7 +444,7 @@ export const DownloadReport = () => {
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {label}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>
                   {pct}%
                 </Typography>
               </Stack>
@@ -464,8 +454,8 @@ export const DownloadReport = () => {
                 sx={{
                   height: 6,
                   borderRadius: 99,
-                  bgcolor: "#F4F4F5",
-                  "& .MuiLinearProgress-bar": { borderRadius: 99, bgcolor: "#52525B" },
+                  bgcolor: "#F5F3EF",
+                  "& .MuiLinearProgress-bar": { borderRadius: 99, bgcolor: "#5C5245" },
                 }}
               />
               <Stack spacing={0.75} sx={{ mt: 2, mb: 2.5 }}>
@@ -484,14 +474,14 @@ export const DownloadReport = () => {
                           placeItems: "center",
                           flexShrink: 0,
                           border: done ? "none" : "1.5px solid",
-                          borderColor: active ? "#52525B" : "#D4D4D8",
-                          bgcolor: done ? "#52525B" : "transparent",
+                          borderColor: active ? "#5C5245" : "#D5CFC3",
+                          bgcolor: done ? "#5C5245" : "transparent",
                           color: "#fff",
                           "& svg": { fontSize: 12 },
                         }}
                       >
                         {done ? <Check /> : active ? (
-                          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "#52525B" }} />
+                          <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "#5C5245" }} />
                         ) : null}
                       </Box>
                       <Typography

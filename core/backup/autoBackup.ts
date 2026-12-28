@@ -2,7 +2,7 @@
 
 import { deleteObject, getDownloadURL, getMetadata, getStorage, listAll, ref, uploadString } from "firebase/storage";
 import { useCallback } from "react";
-import { useFirebaseApp } from "reactfire";
+import { useFirebaseApp } from "@/core/firebase";
 import { useCurrentUserStrict } from "../auth";
 import { useBooksMark, useCompanyBackup } from "./_api";
 import { backupDue, backupsToDelete } from "./schedule";

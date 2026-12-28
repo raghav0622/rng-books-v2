@@ -4,7 +4,7 @@ import { APIError } from "@/rng-resource";
 import { toFirestorePayload } from "@/schema-utils";
 import { deleteDoc, getDoc, setDoc } from "firebase/firestore";
 import { useCallback } from "react";
-import { useFirestore } from "reactfire";
+import { useFirestore } from "@/core/firebase";
 import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth";
 import { Company, useCompanyList } from "../company";
@@ -13,6 +13,7 @@ import { assertDocOwnedByUser } from "../ownership";
 import { useCompanyResource, useFYResource } from "../resources";
 import { deleteYearData, syncFullYear } from "../year/io";
 import { readSplitHeader, readYearForBackup } from "../year/migrate";
+import { needAllSent } from "../year/sessions";
 import { Backup, prepareRestore, serializeBackup } from "./format";
 
 /** Read the whole company (every year) into one file. Only reads; nothing is changed. */
@@ -25,6 +26,8 @@ export const useCompanyBackup = () => {
     companyId: string,
     onProgress?: (label: string) => void
   ): Promise<{ text: string; company: Company; years: number }> => {
+    // It is read from the server: what is only on this device would be missing.
+    await needAllSent(userId, db);
     const snap = await getDoc(getRef(companyId));
     if (!snap.exists()) {
       throw new APIError("The company could not be read.");

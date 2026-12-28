@@ -1,7 +1,8 @@
 "use client";
 
 import { SettingChoice } from "@/components/SettingChoice";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, DialogActions, DialogContent, DialogTitle, Divider, TextField } from "@mui/material";
+import { Dialog, Stack, Typography } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { isInstalled, isIos } from "../layout/InstallApp";
 import { NotifyState, allowNotifications, notifyState, saveNotifySettings, serviceWorker, showNow, useNotifySettings } from "./notify";

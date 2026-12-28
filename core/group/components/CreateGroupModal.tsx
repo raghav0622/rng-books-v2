@@ -1,6 +1,6 @@
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 
-import { createSelectProps } from "@/rng-form/components";
+import { createSelectProps } from "@/rng-form/options";
 import { useGroupAPI, useGroupsList } from "../_api";
 import {
   CAPITAL_ACCOUNT_GROUP_ID,

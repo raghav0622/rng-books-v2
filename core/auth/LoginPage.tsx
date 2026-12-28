@@ -4,9 +4,11 @@ import { useRNGForm } from "@/rng-form";
 import { APIFormErrorHandler, ForgotPassword } from "@/schema-utils";
 import { BrandMark } from "@/core/layout/BrandMark";
 import { tokens } from "@/core/theme/theme";
-import { Alert, Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Button } from "@mui/material";
+import { Box, Stack, Typography } from "@/components/ui";
 import { useState } from "react";
 import { useLogin, usePasswordReset, useSignUp } from "./_api";
+import { LedgerPage } from "./LedgerPage";
 import { CreateUserSchema, UserLoginSchema } from "./_schema";
 
 /** Phones open the email keyboard, without a capital letter first. */
@@ -177,60 +179,31 @@ export function LoginPage() {
           display: { xs: "none", md: "flex" },
           flexDirection: "column",
           justifyContent: "space-between",
-          p: 6,
-          color: "#27272A",
-          background: tokens.inkGradient,
-          position: "relative",
-          overflow: "hidden",
-          "&::before": {
-            content: '""',
-            position: "absolute",
-            width: 520,
-            height: 520,
-            right: -160,
-            top: -140,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(255,255,255,.7), transparent 65%)",
-          },
-          "&::after": {
-            content: '""',
-            position: "absolute",
-            width: 420,
-            height: 420,
-            left: -140,
-            bottom: -160,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(255,255,255,.5), transparent 65%)",
-          },
-          "& > *": { position: "relative", zIndex: 1 },
+          gap: 4,
+          px: { md: 5, lg: 7 },
+          py: 5,
+          color: "#F6F1E7",
+          background: tokens.umberGradient,
         }}
       >
         <Stack direction="row" spacing={1.5} alignItems="center">
           <BrandMark size={40} />
-          <Typography variant="h6" sx={{ fontWeight: 800 }}>RNG Books</Typography>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>RNG Books</Typography>
         </Stack>
-        <Stack spacing={2} maxWidth={440}>
-          <Typography variant="h3" sx={{ fontWeight: 800, letterSpacing: -1.5, lineHeight: 1.05 }}>
-            Books that stay{" "}
-            <Box
-              component="span"
-              sx={{
-                background: "linear-gradient(90deg, #52525B, #A1A1AA)",
-                WebkitBackgroundClip: "text",
-                color: "transparent",
-              }}
-            >
-              in balance.
-            </Box>
-          </Typography>
-          <Typography sx={{ opacity: 0.86, fontSize: 18 }}>
-            Companies, financial years, accounts, and ledgers in one quiet
-            workspace.
-          </Typography>
+        <Stack gap={4}>
+          <Box>
+            <Typography component="p" sx={{ mb: 1, fontSize: { md: 38, lg: 44 }, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.08 }}>
+              Books that stay in balance.
+            </Typography>
+            <Typography sx={{ maxWidth: 440, fontSize: 17, color: "rgba(246,241,231,.8)" }}>
+              Companies, financial years, accounts and ledgers, on every device you use.
+            </Typography>
+          </Box>
+          <LedgerPage />
         </Stack>
-        <Typography variant="body2" sx={{ opacity: 0.7 }}>
+        <Typography variant="body2" sx={{ color: "rgba(246,241,231,.75)" }}>
           Dr and Cr the Indian way.{" "}
-          <Box component="a" href="/docs" sx={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>
+          <Box component="a" href="/docs" sx={{ color: tokens.brassLight, textDecoration: "underline", textUnderlineOffset: 3 }}>
             Read how it works
           </Box>
         </Typography>
@@ -253,7 +226,7 @@ export function LoginPage() {
             sx={{ mb: 4, display: { md: "none" } }}
           >
             <BrandMark size={36} />
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>RNG Books</Typography>
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>RNG Books</Typography>
           </Stack>
           <Typography variant="h4" gutterBottom sx={{ fontSize: { xs: "1.75rem", md: "2.1rem" } }}>
             {signingUp ? "Create an account" : forgot ? "Reset password" : "Welcome back"}

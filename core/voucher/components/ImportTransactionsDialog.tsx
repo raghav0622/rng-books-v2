@@ -3,23 +3,19 @@
 import { ToolbarRow, useInToolbarMenu } from "@/components/ToolbarMenu";
 import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
-import { DescriptionOutlined, UploadFile } from "@mui/icons-material";
+import { DescriptionOutlined, UploadFileOutlined } from "@mui/icons-material";
 import {
-  Box,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Alert,
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
-  Stack,
-  Typography,
 } from "@mui/material";
+import { Box, Dialog, Stack, Tip, Typography } from "@/components/ui";
 import { useRef, useState } from "react";
 import { useAccountsList } from "../../account";
 import { builtinGroupIdForType, useGroupsList } from "../../group";
@@ -286,28 +282,28 @@ export function ImportTransactionsButton({
       />
       {inMenu ? (
         <>
-          <ToolbarRow icon={<UploadFile />} label="Import Excel" disabled={busy} onClick={() => inputRef.current?.click()} />
+          <ToolbarRow icon={<UploadFileOutlined />} label="Import Excel" disabled={busy} onClick={() => inputRef.current?.click()} />
           <ToolbarRow icon={<DescriptionOutlined />} label="Blank Excel template" disabled={busy} onClick={template} />
         </>
       ) : (
         <>
-          <Tooltip title="Import entries from an Excel file">
+          <Tip title="Import entries from an Excel file">
             <Button
               size="small"
               variant="outlined"
-              startIcon={<UploadFile />}
+              startIcon={<UploadFileOutlined />}
               disabled={busy}
               onClick={() => inputRef.current?.click()}
               sx={{ height: 36, whiteSpace: "nowrap" }}
             >
               Import Excel
             </Button>
-          </Tooltip>
-          <Tooltip title="Download a blank Excel template with your books">
+          </Tip>
+          <Tip title="Download a blank Excel template with your books">
             <Button size="small" variant="text" disabled={busy} sx={{ height: 36, minWidth: 0, px: 1, whiteSpace: "nowrap" }} onClick={template}>
               Template
             </Button>
-          </Tooltip>
+          </Tip>
         </>
       )}
 
@@ -324,8 +320,8 @@ export function ImportTransactionsButton({
       >
         <DialogTitle>Import transactions</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography color="text.secondary">
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
               {fixedBook
                 ? `Each row is posted on ${fixedBook.name}; Link Book is the other side. Import saves at once.`
                 : "Each row becomes an entry between Book and Link Book. Import saves at once."}
@@ -364,8 +360,8 @@ export function ImportTransactionsButton({
                         onChange={(_, value: BookType | null) => value && setKinds([item.name], value)}
                         aria-label={`Kind of ${item.name}`}
                       >
-                        <ToggleButton value="account-book" sx={{ px: 1.25, fontWeight: 700 }}>Account</ToggleButton>
-                        <ToggleButton value="ledger-book" sx={{ px: 1.25, fontWeight: 700 }}>Ledger</ToggleButton>
+                        <ToggleButton value="account-book">Account</ToggleButton>
+                        <ToggleButton value="ledger-book">Ledger</ToggleButton>
                       </ToggleButtonGroup>
                     </Stack>
                   ))}

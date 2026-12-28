@@ -6,7 +6,7 @@ import { BookSide, hasBooksOnSide, onSide, sideTotal } from "./sides";
 import { BookQuickMenu } from "../book/BookQuickMenu";
 import { useStatementPreview } from "./StatementPreview";
 import { currency, fireDateString } from "@/schema-utils";
-import { Box, ButtonBase, Stack, Typography } from "@mui/material";
+import { Box, ButtonBase, Stack, Typography } from "@/components/ui";
 import Link from "@/core/navigation/Link";
 import { useParams } from "next/navigation";
 import { useRouter } from "@/core/navigation/useRouter";
@@ -47,7 +47,7 @@ function BookFace({
         border: 1,
         borderColor: "divider",
         transition: "border-color .15s, box-shadow .15s",
-        "&:hover": { borderColor: "#A1A1AA", boxShadow: "0 6px 18px -10px rgba(0,0,0,.25)" },
+        "&:hover": { borderColor: "#A69D8F", boxShadow: "0 6px 18px -10px rgba(0,0,0,.25)" },
       }}
     >
     <ButtonBase
@@ -64,7 +64,7 @@ function BookFace({
           openPreview({ type: "book", id, recordType: kind === "account" ? "account-book" : "ledger-book" });
         }
       }}
-      LinkComponent={Link}
+      component={Link}
       href={href}
       sx={{
         flex: 1,
@@ -93,7 +93,7 @@ function BookFace({
           fontWeight: 800,
           fontSize: 14,
           color: "text.secondary",
-          bgcolor: "#F4F4F5",
+          bgcolor: "#F5F3EF",
         }}
       >
         {name?.[0]?.toUpperCase()}
@@ -108,7 +108,7 @@ function BookFace({
             : "No entries"}
         </Typography>
       </Box>
-      <Box sx={{ flexShrink: 0, display: "flex", alignItems: "baseline", justifyContent: { xs: "flex-start", sm: "flex-end" }, gap: 0.5, pt: { xs: 0.25, sm: 0 }, borderTop: { xs: "1px dashed #E4E4E7", sm: "none" } }}>
+      <Box sx={{ flexShrink: 0, display: "flex", alignItems: "baseline", justifyContent: { xs: "flex-start", sm: "flex-end" }, gap: 0.5, pt: { xs: 0.25, sm: 0 }, borderTop: { xs: "1px dashed #E6E2DA", sm: "none" } }}>
         <Typography
           sx={{
             fontWeight: 750,
@@ -227,7 +227,7 @@ export const DisplayGroup: React.FC<{
               borderColor: "divider",
               borderRadius: 4,
               p: { xs: narrow ? 0.75 : 1.25, sm: 1.5 },
-              boxShadow: "0 1px 2px rgba(16,24,64,.04)",
+              boxShadow: "0 1px 2px rgba(52,40,20,.04)",
             }
           : { pt: repeatsParent ? 0 : 1.25 }
       }

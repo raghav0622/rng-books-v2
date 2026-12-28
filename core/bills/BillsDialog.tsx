@@ -2,20 +2,9 @@
 
 import { APIError } from "@/rng-resource";
 import { currency, fireDateString } from "@/schema-utils";
-import { AttachFile, Close, DeleteOutline, PictureAsPdfOutlined } from "@mui/icons-material";
-import {
-  Alert,
-  Box,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { AttachFile, DeleteOutline, PictureAsPdfOutlined } from "@mui/icons-material";
+import { Alert, CircularProgress, DialogActions, DialogContent, DialogTitle } from "@mui/material";
+import { Box, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import { useEffect, useRef, useState } from "react";
 import { Bill, BookEntry, Voucher } from "../voucher/_schema";
 import { AttachmentButtons } from "./AttachmentPicker";
@@ -60,7 +49,7 @@ function BillTile({
           display: "grid",
           placeItems: "center",
           height: 150,
-          bgcolor: "#F4F4F5",
+          bgcolor: "#F5F3EF",
           color: "text.secondary",
           p: 1,
         }}
@@ -87,11 +76,11 @@ function BillTile({
           {bill.name}
         </Typography>
         {onRemove ? (
-          <Tooltip title="Remove">
+          <Tip title="Remove">
             <IconButton size="small" aria-label={`Remove ${bill.name}`} onClick={onRemove}>
               <DeleteOutline fontSize="inherit" />
             </IconButton>
-          </Tooltip>
+          </Tip>
         ) : null}
       </Stack>
     </Box>
@@ -139,10 +128,8 @@ export function BillsDialog({
           {fireDateString(entry.date)} · {currency(entry.amount).trim()}
           {entry.particular ? ` · ${entry.particular}` : ""}
         </Typography>
+        <CloseButton onClick={onClose} disabled={busy} />
       </DialogTitle>
-      <IconButton aria-label="Close" onClick={onClose} disabled={busy} sx={{ position: "absolute", right: 10, top: 10 }}>
-        <Close />
-      </IconButton>
       <DialogContent>
         <Stack spacing={1.5}>
           {error ? <Alert severity="error">{error}</Alert> : null}

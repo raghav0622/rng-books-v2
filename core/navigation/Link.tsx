@@ -1,42 +1,21 @@
 "use client";
 
-import NextLink from "next/link";
-import { ComponentProps, forwardRef, useState } from "react";
-import { openFresh } from "./freshVersion";
-import { startProgress } from "./progress";
+import { AnchorHTMLAttributes, forwardRef, MouseEvent } from "react";
+import { go } from "./address";
 
-/**
- * next/link that gets the page ready as soon as it is pointed at or touched,
- * and starts the page loader when it is pressed (not for a preview click, new
- * tab or download). Lists have hundreds of links, so none is fetched before that.
- */
-const Link = forwardRef<HTMLAnchorElement, ComponentProps<typeof NextLink>>(function Link(
-  { onNavigate, onPointerEnter, onFocus, prefetch, ...props },
-  ref
-) {
-  const [near, setNear] = useState(false);
-  return (
-    <NextLink
-      ref={ref}
-      {...props}
-      prefetch={prefetch || near}
-      onPointerEnter={(event) => {
-        setNear(true);
-        onPointerEnter?.(event);
-      }}
-      onFocus={(event) => {
-        setNear(true);
-        onFocus?.(event);
-      }}
-      onNavigate={(event) => {
-        onNavigate?.(event);
-        const to = typeof props.href === "string" ? props.href : props.href.pathname;
-        if (!to) return;
-        startProgress(to);
-        if (openFresh(to)) event.preventDefault();
-      }}
-    />
-  );
+type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { href: string; replace?: boolean };
+
+/** A link of this app: the page changes here, without the server. New tab, new window and download stay the browser's. */
+const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, replace, onClick, ...props }, ref) {
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event);
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if ((props.target && props.target !== "_self") || props.download !== undefined) return;
+    event.preventDefault();
+    go(href, { replace });
+  };
+  return <a ref={ref} href={href} {...props} onClick={open} />;
 });
 
 export default Link;

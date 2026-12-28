@@ -1,23 +1,19 @@
 "use client";
 
-import {
-  deleteDoc,
-  getDoc,
-  query,
-  setDoc,
-  updateDoc,
-  where,
-} from "firebase/firestore";
-import { useFirestore, useFirestoreCollectionData } from "reactfire";
+import { deleteDoc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { useSyncExternalStore } from "react";
+import { useFirestore } from "@/core/firebase";
 import { deleteYearBills, useBillStorage } from "../bills/_api";
 import { deleteYearData } from "../year/io";
-import { reportSaveFailed } from "../year/saveQueue";
+import { forgetYear, needAllSent } from "../year/sessions";
+import { reportSaveFailed } from "../year/saveFailed";
 
 import { useCreateRNGForm, useRNGForm } from "@/rng-form";
 import { APIError } from "@/rng-resource";
 import { APIFormErrorHandler, UseModalForm } from "@/schema-utils";
 import { v4 as uuidv4 } from "uuid";
 import { useCurrentUserStrict } from "../auth";
+import { useSignIn } from "../auth/signIn";
 import { assertDocOwnedByUser } from "../ownership";
 import { CreateFYSchema, FY, useCreateFY } from "../fy";
 import { useCompanyResource, useFYResource } from "../resources";
@@ -26,6 +22,7 @@ import {
   CreateOrUpdateCompany,
   CreateOrUpdateCompanySchema,
 } from "./_schema";
+import { companiesOf } from "./list";
 
 export function useValidateCreateOrUpdateCompany() {
   const existingCompanies = useCompanyList();
@@ -43,29 +40,15 @@ export function useValidateCreateOrUpdateCompany() {
   };
 }
 
+/** Waits (as Suspense does) only where neither this device nor the server has told them yet. */
 export const useCompanyList = () => {
-  const user = useCurrentUserStrict();
-  const { baseref } = useCompanyResource();
-  const q = query(baseref, where("userId", "==", user.id));
-  const data = useFirestoreCollectionData(q, { suspense: true }).data;
-
-  return data as Company[];
-};
-
-export const useComapanyData = () => {
-  const data = useCompanyList();
-
-  const getByIdStrict = (id: string): Company => {
-    const result = data.filter((d) => d.id === id);
-
-    if (result.length === 0) {
-      throw new Error("Comapny Data not available");
-    }
-
-    return result[0] as Company;
-  };
-
-  return { getByIdStrict };
+  const db = useFirestore();
+  const companies = companiesOf(useCurrentUserStrict().id);
+  const { confirmed } = useSignIn();
+  const list = useSyncExternalStore(companies.subscribe, companies.get, companies.get);
+  if (confirmed) companies.connect(db);
+  if (!list) throw companies.ready;
+  return list;
 };
 
 export const useCreateCompany = () => {
@@ -117,6 +100,8 @@ export const useDeleteCompany = () => {
   const storage = useBillStorage();
 
   return async (id: string): Promise<void> => {
+    // Nothing may still be on its way into a year that is being deleted.
+    await needAllSent(userId, db);
     const companyRef = getRefByID(id);
     const snap = await getDoc(companyRef);
     if (!snap.exists()) {
@@ -136,25 +121,11 @@ export const useDeleteCompany = () => {
       await deleteYearBills(storage, userId, year.id);
       await deleteYearData(db, year.id, userId);
       await deleteDoc(yearRef);
+      await forgetYear(userId, year.id);
     }
 
     await deleteDoc(companyRef);
   };
-};
-
-export const useCompanyFYList = (id: string) => {
-  const user = useCurrentUserStrict();
-  const { ref } = useFYResource();
-
-  const q = query(
-    ref,
-    where("companyId", "==", id),
-    where("userId", "==", user.id)
-  );
-
-  const data = useFirestoreCollectionData(q).data as FY[];
-
-  return data;
 };
 
 const PAN = { maxLength: 14, autoCapitalize: "characters", spellCheck: false, style: { textTransform: "uppercase" } } as const;

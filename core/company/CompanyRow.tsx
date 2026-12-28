@@ -5,21 +5,14 @@ import { fireDate } from "@/schema-utils";
 import { Add, ArrowForward, DeleteOutline, EditOutlined, EventBusyOutlined, LockOpenOutlined, LockOutlined, MoreVert } from "@mui/icons-material";
 import {
   Alert,
-  Box,
   Button,
-  ButtonBase,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   ListItemIcon,
-  Menu,
   MenuItem,
-  Stack,
-  Tooltip,
-  Typography,
 } from "@mui/material";
+import { Box, Dialog, IconButton, Menu, Stack, Tip, Typography } from "@/components/ui";
 import Link from "@/core/navigation/Link";
 import { useState } from "react";
 import {
@@ -34,12 +27,13 @@ import {
 } from "..";
 import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
 import { BackupButton, CloudBackupsButton } from "../backup/BackupUI";
+import { Monogram } from "@/components/Monogram";
 import { yearsOf } from "./lastYear";
 
 function DeleteYearRow({ year }: { year: FYLink }) {
   const deleteYear = useDeleteFYLink(year);
   return (
-    <Stack direction="row" alignItems="center" sx={{ py: 0.5, "& + &": { borderTop: "1px solid #F0F0F2" } }}>
+    <Stack direction="row" alignItems="center" sx={{ py: 0.5, "& + &": { borderTop: "1px solid #F0EDE7" } }}>
       <Typography sx={{ flex: 1, fontWeight: 600, fontSize: 14 }}>
         FY {year.name}
         {year.locked ? <Typography component="span" sx={{ fontSize: 12, color: "text.secondary" }}> · closed</Typography> : null}
@@ -88,7 +82,7 @@ export function CompanyRow({ company }: { company: Company }) {
     setCarryOpen(true);
   };
   const addYear = (
-    <Button size="small" variant={latest ? "text" : "contained"} startIcon={<Add />} sx={{ whiteSpace: "nowrap", minHeight: { xs: 38, md: 0 } }} onClick={startNext}>
+    <Button size="small" variant={latest ? "text" : "contained"} startIcon={<Add />} sx={{ whiteSpace: "nowrap" }} onClick={startNext}>
       {latest ? nextName : "Add year"}
     </Button>
   );
@@ -100,52 +94,59 @@ export function CompanyRow({ company }: { company: Company }) {
         alignItems: "center",
         columnGap: 1.5,
         rowGap: 1,
-        px: { xs: 1.25, sm: 1.75 },
-        py: 1.1,
-        gridTemplateColumns: { xs: "minmax(0, 1fr) auto", md: "minmax(200px, 300px) minmax(0, 1fr) auto" },
+        px: { xs: 1.25, sm: 2 },
+        py: { xs: 1.25, md: 1.2 },
+        gridTemplateColumns: { xs: "minmax(0, 1fr) auto", md: "minmax(200px, 300px) minmax(0, 1fr) auto", lg: "minmax(200px, 380px) minmax(0, 1fr) auto" },
         gridTemplateAreas: { xs: '"who tools" "years years"', md: '"who years tools"' },
-        "& + &": { borderTop: "1px solid #EDEDEF" },
-        "&:hover": { bgcolor: "#FAFAFA" },
+        "& + &": { borderTop: "1px solid #ECE9E3" },
+        "&:hover": { bgcolor: "#FAF9F7" },
       }}
     >
       <Stack direction="row" alignItems="center" gap={1.25} sx={{ gridArea: "who", minWidth: 0 }}>
-        <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: 2.5, display: "grid", placeItems: "center", fontWeight: 800, bgcolor: "#EDEDEF" }}>
-          {company.name?.[0]?.toUpperCase()}
-        </Box>
+        <Monogram name={company.name} size={38} />
         <Box sx={{ minWidth: 0 }}>
           {/* A long name takes a second line on a phone, one line elsewhere. */}
           <Typography
             title={company.name}
-            sx={{ fontWeight: 800, fontSize: 15, letterSpacing: -0.2, lineHeight: 1.3, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: { xs: 2, md: 1 }, overflowWrap: "anywhere" }}
+            sx={{ fontWeight: 650, fontSize: 15.5, letterSpacing: "-0.01em", lineHeight: 1.3, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: { xs: 2, md: 1 }, overflowWrap: "anywhere" }}
           >
             {company.name}
           </Typography>
-          <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>PAN {company.panCard}</Typography>
+          <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>PAN {company.panCard}</Typography>
         </Box>
       </Stack>
 
       <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75} sx={{ gridArea: "years" }}>
         {latest ? (
           <>
-            <Button component={Link} href={"/company/" + latest.id} variant="contained" size="small" endIcon={latest.locked ? <LockOutlined /> : <ArrowForward />} sx={{ height: { xs: 38, md: 32 } }}>
+            <Button
+              component={Link}
+              href={"/company/" + latest.id}
+              variant="outlined"
+              size="small"
+              endIcon={latest.locked ? <LockOutlined /> : <ArrowForward />}
+              sx={{ minHeight: { xs: 38, md: 32 }, fontWeight: 700, "& .MuiButton-endIcon": { color: latest.locked ? "text.disabled" : "secondary.main" } }}
+            >
               {latest.name}
             </Button>
             {latest.locked ? null : (
-              <Button component={Link} href={`/company/${latest.id}?do=entry`} variant="outlined" size="small" startIcon={<Add />} sx={{ height: { xs: 38, md: 32 }, whiteSpace: "nowrap", "& .MuiButton-startIcon": { mr: 0.5 } }}>
+              <Button component={Link} href={`/company/${latest.id}?do=entry`} variant="outlined" size="small" startIcon={<Add />} sx={{ minHeight: { xs: 38, md: 32 }, whiteSpace: "nowrap", "& .MuiButton-startIcon": { mr: "5px", color: "secondary.main" } }}>
                 New entry
               </Button>
             )}
             {older.map((year) => (
-              <ButtonBase
+              <Button
                 key={year.id}
                 component={Link}
                 href={"/company/" + year.id}
                 title={year.locked ? "Closed year" : undefined}
-                sx={{ height: { xs: 38, md: 32 }, px: 1.25, gap: 0.5, borderRadius: 2.5, border: "1px solid #E4E4E7", bgcolor: "#fff", fontSize: 13, fontWeight: 700, "&:hover": { borderColor: "#A1A1AA" } }}
+                variant="outlined"
+                size="small"
+                endIcon={year.locked ? <LockOutlined /> : undefined}
+                sx={{ minHeight: { xs: 38, md: 32 }, color: "text.secondary", "& .MuiButton-endIcon": { ml: "5px", color: "text.disabled" }, "& .MuiButton-endIcon > svg": { fontSize: 14 } }}
               >
                 {year.name}
-                {year.locked ? <LockOutlined sx={{ fontSize: 13, color: "text.disabled" }} /> : null}
-              </ButtonBase>
+              </Button>
             ))}
           </>
         ) : (
@@ -159,11 +160,11 @@ export function CompanyRow({ company }: { company: Company }) {
         <Box sx={{ display: { xs: "none", md: "block" } }}>{addYear}</Box>
         <BackupButton company={company} />
         <CloudBackupsButton company={company} />
-        <Tooltip title="More">
+        <Tip title="More">
           <IconButton size="small" aria-label={`More for ${company.name}`} onClick={(event) => setMenuAt(event.currentTarget)}>
             <MoreVert fontSize="small" />
           </IconButton>
-        </Tooltip>
+        </Tip>
       </Stack>
 
       <ConfirmPasswordModal
@@ -231,8 +232,8 @@ export function CompanyRow({ company }: { company: Company }) {
       <Dialog open={carryOpen} onClose={() => setCarryOpen(false)} fullWidth>
         <DialogTitle>Start {nextName}</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography color="text.secondary">
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
               {latest?.locked
                 ? `Accounts, ledgers, groups and closing balances of ${latest.name} are copied into ${nextName} as the opening balances. After this ${latest.name} can never be unlocked.`
                 : `First lock ${latest?.name}: ${nextName} starts from its closing balances, so they must not change any more. Finish its entries and Check books before this.`}

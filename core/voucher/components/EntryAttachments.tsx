@@ -2,11 +2,9 @@
 
 import { AttachFile } from "@mui/icons-material";
 import { Button, SxProps, Theme } from "@mui/material";
-import dynamic from "next/dynamic";
 import { useState } from "react";
+import { BillsDialog } from "../../windows";
 import { SimpleVoucher } from "../_schema";
-
-const BillsDialog = dynamic(() => import("../../bills/BillsDialog").then((m) => m.BillsDialog), { ssr: false });
 
 /** The attachments of an entry that is being edited; that window saves them itself. */
 export function EntryAttachments({ entry, sx }: { entry: SimpleVoucher; sx?: SxProps<Theme> }) {

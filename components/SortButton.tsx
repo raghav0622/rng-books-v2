@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, SwapVert } from "@mui/icons-material";
-import { IconButton, ListItemText, Menu, MenuItem } from "@mui/material";
+import { ListItemText, MenuItem } from "@mui/material";
+import { IconButton, Menu } from "@/components/ui";
+import { framed, tokens } from "@/core/theme/theme";
 import { useState } from "react";
 
 /** Phones have no column headings to press: this picks the order of a list. */
@@ -23,7 +25,7 @@ export function SortButton<Value extends string>({
         aria-haspopup="menu"
         onClick={(event) => setAnchor(event.currentTarget)}
         // Darker while the list is not in its usual order.
-        sx={{ display: { md: "none" }, width: 40, height: 40, flexShrink: 0, border: 1, borderColor: "divider", bgcolor: value === options[0][0] ? "#fff" : "#E4E4E7", color: "text.primary" }}
+        sx={[framed, { display: { md: "none" } }, value !== options[0][0] && { backgroundColor: tokens.wash }]}
       >
         <SwapVert fontSize="small" />
       </IconButton>

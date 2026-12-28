@@ -1,5 +1,6 @@
 import { doc, getDoc, getDocFromCache, getDocs, query, where, type Firestore } from "firebase/firestore";
 import { APIError } from "@/rng-resource";
+import { toFirestorePayload } from "@/schema-utils";
 import { docOwnedByUser } from "../ownership";
 import type { BookEntry } from "../voucher/_schema";
 import { yearCollection } from "./io";
@@ -26,8 +27,9 @@ export async function readEntries(
 ): Promise<{ found: Map<string, EntriesOf>; unread: string[] }> {
   const found = new Map<string, EntriesOf>();
   const entries = yearCollection(db, fyId, "entries");
+  // Plain dates: these lines are kept on the device, where Firestore's own would lose what they are.
   const take = (id: string, data: EntriesDoc) =>
-    found.set(id, { rows: docOwnedByUser(data.userId, userId) ? data.transactions ?? [] : [], stamp: data.stamp });
+    found.set(id, { rows: docOwnedByUser(data.userId, userId) ? toFirestorePayload(data.transactions ?? []) : [], stamp: data.stamp });
 
   await Promise.all(
     books.map(async (book) => {

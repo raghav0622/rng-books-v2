@@ -1,7 +1,8 @@
 "use client";
 
 import { SettingChoice, SettingRow } from "@/components/SettingChoice";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, TextField } from "@mui/material";
+import { Dialog, Stack, Typography } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { askAgainAfter, canLock, turnOffLock, turnOnLock, useAppLock } from "./appLock";
 

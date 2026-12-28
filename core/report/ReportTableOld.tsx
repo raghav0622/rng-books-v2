@@ -1,5 +1,6 @@
 import { currency, logicalRender } from "@/schema-utils";
-import { Box, ButtonBase, Card, Grid, Stack, Typography } from "@mui/material";
+import { Card, Grid } from "@mui/material";
+import { Box, ButtonBase, Stack, Typography } from "@/components/ui";
 import Link from "@/core/navigation/Link";
 import { useRouter } from "@/core/navigation/useRouter";
 import React from "react";
@@ -12,6 +13,7 @@ import { useFYWatch } from "../state";
 import { useStatementPreview } from "./StatementPreview";
 import { StatementSection, groupedSide, sectionLines, sectionRowCount } from "./statementGroups";
 import { BookKind, balanceColor, money } from "../utils/drcr";
+import { ruledOff } from "../theme/theme";
 import { Book } from "../voucher";
 
 export const watchToBooks = (
@@ -73,12 +75,12 @@ const rowSx = (bold: boolean, clickable: boolean) => ({
   px: { xs: 0.75, sm: 0.75 },
   py: { xs: 0.6, sm: 0.7 },
   borderRadius: { xs: 2, sm: 1 },
-  border: { xs: "1px solid #E4E4E7", sm: "none" },
-  borderBottom: { xs: "1px solid #E4E4E7", sm: "1px solid #F0F0F2" },
-  bgcolor: { xs: bold ? "#FAFAFA" : "#fff", sm: "transparent" },
+  border: { xs: "1px solid #E6E2DA", sm: "none" },
+  borderBottom: { xs: "1px solid #E6E2DA", sm: "1px solid #F0EDE7" },
+  bgcolor: { xs: bold ? "#FAF9F7" : "#fff", sm: "transparent" },
   transition: "background-color .12s",
   cursor: clickable ? "pointer" : "default",
-  "&:hover": clickable ? { bgcolor: "#F4F4F5" } : undefined,
+  "&:hover": clickable ? { bgcolor: "#F5F3EF" } : undefined,
   "&:hover .row-name": clickable ? { textDecoration: { sm: "underline" }, textUnderlineOffset: "3px" } : undefined,
   ...(bold ? { "& .row-name": { fontWeight: 700 } } : {}),
 });
@@ -101,7 +103,7 @@ const EntryBody: React.FC<{ name: string; balance: number; bold: boolean; muted?
         color: "text.primary",
         overflowWrap: "anywhere",
         lineHeight: 1.35,
-        textDecorationColor: "#A1A1AA",
+        textDecorationColor: "#A69D8F",
         display: { xs: "-webkit-box", sm: "block" },
         WebkitLineClamp: { xs: 2, sm: "unset" },
         WebkitBoxOrient: "vertical",
@@ -122,7 +124,7 @@ const EntryBody: React.FC<{ name: string; balance: number; bold: boolean; muted?
         opacity: muted ? 0.8 : 1,
         fontVariantNumeric: "tabular-nums",
         pt: { xs: 0.3, sm: 0 },
-        borderTop: { xs: "1px dashed #E4E4E7", sm: "none" },
+        borderTop: { xs: "1px solid #F0EDE7", sm: "none" },
       }}
     >
       {currency(balance)}
@@ -156,12 +158,12 @@ const GroupHeading: React.FC<{ group: Group; total: number }> = ({ group, total 
       <Typography
         noWrap
         className="group-name"
-        sx={{ minWidth: 0, fontSize: { xs: 12.5, sm: 11.5 }, fontWeight: 700, letterSpacing: { xs: 0, sm: 0.7 }, textTransform: { xs: "none", sm: "uppercase" }, color: "text.secondary" }}
+        sx={{ minWidth: 0, fontSize: { xs: 12.5, sm: 13 }, fontWeight: 600, color: "text.secondary" }}
       >
         {group.name}
       </Typography>
       <Typography
-        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 13, sm: 13.5 }, fontWeight: 800, color: total >= 0 ? "success.main" : "error.main", fontVariantNumeric: "tabular-nums" }}
+        sx={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: { xs: 13, sm: 13.5 }, fontWeight: 700, color: total >= 0 ? "success.main" : "error.main" }}
       >
         {currency(total)}
       </Typography>
@@ -177,16 +179,13 @@ const TotalRow: React.FC<{ balance: number }> = ({ balance }) => (
       gap: 1,
       px: { xs: 0.25, sm: 0.75 },
       pt: { xs: 0.75, sm: 1 },
-      pb: { xs: 0.6, sm: 0.9 },
+      pb: 0.25,
       mt: 0.5,
-      borderTop: "1.5px solid #A1A1AA",
-      borderBottom: "3px double #A1A1AA",
+      borderTop: "1px solid #BDB4A4",
     }}
   >
-    <Typography sx={{ flex: 1, fontSize: { xs: 10.5, sm: 12 }, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
-      Total
-    </Typography>
-    <Typography sx={{ fontSize: { xs: 13, sm: 14.5 }, fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: balance >= 0 ? "success.main" : "error.main" }}>
+    <Typography sx={{ flex: 1, fontSize: { xs: 12.5, sm: 14 }, fontWeight: 700 }}>Total</Typography>
+    <Typography sx={{ ...ruledOff, fontSize: { xs: 13, sm: 15 }, fontWeight: 700, whiteSpace: "nowrap", color: balance >= 0 ? "success.main" : "error.main" }}>
       {currency(balance)}
     </Typography>
   </Box>
@@ -231,7 +230,7 @@ const Entry: React.FC<{ entry: WatchBookOrGroup | ViewTransaction; muted?: boole
           ? "/company/" + fy.id + "/account/" + (entry as AccountBook).id
           : "/company/" + fy.id + "/ledger/" + (entry as LedgerBook).id;
       return (
-        <ButtonBase LinkComponent={Link} href={link} sx={rowSx(bold, true)}>
+        <ButtonBase component={Link} href={link} sx={rowSx(bold, true)}>
           <EntryBody name={entry.name} balance={entry.balance} bold={bold} muted={muted} />
         </ButtonBase>
       );
@@ -262,9 +261,9 @@ const TitleOrDescription: React.FC<{
           direction="row"
           alignItems="center"
           spacing={1}
-          sx={{ px: { xs: 0.5, sm: 0.75 }, pb: 0.75, borderBottom: "1px solid #E4E4E7" }}
+          sx={{ px: { xs: 0.5, sm: 0.75 }, pb: 0.75, borderBottom: "1px solid #E6E2DA" }}
         >
-          <Typography sx={{ fontSize: { xs: 10, sm: 11.5 }, fontWeight: 700, letterSpacing: { xs: 0.4, sm: 0.8 }, textTransform: "uppercase", color: "text.secondary" }}>
+          <Typography sx={{ fontSize: { xs: 12, sm: 13 }, fontWeight: 600 }}>
             {description}
           </Typography>
         </Stack>
@@ -454,7 +453,6 @@ export const ReportTable: React.FC<{
     <Card
       sx={{
         overflow: "hidden",
-        borderRadius: 4,
       }}
     >
       <Grid
@@ -466,7 +464,7 @@ export const ReportTable: React.FC<{
         }}
       >
         <Grid item xs={12} sx={{ display: hideTitle ? "none" : undefined }}>
-          <Typography sx={{ fontWeight: 800, fontSize: { xs: 14, sm: 15.5 }, letterSpacing: -0.2, px: 0.5 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: 15, sm: 16 }, letterSpacing: "-0.01em", px: 0.5 }}>
             {title}
           </Typography>
         </Grid>
@@ -486,7 +484,7 @@ export const ReportTable: React.FC<{
         <Grid
           item
           xs={6}
-          sx={{ borderLeft: "1px solid #E4E4E7", pl: { xs: "8px !important", md: "24px !important" } }}
+          sx={{ borderLeft: "1px solid #E6E2DA", pl: { xs: "8px !important", md: "24px !important" } }}
         >
           <ReportTableOneSide
             id={id + "cr-table"}
@@ -504,12 +502,10 @@ export const ReportTable: React.FC<{
             <Stack
               direction="row"
               alignItems="baseline"
-              sx={{ px: { xs: 1.25, sm: 1.5 }, py: 1, borderRadius: 2.5, bgcolor: "#F4F4F5" }}
+              sx={{ px: { xs: 1.25, sm: 1.5 }, py: 0.9, borderRadius: "8px", bgcolor: "#F5F3EF" }}
             >
-              <Typography sx={{ flex: 1, fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
-                Net balance
-              </Typography>
-              <Typography sx={{ fontSize: 15, fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: balanceColor(total) }}>
+              <Typography sx={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>Net balance</Typography>
+              <Typography sx={{ fontSize: 15, fontWeight: 700, whiteSpace: "nowrap", color: balanceColor(total) }}>
                 {money(total, netFooter)}
               </Typography>
             </Stack>

@@ -1,8 +1,8 @@
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 
-const AppFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const AppFont = Hanken_Grotesk({
+  // The ₹ sign is in the second one.
+  subsets: ["latin", "latin-ext"],
 });
 
 export default AppFont;

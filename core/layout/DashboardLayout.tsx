@@ -1,40 +1,41 @@
 "use client";
 
-import { AppLockDialog } from "@/core/lock/AppLockDialog";
 import { lockNow, useAppLock } from "@/core/lock/appLock";
-import { NotificationsDialog } from "@/core/pwa/NotificationsDialog";
+import { AppLockDialog, NotificationsDialog } from "@/core/windows";
 import { forgetReminders } from "@/core/pwa/notify";
 import { OfflineNote } from "./OfflineNote";
 import { PageLoader } from "../navigation/PageLoader";
 import { usePendingPath } from "../navigation/progress";
 import { useCurrentUserStrict, useLogout } from "@/core";
+import { allSent, countAside, useUnsent } from "@/core/year/sessions";
 import { tokens } from "@/core/theme/theme";
 import { BrandMark } from "./BrandMark";
 import { HeaderTitle, HeaderTitleContext } from "./headerTitle";
 import { InstallMenuItem } from "./InstallApp";
 import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
+import { usePhoneLayout } from "@/components/LongList";
 export { HeaderTitleContext };
 export { BrandMark };
 import { Fingerprint, HelpOutline, LockOutlined, Logout, NotificationsNoneOutlined, UnfoldMore } from "@mui/icons-material";
 import {
   Avatar,
-  Box,
-  ButtonBase,
+  Button,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
-  IconButton,
+  LinearProgress,
   ListItemIcon,
-  Menu,
   MenuItem,
-  Stack,
-  Tooltip,
-  Typography,
 } from "@mui/material";
+import { Box, ButtonBase, Dialog, IconButton, Menu, Stack, Tip, Typography } from "@/components/ui";
 import Link from "@/core/navigation/Link";
 import { useRouter } from "@/core/navigation/useRouter";
 import * as React from "react";
-import { useEffect, ReactNode, useState, useTransition } from "react";
+import { useEffect, ReactNode, useState } from "react";
 import { Keys, useHotkeys } from "react-hotkeys-hook";
+import { useFirestore } from "@/core/firebase";
 
 import { HEADER_HEIGHT } from "./constants";
 export { HEADER_HEIGHT };
@@ -45,13 +46,13 @@ function HeaderTitleView({ value }: { value: HeaderTitle }) {
   return (
     <Box sx={{ minWidth: 0, lineHeight: 1.2 }}>
       <Stack direction="row" alignItems="baseline" spacing={1}>
-        <Typography noWrap sx={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.4 }}>
+        <Typography noWrap sx={{ fontWeight: 700, fontSize: 18, letterSpacing: "-0.015em" }}>
           {value.title}
         </Typography>
         {value.eyebrow ? (
           <Typography
             noWrap
-            sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "text.secondary" }}
+            sx={{ display: { xs: "none", lg: "block" }, fontSize: 13, color: "text.secondary" }}
           >
             {value.eyebrow}
           </Typography>
@@ -88,40 +89,86 @@ function Brand({ dark = false }: { dark?: boolean }) {
     >
       <BrandMark />
       <Box sx={{ lineHeight: 1 }}>
-        <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: -0.4, lineHeight: 1.1 }}>
+        <Typography sx={{ fontWeight: 700, fontSize: 17, letterSpacing: "-0.02em", lineHeight: 1.15 }}>
           RNG Books
         </Typography>
-        <Typography
-          sx={{
-            fontSize: 10.5,
-            fontWeight: 600,
-            letterSpacing: 1.4,
-            textTransform: "uppercase",
-            color: "text.secondary",
-          }}
-        >
-          Hisaab, sorted
-        </Typography>
+        <Typography sx={{ fontSize: 12, lineHeight: 1.3, color: "text.secondary" }}>Hisaab, sorted</Typography>
       </Box>
     </Stack>
   );
 }
 
+/** Logging out clears this device, so what only this device has is sent first, or asked about. */
 function useSignOut() {
   const logout = useLogout();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
-  return async () => {
+  const db = useFirestore();
+  const { id: userId } = useCurrentUserStrict();
+  const [state, setState] = useState<"idle" | "sending" | "asking">("idle");
+  const [aside, setAside] = useState(0);
+  const unsent = useUnsent();
+
+  const leave = async () => {
+    setState("idle");
     await forgetReminders().catch(() => undefined);
+    // Ends with a fresh start of the app.
     await logout();
-    startTransition(() => router.refresh());
   };
+  const signOut = async () => {
+    const slow = setTimeout(() => setState("sending"), 300);
+    const sent = await allSent(userId, db);
+    const left = await countAside(userId);
+    clearTimeout(slow);
+    if (sent && !left) return leave();
+    setAside(left);
+    setState("asking");
+  };
+
+  const unsentText = unsent ? (unsent === 1 ? "1 change" : `${unsent} changes`) : "";
+  const asideText = aside ? (aside === 1 ? "1 entry" : `${aside} entries`) : "";
+  const lost = [unsentText, asideText].filter(Boolean).join(" and ");
+  const content = state === "idle" ? null : (
+    <Dialog open onClose={state === "asking" ? () => setState("idle") : undefined} fullWidth maxWidth="xs">
+      <DialogTitle>{state === "sending" ? "Sending your last changes" : lost ? `Log out and lose ${lost}?` : "Log out?"}</DialogTitle>
+      <DialogContent>
+        {state === "sending" ? (
+          <LinearProgress />
+        ) : (
+          <Stack spacing={1}>
+            {unsent ? (
+              <Typography variant="body2" color="text.secondary">
+                {unsentText} {unsent === 1 ? "is" : "are"} only on this device, because the internet could not be reached. Stay, and
+                {unsent === 1 ? " it goes" : " they go"} into your books as soon as you are connected.
+              </Typography>
+            ) : null}
+            {aside ? (
+              <Typography variant="body2" color="text.secondary">
+                {asideText} could not be added to your books and {aside === 1 ? "is" : "are"} only on this device. To keep
+                {aside === 1 ? " it" : " them"}, open the year, then Check books, then Get entries back.
+              </Typography>
+            ) : null}
+            {lost ? null : (
+              <Typography variant="body2" color="text.secondary">
+                Everything is in your books now.
+              </Typography>
+            )}
+          </Stack>
+        )}
+      </DialogContent>
+      {state === "asking" ? (
+        <DialogActions>
+          <Button color="error" onClick={leave}>{lost ? "Log out anyway" : "Log out"}</Button>
+          <Button variant="contained" autoFocus onClick={() => setState("idle")}>Stay</Button>
+        </DialogActions>
+      ) : null}
+    </Dialog>
+  );
+  return { signOut, content };
 }
 
 /** The person who is signed in, and what is set for them: a row in the sidebar, elsewhere the avatar alone. */
 function UserMenu({ row }: { row?: boolean }) {
   const user = useCurrentUserStrict();
-  const signOut = useSignOut();
+  const { signOut, content: signOutContent } = useSignOut();
   const [notifications, setNotifications] = useState(false);
   const [lockSettings, setLockSettings] = useState(false);
   const lockOn = !!useAppLock();
@@ -133,8 +180,9 @@ function UserMenu({ row }: { row?: boolean }) {
         width: { xs: 32, sm: 36 },
         height: { xs: 32, sm: 36 },
         fontSize: 15,
-        fontWeight: 700,
-        background: tokens.brandGradient,
+        fontWeight: 600,
+        color: tokens.brassLight,
+        background: tokens.umberGradient,
       }}
     >
       {user.name?.[0]?.toUpperCase() || "?"}
@@ -163,8 +211,8 @@ function UserMenu({ row }: { row?: boolean }) {
             flexShrink: 0,
             borderRadius: 3,
             bgcolor: "#fff",
-            border: "1px solid #E4E4E7",
-            "&:hover": { borderColor: "#A1A1AA" },
+            border: "1px solid #E6E2DA",
+            "&:hover": { borderColor: "#A69D8F" },
           }}
         >
           {avatar}
@@ -172,11 +220,11 @@ function UserMenu({ row }: { row?: boolean }) {
           <UnfoldMore sx={{ fontSize: 18, color: "text.secondary" }} />
         </ButtonBase>
       ) : (
-        <Tooltip title={user.name || "Account"}>
+        <Tip title={user.name || "Account"}>
           <IconButton onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
             {avatar}
           </IconButton>
-        </Tooltip>
+        </Tip>
       )}
       <Menu
         anchorEl={anchor}
@@ -252,6 +300,7 @@ function UserMenu({ row }: { row?: boolean }) {
       </Menu>
       {notifications ? <NotificationsDialog onClose={() => setNotifications(false)} /> : null}
       {lockSettings ? <AppLockDialog onClose={() => setLockSettings(false)} /> : null}
+      {signOutContent}
     </>
   );
 }
@@ -269,38 +318,22 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
     <ButtonBase
       component={Link}
       href={item.href}
-      prefetch
       sx={{
         width: "100%",
         justifyContent: "flex-start",
         gap: 1.5,
         px: 1.5,
-        py: 1.1,
-        borderRadius: 2.5,
+        height: 40,
+        borderRadius: "8px",
         fontSize: 14.5,
-        fontWeight: 600,
-        color: item.active ? "#18181B" : "#71717A",
-        position: "relative",
+        fontWeight: item.active ? 600 : 500,
+        color: item.active ? "#221D17" : "#5C5245",
         transition: "background-color .15s, color .15s",
         bgcolor: item.active ? "#fff" : "transparent",
-        boxShadow: item.active ? "0 1px 2px rgba(0,0,0,.06), 0 0 0 1px #E4E4E7" : "none",
-        "&:hover": { bgcolor: "#F4F4F5", color: "#27272A" },
-        "& svg": {
-          fontSize: 20,
-          color: "inherit",
-        },
-        "&::before": item.active
-          ? {
-              content: '""',
-              position: "absolute",
-              left: -12,
-              top: 10,
-              bottom: 10,
-              width: 4,
-              borderRadius: "0 4px 4px 0",
-              background: "#FAFAFA",
-            }
-          : undefined,
+        boxShadow: item.active ? "0 0 0 1px #E6E2DA, 0 1px 3px rgba(52,40,20,.08)" : "none",
+        "&:hover": { bgcolor: item.active ? "#fff" : "#F1EEE8", color: "#221D17" },
+        // The open page is marked in brass.
+        "& svg": { fontSize: 20, color: item.active ? tokens.brass : "#8B8173" },
       }}
     >
       {item.icon}
@@ -311,14 +344,9 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
         <KeyboardOnly><Box
           component="span"
           sx={{
-            fontSize: 10.5,
-            fontWeight: 600,
-            color: "#A1A1AA",
-            border: "1px solid #E4E4E7",
-            borderRadius: 1,
-            px: 0.6,
-            py: 0.1,
-            textTransform: "uppercase",
+            fontSize: 11,
+            fontWeight: 500,
+            color: "#A69D8F",
           }}
         >
           {formatShortcut(item.shortcut)}
@@ -352,9 +380,9 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
           "& a": { py: 0.6 },
         },
         background: "rgba(255,255,255,.94)",
-        border: "1px solid #E4E4E7",
+        border: "1px solid #E6E2DA",
         backdropFilter: "blur(14px)",
-        boxShadow: "0 12px 32px -12px rgba(0,0,0,.18)",
+        boxShadow: "0 2px 6px rgba(52,40,20,.06), 0 14px 34px -12px rgba(52,40,20,.32)",
       }}
     >
       {nav.filter((item) => !item.desktopOnly).map((item) => (
@@ -362,7 +390,6 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
           key={item.href}
           component={Link}
           href={item.href}
-          prefetch
           sx={{
             flex: 1,
             flexDirection: "column",
@@ -371,10 +398,10 @@ function MobileBottomNav({ nav }: { nav: DashboardNavItem[] }) {
             minWidth: 0,
             borderRadius: 3.5,
             fontSize: { xs: 10, sm: 10.5 },
-            fontWeight: 700,
-            color: item.active ? "#18181B" : "#71717A",
-            background: item.active ? "#F4F4F5" : "transparent",
-            "& svg": { fontSize: 21 },
+            fontWeight: 600,
+            color: item.active ? "#221D17" : "#756C5F",
+            background: item.active ? "#F5F3EF" : "transparent",
+            "& svg": { fontSize: 21, color: item.active ? tokens.brass : "inherit" },
           }}
         >
           {item.icon}
@@ -419,6 +446,8 @@ export function DashboardLayout({
     ? givenNav.map((item) => ({ ...item, active: item.href === pending }))
     : givenNav;
   const hasNav = !!nav && nav.length > 0;
+  // A phone has the bar at the bottom, a wider screen the menu at the side: the other one is not drawn.
+  const phone = usePhoneLayout();
   const [headerTitle, setHeaderTitle] = useState<HeaderTitle>(null);
   // The browser tab and history say which page it is.
   const tabTitle = typeof headerTitle?.title === "string" ? headerTitle.title : null;
@@ -429,7 +458,7 @@ export function DashboardLayout({
   return (
     <HeaderTitleContext.Provider value={setHeaderTitle}>
     <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
-      {hasNav ? (
+      {hasNav && !phone ? (
         <Box
           component="aside"
           sx={{
@@ -438,8 +467,8 @@ export function DashboardLayout({
             position: "fixed",
             inset: "0 auto 0 0",
             width: SIDEBAR_WIDTH,
-            background: "#FAFAFA",
-            borderRight: "1px solid #E4E4E7",
+            background: "#FAF9F7",
+            borderRight: "1px solid #E6E2DA",
             px: 1.5,
             py: 2.25,
             zIndex: 1200,
@@ -452,19 +481,6 @@ export function DashboardLayout({
             <Brand dark />
           </Box>
           {sidebarHeader ? <Box sx={{ mb: 2.5 }}>{sidebarHeader}</Box> : null}
-          <Typography
-            sx={{
-              px: 1.5,
-              mb: 1,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: 1.3,
-              textTransform: "uppercase",
-              color: "#A1A1AA",
-            }}
-          >
-            Books
-          </Typography>
           <Stack spacing={0.5}>
             {nav!.map((item) => (
               <SidebarNavLink key={item.href} item={item} />
@@ -480,11 +496,12 @@ export function DashboardLayout({
               px: 1.5,
               py: 1,
               mb: 1,
-              borderRadius: 2,
+              borderRadius: "8px",
               fontSize: 14,
-              fontWeight: 600,
-              color: "#71717A",
-              "&:hover": { color: "#27272A", bgcolor: "#F4F4F5" },
+              fontWeight: 500,
+              color: "#5C5245",
+              "&:hover": { color: "#221D17", bgcolor: "#F1EEE8" },
+              "& svg": { color: "#8B8173" },
             }}
           >
             <HelpOutline sx={{ fontSize: 19 }} />
@@ -506,7 +523,7 @@ export function DashboardLayout({
             alignItems: "center",
             gap: { xs: 0.75, sm: 1.5 },
             px: { xs: 1, sm: 2.5, md: 3 },
-            bgcolor: "rgba(246,246,247,.8)",
+            bgcolor: "rgba(246,245,242,.82)",
             backdropFilter: "saturate(180%) blur(14px)",
             borderBottom: "1px solid",
             borderColor: "divider",
@@ -530,7 +547,8 @@ export function DashboardLayout({
             </Box>
           )}
           {pageTitle || headerTitle ? (
-            <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, flexShrink: 1 }}>
+            // Without a sidebar the app's own name stands before it.
+            <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, flexShrink: 1, ...(hasNav ? null : { pl: 1.75, borderLeft: `1px solid ${tokens.edge}` }) }}>
               {pageTitle ?? <HeaderTitleView value={headerTitle} />}
             </Box>
           ) : null}
@@ -557,7 +575,7 @@ export function DashboardLayout({
       </Box>
 
       <OfflineNote />
-      {hasNav ? <MobileBottomNav nav={nav!} /> : null}
+      {hasNav && phone ? <MobileBottomNav nav={nav!} /> : null}
     </Box>
     </HeaderTitleContext.Provider>
   );

@@ -6,24 +6,19 @@ import { Add, DeleteOutline, EditOutlined, EventRepeatOutlined } from "@mui/icon
 import {
   Alert,
   Autocomplete,
-  Box,
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   MenuItem,
-  Stack,
   TextField,
-  Tooltip,
-  Typography,
 } from "@mui/material";
+import { Box, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import dayjs from "dayjs";
 import { doc, updateDoc } from "firebase/firestore";
 import { useMemo, useState } from "react";
-import { useFirestore } from "reactfire";
+import { useFirestore } from "@/core/firebase";
 import { v4 as uuidv4 } from "uuid";
 import { useCompanyWatch, useFYWatch } from "../state";
 import { drCr, kindOfRecord } from "../utils/drcr";
@@ -316,10 +311,10 @@ export function RecurringDialog({
             {STATUS_NOTE[status]}
           </Typography>
         </Box>
-        <Typography sx={{ fontSize: 13.5, fontWeight: 800, whiteSpace: "nowrap" }}>
+        <Typography sx={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap" }}>
           {currency(item.amount).trim()}
         </Typography>
-        <Tooltip title="Edit">
+        <Tip title="Edit">
           <span>
             <IconButton
               size="small"
@@ -338,8 +333,8 @@ export function RecurringDialog({
               <EditOutlined fontSize="inherit" />
             </IconButton>
           </span>
-        </Tooltip>
-        <Tooltip title="Stop repeating (posted entries stay)">
+        </Tip>
+        <Tip title="Stop repeating (posted entries stay)">
           <span>
             <IconButton
               size="small"
@@ -355,7 +350,7 @@ export function RecurringDialog({
               <DeleteOutline fontSize="inherit" />
             </IconButton>
           </span>
-        </Tooltip>
+        </Tip>
       </Stack>
     );
   };
@@ -443,7 +438,7 @@ export function RecurringButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Tooltip title="Rent, salary, EMI: post every month">
+      <Tip title="Rent, salary, EMI: post every month">
         <Button
           size="small"
           variant="outlined"
@@ -453,7 +448,7 @@ export function RecurringButton() {
         >
           Monthly entries
         </Button>
-      </Tooltip>
+      </Tip>
       {open ? <RecurringDialog onClose={() => setOpen(false)} /> : null}
     </>
   );

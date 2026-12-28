@@ -40,3 +40,6 @@ yarn-error.log*
 
 # extra build output folders
 /.next-*/
+
+# PDF and picture readers, copied from node_modules (scripts/copy-readers.js)
+/public/readers/

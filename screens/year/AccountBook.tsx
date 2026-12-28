@@ -9,6 +9,7 @@ import {
 } from "@/core";
 import { useAccountBookEntries } from "@/core/year/hooks";
 import { BankMatchButton } from "@/core/bank/BankMatchButton";
+import { PartyTools } from "@/core/book/PartyTools";
 import { Container } from "@mui/material";
 import { bookDetails } from "@/core/book/BookDetails";
 
@@ -30,6 +31,7 @@ export default function AccountBookPage({ bookId }: { bookId: string }) {
     <>
       <BookPageHeader kind="Account" name={book.name} balance={book.balance} details={bookDetails(book, fy.groups.find((g) => g.id === book.group)?.name)}>
         <AccountToolbar pushOnDelete account={book} />
+        <PartyTools book={book} />
         <BankMatchButton account={book} />
         <ImportTransactionsButton
           fixedBook={{

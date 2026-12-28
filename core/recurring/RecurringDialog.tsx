@@ -5,7 +5,6 @@ import { currency, fireDate } from "@/schema-utils";
 import { Add, DeleteOutline, EditOutlined, EventRepeatOutlined } from "@mui/icons-material";
 import {
   Alert,
-  Autocomplete,
   Button,
   Checkbox,
   DialogActions,
@@ -19,56 +18,25 @@ import dayjs from "dayjs";
 import { doc, updateDoc } from "firebase/firestore";
 import { useMemo, useState } from "react";
 import { useFirestore } from "@/core/firebase";
-import { v4 as uuidv4 } from "uuid";
+import { bookKind } from "../insights/classify";
 import { useCompanyWatch, useFYWatch } from "../state";
-import { drCr, kindOfRecord } from "../utils/drcr";
 import { alphabetical } from "../utils/sortOrder";
-import { BookType } from "../voucher/_schema";
 import { useYearContext } from "../year/context";
-import {
-  RecurringEntry,
-  defaultMonth,
-  dueDate,
-  monthsOfYear,
-  recurringVoucherId,
-} from "./schedule";
+import { RecurringForm } from "./RecurringForm";
+import { booksOfRecurring, postRecurring } from "./post";
+import { RecurringEntry, defaultMonth, dueDate, isDueIn, monthsOfYear, nextDue, recurringVoucherId, repeatText, seenFromBank } from "./schedule";
 
-type Draft = {
-  id?: string;
-  primaryBook: string | null;
-  secondaryBook: string | null;
-  type: "CR" | "DR";
-  amount: string;
-  particular: string;
-  day: string;
-};
-
-export type RecurringPrefill = {
-  primaryBook: string;
-  secondaryBook: string;
-  type: "CR" | "DR";
-  amount: number;
-  particular?: string | null;
-  date: Date;
-};
-
-const EMPTY: Draft = {
-  primaryBook: null,
-  secondaryBook: null,
-  type: "DR",
-  amount: "",
-  particular: "",
-  day: "1",
-};
+/** An entry to repeat: its day tells the day and the month. */
+export type RecurringPrefill = Pick<RecurringEntry, "primaryBook" | "secondaryBook" | "type" | "amount" | "particular" | "parts"> & { date: Date };
 
 const STATUS_NOTE = {
-  posted: " · Already added",
-  locked: " · Book is locked",
-  missing: " · Edit to pick a book",
+  posted: "Already added",
+  locked: "Book is locked",
+  missing: "Edit to pick a book",
   due: "",
 };
 
-/** Rent, salary, EMI: set once, then post a month's entries with one click. */
+/** Rent, salary, EMI, LIC: set once, then add what a month has with one press. */
 export function RecurringDialog({
   onClose,
   prefill,
@@ -87,18 +55,16 @@ export function RecurringDialog({
   );
   const [month, setMonth] = useState(() => defaultMonth(months));
   const [unticked, setUnticked] = useState<string[]>([]);
-  const [draft, setDraft] = useState<Draft | null>(
-    prefill
-      ? {
-          primaryBook: prefill.primaryBook,
-          secondaryBook: prefill.secondaryBook,
-          type: prefill.type,
-          amount: String(prefill.amount),
-          particular: prefill.particular ?? "",
-          day: String(dayjs(fireDate(prefill.date)).date()),
-        }
-      : null
-  );
+  const [draft, setDraft] = useState<Partial<RecurringEntry> | null>(() => {
+    if (!prefill) return null;
+    const { date, ...made } = prefill;
+    const kindOf = (id: string) => {
+      const its = fy.accounts.find((row) => row.id === id);
+      return its && bookKind(its, fy.groups);
+    };
+    const entry = made.parts?.length ? made : seenFromBank(made, (id) => ["cash", "bank", "od"].includes(kindOf(id) ?? ""));
+    return { ...entry, day: dayjs(date).date(), month: dayjs(date).month() + 1 };
+  });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -107,30 +73,29 @@ export function RecurringDialog({
     [fy.accounts, fy.ledgers]
   );
   const book = (id?: string | null) => books.find((row) => row.id === id);
+  const monthName = months.find((m) => m.key === month)?.label ?? "";
 
   const statusOf = (item: RecurringEntry): keyof typeof STATUS_NOTE => {
     if (fy.transactionIds.includes(recurringVoucherId(item.id, month))) {
       return "posted";
     }
-    const one = book(item.primaryBook);
-    const two = book(item.secondaryBook);
-    if (!one || !two) {
+    const its = booksOfRecurring(item).map(book);
+    if (its.some((row) => !row)) {
       return "missing";
     }
-    return one.locked || two.locked ? "locked" : "due";
+    return its.some((row) => row!.locked) ? "locked" : "due";
   };
-  const chosen = items.filter(
+  const now = items.filter((item) => isDueIn(item, month));
+  const later = items.filter((item) => !isDueIn(item, month));
+  const chosen = now.filter(
     (item) => statusOf(item) === "due" && !unticked.includes(item.id)
   );
 
-  const run = async (job: () => Promise<string | null>) => {
+  const run = async (job: () => Promise<string>) => {
     setBusy(true);
     setNote(null);
     try {
-      const text = await job();
-      if (text) {
-        setNote({ ok: true, text });
-      }
+      setNote({ ok: true, text: await job() });
     } catch (error) {
       setNote({
         ok: false,
@@ -144,225 +109,117 @@ export function RecurringDialog({
   const saveItems = (next: RecurringEntry[]) =>
     updateDoc(doc(db, "company", company.id), { recurring: next });
 
-  const day = Number(draft?.day);
-  const draftReady =
-    !!draft?.primaryBook &&
-    !!draft.secondaryBook &&
-    draft.primaryBook !== draft.secondaryBook &&
-    Number(draft.amount) > 0 &&
-    Number.isInteger(day) &&
-    day >= 1 &&
-    day <= 31;
-
-  const saveDraft = () =>
+  const save = (item: RecurringEntry) =>
     run(async () => {
-      if (!draft || !draftReady) {
-        return null;
-      }
-      const item: RecurringEntry = {
-        id: draft.id ?? uuidv4(),
-        primaryBook: draft.primaryBook!,
-        secondaryBook: draft.secondaryBook!,
-        type: draft.type,
-        amount: Number(draft.amount),
-        particular: draft.particular.trim() || null,
-        day,
-      };
       await saveItems(
-        draft.id ? items.map((row) => (row.id === item.id ? item : row)) : [...items, item]
+        items.some((row) => row.id === item.id) ? items.map((row) => (row.id === item.id ? item : row)) : [...items, item]
       );
       setDraft(null);
-      return "Saved.";
+      return isDueIn(item, month) ? "Saved." : `Saved. It comes next on ${dayjs(nextDue(item, new Date())).format("D MMM YYYY")}.`;
     });
 
   const post = () =>
     run(async () => {
-      await mutate(
-        (year) => {
-          chosen.forEach((item) => {
-            year.createSimpleVoucher(
-              {
-                amount: item.amount,
-                type: item.type,
-                particular: item.particular ?? undefined,
-                date: dueDate(month, item.day),
-                primaryBook: item.primaryBook,
-                primaryBookType: book(item.primaryBook)!.recordType as BookType,
-                secondaryBook: item.secondaryBook,
-                secondaryBookType: book(item.secondaryBook)!.recordType as BookType,
-              },
-              recurringVoucherId(item.id, month)
-            );
-          });
-        },
-        {
-          books: Array.from(
-            new Set(chosen.flatMap((item) => [item.primaryBook, item.secondaryBook]))
-          ),
-        }
-      );
-      const label = months.find((m) => m.key === month)?.label ?? "";
-      return `${chosen.length} ${chosen.length === 1 ? "entry" : "entries"} added for ${label}.`;
+      await mutate((year) => chosen.forEach((item) => postRecurring(year, item, month)), {
+        books: Array.from(new Set(chosen.flatMap(booksOfRecurring))),
+      });
+      return `${chosen.length} ${chosen.length === 1 ? "entry" : "entries"} added for ${monthName}.`;
     });
 
-  const bookField = (label: string, key: "primaryBook" | "secondaryBook") => (
-    <Autocomplete
-      options={books}
-      groupBy={(option) => (option.recordType === "account-book" ? "Accounts" : "Ledgers")}
-      getOptionLabel={(option) => option.name}
-      getOptionKey={(option) => option.id}
-      isOptionEqualToValue={(a, b) => a.id === b.id}
-      value={book(draft?.[key]) ?? null}
-      onChange={(_, value) => setDraft((d) => d && { ...d, [key]: value?.id ?? null })}
-      renderInput={(params) => <TextField {...params} size="small" label={label} />}
-    />
-  );
-
-  const form = draft ? (
-    <Stack spacing={1.5}>
-      <Box
-        sx={{
-          display: "grid",
-          gap: 1.5,
-          gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2, minmax(0,1fr))" },
-        }}
-      >
-        {bookField("Book", "primaryBook")}
-        {bookField("Linked book", "secondaryBook")}
-        <TextField
-          size="small"
-          type="number"
-          label="Amount"
-          inputProps={{ inputMode: "decimal" }}
-          value={draft.amount}
-          onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
-        />
-        <Stack direction="row" spacing={1.5}>
-          <TextField
-            select
-            size="small"
-            label="Type"
-            value={draft.type}
-            sx={{ flex: 1 }}
-            onChange={(e) => setDraft({ ...draft, type: e.target.value as "CR" | "DR" })}
-          >
-            <MenuItem value="DR">DR</MenuItem>
-            <MenuItem value="CR">CR</MenuItem>
-          </TextField>
-          <TextField
-            size="small"
-            type="number"
-            label="Day of month"
-            value={draft.day}
-            sx={{ flex: 1 }}
-            inputProps={{ min: 1, max: 31, inputMode: "numeric" }}
-            onChange={(e) => setDraft({ ...draft, day: e.target.value })}
-          />
-        </Stack>
-      </Box>
-      <TextField
-        size="small"
-        label="Narration (optional)"
-        value={draft.particular}
-        onChange={(e) => setDraft({ ...draft, particular: e.target.value })}
-      />
-      {draft.primaryBook ? (
-        <Typography variant="caption" color="text.secondary">
-          {book(draft.primaryBook)?.name} {draft.type === "DR" ? "goes down" : "goes up"} by this
-          amount (
-          {drCr(draft.type === "CR" ? 1 : -1, kindOfRecord(book(draft.primaryBook)?.recordType))}{" "}
-          side).{day > 28 ? " In shorter months the last day is used." : ""}
-        </Typography>
-      ) : null}
-    </Stack>
-  ) : null;
-
   const row = (item: RecurringEntry) => {
+    const isNow = isDueIn(item, month);
     const status = statusOf(item);
+    const others = item.parts?.length ? item.parts.map((part) => part.book) : [item.secondaryBook];
+    const name = item.particular || book(item.secondaryBook)?.name || "Entry";
     return (
       <Stack
         key={item.id}
         direction="row"
         alignItems="center"
-        spacing={0.5}
-        sx={{ px: 0.5, py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}
+        sx={{ pl: isNow ? 0.5 : 1.5, pr: 0.5, py: 0.5, "& + &": { borderTop: 1, borderColor: "divider" } }}
       >
-        <Checkbox
-          size="small"
-          disabled={status !== "due" || !!fy.locked}
-          checked={status === "posted" || (status === "due" && !unticked.includes(item.id))}
-          inputProps={{
-            "aria-label": item.particular || book(item.secondaryBook)?.name || "Entry",
-          }}
-          onChange={() =>
-            setUnticked((list) =>
-              list.includes(item.id) ? list.filter((id) => id !== item.id) : [...list, item.id]
-            )
-          }
-        />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3 }}>
-            {book(item.primaryBook)?.name ?? "Missing book"} ·{" "}
-            {book(item.secondaryBook)?.name ?? "Missing book"}
+        {isNow ? (
+          <Checkbox
+            size="small"
+            disabled={status !== "due" || !!fy.locked}
+            checked={status === "posted" || (status === "due" && !unticked.includes(item.id))}
+            inputProps={{ "aria-label": name }}
+            onChange={() =>
+              setUnticked((list) =>
+                list.includes(item.id) ? list.filter((id) => id !== item.id) : [...list, item.id]
+              )
+            }
+          />
+        ) : null}
+        <Box sx={{ flex: 1, minWidth: 0, pl: isNow ? 0.5 : 0 }}>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3 }}>
+            {book(item.primaryBook)?.name ?? "Missing book"} · {others.map((id) => book(id)?.name ?? "Missing book").join(" + ")}
           </Typography>
-          <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
-            {dayjs(dueDate(month, item.day)).format("DD MMM")} · {item.type}
-            {item.particular ? " · " + item.particular : ""}
-            {STATUS_NOTE[status]}
+          <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+            {[
+              isNow ? dayjs(dueDate(month, item.day)).format("D MMM") : `Next on ${dayjs(nextDue(item, new Date())).format("D MMM YYYY")}`,
+              (item.every ?? 1) > 1 ? repeatText(item) : null,
+              item.type,
+              item.particular,
+              isNow || status === "missing" ? STATUS_NOTE[status] : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </Typography>
         </Box>
-        <Typography sx={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap" }}>
+        <Typography sx={{ pl: 1, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" }}>
           {currency(item.amount).trim()}
         </Typography>
         <Tip title="Edit">
           <span>
             <IconButton
-              size="small"
-              aria-label="Edit monthly entry"
+              aria-label={`Edit ${name}`}
               disabled={busy}
               onClick={() => {
                 setNote(null);
-                setDraft({
-                  ...item,
-                  amount: String(item.amount),
-                  particular: item.particular ?? "",
-                  day: String(item.day),
-                });
+                setDraft(item);
               }}
+              sx={{ width: 38, height: 40 }}
             >
-              <EditOutlined fontSize="inherit" />
+              <EditOutlined sx={{ fontSize: 19 }} />
             </IconButton>
           </span>
         </Tip>
-        <Tip title="Stop repeating (posted entries stay)">
+        <Tip title="Stop repeating (entries already added stay)">
           <span>
             <IconButton
-              size="small"
-              aria-label="Stop repeating"
+              aria-label={`Stop repeating ${name}`}
               disabled={busy}
               onClick={() =>
                 run(async () => {
                   await saveItems(items.filter((other) => other.id !== item.id));
-                  return "Removed. Entries already posted stay.";
+                  return "Removed. Entries already added stay.";
                 })
               }
+              sx={{ width: 38, height: 40 }}
             >
-              <DeleteOutline fontSize="inherit" />
+              <DeleteOutline sx={{ fontSize: 19 }} />
             </IconButton>
           </span>
         </Tip>
       </Stack>
     );
   };
+  const list = (rows: RecurringEntry[]) => <Box sx={{ border: 1, borderColor: "divider", borderRadius: "10px" }}>{rows.map(row)}</Box>;
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Monthly entries</DialogTitle>
-      <DialogContent>
-        <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-          {note ? <Alert severity={note.ok ? "success" : "error"}>{note.text}</Alert> : null}
-          {form ?? (
-            <>
+      <DialogTitle>{!draft ? "Repeating entries" : draft.id ? "Edit repeating entry" : "New repeating entry"}</DialogTitle>
+      {draft ? (
+        <>
+          {note ? <Alert severity={note.ok ? "success" : "error"} sx={{ mx: 2.5 }}>{note.text}</Alert> : null}
+          <RecurringForm start={draft} books={books} busy={busy} onSave={save} onBack={() => setDraft(null)} />
+        </>
+      ) : (
+        <>
+          <DialogContent>
+            <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+              {note ? <Alert severity={note.ok ? "success" : "error"}>{note.text}</Alert> : null}
               <TextField
                 select
                 size="small"
@@ -381,14 +238,20 @@ export function RecurringDialog({
               </TextField>
               {items.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">
-                  Nothing here yet. Add rent, salary or an EMI once; each month you only press one
+                  Nothing here yet. Add rent, salary, an EMI, LIC or school fees once. Then each time it is due you only press one
                   button.
                 </Typography>
+              ) : now.length ? (
+                list(now)
               ) : (
-                <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2 }}>
-                  {items.map(row)}
-                </Box>
+                <Typography variant="body2" color="text.secondary">Nothing comes in {monthName}.</Typography>
               )}
+              {later.length ? (
+                <Box>
+                  <Typography sx={{ mb: 0.5, fontSize: 13, color: "text.secondary" }}>In other months</Typography>
+                  {list(later)}
+                </Box>
+              ) : null}
               <Button
                 size="small"
                 startIcon={<Add />}
@@ -396,27 +259,14 @@ export function RecurringDialog({
                 disabled={busy}
                 onClick={() => {
                   setNote(null);
-                  setDraft(EMPTY);
+                  setDraft({});
                 }}
               >
-                Add monthly entry
+                Add repeating entry
               </Button>
-            </>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        {draft ? (
-          <>
-            <Button color="inherit" disabled={busy} onClick={() => setDraft(null)}>
-              Back
-            </Button>
-            <Button variant="contained" disabled={busy || !draftReady} onClick={saveDraft}>
-              Save
-            </Button>
-          </>
-        ) : (
-          <>
+            </Stack>
+          </DialogContent>
+          <DialogActions>
             <Button color="inherit" disabled={busy} onClick={onClose}>
               Close
             </Button>
@@ -427,9 +277,9 @@ export function RecurringDialog({
                   : "Nothing due"}
               </Button>
             )}
-          </>
-        )}
-      </DialogActions>
+          </DialogActions>
+        </>
+      )}
     </Dialog>
   );
 }
@@ -438,7 +288,7 @@ export function RecurringButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Tip title="Rent, salary, EMI: post every month">
+      <Tip title="Rent, EMI, LIC: add them when they are due">
         <Button
           size="small"
           variant="outlined"
@@ -446,7 +296,7 @@ export function RecurringButton() {
           onClick={() => setOpen(true)}
           sx={{ height: 34, whiteSpace: "nowrap" }}
         >
-          Monthly entries
+          Repeating entries
         </Button>
       </Tip>
       {open ? <RecurringDialog onClose={() => setOpen(false)} /> : null}

@@ -2,6 +2,7 @@ import dayjs, { Dayjs } from "dayjs";
 import type { RecurringEntry } from "../recurring/schedule";
 import type { CheckBook, CheckItem, Row } from "./checks";
 import type { GroupKind } from "./classify";
+export { isMoney } from "./classify";
 
 /** What the rules of Check books are made of, and the small helpers they share. */
 export type GroupLike = { id: string; name: string; group?: string; type?: string; balance?: number };
@@ -68,6 +69,9 @@ export type Rule = { id: string; label: string; title: string; why: string; leve
   | { year: (ctx: Context) => Result }
 );
 
+/** Whether these are more than one payment: the parts of a split one are not. */
+export const areTwo = (rows: Pick<Row, "id" | "split">[]) => new Set(rows.map((row) => row.split || row.id)).size > 1;
+
 /** The two statements every group is under. */
 export const ROOTS = new Set(["balance-sheet", "capital-account"]);
 export const NO_NARRATION_ABOVE = 10000;
@@ -95,7 +99,6 @@ export const dayNumber = (at: Date) => Math.round(Date.UTC(at.getFullYear(), at.
 export const monthOf = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}`;
 export const dated = (at: Dayjs) => dayOf(at.toDate());
 export const isSimple = (row: Row) => (row.transacionCategory ?? "simple") === "simple";
-export const isMoney = (kind: GroupKind) => kind === "cash" || kind === "bank" || kind === "od";
 /** Kept with the banks, but has no account number, IFSC or interest. */
 export const isWallet = (name: string) => /\b(wallet|paytm|phonepe|amazon pay|mobikwik|fastag|prepaid|sodexo)\b/i.test(name);
 /** Money out of a cash or bank book, or a cost in a ledger. */

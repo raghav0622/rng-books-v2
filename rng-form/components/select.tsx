@@ -127,7 +127,9 @@ export function Select<
           }}
           value={option}
           options={options}
-          noOptionsText={"No Options to Select"}
+          // Typing a part of it and Enter picks it.
+          autoHighlight
+          noOptionsText="Nothing found"
           getOptionLabel={getOptionLabel}
           groupBy={groupBy}
           renderInput={(params) => (

@@ -1,5 +1,5 @@
 import dayjs, { Dayjs } from "dayjs";
-import { RecurringEntry, dueDate, recurringVoucherId } from "../recurring/schedule";
+import { RecurringEntry, dueDate, isDueIn, recurringVoucherId } from "../recurring/schedule";
 import { parseIfsc } from "../utils/ifsc";
 import { ageBalance } from "./ageing";
 import {
@@ -14,6 +14,7 @@ import {
   Result,
   Rule,
   amountsIn,
+  areTwo,
   bankOf,
   bookItem,
   dated,
@@ -86,9 +87,15 @@ const chequeOf = (line: Line) => {
 /** Accounts at the end of any month; + is Dr. */
 const USUAL_SIDE: Partial<Record<GroupKind, 1 | -1>> = { fixed: 1, investments: 1, deposits: 1, debtors: 1, "loans-given": 1, creditors: -1, "loans-taken": -1 };
 
-/** A monthly entry counts as made when it was added from the list, or by hand between the same two books. */
-const isPosted = (item: RecurringEntry, month: string, ctx: Context, ids: Set<string>) =>
-  ids.has(recurringVoucherId(item.id, month)) || !!ctx.books.find(({ book }) => book.id === item.primaryBook)?.months.get(month)?.some((line) => line.other?.id === item.secondaryBook);
+/**
+ * A repeating entry counts as made when it was added from the list, or by hand
+ * between the same two books: one that comes seldom also in the month beside it.
+ */
+const isPosted = (item: RecurringEntry, month: string, ctx: Context, ids: Set<string>) => {
+  if (ids.has(recurringVoucherId(item.id, month))) return true;
+  const months = ctx.books.find(({ book }) => book.id === item.primaryBook)?.months;
+  return ((item.every ?? 1) > 1 ? [-1, 0, 1] : [0]).some((away) => months?.get(dayjs(`${month}-01`).add(away, "month").format("YYYY-MM"))?.some((line) => line.other?.id === item.secondaryBook));
+};
 
 export const MORE_RULES: Rule[] = [
   // The year as a whole.
@@ -156,23 +163,24 @@ export const MORE_RULES: Rule[] = [
         const lines = same.map(({ line }) => line);
         const [first, last] = [lines[0], lines[lines.length - 1]];
         // A customer number comes again every month; the very same day, amount and books have a check of their own.
-        if (lines.length < 2 || daysApart(first.at, last.at) > 10 || (first.day === last.day && first.amount === last.amount && pairOf(first) === pairOf(last))) return [];
+        if (!areTwo(lines) || daysApart(first.at, last.at) > 10 || (first.day === last.day && first.amount === last.amount && pairOf(first) === pairOf(last))) return [];
         return [{ ...ctx.item(last, `No. ${same[0].number}`), entries: rowsOf(lines) }];
       });
     },
   },
   {
-    id: "recurring-book", label: "Monthly entries have their books",
-    title: "Monthly entry without its book", why: "One of its two books is not in this year, so it cannot be added. Open Monthly entries on the Entries page and pick the book again.",
+    id: "recurring-book", label: "Repeating entries have their books",
+    title: "Repeating entry without its book", why: "One of its books is not in this year, so it cannot be added. Open Repeating entries on the Entries page and pick the book again.",
     year: ({ books, facts: { recurring, running } }) => {
       if (!running || !recurring?.length) return undefined;
       const here = new Set(books.map(({ book }) => book.id));
-      return recurring.filter((item) => !here.has(item.primaryBook) || !here.has(item.secondaryBook)).map((item) => ({ label: item.particular || "No narration", amount: item.amount, key: item.id }));
+      const booksOf = (item: RecurringEntry) => [item.primaryBook, item.secondaryBook, ...(item.parts ?? []).map((part) => part.book)];
+      return recurring.filter((item) => !booksOf(item).every((id) => here.has(id))).map((item) => ({ label: item.particular || "No narration", amount: item.amount, key: item.id }));
     },
   },
   {
-    id: "recurring-missed", label: "Monthly entries added every month",
-    title: "Monthly entry not added", why: "It is in your list of monthly entries, but these months have none. Add it from Monthly entries on the Entries page.",
+    id: "recurring-missed", label: "Repeating entries added in time",
+    title: "Repeating entry not added", why: "It is in your list of repeating entries, but these months have none. Add it from Repeating entries on the Entries page.",
     month: (month, ctx) => {
       const { recurring, running, ids } = ctx.facts;
       if (!recurring?.length || !ids) return undefined;
@@ -180,7 +188,7 @@ export const MORE_RULES: Rule[] = [
       const name = (id: string) => ctx.books.find(({ book }) => book.id === id)?.book.name;
       const asked = recurring.flatMap((item) => {
         if (!name(item.primaryBook) || !name(item.secondaryBook)) return [];
-        const due = ctx.months.filter((of) => !dayjs(dueDate(of, item.day)).add(3, "day").isAfter(ctx.until, "day"));
+        const due = ctx.months.filter((of) => isDueIn(item, of) && !dayjs(dueDate(of, item.day)).add(3, "day").isAfter(ctx.until, "day"));
         const first = due.find((of) => all.has(recurringVoucherId(item.id, of)));
         // Never added from the list yet: only the last month is asked for, and only in the running year.
         const expected = first ? due.filter((of) => of >= first) : running ? due.slice(-1) : [];

@@ -37,6 +37,7 @@ import { useLedgerAPI } from "../../ledger";
 import { drCr, kindOfRecord, money, toBy } from "../../utils/drcr";
 import { Book, useBookEntryAPI } from "../_book-api";
 import { BookEntry, SimpleVoucher } from "../_schema";
+import { useEntryNotes } from "../useEntryNotes";
 import { EntryActions } from "./EntryActions";
 import { MassEditTransactions } from "./MassEditTransactions";
 import { BookSummaryTable } from "../../book/BookSummaryTable";
@@ -112,6 +113,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
     [allTransactions, period, fy.fyStart, fy.fyEnd]
   );
   const totals = useMemo(() => periodDebitCredit(periodRows), [periodRows]);
+  const partOf = useEntryNotes(allTransactions as BookEntry[]);
   const year = useFYWatch();
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState(SERIAL_ORDER);
@@ -413,8 +415,10 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                       row.particular || "Entry #" + row.serial
                     )}
                   </Typography>
-                  <Typography noWrap sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                  {/* Of what payment it is a part would be cut off beside the balance. */}
+                  <Typography noWrap={!partOf.has(row.id)} sx={{ fontSize: 12.5, color: "text.secondary" }}>
                     #{row.serial} · {fireDateString(row.date)}
+                    {partOf.has(row.id) ? " · " + partOf.get(row.id) : ""}
                     {row.secondaryBook && row.particular ? " · " + row.particular : ""}
                     {row.reference ? " · Ref " + row.reference : ""}
                   </Typography>
@@ -525,6 +529,7 @@ export const TransactionReport: React.FC<BasicTableProps> = ({ fy, book }) => {
                       {row.particular || row.secondaryBook ? " · " : ""}Ref {row.reference}
                     </Box>
                   ) : null}
+                  {partOf.has(row.id) ? <Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}> · {partOf.get(row.id)}</Box> : null}
                 </TableCell>
                 <TableCell
                   component="td"

@@ -20,6 +20,8 @@ export function headingOf(raw: string): Column | null {
   const text = raw.toLowerCase().replace(/[^a-z/]+/g, " ").trim();
   if (!text || text.length > 60) return null;
   if (/balance/.test(text)) return "balance";
+  // One column for both, each amount with its own Dr or Cr.
+  if (/withdraw.*deposit|deposit.*withdraw|amount.*\b(dr|debit)\b.*\b(cr|credit)\b|amount.*\b(cr|credit)\b.*\b(dr|debit)\b/.test(text)) return "amount";
   if (/(\bcr|credit)\s*\/\s*(dr\b|debit)|(\bdr|debit)\s*\/\s*(cr\b|credit)|^type$|transaction type|txn type/.test(text)) return "side";
   if (/withdraw|debit|^dr\b|\bdr$|paid out|money out/.test(text)) return "out";
   if (/deposit|credit|^cr\b|\bcr$|paid in|money in/.test(text)) return "in";
@@ -41,6 +43,8 @@ const DATE_FORMATS = [
 export function parseBankDate(raw: string): Date | null {
   const text = raw
     .trim()
+    // "03-May-26 (03-May-26)": the value date stands behind in brackets.
+    .replace(/\s*\(.*$/, "")
     .replace(/[T ]\d{1,2}:\d{2}.*$/, "")
     .replace(/,/g, " ")
     .replace(/\s+/g, " ")
@@ -103,7 +107,9 @@ export function parseStatementRows(rows: string[][]): ParsedStatement {
   const { columns } = header;
   const read = (row: string[], column: Column) => {
     const at = columns[column];
-    return at === undefined ? "" : (row[at] ?? "").trim();
+    const text = at === undefined ? "" : (row[at] ?? "").trim();
+    // A dash stands for an empty cell.
+    return /^[-–—]+$/.test(text) ? "" : text;
   };
   const lines: BankLine[] = [];
   const skipped: number[] = [];
@@ -114,7 +120,7 @@ export function parseStatementRows(rows: string[][]): ParsedStatement {
     const date = parseBankDate(dateText);
     if (!date) {
       // Totals, page headings and wrapped narration have no date; a broken date is reported.
-      if (/\d/.test(dateText) && (read(row, "in") || read(row, "out") || read(row, "amount"))) {
+      if (/\d[-/. ]+[a-z0-9]+[-/., ]+\d{2}/i.test(dateText) && (read(row, "in") || read(row, "out") || read(row, "amount"))) {
         skipped.push(rowNumber);
       }
       return;
@@ -165,6 +171,23 @@ export function parseStatementRows(rows: string[][]): ParsedStatement {
   });
 
   return { lines, skipped };
+}
+
+/**
+ * Lines whose balance does not follow from the one before: an amount or a side
+ * was read wrong there. Some banks print the newest line first.
+ */
+export function balanceBreaks(lines: BankLine[]): BankLine[] {
+  const breaks = (list: BankLine[]) =>
+    list.filter((line, i) => {
+      const before = list[i - 1]?.balance;
+      if (before === undefined || line.balance === undefined) return false;
+      return Math.abs(before + (line.type === "CR" ? line.amount : -line.amount) - line.balance) > 0.011;
+    });
+  const down = breaks(lines);
+  if (!down.length) return down;
+  const up = breaks([...lines].reverse());
+  return up.length < down.length ? up : down;
 }
 
 /** CSV or tab-separated text, with quoted cells. */

@@ -30,6 +30,7 @@ import { drCr, kindOfRecord } from "@/core/utils/drcr";
 import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
 import { useMemo, useState } from "react";
 import { SortState, nextSort, sortRows } from "@/core/utils/sortRows";
+import { useEntryNotes } from "@/core/voucher/useEntryNotes";
 
 type SortKey = "date" | "kind" | "dr" | "cr" | "narration" | "amount";
 const SORT_LABELS: Record<SortKey, string> = {
@@ -92,6 +93,7 @@ export default function TransactionsPage() {
     return "/company/" + fy.id + "/" + section + "/" + id;
   };
 
+  const partOf = useEntryNotes(useMemo(() => fy.transactions.filter((row) => row.transacionCategory === "simple"), [fy.transactions]));
   const [filter, setFilter] = useState("");
   const allRows = [...fy.transactions].sort((left, right) => {
     const leftTime = fireDate(left.date).getTime();
@@ -261,6 +263,7 @@ export default function TransactionsPage() {
                       {fireDateString(row.date)}
                       {/* Nearly every line is a plain entry: only the others say what they are. */}
                       {row.transacionCategory === "simple" ? "" : " · " + categoryLabel[row.transacionCategory]}
+                      {partOf.has(row.id) ? " · " + partOf.get(row.id) : ""}
                       {/* "Opening" is said already. */}
                       {row.particular && !(row.transacionCategory === "open" && /^opening balance$/i.test(row.particular)) ? " · " + row.particular : ""}
                       {row.reference ? " · Ref " + row.reference : ""}
@@ -349,8 +352,7 @@ export default function TransactionsPage() {
                           color: "text.secondary",
                         }}
                       >
-                        {row.particular || (row.reference ? "" : "—")}
-                        {row.reference ? (row.particular ? " · " : "") + "Ref " + row.reference : ""}
+                        {[row.particular, row.reference ? "Ref " + row.reference : "", partOf.get(row.id)].filter(Boolean).join(" · ") || "—"}
                       </TableCell>
                       <TableCell
                         align="right"

@@ -90,3 +90,6 @@ export function bookKind(book: { name: string; group: string }, groups: GroupLik
   if (/suspense/i.test(book.name)) return "suspense";
   return groupKind(book.group, groups);
 }
+
+/** Cash or a bank: a payment goes through it. */
+export const isMoney = (kind: GroupKind) => kind === "cash" || kind === "bank" || kind === "od";

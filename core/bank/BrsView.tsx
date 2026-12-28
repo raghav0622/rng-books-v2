@@ -5,52 +5,33 @@ import { PictureAsPdfOutlined } from "@mui/icons-material";
 import { Alert, Button, CircularProgress } from "@mui/material";
 import { Box, Stack, Typography } from "@/components/ui";
 import dayjs from "dayjs";
-import { useState } from "react";
-import type { Brs, BrsItem } from "./brs";
+import { memo, useState } from "react";
+import { makePdf, savePdf } from "../report-pdf/smallPdf";
+import { Brs, brsParts } from "./brs";
 
 const money = (value: number) => currency(Math.abs(value)).trim();
 const drCr = (value: number) => `${money(value)} ${value >= 0 ? "Dr" : "Cr"}`;
 
-export type BrsPart = { title: string; sign: 1 | -1; items: BrsItem[] };
+/** With its sign, for what adds to the balance or takes away from it. */
+const signed = (value: number) => `${value < 0 ? "−" : "+"} ${money(value)}`;
 
-export function brsParts(brs: Brs): BrsPart[] {
-  return [
-    { title: "Add: cheques issued, not yet presented", sign: 1 as const, items: brs.notPresented },
-    { title: "Less: deposits not yet credited by the bank", sign: -1 as const, items: brs.notCredited },
-    { title: "Add: credited by the bank, not in books", sign: 1 as const, items: brs.bankCredits },
-    { title: "Less: debited by the bank, not in books", sign: -1 as const, items: brs.bankDebits },
-    { title: "Amount differs (bank − books)", sign: 1 as const, items: brs.differences },
-  ].filter((part) => part.items.length);
-}
-
-async function downloadPdf(brs: Brs, account: string, company: string) {
-  const [{ Font, pdf }, { BrsDocument }, saver] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("./BrsPdf"),
-    import("file-saver"),
-  ]);
-  Font.register({
-    family: "Roboto",
-    fonts: [
-      { src: `${window.location.origin}/font-Roboto/Roboto-Medium.ttf`, fontWeight: "normal" },
-      { src: `${window.location.origin}/font-Roboto/Roboto-Black.ttf`, fontWeight: "bold" },
-    ],
-  });
-  const blob = await pdf(BrsDocument({ brs, account, company, parts: brsParts(brs) })).toBlob();
-  const saveAs = (saver as { saveAs?: typeof import("file-saver").saveAs }).saveAs ?? saver.default.saveAs;
-  saveAs(blob, `BRS ${account} ${dayjs(brs.asOn).format("DD-MM-YYYY")}.pdf`);
-}
+const downloadPdf = async (brs: Brs, account: string, company: string) =>
+  savePdf(
+    await makePdf(`BRS ${account} ${dayjs(brs.asOn).format("DD-MM-YYYY")}`, async () =>
+      (await import("./BrsPdf")).BrsDocument({ brs, account, company })
+    )
+  );
 
 /** Bank reconciliation statement on the statement's last date. */
-export function BrsView({ brs, account, company }: { brs: Brs; account: string; company: string }) {
+export const BrsView = memo(function BrsView({ brs, account, company }: { brs: Brs; account: string; company: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const parts = brsParts(brs);
 
-  const row = (label: string, value: string, strong = false) => (
-    <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ py: 0.4, fontSize: 13.5, fontWeight: strong ? 800 : 500 }}>
+  const row = (label: string, value: number, text: string, strong = false) => (
+    <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ py: 0.4, fontSize: 13.5, fontWeight: strong ? 800 : 600 }}>
       <Box sx={{ minWidth: 0 }}>{label}</Box>
-      <Box sx={{ whiteSpace: "nowrap" }}>{value}</Box>
+      <Box sx={{ whiteSpace: "nowrap", color: value < 0 ? "error.main" : "success.main" }}>{text}</Box>
     </Stack>
   );
 
@@ -83,23 +64,22 @@ export function BrsView({ brs, account, company }: { brs: Brs; account: string; 
           PDF
         </Button>
       </Stack>
-      {row("Balance as per books", drCr(brs.bookBalance), true)}
+      {row("Balance as per books", brs.bookBalance, drCr(brs.bookBalance), true)}
       {parts.map((part) => (
         <Box key={part.title} sx={{ py: 0.5, borderTop: "1px solid #F5F3EF" }}>
-          {row(part.title, (part.sign > 0 ? "+ " : "− ") + money(part.items.reduce((sum, item) => sum + item.amount, 0)))}
+          {row(part.title, part.total, signed(part.total))}
           {part.items.map((item, index) => (
-            <Stack key={index} direction="row" justifyContent="space-between" spacing={1} sx={{ pl: 1.5, fontSize: 12.5, color: "text.secondary" }}>
-              <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                {dayjs(item.date).format("DD-MM-YY")} · {item.text}
-              </Box>
-              <Box sx={{ whiteSpace: "nowrap" }}>{money(item.amount)}</Box>
-            </Stack>
+            <Box key={index} sx={{ display: "grid", gridTemplateColumns: "56px minmax(0,1fr) auto", columnGap: 1, py: 0.3, borderTop: "1px solid #F0EDE7", fontSize: 12.5, lineHeight: 1.4 }}>
+              <Box sx={{ color: "text.secondary" }}>{dayjs(item.date).format("DD-MM-YY")}</Box>
+              <Box sx={{ overflowWrap: "anywhere" }}>{item.text}</Box>
+              <Box sx={{ whiteSpace: "nowrap" }}>{part.bothWays ? signed(item.amount) : money(item.amount)}</Box>
+            </Box>
           ))}
         </Box>
       ))}
       <Box sx={{ borderTop: 1, borderColor: "divider", mt: 0.5 }}>
-        {row("Balance as per bank (worked out)", drCr(brs.workedOut), true)}
-        {brs.bankBalance !== null ? row("Balance on the statement", drCr(brs.bankBalance)) : null}
+        {row("Balance as per bank, worked out", brs.workedOut, drCr(brs.workedOut), true)}
+        {brs.bankBalance !== null ? row("Balance on the bank statement", brs.bankBalance, drCr(brs.bankBalance), true) : null}
       </Box>
       {brs.unexplained === null ? (
         <Typography variant="caption" color="text.secondary">
@@ -122,4 +102,4 @@ export function BrsView({ brs, account, company }: { brs: Brs; account: string; 
       ) : null}
     </Box>
   );
-}
+});

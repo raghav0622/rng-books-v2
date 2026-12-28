@@ -33,7 +33,8 @@ export function useRowWindow(total: number, resetKey: string) {
       (seen) => {
         if (seen.some((item) => item.isIntersecting)) startTransition(() => setState({ key: resetKey, count: count + STEP }));
       },
-      { rootMargin: AHEAD }
+      // In a window the list scrolls in its own box.
+      { root: mark.current.closest(".MuiDialogContent-root"), rootMargin: AHEAD }
     );
     watch.observe(mark.current);
     return () => watch.disconnect();

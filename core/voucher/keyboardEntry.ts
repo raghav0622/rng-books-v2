@@ -69,12 +69,13 @@ export function parseSmartDate(
 }
 
 /**
- * Amount written as a sum: "1250*12", "45,000 + 1800", "(500+250)/2", "10%"
- * is not supported. Returns the value to paise, or null when it is not a sum.
+ * Amount written as a sum: "1250*12", "45,000 + 1800", "(500+250)/2". A percent
+ * is of what stands before it: "1000+18%" is 1180, "2000*18%" is 360. Returns
+ * the value to paise, or null when it is not a sum.
  */
 export function evaluateAmount(text: string): number | null {
   const source = text.replace(/[,₹\s]/g, "").replace(/[x×]/gi, "*").replace(/÷/g, "/");
-  if (!source || !/^[\d.+\-*/()]+$/.test(source)) return null;
+  if (!source || !/^[\d.+\-*/()%]+$/.test(source)) return null;
   let at = 0;
 
   const number = (): number | null => {
@@ -102,25 +103,37 @@ export function evaluateAmount(text: string): number | null {
     }
     return number();
   };
-  const product = (): number | null => {
-    let value = factor();
-    while (value !== null && (source[at] === "*" || source[at] === "/")) {
+  const part = (): { value: number; percent: boolean } | null => {
+    const value = factor();
+    if (value === null) return null;
+    const percent = source[at] === "%";
+    if (percent) at += 1;
+    return { value: percent ? value / 100 : value, percent };
+  };
+  /** `percent`: nothing but a percentage. */
+  const product = (): { value: number; percent: boolean } | null => {
+    let all = part();
+    while (all && (source[at] === "*" || source[at] === "/")) {
       const op = source[at];
       at += 1;
-      const next = factor();
-      if (next === null || (op === "/" && next === 0)) return null;
-      value = op === "*" ? value * next : value / next;
+      const next = part();
+      if (!next || (op === "/" && next.value === 0)) return null;
+      all = { value: op === "*" ? all.value * next.value : all.value / next.value, percent: false };
     }
-    return value;
+    return all;
   };
   const sum = (): number | null => {
-    let value = product();
-    while (value !== null && (source[at] === "+" || source[at] === "-")) {
+    const first = product();
+    // "18%" alone is a rate, not an amount.
+    if (!first || first.percent) return null;
+    let { value } = first;
+    while (source[at] === "+" || source[at] === "-") {
       const op = source[at];
       at += 1;
       const next = product();
-      if (next === null) return null;
-      value = op === "+" ? value + next : value - next;
+      if (!next) return null;
+      const by = next.percent ? value * next.value : next.value;
+      value = op === "+" ? value + by : value - by;
     }
     return value;
   };
@@ -131,7 +144,7 @@ export function evaluateAmount(text: string): number | null {
 }
 
 /** True when the text is a sum to work out, not a plain number. */
-export const isSum = (text: string) => /\d\s*[+\-*/x×÷]\s*[\d(]/i.test(text.replace(/,/g, ""));
+export const isSum = (text: string) => /[\d%)]\s*[+\-*/x×÷]\s*[\d(]/i.test(text.replace(/,/g, ""));
 
 /** A typed key for the Type field: D is DR, C is CR. */
 export function typeFromKey(key: string): "CR" | "DR" | null {

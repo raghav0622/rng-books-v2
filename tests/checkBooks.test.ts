@@ -472,6 +472,10 @@ describe("the year, and what is known of it", () => {
     expect(missed([{ date: new Date(2024, 4, 20), amount: 1100 }], posted).found("recurring-missed").map((found) => found.detail)).toEqual(["Not added for Jul 2024, Aug 2024"]);
     // Never added: only the last month is asked for.
     expect(missed([], []).found("recurring-missed").map((found) => found.detail)).toEqual(["Not added for Aug 2024"]);
+    // Every 3 months: only its own months are asked for, and a payment made a little early or late is one.
+    const quarter = { ...item, every: 3 as const, month: 5 };
+    expect(missed([], ["rec-r1-2024-05"], [quarter]).found("recurring-missed").map((found) => found.detail)).toEqual(["Not added for Aug 2024"]);
+    expect(missed([{ date: new Date(2024, 6, 29) }], ["rec-r1-2024-05"], [quarter]).found("recurring-missed")).toEqual([]);
     expect(missed([], [], [{ ...item, secondaryBook: "Gone" }]).found("recurring-book")).toHaveLength(1);
     expect(missed([], posted).found("recurring-book")).toEqual([]);
   });
@@ -726,5 +730,18 @@ describe("no false alarms", () => {
     const { found } = run([{ amount: 18000 }, { amount: 18000, type: "CR", secondaryBook: "Fees" }, ...[5, 8].map((month) => ({ date: new Date(2024, month, 9), reference: "BSR 0510002" }))], [{ name: "Fees", group: "Incomes" }], wide);
     expect(found("maybe-twice")).toEqual([]);
     expect(found("same-reference")).toEqual([]);
+  });
+
+  it("knows that the parts of one payment are not the same entry twice", () => {
+    const half = { amount: 6000, reference: "UPI 633912345678", particular: "Shop and home, UPI 633912345678" };
+    const books = [{ name: "Home Rent", group: "exp" }, { name: "Shop Rent", group: "exp" }];
+    const twice = (split?: string) => run([{ ...half, split, secondaryBook: "Home Rent" }, { ...half, split, secondaryBook: "Shop Rent" }], books).found;
+    ["maybe-twice", "same-reference", "number-twice"].forEach((id) => {
+      expect([id, twice()(id).length > 0]).toEqual([id, true]);
+      expect([id, twice("one")(id)]).toEqual([id, []]);
+    });
+    // The same number on a third entry is still worth a look.
+    const third = run([{ ...half, split: "one", secondaryBook: "Home Rent" }, { ...half, split: "one", secondaryBook: "Shop Rent" }, { ...half, date: new Date(2024, 5, 20) }], books).found;
+    expect(third("same-reference").length).toBeGreaterThan(0);
   });
 });

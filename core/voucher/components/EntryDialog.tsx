@@ -1,6 +1,7 @@
 "use client";
 
 import { AttachmentPicker } from "@/core/bills/AttachmentPicker";
+import { PictureNote } from "@/core/bills/PictureNote";
 import { KeyboardOnly, useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { currency } from "@/schema-utils";
 import {
@@ -23,9 +24,14 @@ import dayjs from "dayjs";
 import React, { useEffect, useRef, useState } from "react";
 import { drCr, kindOfRecord } from "../../utils/drcr";
 import { isSum, typeFromKey } from "../keyboardEntry";
+import { BookPicker } from "./BookPicker";
 import { EntryAttachments } from "./EntryAttachments";
+import { useNewBook } from "./NewBook";
 import { PhoneEntryForm } from "./PhoneEntryForm";
-import { EntryBook, EntryForm, EntryFormProps, SHOW_DATE, useEntryForm } from "./useEntryForm";
+import { SplitButton, SplitLines } from "./SplitLines";
+import { TwinBooks, TwinButton, TwinNote } from "./TwinBooks";
+import { useAmountCalculator } from "./useAmountCalculator";
+import { EntryForm, EntryFormProps, SHOW_DATE, useEntryForm } from "./useEntryForm";
 
 const KEEP_OPEN_KEY = "rng-books:entry-next";
 
@@ -37,41 +43,12 @@ const readKeepOpen = () => {
   }
 };
 
-function BookPicker({
-  label,
-  options,
-  value,
-  onChange,
-  inputRef,
-}: {
-  label: string;
-  options: EntryBook[];
-  value: EntryBook | null;
-  onChange: (book: EntryBook | null, picked: boolean) => void;
-  inputRef: React.Ref<HTMLInputElement>;
-}) {
-  return (
-    <Autocomplete
-      options={options}
-      value={value}
-      autoHighlight
-      openOnFocus
-      groupBy={(option) => (option.recordType === "account-book" ? "Accounts" : "Ledgers")}
-      getOptionLabel={(option) => option.name}
-      getOptionKey={(option) => option.id}
-      isOptionEqualToValue={(a, b) => a.id === b.id}
-      onChange={(_, book, reason) => onChange(book, reason === "selectOption")}
-      renderInput={(params) => <TextField {...params} label={label} inputRef={inputRef} />}
-    />
-  );
-}
-
 /**
  * Made for the keyboard: Enter goes to the next box, Ctrl + Enter saves from
  * anywhere, and with "Next entry" ticked the form stays open.
  */
 function WideEntryForm({ form }: { form: EntryForm }) {
-  const { book, linked, date, dateText, amount, amountText, type, setType, pastNotes, busy, problem, editing } = form;
+  const { book, linked, lines, twin, date, dateText, amount, amountText, type, setType, pastNotes, busy, problem, editing } = form;
   const [keepOpen, setKeepOpen] = useState(readKeepOpen);
   const hasKeyboard = useHasKeyboard();
 
@@ -79,26 +56,42 @@ function WideEntryForm({ form }: { form: EntryForm }) {
   const dateRef = useRef<HTMLInputElement>(null);
   const linkedRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
   const typeRef = useRef<HTMLDivElement>(null);
+  const twinRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
-  const order: React.RefObject<HTMLElement>[] = [bookRef, dateRef, linkedRef, amountRef, typeRef, noteRef, referenceRef];
+  const order: React.RefObject<HTMLElement>[] = lines
+    ? [bookRef, dateRef, amountRef, typeRef, linesRef, noteRef, referenceRef]
+    : [bookRef, dateRef, linkedRef, amountRef, typeRef, noteRef, referenceRef];
 
   const focus = (ref: React.RefObject<HTMLElement> | undefined) => {
     const element = ref?.current;
     if (!element) return;
-    // The DR / CR pair: focus the one that is on.
+    // The DR / CR pair: focus the one that is on. The lines of a split: their first box.
     const target =
       element === typeRef.current
         ? element.querySelector<HTMLElement>("[aria-pressed=true]") ?? element.querySelector("button")
-        : element;
+        : element === linesRef.current || element === twinRef.current
+          ? element.querySelector("input")
+          : element;
     target?.focus();
     if (target instanceof HTMLInputElement) target.select();
   };
   const focusNext = (from: EventTarget | null) => {
+    // Inside the lines it goes from box to box first.
+    const boxes = Array.from(linesRef.current?.querySelectorAll("input") ?? []);
+    const next = boxes[boxes.indexOf(from as HTMLInputElement) + 1];
+    if (next && boxes.includes(from as HTMLInputElement)) {
+      next.focus();
+      return next.select();
+    }
     const at = order.findIndex((ref) => ref.current === from || (ref.current?.contains(from as Node) ?? false));
     if (at >= 0 && at < order.length - 1) focus(order[at + 1]);
   };
+
+  const missing = useNewBook();
+  const calculator = useAmountCalculator(form, () => setTimeout(() => focus(amountRef), 60));
 
   useEffect(() => {
     // Start where the typing is needed: the book when it is not known, else the date.
@@ -108,7 +101,7 @@ function WideEntryForm({ form }: { form: EntryForm }) {
   }, []);
 
   const submit = async () => {
-    if (form.firstProblem) focus({ book: bookRef, date: dateRef, linked: linkedRef, amount: amountRef }[form.firstProblem]);
+    if (form.firstProblem) focus({ book: bookRef, date: dateRef, linked: lines ? linesRef : linkedRef, amount: amountRef, twin: twinRef }[form.firstProblem]);
     if ((await form.save(keepOpen)) && keepOpen) setTimeout(() => focus(linkedRef), 30);
   };
 
@@ -130,7 +123,19 @@ function WideEntryForm({ form }: { form: EntryForm }) {
 
   return (
     <DialogContent>
-      <Box component="form" noValidate autoComplete="off" onKeyDown={onKeyDown} onSubmit={(e) => (e.preventDefault(), void submit())}>
+      <Box
+        component="form"
+        noValidate
+        autoComplete="off"
+        onKeyDown={onKeyDown}
+        onPaste={(event: React.ClipboardEvent) => {
+          const pasted = Array.from(event.clipboardData.files);
+          if (!pasted.length || editing || busy) return;
+          event.preventDefault();
+          form.addFiles(pasted);
+        }}
+        onSubmit={(e: React.FormEvent) => (e.preventDefault(), void submit())}
+      >
         <Stack spacing={2} sx={{ pt: 1 }}>
           {form.saved ? (
             <Alert severity="success" sx={{ py: 0 }}>
@@ -139,6 +144,7 @@ function WideEntryForm({ form }: { form: EntryForm }) {
             </Alert>
           ) : null}
           {form.error ? <Alert severity="error">{form.error}</Alert> : null}
+          <PictureNote reading={form.reading} picture={form.picture} onClear={form.clearPicture} />
           <Box>
             <BookPicker
               label="Book"
@@ -149,6 +155,9 @@ function WideEntryForm({ form }: { form: EntryForm }) {
                 form.setBook(next);
                 if (picked) focus(dateRef);
               }}
+              onMake={(kind, name) =>
+                missing.ask({ kind, name, onCreated: (made) => (form.setBook(made), focus(dateRef)) })
+              }
             />
             {problem("book") ? <Typography variant="caption" color="error">{problem("book")}</Typography> : null}
           </Box>
@@ -181,25 +190,36 @@ function WideEntryForm({ form }: { form: EntryForm }) {
               </span>
             }
           />
-          <Box>
-            <BookPicker
-              label="Linked book"
-              options={form.books.filter((option) => option.id !== book?.id)}
-              value={linked}
-              inputRef={linkedRef}
-              onChange={(next, picked) => {
-                form.setLinked(next);
-                if (picked) focus(amountRef);
-              }}
-            />
-            {problem("linked") ? <Typography variant="caption" color="error">{problem("linked")}</Typography> : null}
-          </Box>
+          {lines ? null : (
+            <Box>
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <BookPicker
+                    label="Linked book"
+                    options={form.books.filter((option) => option.id !== book?.id)}
+                    value={linked}
+                    inputRef={linkedRef}
+                    onChange={(next, picked) => {
+                      form.setLinked(next);
+                      if (picked) focus(amountRef);
+                    }}
+                    onMake={(kind, name) =>
+                      missing.ask({ kind, name, onCreated: (made) => (form.setLinked(made), focus(amountRef)) })
+                    }
+                  />
+                </Box>
+                {twin?.on ? null : <SplitButton onSplit={form.split} sx={{ height: 48 }} />}
+              </Stack>
+              {problem("linked") ? <Typography variant="caption" color="error">{problem("linked")}</Typography> : null}
+            </Box>
+          )}
           <Stack direction="row" spacing={1.5} alignItems="flex-start">
             <TextField
               label="Amount"
               value={amountText}
               inputRef={amountRef}
               inputProps={{ inputMode: "decimal" }}
+              InputProps={{ sx: { pr: 0.5 }, endAdornment: calculator.button() }}
               onChange={(event) => form.setAmountText(event.target.value)}
               onKeyDown={(event) => {
                 // + and − belong to sums here, so Shift + ↑ / ↓ sets CR / DR (Shift + Space flips it).
@@ -270,11 +290,77 @@ function WideEntryForm({ form }: { form: EntryForm }) {
               </KeyboardOnly>
             </Box>
           </Stack>
-          {book ? (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: -1 }}>
-              {book.name} {type === "CR" ? "goes up" : "goes down"} ({drCr(type === "CR" ? 1 : -1, kindOfRecord(book.recordType))} in it)
-              {linked ? ` · ${linked.name} on the other side` : ""}
-            </Typography>
+          {book || (twin?.possible && !twin.on) ? (
+            <Stack direction="row" alignItems="center" justifyContent="flex-end" flexWrap="wrap" columnGap={1.5} rowGap={1} sx={{ mt: "8px !important" }}>
+              {book ? (
+                <Typography variant="body2" color="text.secondary" sx={{ flex: "1 1 260px" }}>
+                  {book.name} {type === "CR" ? "goes up" : "goes down"} ({drCr(type === "CR" ? 1 : -1, kindOfRecord(book.recordType))} in it)
+                  {lines ? ". The other side goes to these books:" : linked ? ` · ${linked.name} on the other side` : ""}
+                </Typography>
+              ) : null}
+              {twin ? <TwinButton twin={twin} /> : null}
+            </Stack>
+          ) : null}
+          {twin?.on ? (
+            <Box ref={twinRef}>
+              <TwinBooks
+                twin={twin}
+                tried={form.tried}
+                picker={(which) => (
+                  <Stack key={which} direction="row" alignItems="center" sx={{ pl: 1.75 }}>
+                    <Typography component="span" sx={{ width: 88, flexShrink: 0, fontSize: 14, color: "text.secondary" }}>
+                      {which === "book" ? "Book" : "Linked book"}
+                    </Typography>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <BookPicker
+                        bare
+                        label="Pick a book"
+                        options={twin.books.filter((option) => !option.locked && option.id !== (which === "book" ? twin.linked : twin.book)?.id)}
+                        value={twin[which]}
+                        onChange={(next) => next && (which === "book" ? twin.setBook : twin.setLinked)(next.id)}
+                        onMake={(kind, name) =>
+                          missing.ask({
+                            kind,
+                            name,
+                            yearId: twin.yearId,
+                            onCreated: (made) => {
+                              (which === "book" ? twin.setBook : twin.setLinked)(made.id);
+                              if (which === "linked") focus(noteRef);
+                              else twinRef.current?.querySelectorAll("input")[1]?.focus();
+                            },
+                          })
+                        }
+                      />
+                    </Box>
+                  </Stack>
+                )}
+              />
+            </Box>
+          ) : twin ? (
+            <TwinNote twin={twin} />
+          ) : null}
+          {lines ? (
+            <Box ref={linesRef} sx={{ mt: "8px !important", border: 1, borderColor: "divider", borderRadius: "10px" }}>
+              <SplitLines
+                form={form}
+                problem={problem("linked")}
+                picker={(line) => (
+                  <BookPicker
+                    bare
+                    label={line.less ? "Pick what is taken off" : "Pick a book"}
+                    options={form.books.filter((option) => option.id !== book?.id && !option.locked)}
+                    value={line.book}
+                    onChange={(next, picked) => {
+                      form.setLine(line.key, { bookId: next?.id ?? null });
+                      if (picked) focusNext(document.activeElement);
+                    }}
+                    onMake={(kind, name) =>
+                      missing.ask({ kind, name, onCreated: (made) => (form.setLine(line.key, { bookId: made.id }), focusNext(document.activeElement)) })
+                    }
+                  />
+                )}
+              />
+            </Box>
           ) : null}
           <Stack direction="row" spacing={1.5}>
             <Autocomplete
@@ -306,10 +392,22 @@ function WideEntryForm({ form }: { form: EntryForm }) {
           </Stack>
           {editing ? (
             <Box>
-              <EntryAttachments entry={editing} />
+              <EntryAttachments entry={form.withBills} />
             </Box>
           ) : (
-            <AttachmentPicker files={form.files} onAdd={form.addFiles} onRemove={form.removeFile} disabled={busy} />
+            <AttachmentPicker
+              files={form.files}
+              onAdd={form.addFiles}
+              onRemove={form.removeFile}
+              disabled={busy}
+              hint={
+                form.files.length ? null : (
+                  <Typography variant="caption" color="text.secondary">
+                    {hasKeyboard ? "or Ctrl + V. " : ""}A payment screenshot fills the form by itself.
+                  </Typography>
+                )
+              }
+            />
           )}
           <Stack direction="row" alignItems="center" justifyContent="flex-end" flexWrap="wrap" gap={1}>
             {editing ? null : (
@@ -346,6 +444,9 @@ function WideEntryForm({ form }: { form: EntryForm }) {
           </Stack>
         </Stack>
       </Box>
+      {/* Not inside the form: Enter in these must not save the entry. */}
+      {calculator.window}
+      {missing.window}
     </DialogContent>
   );
 }
@@ -372,7 +473,7 @@ export function EntryDialog(props: EntryFormProps) {
         maxWidth="sm"
       >
         <DialogTitle>
-          {editing ? "Edit entry" : prefill?.date && !prefill.files ? "Copy entry" : "New entry"}
+          {editing ? "Edit entry" : (prefill?.title ?? "New entry")}
           {/* From another app: no page behind it said whose books these are. */}
           {prefill?.files ? (
             <Typography noWrap sx={{ fontSize: 13, color: "text.secondary" }}>

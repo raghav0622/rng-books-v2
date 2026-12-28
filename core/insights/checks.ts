@@ -1,6 +1,6 @@
 import dayjs from "dayjs";
 import { BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID } from "../group/_schema";
-import { CASH_EXPENSE_LIMIT, CASH_LOAN_LIMIT, CASH_RECEIPT_LIMIT, Facts, NO_NARRATION_ABOVE, dayNumber, dayOf, isBankLoan, isMoney, isSimple, isWallet, monthOf, rupees } from "./checkRule";
+import { CASH_EXPENSE_LIMIT, CASH_LOAN_LIMIT, CASH_RECEIPT_LIMIT, Facts, NO_NARRATION_ABOVE, areTwo, dayNumber, dayOf, isBankLoan, isMoney, isSimple, isWallet, monthOf, rupees } from "./checkRule";
 import { GroupKind, bookKind } from "./classify";
 import { DEEP_CHECKS, deepChecks } from "./deepChecks";
 
@@ -15,6 +15,8 @@ export type Row = {
   transacionCategory?: string;
   nextBalance?: number;
   reference?: string | null;
+  /** The same on the entries of one payment that went to several books. */
+  split?: string | null;
   bills?: unknown[] | null;
 };
 
@@ -446,9 +448,9 @@ export function runChecks(
     id: "same-reference",
     level: "warn",
     title: "Same cheque or UPI ref used twice",
-    why: "One reference is one payment. Fine if you split a payment over several books.",
+    why: "One reference is one payment. Maybe it was entered twice.",
     items: Array.from(byReference.values())
-      .filter((rows) => rows.length > 1)
+      .filter(areTwo)
       .flatMap((rows) => [...rows].sort(byDate).map((row) => entryItem(row, `Ref ${row.reference}`))),
   });
 
@@ -470,7 +472,7 @@ export function runChecks(
     const sorted = [...rows].sort(byDate);
     sorted.forEach((row, index) => {
       const before = sorted[index - 1];
-      if (!before || told.has(row.id)) return;
+      if (!before || told.has(row.id) || !areTwo([before, row])) return;
       const pair = (r: Row) => [r.primaryBook, r.secondaryBook].sort().join("|");
       const gap = dayNumber(toDate(row.date)) - dayNumber(toDate(before.date));
       const same = pair(row) === pair(before);

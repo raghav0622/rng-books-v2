@@ -2,6 +2,7 @@
 import { BookSkeleton } from "@/components/Skeletons";
 import { EmptyState } from "@/components/PageHeader";
 import { bookDetails } from "@/core/book/BookDetails";
+import { PartyTools } from "@/core/book/PartyTools";
 
 import {
   BookPageHeader,
@@ -29,6 +30,7 @@ export default function LedgerBookPage({ bookId }: { bookId: string }) {
     <>
       <BookPageHeader kind="Ledger" name={book.name} balance={book.balance} details={bookDetails(book, fy.groups.find((g) => g.id === book.group)?.name)}>
         <LedgerToolbar pushOnDelete ledger={book} />
+        <PartyTools book={book} />
       </BookPageHeader>
       <Container maxWidth="xl" sx={{ my: { xs: 1, md: 2 }, px: { xs: 1, sm: 2, md: 3 } }}>
         <TransactionReport fy={fy} book={book} />

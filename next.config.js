@@ -1,4 +1,5 @@
 const path = require("path");
+const readers = require("./scripts/copy-readers")();
 
 // One name for this build. Kept in the environment because Next reads this file
 // again in its worker processes.
@@ -26,7 +27,7 @@ class AppFilesPlugin {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
-  env: { NEXT_PUBLIC_BUILD: BUILD },
+  env: { NEXT_PUBLIC_BUILD: BUILD, NEXT_PUBLIC_PDF_READER: readers.pdf, NEXT_PUBLIC_TEXT_READER: readers.text },
   poweredByHeader: false,
   // Private books: no search engine lists, caches or quotes any address here.
   // There is no robots.txt block on purpose: a crawler kept out never sees this.
@@ -38,6 +39,8 @@ const nextConfig = {
         { key: "Referrer-Policy", value: "same-origin" },
       ],
     },
+    // The version is in the address: these files never change.
+    { source: "/readers/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
   ],
   // Lets a production build run next to `next dev` without sharing .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",

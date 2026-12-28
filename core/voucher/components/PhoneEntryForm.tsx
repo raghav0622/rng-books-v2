@@ -1,6 +1,7 @@
 "use client";
 
 import { AttachmentPicker, AttachmentThumbs } from "@/core/bills/AttachmentPicker";
+import { PictureNote } from "@/core/bills/PictureNote";
 import { currency } from "@/schema-utils";
 import { ChevronLeft, ChevronRight } from "@mui/icons-material";
 import {
@@ -15,9 +16,13 @@ import {
 import { Box, ButtonBase, IconButton, Stack, Typography } from "@/components/ui";
 import { tokens, typeBox } from "@/core/theme/theme";
 import dayjs from "dayjs";
-import { ReactNode, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { YearProvider } from "@/core/year/context";
 import { BookSheet } from "./BookSheet";
 import { EntryAttachments } from "./EntryAttachments";
+import { LineBook, SplitButton, SplitLines } from "./SplitLines";
+import { TwinBooks, TwinButton, TwinNote } from "./TwinBooks";
+import { useAmountCalculator } from "./useAmountCalculator";
 import type { EntryForm } from "./useEntryForm";
 
 const LABEL = { width: 104, flexShrink: 0, fontSize: 14, color: "text.secondary" };
@@ -95,11 +100,23 @@ function TextRow({ label, children }: { label: string; children: ReactNode }) {
  * books. Most entries are an amount, one tap on a usual book, and Save.
  */
 export function PhoneEntryForm({ form }: { form: EntryForm }) {
-  const { book, linked, date, amount, type, problem, busy, editing } = form;
-  const [picking, setPicking] = useState<"book" | "linked" | null>(null);
+  const { book, linked, lines, twin, date, amount, type, problem, busy, editing } = form;
+  /** The book, the linked one, or that of a line, by its key. */
+  const [picking, setPicking] = useState<string | null>(null);
+  /** The same two in the other company. */
+  const [pickingThere, setPickingThere] = useState<"book" | "linked" | null>(null);
+  const pickingLine = lines?.find((line) => line.key === picking);
   const amountRef = useRef<HTMLInputElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const calculator = useAmountCalculator(form);
   const sending = busy && form.files.length > 0;
+  const note = <PictureNote reading={form.reading} picture={form.picture} onClear={form.clearPicture} />;
+
+  // Attached at the foot of the form, it filled in the boxes at the top.
+  const filled = !!form.picture;
+  useEffect(() => {
+    if (filled) content.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [filled]);
 
   const save = async (another: boolean) => {
     // Back to the amount within this tap, or an iPhone would close its keyboard.
@@ -128,6 +145,7 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
           ) : null}
 
           {form.filesFirst ? <AttachmentThumbs files={form.files} onRemove={form.removeFile} /> : null}
+          {form.filesFirst || form.picture ? note : null}
 
           <Box>
             <Stack
@@ -139,13 +157,14 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
                 ₹
               </Typography>
               <InputBase
-                autoFocus
+                // The amount of a shared picture is read: no keyboard over it.
+                autoFocus={!form.filesFirst}
                 inputRef={amountRef}
                 value={form.amountText}
                 onChange={(event) => form.setAmountText(event.target.value)}
                 onKeyDown={(event) => {
                   done(event);
-                  if (event.key === "Enter" && !linked) setPicking("linked");
+                  if (event.key === "Enter" && !linked && !lines) setPicking("linked");
                 }}
                 placeholder="0"
                 inputProps={{ inputMode: "decimal", enterKeyHint: "next", autoComplete: "off", "aria-label": "Amount" }}
@@ -155,6 +174,7 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
               {amount !== null && amount >= 1000 ? (
                 <Typography sx={{ ml: 1, fontSize: 13, fontWeight: 600, color: "text.secondary" }}>{currency(amount).trim()}</Typography>
               ) : null}
+              {calculator.button({ ml: 0.5, mr: -1.25, width: 44, height: 44 })}
             </Stack>
             {problem("amount") ? <Typography sx={{ mt: 0.25, ml: 0.5, fontSize: 13, color: "error.main" }}>{problem("amount")}</Typography> : null}
           </Box>
@@ -184,8 +204,17 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
 
           <Box sx={CARD}>
             <PickRow label="Book" value={book?.name} problem={problem("book")} onClick={() => setPicking("book")} />
-            <PickRow label="Linked book" value={linked?.name} problem={problem("linked")} onClick={() => setPicking("linked")} />
-            {linked ? null : (
+            {lines ? (
+              <SplitLines form={form} problem={problem("linked")} picker={(line) => <LineBook line={line} onOpen={() => setPicking(line.key)} />} />
+            ) : (
+              <Stack direction="row" alignItems="center" sx={{ pr: 0.75 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <PickRow label="Linked book" value={linked?.name} problem={problem("linked")} onClick={() => setPicking("linked")} />
+                </Box>
+                {twin?.on ? null : <SplitButton onSplit={form.split} sx={{ minHeight: 40, px: 1.25 }} />}
+              </Stack>
+            )}
+            {linked || lines ? null : (
               <Suggestions
                 label={`Often used with ${book?.name}`}
                 items={form.usual.map((item) => ({ id: item.id, text: item.name }))}
@@ -224,6 +253,24 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
             </Stack>
           </Box>
 
+          {twin?.on ? (
+            <TwinBooks
+              twin={twin}
+              tried={form.tried}
+              picker={(which) => (
+                <PickRow
+                  key={which}
+                  label={which === "book" ? "Book" : "Linked book"}
+                  value={twin[which]?.name}
+                  problem={null}
+                  onClick={() => setPickingThere(which)}
+                />
+              )}
+            />
+          ) : twin ? (
+            <TwinNote twin={twin} />
+          ) : null}
+
           <Box sx={CARD}>
             <TextRow label="Narration">
               <InputBase
@@ -255,10 +302,14 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
           </Box>
 
           {editing ? (
-            <EntryAttachments entry={editing} sx={{ height: 44 }} />
+            <EntryAttachments entry={form.withBills} sx={{ height: 44 }} />
           ) : (
-            <AttachmentPicker files={form.files} hideFiles={form.filesFirst} onAdd={form.addFiles} onRemove={form.removeFile} buttonSx={{ height: 44, flex: "1 1 auto" }} />
+            <>
+              <AttachmentPicker files={form.files} hideFiles={form.filesFirst} onAdd={form.addFiles} onRemove={form.removeFile} buttonSx={{ height: 44, flex: "1 1 auto" }} />
+              {form.filesFirst || form.picture ? null : note}
+            </>
           )}
+          {twin ? <TwinButton twin={twin} sx={{ height: 44 }} /> : null}
         </Stack>
       </DialogContent>
 
@@ -283,20 +334,37 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
         </Button>
       </DialogActions>
 
+      {calculator.window}
       {picking ? (
         <BookSheet
-          title={picking === "book" ? "Book" : "Linked book"}
+          title={picking === "book" ? "Book" : pickingLine?.less ? "Taken off for" : pickingLine ? "Part of the payment for" : "Linked book"}
           books={form.books.filter((row) => !row.locked && (picking === "book" || row.id !== book?.id))}
-          usual={picking === "linked" ? form.usual : undefined}
+          usual={picking === "book" ? undefined : form.usual}
           usualLabel={`Often used with ${book?.name}`}
-          chosenId={(picking === "book" ? book : linked)?.id}
+          chosenId={(picking === "book" ? book : pickingLine ? pickingLine.book : linked)?.id}
           onPick={(row) => {
             if (picking === "book") form.setBook(row);
+            else if (pickingLine) form.setLine(pickingLine.key, { bookId: row.id });
             else form.setLinked(row);
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
         />
+      ) : null}
+      {pickingThere && twin?.yearId ? (
+        // A book made here is made in the other company.
+        <YearProvider fyId={twin.yearId}>
+          <BookSheet
+            title={`${pickingThere === "book" ? "Book" : "Linked book"} in ${twin.company?.name}`}
+            books={twin.books.filter((row) => !row.locked && row.id !== (pickingThere === "book" ? twin.linked : twin.book)?.id)}
+            chosenId={twin[pickingThere]?.id}
+            onPick={(row) => {
+              (pickingThere === "book" ? twin.setBook : twin.setLinked)(row.id);
+              setPickingThere(null);
+            }}
+            onClose={() => setPickingThere(null)}
+          />
+        </YearProvider>
       ) : null}
     </>
   );

@@ -29,9 +29,12 @@ import { useFYWatch } from "../../state";
 import { BillsDialog, EntryDialog, HistoryDialog, RecurringDialog } from "../../windows";
 import { useDeleteEntry } from "../UndoDelete";
 import { BookEntry, SimpleVoucher, SpecialVoucher, Voucher } from "../_schema";
+import { readSplit } from "../split";
+import { DeleteEntriesDialog } from "./DeleteEntriesDialog";
 import { useUpdateSpecialTransactionModal } from "./UpdateSimpleVoucher";
+import { WholePayment } from "./WholePayment";
 
-type Action = "edit" | "copy" | "repeat" | "bills" | "history";
+type Action = "edit" | "copy" | "repeat" | "bills" | "history" | "delete";
 
 /** Forms keep their own open state: open them as soon as they are mounted. */
 function OpenOnMount({ open }: { open: () => void }) {
@@ -59,7 +62,9 @@ const Slot = ({ children }: { children?: ReactNode }) => (
 );
 
 /**
- * What you can do with one entry: edit, copy, repeat every month, attachments, delete.
+ * What you can do with one entry: edit, copy, repeat, attachments, delete.
+ * An entry that is part of a payment in several books is edited, copied and
+ * deleted with the others of it.
  * A click on the entry's row edits it. `menu` puts everything behind ⋮ (phones,
  * entries list); `row` gives every button its own column, delete always last
  * (a book's table). `move` swaps it with the entry of the same date above or below.
@@ -101,6 +106,9 @@ export function EntryActions({
     setActive((prev) => ({ action, key: (prev?.key ?? 0) + 1 }));
   };
   const close = () => setActive(null);
+  /** Asked first: it is one of several entries, here or in another company. */
+  const ask = !!entry.split || !!entry.twin;
+  const remove = () => (ask ? start("delete") : void deleteEntry(entry));
 
   // Keys on the entry's row (it has data-entry-row): Enter edit, Delete,
   // C copy, B attachments, R repeat, M menu. Read through a ref so the listener
@@ -123,7 +131,8 @@ export function EntryActions({
     } else if (!locked && simple && key === "delete") {
       // Asked first: the row has the keyboard after an edit closes, and one
       // stray key should not take an entry away.
-      run = () => setAsking(() => () => {
+      if (ask) run = () => start("delete");
+      else run = () => setAsking(() => () => {
         // Keep the keyboard place: the next entry (or the one before) takes focus.
         const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-entry-row]")).filter(
           (r) => r.offsetParent !== null
@@ -191,39 +200,80 @@ export function EntryActions({
   let dialog: ReactNode = null;
   if (active?.action === "edit") {
     dialog = simple ? (
-      <EntryDialog key={active.key} editing={entry as SimpleVoucher} onClose={close} />
+      <WholePayment key={active.key} entry={entry} onClose={close}>
+        {(parts) => <EntryDialog editing={entry as SimpleVoucher} parts={parts} onClose={close} />}
+      </WholePayment>
     ) : (
       <EditSpecial key={active.key} entry={entry as SpecialVoucher} />
     );
   } else if (active?.action === "copy" && primary) {
     dialog = (
-      <EntryDialog
-        key={active.key}
-        defaultBookId={primary.id}
-        onClose={close}
-        prefill={{
-          date: fireDate(entry.date),
-          secondaryBook: entry.secondaryBook,
-          amount: entry.amount,
-          type: entry.type,
-          particular: entry.particular,
+      <WholePayment key={active.key} entry={entry} onClose={close}>
+        {(parts) => {
+          const whole = parts.length > 1 ? readSplit(parts) : null;
+          return (
+            <EntryDialog
+              defaultBookId={whole?.book ?? primary.id}
+              onClose={close}
+              prefill={{
+                title: "Copy entry",
+                date: fireDate(entry.date),
+                secondaryBook: entry.secondaryBook,
+                amount: whole?.total ?? entry.amount,
+                type: whole?.type ?? entry.type,
+                particular: entry.particular,
+                parts: whole?.parts.map(({ book, amount }) => ({ book, amount })),
+                twin: entry.twin,
+              }}
+            />
+          );
         }}
-      />
+      </WholePayment>
+    );
+  } else if (active?.action === "delete") {
+    dialog = (
+      <WholePayment key={active.key} entry={entry} onClose={close}>
+        {(parts) => {
+          const whole = parts.length > 1 ? readSplit(parts) : null;
+          return (
+            <DeleteEntriesDialog
+              open
+              entries={(whole ? parts : [entry]) as BookEntry[]}
+              title={whole ? "Delete the whole payment?" : "Delete this entry?"}
+              twin={whole ? undefined : entry.twin}
+              note={
+                whole
+                  ? `They are one payment of ${currency(whole.total).trim()}, for ${whole.parts.map((part) => find(part.book)?.name).join(" and ")}. To take out only one of them, edit it.`
+                  : undefined
+              }
+              onClose={close}
+            />
+          );
+        }}
+      </WholePayment>
     );
   } else if (active?.action === "repeat" && entry.secondaryBook) {
+    const { secondaryBook } = entry;
     dialog = (
-      <RecurringDialog
-        key={active.key}
-        onClose={close}
-        prefill={{
-          primaryBook: entry.primaryBook,
-          secondaryBook: entry.secondaryBook,
-          type: entry.type,
-          amount: entry.amount,
-          particular: entry.particular,
-          date: fireDate(entry.date),
+      <WholePayment key={active.key} entry={entry} onClose={close}>
+        {(parts) => {
+          const whole = parts.length > 1 ? readSplit(parts) : null;
+          return (
+            <RecurringDialog
+              onClose={close}
+              prefill={{
+                primaryBook: whole?.book ?? entry.primaryBook,
+                secondaryBook,
+                type: whole?.type ?? entry.type,
+                amount: whole?.total ?? entry.amount,
+                particular: entry.particular,
+                parts: whole?.parts.map(({ book, amount }) => ({ book, amount })),
+                date: fireDate(entry.date),
+              }}
+            />
+          );
         }}
-      />
+      </WholePayment>
     );
   } else if (active?.action === "history") {
     dialog = <HistoryDialog key={active.key} entry={entry} onClose={close} />;
@@ -279,7 +329,7 @@ export function EntryActions({
                 <IconButton
                   size="small"
                   aria-label="Delete entry"
-                  onClick={() => void deleteEntry(entry)}
+                  onClick={remove}
                   sx={{ "&&:hover": { color: "error.main", bgcolor: "error.light" } }}
                 >
                   <DeleteOutline fontSize="inherit" />
@@ -309,7 +359,7 @@ export function EntryActions({
               primary &&
               item("Copy entry", <ContentCopyRounded fontSize="small" />, () => start("copy")),
             simple &&
-              item("Repeat every month", <EventRepeatOutlined fontSize="small" />, () =>
+              item("Repeat every month or year", <EventRepeatOutlined fontSize="small" />, () =>
                 start("repeat")
               ),
             item(bills ? "Attachments" : "Add attachment", <AttachFile fontSize="small" />, () =>
@@ -336,7 +386,7 @@ export function EntryActions({
               simple &&
               item("Delete", <DeleteOutline fontSize="small" />, () => {
                 setAnchor(null);
-                void deleteEntry(entry);
+                remove();
               }, true),
           ]}
         </Menu>

@@ -8,6 +8,7 @@ import {
 } from "../year/mutate-preload";
 import { useVouchersWatch } from "../year/hooks";
 import { findDuplicate } from "./duplicates";
+import { type SplitPayment, writeSplit } from "./split";
 import {
   Bill,
   NewSimpleVoucerPayload,
@@ -37,6 +38,14 @@ export const useVoucherAPI = () => {
     return findDuplicate(payload, book?.transactions ?? []);
   };
 
+  /** Settles when the change is on screen; throws if it is not allowed. */
+  const changeSimpleVoucher = (previous: SimpleVoucher, payload: UpdateSimpleVoucher) =>
+    mutate((draft) => draft.updateSimpleVoucher(previous, payload), {
+      books: Array.from(
+        new Set([...bookIdsForVoucher(previous), payload.secondaryBook, payload.primaryBook].filter((id): id is string => !!id))
+      ),
+    });
+
   return {
     getVoucherState,
     findDuplicateEntry,
@@ -48,6 +57,11 @@ export const useVoucherAPI = () => {
         },
         { books: bookIdsForSimplePayload(payload) }
       ),
+    /** One payment in several books: all its entries in one save. `before` are those it has now. */
+    saveSplit: (before: SimpleVoucher[], payment: SplitPayment, sent?: { id: string; bills: Bill[] }) =>
+      mutate((draft) => writeSplit(draft, before, payment, sent), {
+        books: Array.from(new Set([payment.book, ...payment.parts.map((part) => part.book), ...before.flatMap(bookIdsForVoucher)])),
+      }),
     createSpecialVoucher: (payload: NewSpecialVoucerPayload) => {
       let created!: Voucher;
       mutate(
@@ -65,21 +79,9 @@ export const useVoucherAPI = () => {
         books: bookIdsForVoucher(data),
       }).catch(reportSaveFailed);
     },
+    changeSimpleVoucher,
     updateSimpleVoucher: (previous: SimpleVoucher, payload: UpdateSimpleVoucher) => {
-      mutate(
-        (draft) => draft.updateSimpleVoucher(previous, payload),
-        {
-          books: Array.from(
-            new Set(
-              [
-                ...bookIdsForVoucher(previous),
-                payload.secondaryBook,
-                payload.primaryBook,
-              ].filter((id): id is string => !!id)
-            )
-          ),
-        }
-      ).catch(reportSaveFailed);
+      changeSimpleVoucher(previous, payload).catch(reportSaveFailed);
     },
     updateSpecialVoucher: (
       previous: SpecialVoucher,

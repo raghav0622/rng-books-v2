@@ -766,6 +766,8 @@ export class YearDraft {
       type: payload.type,
       particular: payload.particular,
       reference: payload.reference?.trim() || undefined,
+      split: payload.split || undefined,
+      twin: payload.twin || undefined,
       secondaryBook: payload.secondaryBook,
       secondaryBookType: payload.secondaryBookType,
       id: uuidv4(),
@@ -940,6 +942,23 @@ export class YearDraft {
     this.recalc(book, rows);
   }
 
+  /** Puts these entries of one day one after the other, in this order, where the first of them stands. */
+  keepTogether(bookId: string, ids: string[]) {
+    const book = this.accountView(bookId) ?? this.ledgerView(bookId);
+    if (!book) {
+      return;
+    }
+    const rows = book.transactions as BookEntry[];
+    const at = rows.findIndex((row) => ids.includes(row.id));
+    const together = ids.flatMap((id) => rows.filter((row) => row.id === id));
+    if (at < 0 || together.every((row, i) => rows[at + i] === row)) {
+      return;
+    }
+    const others = rows.filter((row) => !ids.includes(row.id));
+    others.splice(at, 0, ...together);
+    this.recalc(book, others);
+  }
+
   /** Bills are kept on the entry and on its row in both books. */
   setVoucherBills(id: string, bills: Bill[]) {
     this.touch();
@@ -971,6 +990,8 @@ export class YearDraft {
       amount: payload.amount,
       particular: payload.particular,
       reference: payload.reference?.trim() || undefined,
+      split: ("split" in payload ? payload.split : base.split) || undefined,
+      twin: ("twin" in payload ? payload.twin : base.twin) || undefined,
       type: payload.type,
       date: keepSameDay(base.date, payload.date),
       primaryBook: payload.primaryBook ?? base.primaryBook,
@@ -978,6 +999,8 @@ export class YearDraft {
       secondaryBook: payload.secondaryBook,
       secondaryBookType: payload.secondaryBookType,
     });
+    // Without a value they are not kept at all: the server would give them back as null.
+    (["split", "twin", "reference"] as const).forEach((field) => updated[field] || delete updated[field]);
     const primary = this.requireBook(updated.primaryBook, updated.primaryBookType);
     const secondary = this.requireBook(
       updated.secondaryBook,

@@ -47,8 +47,8 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
         ) : null}
         <Stack divider={<Divider />} sx={{ mt: 0.5, opacity: off ? 0.55 : 1 }}>
           <SettingChoice
-            title="Monthly entries due"
-            text="Rent, salary, EMI: at 9 in the morning on the day, if not added yet."
+            title="Repeating entries due"
+            text="Rent, EMI: at 9 in the morning on the day, if not added yet. LIC and others that come every few months: a week before too."
             checked={settings.monthly}
             disabled={off}
             onChange={(monthly) => saveNotifySettings({ monthly })}

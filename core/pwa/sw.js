@@ -96,6 +96,31 @@ async function openFile(event, url) {
   return response;
 }
 
+/* ---------- the readers for PDFs and pictures ---------- */
+
+/** Several MB: fetched when first used, kept over new builds. The version is in the address. */
+const READERS = "rng-readers";
+const isReader = (url) => url.pathname.startsWith("/readers/");
+
+async function keepReader(cache, path, response) {
+  await cache.put(path, response);
+  // "/readers/pdf-6.5.438/pdf.js": an older "pdf-…" is not asked for any more.
+  const folder = path.split("/")[2];
+  for (const request of await cache.keys()) {
+    const other = new URL(request.url).pathname.split("/")[2];
+    if (other !== folder && other.split("-")[0] === folder.split("-")[0]) await cache.delete(request.url);
+  }
+}
+
+async function openReader(event, url) {
+  const cache = await caches.open(READERS);
+  const hit = await cache.match(url.pathname);
+  if (hit) return hit;
+  const response = await fetch(event.request);
+  if (response.status === 200) event.waitUntil(keepReader(cache, url.pathname, response.clone()).catch(() => undefined));
+  return response;
+}
+
 /* ---------- the whole app on this device ---------- */
 
 /** The files of the newest build that is here whole, and of the one before it. */
@@ -241,7 +266,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     if (isApp(url)) event.respondWith(openPage(event));
-  } else if (neverChanges(url) || EXTRA.includes(url.pathname)) event.respondWith(openFile(event, url));
+  } else if (isReader(url)) event.respondWith(openReader(event, url));
+  else if (neverChanges(url) || EXTRA.includes(url.pathname)) event.respondWith(openFile(event, url));
 });
 
 self.addEventListener("message", (event) => {

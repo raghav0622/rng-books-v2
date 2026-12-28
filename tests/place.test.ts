@@ -3,8 +3,8 @@ import { isAppPath, readPlace } from "@/core/navigation/place";
 
 describe("which page an address means", () => {
   it("knows every page of a year", () => {
-    const sections = ["statements", "accounts", "transfers", "ledgers", "groups", "transactions", "monthly", "check"];
-    const paths = ["", "/accounts", "/accounts/transfers", "/ledgers", "/groups", "/transactions", "/monthly", "/check"];
+    const sections = ["statements", "accounts", "transfers", "ledgers", "groups", "transactions", "monthly", "check", "calculators"];
+    const paths = ["", "/accounts", "/accounts/transfers", "/ledgers", "/groups", "/transactions", "/monthly", "/check", "/calculators"];
     expect(paths.map((path) => readPlace("/company/y1" + path))).toEqual(sections.map((section) => ({ page: "year", yearId: "y1", section })));
   });
 

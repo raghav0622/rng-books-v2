@@ -164,6 +164,27 @@ describe("the saved app", () => {
     expect(sw.net.asked).toEqual([]);
   });
 
+  it("keeps the PDF reader after its first use, over new versions of the app, and drops only an older reader", async () => {
+    const get = (sw: ReturnType<typeof start>, path: string) => sw.fire("fetch", { request: { method: "GET", url: ORIGIN + path, mode: "cors" } });
+    const first = start("b1");
+    first.net.pages["/readers/pdf-6/pdf.js"] = () => new Response("reader 6");
+    first.net.pages["/readers/text-7/words.js"] = () => new Response("words 7");
+    await get(first, "/readers/pdf-6/pdf.js");
+    await get(first, "/readers/text-7/words.js");
+    first.net.online = false;
+    expect(await (await get(first, "/readers/pdf-6/pdf.js"))!.text()).toBe("reader 6");
+
+    const next = start("b2", { stores: first.stores, active: true });
+    next.net.pages["/"] = () => html('<body data-build="b2">');
+    await next.fire("install");
+    await next.fire("activate");
+    expect(await (await get(next, "/readers/pdf-6/pdf.js"))!.text()).toBe("reader 6");
+
+    next.net.pages["/readers/pdf-8/pdf.js"] = () => new Response("reader 8");
+    await get(next, "/readers/pdf-8/pdf.js");
+    expect(Array.from(next.stores.get("rng-readers")!.keys())).toEqual([`${ORIGIN}/readers/text-7/words.js`, `${ORIGIN}/readers/pdf-8/pdf.js`]);
+  });
+
   it("lets go of files two versions later", async () => {
     let sw = version("b1");
     await sw.fire("install");

@@ -61,6 +61,7 @@ export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: strin
           <Autocomplete
             options={groups}
             value={group}
+            autoHighlight
             onChange={(_, value) => setGroup(value)}
             getOptionLabel={(option) => option.name}
             groupBy={(option) => (option.type === "Account" ? "Accounts (Balance Sheet)" : "Ledgers (Capital A/c)")}

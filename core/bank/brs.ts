@@ -27,8 +27,18 @@ export type Brs = {
   unexplained: number | null;
 };
 
+export type BrsPart = {
+  title: string;
+  items: BrsItem[];
+  /** What it does to the balance: + adds, − takes away. */
+  total: number;
+  /** Some of its lines add and some take away, so each shows its sign. */
+  bothWays?: boolean;
+};
+
 const sum = (items: BrsItem[]) => items.reduce((total, item) => total + item.amount, 0);
 const round = (value: number) => Math.round(value * 100) / 100;
+const withPaise = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The statement's closing balance: its latest line, whichever way the file is sorted. */
 export function statementClosing(lines: BankLine[]): number | null {
@@ -68,7 +78,7 @@ export function buildBrs<T extends Entry>(
   const bankDebits = result.missing.filter((line) => line.type === "DR").map(fromLine);
   const differences = result.amountDiffers.map(({ line, entry }) => ({
     date: line.date,
-    text: `${describe(entry)} · bank ${line.amount.toLocaleString("en-IN")}, books ${entry.amount.toLocaleString("en-IN")}`,
+    text: `${describe(entry)} · bank ${withPaise.format(line.amount)}, books ${withPaise.format(entry.amount)}`,
     amount: round((line.amount - entry.amount) * (line.type === "CR" ? 1 : -1)),
   }));
 
@@ -88,4 +98,17 @@ export function buildBrs<T extends Entry>(
     bankBalance,
     unexplained: bankBalance === null ? null : round(bankBalance - workedOut),
   };
+}
+
+/** The way from the books' balance to the bank's, part by part; parts with nothing in them are left out. */
+export function brsParts(brs: Brs): BrsPart[] {
+  return [
+    { title: "Add: cheques issued, not yet presented", items: brs.notPresented, total: sum(brs.notPresented) },
+    { title: "Less: deposits not yet credited by the bank", items: brs.notCredited, total: -sum(brs.notCredited) },
+    { title: "Add: credited by the bank, not in books", items: brs.bankCredits, total: sum(brs.bankCredits) },
+    { title: "Less: debited by the bank, not in books", items: brs.bankDebits, total: -sum(brs.bankDebits) },
+    { title: "Amount differs (bank − books)", items: brs.differences, total: sum(brs.differences), bothWays: true },
+  ]
+    .filter((part) => part.items.length)
+    .map((part) => ({ ...part, total: round(part.total) }));
 }

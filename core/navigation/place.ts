@@ -8,6 +8,7 @@ const SECTIONS = {
   transactions: "transactions",
   monthly: "monthly",
   check: "check",
+  calculators: "calculators",
 } as const;
 
 export type Section = (typeof SECTIONS)[keyof typeof SECTIONS];

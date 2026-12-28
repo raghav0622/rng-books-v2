@@ -42,6 +42,10 @@ export const EntryChangeSchema = z.object({
 
 export type EntryChange = z.infer<typeof EntryChangeSchema>;
 
+/** The entry of the same payment in another company's books (twin.ts). */
+export const TwinSchema = z.object({ year: string, id: string });
+export type Twin = z.infer<typeof TwinSchema>;
+
 const baseVoucher = z.object({
   id: string,
   date: date,
@@ -50,6 +54,9 @@ const baseVoucher = z.object({
   type: z.enum(["CR", "DR"]),
   /** Cheque number, UPI or NEFT reference. */
   reference: optionalString,
+  /** The same on every entry of one payment that went to several books (split.ts). */
+  split: optionalString,
+  twin: TwinSchema.nullable().optional(),
 
   primaryBook: string,
   bills: z.array(BillSchema).nullable().optional(),
@@ -116,8 +123,8 @@ export const UpdateSimpleVoucherSchema = SimpeVoucherSchema.pick({
   type: true,
   secondaryBookType: true,
 }).merge(
-  // Optional: move the entry to another primary book as well.
-  SimpeVoucherSchema.pick({ primaryBook: true, primaryBookType: true }).partial()
+  // Optional: move the entry to another primary book as well, into or out of a split payment, or tie it to another company's.
+  SimpeVoucherSchema.pick({ primaryBook: true, primaryBookType: true, split: true, twin: true }).partial()
 );
 
 export type UpdateSimpleVoucher = z.infer<typeof UpdateSimpleVoucherSchema>;

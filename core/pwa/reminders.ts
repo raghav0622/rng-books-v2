@@ -1,10 +1,15 @@
 import dayjs from "dayjs";
-import { RecurringEntry, dueDate, recurringVoucherId } from "../recurring/schedule";
+import { currency } from "@/schema-utils";
+import { RecurringEntry, dueDate, isDueIn, recurringVoucherId } from "../recurring/schedule";
 
 /** One notification to show at a time. The service worker keeps and shows them. */
 export type Reminder = { id: string; at: number; title: string; body: string; url: string; action?: string; /** Shown late up to here, if the device was off. */ until?: number };
 
-/** Monthly entries of this month and the next that are not in the books yet, one reminder a day. */
+/**
+ * Repeating entries that are not in the books yet, one reminder a day: monthly
+ * ones of this month and the next, the others for the whole year ahead and a
+ * week before as well, so that the money for a premium is there.
+ */
 export function monthlyReminders({
   items,
   posted,
@@ -27,10 +32,13 @@ export function monthlyReminders({
 }): { reminders: Reminder[]; due: number } {
   const have = new Set(posted);
   const days = new Map<string, RecurringEntry[]>();
+  const early: Reminder[] = [];
   let due = 0;
-  [0, 1].forEach((ahead) => {
+  Array.from({ length: 12 }, (_, ahead) => {
     const month = dayjs(now).startOf("month").add(ahead, "month").format("YYYY-MM");
     items.forEach((item) => {
+      const seldom = (item.every ?? 1) > 1;
+      if (!isDueIn(item, month) || (ahead > 1 && !seldom)) return;
       const day = dayjs(dueDate(month, item.day));
       if (day.isBefore(fyStart, "day") || day.isAfter(fyEnd, "day")) return;
       if (have.has(recurringVoucherId(item.id, month))) return;
@@ -38,6 +46,16 @@ export function monthlyReminders({
       if (!day.isAfter(now, "day")) due += 1;
       const key = day.format("YYYY-MM-DD");
       days.set(key, [...(days.get(key) ?? []), item]);
+      if (seldom)
+        early.push({
+          id: `soon-${company.id}-${item.id}-${key}`,
+          at: day.subtract(7, "day").hour(9).valueOf(),
+          until: day.hour(9).valueOf(),
+          title: `${item.particular || nameOf(item.secondaryBook)} is due on ${day.format("D MMM")}`,
+          body: `${currency(item.amount).trim()} · ${company.name}`,
+          url: `/company/${fyId}?do=monthly`,
+          action: "See",
+        });
     });
   });
   const reminders = Array.from(days, ([day, list]) => {
@@ -47,13 +65,13 @@ export function monthlyReminders({
       id: `monthly-${company.id}-${day}`,
       at: dayjs(`${day}T09:00`).valueOf(),
       until: dayjs(`${day}T09:00`).add(10, "day").valueOf(),
-      title: list.length === 1 ? "Monthly entry is due" : `${list.length} monthly entries are due`,
+      title: list.length === 1 ? "Entry is due" : `${list.length} entries are due`,
       body: `${shown} · ${company.name}`,
       url: `/company/${fyId}?do=monthly`,
       action: "Add now",
     };
   });
-  return { reminders, due };
+  return { reminders: early.length ? [...early, ...reminders].sort((a, b) => a.at - b.at) : reminders, due };
 }
 
 /** "Any entries today?" at the chosen time for the next two weeks, not on a day already worked. */

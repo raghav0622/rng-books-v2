@@ -4,6 +4,7 @@ import { notifyIfAway } from "@/core/pwa/notify";
 import { useFYWatch } from "@/core";
 import { useYearContext } from "@/core/year";
 import { serializeFyForWorker } from "@/core/report-pdf/serializeFy";
+import { shareFile } from "@/core/utils/shareFile";
 import { alphabetical } from "@/core/utils/sortOrder";
 import { PeriodChips } from "@/core/book/PeriodChips";
 import { fyPeriodChips, periodBounds } from "@/core/book/periodFilter";
@@ -69,23 +70,6 @@ const STEPS = [
 ];
 
 type Phase = "idle" | "configure" | "running" | "done" | "error";
-
-/** Phones share the file itself; elsewhere WhatsApp opens with a short note. */
-async function shareFile(file: File, text: string): Promise<"shared" | "opened"> {
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: file.name });
-    } catch (error) {
-      // Closing the share sheet is not an error.
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        throw error;
-      }
-    }
-    return "shared";
-  }
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-  return "opened";
-}
 
 const CUSTOM_KEY = "rng-books:pdf-custom";
 

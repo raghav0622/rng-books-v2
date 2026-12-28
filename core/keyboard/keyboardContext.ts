@@ -9,6 +9,8 @@ export type KeyboardValue = {
   /** New entry from anywhere; the book of the open page is chosen first. */
   openEntry: (options?: { bookId?: string | null; prefill?: EntryPrefill }) => void;
   openRecurring: () => void;
+  /** One calculator over the open page; the one used last when none is named. */
+  openCalculator: (id?: string) => void;
   openReport: (format?: "pdf" | "excel") => void;
   openShortcuts: () => void;
   /** Book of the page that is open, if a book page is open. */

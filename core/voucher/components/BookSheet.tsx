@@ -1,31 +1,15 @@
 "use client";
 
-import { useCreateAccountModal } from "@/core/account/components/CreateAccountModal";
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { rowMatches } from "@/core/keyboard/ListFilter";
-import { useCreateLedgerModal } from "@/core/ledger/components/CreateLedgerModal";
 import { useFYWatch } from "@/core/state";
 import { Add, Check, Close, Search } from "@mui/icons-material";
 import { Button, InputBase } from "@mui/material";
 import { Box, ButtonBase, CloseButton, Dialog, IconButton, Stack, Typography } from "@/components/ui";
 import { typeBox } from "@/core/theme/theme";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useState } from "react";
+import { BookKind, NewBook } from "./NewBook";
 import type { EntryBook } from "./useEntryForm";
-
-type NewBook = { kind: "ledger" | "account"; name: string; onCreated: (book: EntryBook) => void };
-
-/** The form for a book that is not there yet; it opens as soon as it is asked for. */
-function NewLedger({ name, onCreated }: Omit<NewBook, "kind">) {
-  const { open, content } = useCreateLedgerModal({ name, onCreated });
-  const start = useRef(open);
-  useEffect(() => start.current(), []);
-  return <>{content}</>;
-}
-function NewAccount({ name, onCreated }: Omit<NewBook, "kind">) {
-  const { open, content } = useCreateAccountModal({ name, onCreated });
-  const start = useRef(open);
-  useEffect(() => start.current(), []);
-  return <>{content}</>;
-}
 
 /**
  * Pick a book on a phone: the usual ones first, then all of them A to Z with a
@@ -33,6 +17,7 @@ function NewAccount({ name, onCreated }: Omit<NewBook, "kind">) {
  */
 export function BookSheet({
   title,
+  note,
   books,
   usual = [],
   usualLabel,
@@ -41,6 +26,8 @@ export function BookSheet({
   onClose,
 }: {
   title: string;
+  /** What the book is for, such as the bank's narration. */
+  note?: string;
   books: EntryBook[];
   usual?: EntryBook[];
   usualLabel?: string;
@@ -49,8 +36,9 @@ export function BookSheet({
   onClose: () => void;
 }) {
   const fy = useFYWatch();
+  const hasKeyboard = useHasKeyboard();
   const [text, setText] = useState("");
-  const [making, setMaking] = useState<{ kind: NewBook["kind"]; key: number } | null>(null);
+  const [making, setMaking] = useState<{ kind: BookKind; key: number } | null>(null);
   const groupName = (book: EntryBook) => fy.groups?.find((group) => group.id === book.group)?.name;
   const found = books.filter((book) => rowMatches(text, book.name, groupName(book)));
   const sections = [
@@ -58,8 +46,7 @@ export function BookSheet({
     { label: "Accounts", rows: found.filter((book) => book.recordType === "account-book") },
     { label: "Ledgers", rows: found.filter((book) => book.recordType !== "account-book") },
   ].filter((section) => section.rows.length);
-  const make = (kind: NewBook["kind"]) => setMaking((prev) => ({ kind, key: (prev?.key ?? 0) + 1 }));
-  const New = making?.kind === "account" ? NewAccount : NewLedger;
+  const make = (kind: BookKind) => setMaking((prev) => ({ kind, key: (prev?.key ?? 0) + 1 }));
 
   const row = (book: EntryBook, group?: ReactNode) => (
     <ButtonBase
@@ -78,7 +65,7 @@ export function BookSheet({
   );
 
   return (
-    // The search box waits for a tap: the keyboard would hide half of the list.
+    // On a phone the search box waits for a tap: the keyboard would hide half of the list.
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" TransitionProps={{}} PaperProps={{ sx: { height: { xs: "100%", sm: 560 } } }}>
       <Stack direction="row" alignItems="center" sx={{ pl: 1.75, pr: 1.25, pt: { xs: 1.75, sm: 1.25 }, pb: 0.5 }}>
         <Typography component="h2" sx={{ flex: 1, fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em" }}>
@@ -86,6 +73,7 @@ export function BookSheet({
         </Typography>
         <CloseButton inRow tip="" onClick={onClose} />
       </Stack>
+      {note ? <Typography sx={{ px: 1.75, pb: 0.75, fontSize: 13, color: "text.secondary", overflowWrap: "anywhere" }}>{note}</Typography> : null}
       <Stack
         direction="row"
         alignItems="center"
@@ -94,6 +82,7 @@ export function BookSheet({
       >
         <Search sx={{ fontSize: 20, color: "text.secondary" }} />
         <InputBase
+          autoFocus={hasKeyboard}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -136,7 +125,7 @@ export function BookSheet({
           </Button>
         </Stack>
       </Box>
-      {making ? <New key={making.key} name={found.length ? "" : text.trim()} onCreated={onPick} /> : null}
+      {making ? <NewBook key={making.key} kind={making.kind} name={found.length ? "" : text.trim()} onCreated={onPick} /> : null}
     </Dialog>
   );
 }

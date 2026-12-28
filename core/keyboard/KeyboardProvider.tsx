@@ -9,8 +9,9 @@ import { dayInName, takeSharedFiles } from "../bills/sharedFiles";
 import { useAppLock } from "../lock/appLock";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";
-import { EntryDialog, RecurringDialog, ShortcutsHelp } from "../windows";
-import { EntryPrefill, lastEntryBookId } from "../voucher/components/useEntryForm";
+import { CalculatorDialog, EntryDialog, RecurringDialog, ShortcutsHelp } from "../windows";
+import type { EntryPrefill } from "../voucher/components/useEntryForm";
+import { lastEntryBookId } from "../voucher/lastBook";
 import { KeyboardContext, KeyboardValue } from "./keyboardContext";
 
 export { useKeyboard } from "./keyboardContext";
@@ -66,6 +67,7 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   /** What was entered last: the form is closed by then, and the page may not show that book. */
   const [saved, setSaved] = useState<{ text: string; bookId: string } | null>(null);
   const [recurring, setRecurring] = useState(false);
+  const [calculator, setCalculator] = useState<{ id?: string } | null>(null);
   const [help, setHelp] = useState(false);
 
   const page = useMemo(() => {
@@ -88,6 +90,7 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
     [currentBookId, fy.accounts, fy.id, fy.ledgers, fy.locked]
   );
   const openRecurring = useCallback(() => setRecurring(true), []);
+  const openCalculator = useCallback((id?: string) => setCalculator({ id }), []);
   const openShortcuts = useCallback(() => setHelp(true), []);
   /** Shared from another app: mostly the screenshot of a payment made, on the day in its name or else today. */
   const openShared = useCallback(async () => {
@@ -163,8 +166,8 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   const savedBook = saved ? [...fy.accounts, ...fy.ledgers].find((book) => book.id === saved.bookId) : undefined;
   const canAddEntry = !fy.locked;
   const value = useMemo(
-    () => ({ canAddEntry, openEntry, openRecurring, openReport, openShortcuts, currentBookId }),
-    [canAddEntry, currentBookId, openEntry, openRecurring, openReport, openShortcuts]
+    () => ({ canAddEntry, openEntry, openRecurring, openCalculator, openReport, openShortcuts, currentBookId }),
+    [canAddEntry, currentBookId, openCalculator, openEntry, openRecurring, openReport, openShortcuts]
   );
 
   return (
@@ -201,6 +204,7 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
       {recurring ? <RecurringDialog onClose={() => setRecurring(false)} /> : null}
+      {calculator ? <CalculatorDialog id={calculator.id} onClose={() => setCalculator(null)} /> : null}
       {help ? <ShortcutsHelp onClose={() => setHelp(false)} bookPage={!!page} /> : null}
     </KeyboardContext.Provider>
   );

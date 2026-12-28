@@ -26,6 +26,7 @@ import {
   PlaylistAddOutlined,
   Add,
   ArrowBack,
+  CalculateOutlined,
   CalendarMonthOutlined,
   FactCheckOutlined,
   BalanceOutlined,
@@ -247,6 +248,7 @@ function useCompanyNav(fyId: string): DashboardNavItem[] {
     { label: "Entries", href: base + "/transactions", icon: <ReceiptLongOutlined />, active: section === "transactions", shortcut: "shift+5" },
     { label: "Monthly", href: base + "/monthly", icon: <CalendarMonthOutlined />, active: section === "monthly", shortcut: "shift+6", desktopOnly: true },
     { label: "Check books", href: base + "/check", icon: <FactCheckOutlined />, active: section === "check", shortcut: "shift+7", desktopOnly: true },
+    { label: "Calculators", href: base + "/calculators", icon: <CalculateOutlined />, active: section === "calculators", shortcut: "shift+8", desktopOnly: true },
   ];
 }
 

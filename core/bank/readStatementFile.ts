@@ -43,32 +43,30 @@ function htmlRows(text: string): string[][] {
   );
 }
 
+/** The first sheet that holds a statement. */
+function firstStatement(sheets: string[][][]): ParsedStatement {
+  let failure: unknown = new Error("This Excel file has no sheets.");
+  for (const rows of sheets) {
+    try {
+      return parseStatementRows(rows);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
 /**
- * Excel, CSV or text statement. Many banks name a text or web table ".xls",
- * so the content decides, not the file name.
+ * Excel (new or old), PDF, CSV or text statement. Many banks name a text or web
+ * table ".xls", so the content decides, not the file name. A locked PDF throws
+ * PasswordNeeded; the password goes in `password` and is not kept.
  */
-export async function readStatementFile(file: File): Promise<ParsedStatement> {
+export async function readStatementFile(file: File, password?: string): Promise<ParsedStatement> {
   const buffer = await file.arrayBuffer();
   const head = new Uint8Array(buffer.slice(0, 4));
-  if (head[0] === 0x50 && head[1] === 0x4b) {
-    let failure: unknown = new Error("This Excel file has no sheets.");
-    for (const rows of await xlsxRows(buffer)) {
-      try {
-        return parseStatementRows(rows);
-      } catch (error) {
-        failure = error;
-      }
-    }
-    throw failure;
-  }
-  if (head[0] === 0xd0 && head[1] === 0xcf) {
-    throw new Error(
-      "This is an old Excel (.xls) file. Open it in Excel, choose Save As, pick .xlsx or .csv, and use that file."
-    );
-  }
-  if (head[0] === 0x25 && head[1] === 0x50) {
-    throw new Error("This is a PDF. Download the statement from the bank as Excel or CSV.");
-  }
+  if (head[0] === 0x50 && head[1] === 0x4b) return firstStatement(await xlsxRows(buffer));
+  if (head[0] === 0xd0 && head[1] === 0xcf) return firstStatement((await import("./oldExcel")).readOldExcel(buffer));
+  if (head[0] === 0x25 && head[1] === 0x50) return parseStatementRows(await (await import("./readPdf")).readPdf(buffer, password));
   const text = new TextDecoder("utf-8").decode(buffer);
   return parseStatementRows(/<table|<tr/i.test(text) ? htmlRows(text) : splitDelimited(text));
 }

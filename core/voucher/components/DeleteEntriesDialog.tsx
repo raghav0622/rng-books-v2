@@ -2,11 +2,13 @@
 
 import { ShortcutIconButton } from "@/components";
 import { DeleteSweepOutlined } from "@mui/icons-material";
-import { Button, DialogActions, DialogContent, DialogTitle } from "@mui/material";
+import { Button, Checkbox, DialogActions, DialogContent, DialogTitle, FormControlLabel } from "@mui/material";
 import { Dialog, Typography } from "@/components/ui";
+import { useYearNames } from "../../company/_api";
+import { useTwinEntry } from "../../year/otherYear";
 import { useState } from "react";
 import { useYearContext } from "../../year/context";
-import type { BookEntry } from "../_schema";
+import type { BookEntry, Twin } from "../_schema";
 import { entriesExceptOpening } from "../bulkDelete";
 import { useDeleteEntries } from "../UndoDelete";
 
@@ -16,6 +18,7 @@ export function DeleteEntriesDialog({
   open,
   title,
   note,
+  twin,
   onClose,
   onDone,
 }: {
@@ -23,17 +26,25 @@ export function DeleteEntriesDialog({
   open: boolean;
   title: string;
   note?: string;
+  /** The same payment in another company, which can go too. */
+  twin?: Twin | null;
   onClose: () => void;
   onDone?: () => void;
 }) {
   const removeMany = useDeleteEntries();
   const [busy, setBusy] = useState(false);
+  const [both, setBoth] = useState(true);
+  const names = useYearNames();
+  const other = useTwinEntry(open ? twin : null);
+  const there = names.get(twin?.year ?? "") ?? "the other company";
+  const reachable = !!other.entry && !other.fy?.locked;
+  const stay = twin ? 0 : entries.filter((entry) => entry.twin).length;
   const count = entries.length;
   const linked = entries.some((row) => !!row.secondaryBook);
 
   const confirm = async () => {
     setBusy(true);
-    const ok = await removeMany(entries);
+    const ok = await removeMany(entries, both && reachable ? { year: other.year!, entry: other.entry! } : undefined);
     setBusy(false);
     if (ok) {
       onClose();
@@ -48,9 +59,23 @@ export function DeleteEntriesDialog({
         <Typography variant="body2">
           {count === 0
             ? "There is no entry to delete."
-            : `${count} ${count === 1 ? "entry" : "entries"} will be deleted${linked ? ", also from the other books" : ""}.`}
+            : `${count} ${count === 1 ? "entry" : "entries"} will be deleted${linked ? `, also from the other book${count === 1 ? "" : "s"}` : ""}.`}
           {note ? ` ${note}` : ""}
+          {stay ? ` ${stay === 1 ? "One of them is" : `${stay} of them are`} in another company too: there ${stay === 1 ? "it stays" : "they stay"}.` : ""}
         </Typography>
+        {twin && !other.gone ? (
+          reachable ? (
+            <FormControlLabel
+              control={<Checkbox checked={both} onChange={(event) => setBoth(event.target.checked)} />}
+              label={<Typography sx={{ fontWeight: 600 }}>Delete it in {there} too</Typography>}
+              sx={{ mt: 1, minHeight: 44 }}
+            />
+          ) : (
+            <Typography variant="body2" sx={{ mt: 1 }}>
+              {other.status === "loading" || !other.status ? `Looking in ${there}…` : `It stays in ${there}: ${other.fy?.locked ? "that year is locked" : "its books are not on this device yet"}.`}
+            </Typography>
+          )
+        ) : null}
         {count > 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             You can press Undo for a few seconds after.

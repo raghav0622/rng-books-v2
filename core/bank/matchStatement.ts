@@ -41,9 +41,8 @@ export function looksMistyped(a: number, b: number): boolean {
   return digits(a) === digits(b) || Math.abs(x - y) <= Math.max(x, y) * 0.02;
 }
 
-function dayGap(a: Date, b: Date) {
-  return Math.abs(dayjs(a).startOf("day").diff(dayjs(b).startOf("day"), "day"));
-}
+/** A date as a day number: a year of lines against a year of entries is far too many date objects. */
+const dayOf = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
 
 /** Pair each line with one entry, closest dates first, so repeats of an amount do not cross. */
 function pairUp<T extends BookLine>(
@@ -53,13 +52,14 @@ function pairUp<T extends BookLine>(
   fits: (line: BankLine, entry: T) => boolean
 ): Pair<T>[] {
   const options: { line: BankLine; entry: T; gap: number }[] = [];
-  lines.forEach((line) =>
-    entries.forEach((entry) => {
-      if (line.type !== entry.type || !fits(line, entry)) return;
-      const gap = dayGap(line.date, fireDate(entry.date));
-      if (gap <= days) options.push({ line, entry, gap });
-    })
-  );
+  const dated = entries.map((entry) => ({ entry, day: dayOf(fireDate(entry.date)) }));
+  lines.forEach((line) => {
+    const on = dayOf(line.date);
+    dated.forEach(({ entry, day }) => {
+      const gap = Math.abs(on - day);
+      if (gap <= days && line.type === entry.type && fits(line, entry)) options.push({ line, entry, gap });
+    });
+  });
   options.sort((a, b) => a.gap - b.gap);
   const usedLines = new Set<string>();
   const usedEntries = new Set<string>();

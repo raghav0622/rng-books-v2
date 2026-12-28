@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { looksMistyped, matchStatement } from "@/core/bank/matchStatement";
 import {
   BankLine,
+  balanceBreaks,
   headingOf,
   parseBankAmount,
   parseBankDate,
@@ -10,6 +11,20 @@ import {
 } from "@/core/bank/parseStatement";
 
 const d = (day: number, month = 4) => new Date(2026, month - 1, day);
+
+describe("the bank's running balance", () => {
+  const line = (id: string, type: "CR" | "DR", amount: number, balance?: number): BankLine => ({ id, date: d(1), description: "", type, amount, balance });
+
+  it("finds the line whose amount was read wrong", () => {
+    const lines = [line("1", "DR", 100, 900), line("2", "CR", 50, 950), line("3", "DR", 20, 700), line("4", "DR", 100, 600)];
+    expect(balanceBreaks(lines).map((l) => l.id)).toEqual(["3"]);
+  });
+
+  it("also reads statements with the newest line first, and those without balances", () => {
+    expect(balanceBreaks([line("1", "DR", 100, 850), line("2", "CR", 50, 950), line("3", "DR", 100, 900)])).toEqual([]);
+    expect(balanceBreaks([line("1", "DR", 100), line("2", "CR", 50, 950), line("3", "DR", 100)])).toEqual([]);
+  });
+});
 
 describe("reading a bank statement", () => {
   it("reads an HDFC-style CSV with a heading block and footer", () => {
@@ -173,6 +188,42 @@ describe("bank reconciliation statement", () => {
     expect(brs.workedOut).toBe(9030);
     expect(brs.bankBalance).toBe(9030);
     expect(brs.unexplained).toBe(0);
+  });
+
+  it("lists each part with its total, and the parts lead from the books to the bank", async () => {
+    const { buildBrs, brsParts } = await import("@/core/bank/brs");
+    const entries = [
+      { id: "o", date: at(1), type: "CR" as const, amount: 10000, nextBalance: 10000, transacionCategory: "open" },
+      { id: "r", date: at(10), type: "DR" as const, amount: 1000, nextBalance: 9000, transacionCategory: "simple" },
+      { id: "c", date: at(12), type: "DR" as const, amount: 3000, nextBalance: 6000, transacionCategory: "simple" },
+      { id: "d", date: at(27), type: "CR" as const, amount: 2000, nextBalance: 8000, transacionCategory: "simple" },
+    ];
+    // The bank took 1,005 for the 1,000.
+    const lines: BankLine[] = [
+      { id: "1", date: at(10), type: "DR", amount: 1005, description: "RENT", balance: 8995 },
+      { id: "2", date: at(28), type: "CR", amount: 50, description: "INTEREST", balance: 9045 },
+      { id: "3", date: at(29), type: "DR", amount: 20, description: "SMS CHARGES", balance: 9025 },
+    ];
+    const brs = buildBrs(lines, entries, matchStatement(lines, entries), () => "Entry")!;
+    const parts = brsParts(brs);
+    expect(parts.map((part) => [part.title.split(":")[0], part.total])).toEqual([
+      ["Add", 3000],
+      ["Less", -2000],
+      ["Add", 50],
+      ["Less", -20],
+      ["Amount differs (bank − books)", -5],
+    ]);
+    expect(parts.reduce((total, part) => total + part.total, brs.bookBalance)).toBe(brs.workedOut);
+    // Only there the lines go both ways, so each needs its sign.
+    expect(parts.map((part) => !!part.bothWays)).toEqual([false, false, false, false, true]);
+  });
+
+  it("writes both amounts of a differing line with their paise", async () => {
+    const { buildBrs } = await import("@/core/bank/brs");
+    const entries = [{ id: "p", date: at(6), type: "DR" as const, amount: 1300, nextBalance: -1300, transacionCategory: "simple" }];
+    const lines: BankLine[] = [{ id: "1", date: at(6), type: "DR", amount: 1324.5, description: "PETROL" }];
+    const brs = buildBrs(lines, entries, { matched: [], missing: [], extra: [], amountDiffers: [{ line: lines[0], entry: entries[0] }] }, () => "Petrol")!;
+    expect(brs.differences[0].text).toBe("Petrol · bank 1,324.50, books 1,300.00");
   });
 
   it("reads the closing balance from a newest-first statement", async () => {

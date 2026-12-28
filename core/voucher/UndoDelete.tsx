@@ -11,12 +11,20 @@ import type { RemovedVoucher } from "../year/draft";
 import { bookIdsForVoucher } from "../year/mutate-preload";
 import { BookEntry, Voucher } from "./_schema";
 import { booksOfEntries } from "./bulkDelete";
+import { TwinEntry, inBoth } from "./twin";
 
 const UNDO_MS = 8000;
-const NONE = { items: [] as RemovedVoucher[], sent: Promise.resolve(true) };
+type Removed = {
+  items: RemovedVoucher[];
+  /** Whether the server took the delete. */
+  sent: Promise<boolean>;
+  /** The same payment, deleted in another company. */
+  there?: { year: TwinEntry["year"]; item: RemovedVoucher };
+};
+const NONE: Removed = { items: [], sent: Promise.resolve(true) };
 
 type Remove = (entry: Voucher | BookEntry) => Promise<void>;
-type RemoveMany = (entries: (Voucher | BookEntry)[]) => Promise<boolean>;
+type RemoveMany = (entries: (Voucher | BookEntry)[], twin?: TwinEntry) => Promise<boolean>;
 const DeleteContext = createContext<{ one: Remove; many: RemoveMany } | null>(null);
 
 function useDeleteContext() {
@@ -32,7 +40,7 @@ export function useDeleteEntry() {
   return useDeleteContext().one;
 }
 
-/** Delete many entries in one save and offer Undo for all of them. */
+/** Delete many entries in one save, or one here and in another company, and offer Undo for all of them. */
 export function useDeleteEntries() {
   return useDeleteContext().many;
 }
@@ -42,8 +50,8 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
   const { mutate, whenSent } = useYearContext();
   const storage = useBillStorage();
   const [note, setNote] = useState<{ key: number; text: string; undo: boolean } | null>(null);
-  // Taken in this order; Undo puts them back last first. `sent`: whether the server took the delete.
-  const removed = useRef<{ items: RemovedVoucher[]; sent: Promise<boolean> }>(NONE);
+  // Taken in this order; Undo puts them back last first.
+  const removed = useRef<Removed>(NONE);
   const key = useRef(0);
 
   const show = useCallback((text: string, undo = false) => {
@@ -53,8 +61,8 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
 
   // Once Undo is gone the deleted entry's bill files go too.
   const settle = useCallback(() => {
-    const { items, sent } = removed.current;
-    const bills = items.flatMap((item) => item.voucher.bills ?? []);
+    const { items, sent, there } = removed.current;
+    const bills = [...items, ...(there ? [there.item] : [])].flatMap((item) => item.voucher.bills ?? []);
     removed.current = NONE;
     // Only when the delete itself is on the server; a taken-back delete keeps its bills.
     if (bills.length) void sent.then((saved) => (saved ? deleteBillFiles(storage, bills) : undefined));
@@ -88,16 +96,23 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
   );
 
   const removeMany = useCallback<RemoveMany>(
-    async (entries) => {
+    async (entries, twin) => {
       if (!entries.length) return true;
       try {
         const taken: RemovedVoucher[] = [];
-        await mutate((draft) => entries.forEach((entry) => void taken.push(draft.takeVoucher(entry))), {
-          books: booksOfEntries(entries as { primaryBook: string; secondaryBook?: string }[]),
-        });
+        let there: Removed["there"];
+        const books = twin && { books: bookIdsForVoucher(twin.entry) };
+        await inBoth(
+          async () => twin && (await twin.year.mutate((draft) => void (there = { year: twin.year, item: draft.takeVoucher(twin.entry) }), books)),
+          async () => there && (await there.year.mutate((draft) => draft.restoreVoucher(there!.item), books)),
+          () =>
+            mutate((draft) => entries.forEach((entry) => void taken.push(draft.takeVoucher(entry))), {
+              books: booksOfEntries(entries as { primaryBook: string; secondaryBook?: string }[]),
+            })
+        );
         settle();
-        removed.current = { items: taken, sent: whenSent() };
-        show(taken.length === 1 ? "Entry deleted" : `${taken.length} entries deleted`, true);
+        removed.current = { items: taken, sent: whenSent(), there };
+        show(there ? "Entry deleted in both companies" : taken.length === 1 ? "Entry deleted" : `${taken.length} entries deleted`, true);
         return true;
       } catch (error) {
         show(error instanceof APIError ? error.message : "The entries could not be deleted.");
@@ -110,7 +125,7 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
   const value = useMemo(() => ({ one: remove, many: removeMany }), [remove, removeMany]);
 
   const undo = async () => {
-    const { items } = removed.current;
+    const { items, there } = removed.current;
     removed.current = NONE;
     setNote(null);
     if (!items.length) {
@@ -121,7 +136,12 @@ export function UndoDeleteProvider({ children }: { children: React.ReactNode }) 
         (draft) => [...items].reverse().forEach((item) => draft.restoreVoucher(item)),
         { books: booksOfEntries(items.map((item) => item.voucher as { primaryBook: string; secondaryBook?: string })) }
       );
-      show(items.length === 1 ? "Entry is back" : `${items.length} entries are back`);
+      if (there) {
+        await there.year.mutate((draft) => draft.restoreVoucher(there.item), {
+          books: bookIdsForVoucher(there.item.voucher as { primaryBook: string; secondaryBook?: string }),
+        });
+      }
+      show(there ? "Entry is back in both companies" : items.length === 1 ? "Entry is back" : `${items.length} entries are back`);
     } catch (error) {
       show(error instanceof APIError ? error.message : "The entry could not be brought back.");
     }

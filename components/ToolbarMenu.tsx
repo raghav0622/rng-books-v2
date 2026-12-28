@@ -78,7 +78,8 @@ export function ToolbarMenu({ label, lazy, sx, children }: { label: string; lazy
       {used ? (
       <Popover
         keepMounted
-        open={!!anchor}
+        // The year may get locked elsewhere while it is open: then nothing is left in it.
+        open={!!anchor && !empty}
         anchorEl={anchor}
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}

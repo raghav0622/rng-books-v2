@@ -6,6 +6,7 @@ import {
   AccountBalanceWalletOutlined,
   AccountTreeOutlined,
   Add,
+  CalculateOutlined,
   CalendarMonthOutlined,
   FactCheckOutlined,
   EventRepeatOutlined,
@@ -19,8 +20,9 @@ import {
   SwapHorizOutlined,
 } from "@mui/icons-material";
 import { useCallback } from "react";
+import { CALCULATOR_NAMES } from "../calculators/names";
 import { useKeyboard } from "../keyboard/KeyboardProvider";
-import { lastEntryBookId } from "../voucher/components/useEntryForm";
+import { lastEntryBookId } from "../voucher/lastBook";
 import { guessEntryType, matchBooks, parseQuickEntry } from "../voucher/keyboardEntry";
 import { useFYWatch } from "../state";
 import { balanceColor, money } from "../utils/drcr";
@@ -56,6 +58,7 @@ export function useCompanySearchItems(actions: {
       { id: "entries", group: "Pages", label: "Entries", sublabel: "All vouchers of the year", href: base + "/transactions", icon: <ReceiptLongOutlined /> },
       { id: "monthly", group: "Pages", label: "Monthly", sublabel: "Money in and out, compare with last year", keywords: "month compare expense", href: base + "/monthly", icon: <CalendarMonthOutlined /> },
       { id: "check", group: "Pages", label: "Check books", sublabel: "Mistakes and year-end checklist", keywords: "errors audit suspense close year 40a3 269st", href: base + "/check", icon: <FactCheckOutlined /> },
+      { id: "calculators", group: "Pages", label: "Calculators", sublabel: "GST, TDS, interest, EMI, cash count and more", keywords: "calculator hisab", href: base + "/calculators", icon: <CalculateOutlined /> },
       { id: "docs", group: "Pages", label: "Help & docs", sublabel: "How the app and Indian accounts work", href: "/docs", icon: <MenuBookRounded /> },
     ];
 
@@ -67,7 +70,7 @@ export function useCompanySearchItems(actions: {
           actions.newLedger && { id: "new-ledger", group: "Actions", label: "New ledger", sublabel: key("Shift + L"), keywords: "create add", onSelect: actions.newLedger, icon: <Add /> },
           actions.newMany && { id: "new-many", group: "Actions", label: "Many ledgers", sublabel: key("Shift + M · a list in one group", "A list in one group"), keywords: "bulk mass multiple add create accounts ledgers", onSelect: actions.newMany, icon: <Add /> },
           actions.newGroup && { id: "new-group", group: "Actions", label: "New group", sublabel: key("Shift + G"), keywords: "create add", onSelect: actions.newGroup, icon: <Add /> },
-          keys && { id: "monthly-entries", group: "Actions", label: "Monthly entries", sublabel: "Rent, salary, EMI every month", keywords: "recurring repeat emi salary rent", onSelect: keys.openRecurring, icon: <EventRepeatOutlined /> },
+          keys && { id: "monthly-entries", group: "Actions", label: "Repeating entries", sublabel: "Rent, EMI, LIC, school fees", keywords: "monthly recurring repeat emi salary rent lic insurance premium yearly quarterly", onSelect: keys.openRecurring, icon: <EventRepeatOutlined /> },
         ].filter(Boolean) as SearchItem[];
     const reportItems: SearchItem[] = keys
       ? [
@@ -75,6 +78,10 @@ export function useCompanySearchItems(actions: {
           { id: "report-excel", group: "Actions", label: "Report as Excel", sublabel: "For your CA", keywords: "download xlsx sheet statement", onSelect: () => keys.openReport("excel"), icon: <FileDownloadOutlined /> },
           ...(hasKeyboard ? [{ id: "shortcuts", group: "Actions", label: "Keyboard shortcuts", sublabel: "?", keywords: "keys help hotkeys", onSelect: keys.openShortcuts, icon: <KeyboardOutlined /> }] : []),
         ]
+      : [];
+
+    const calculators: SearchItem[] = keys
+      ? CALCULATOR_NAMES.map(({ id, name, hint, words }) => ({ id: "calc-" + id, group: "Calculators", label: name, sublabel: hint, keywords: words, onSelect: () => keys.openCalculator(id), icon: <CalculateOutlined /> }))
       : [];
 
     const accounts: SearchItem[] = alphabetical(fy.accounts).map((book) => ({
@@ -124,7 +131,7 @@ export function useCompanySearchItems(actions: {
       };
     });
 
-    return [...actionItems, ...reportItems, ...pages, ...groups, ...accounts, ...ledgers, ...entries];
+    return [...actionItems, ...reportItems, ...pages, ...groups, ...accounts, ...ledgers, ...calculators, ...entries];
   }, [fy, actions.newAccount, actions.newLedger, actions.newGroup, actions.newMany, keys, hasKeyboard]);
 }
 

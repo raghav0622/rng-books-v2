@@ -20,6 +20,7 @@ const SECTIONS: Record<Section, ReturnType<typeof ownFile<object>>> = {
   transactions: ownFile(() => import("./year/Entries")),
   monthly: ownFile(() => import("./year/Monthly")),
   check: ownFile(() => import("./year/CheckBooks")),
+  calculators: ownFile(() => import("./year/Calculators")),
 };
 const BOOKS = { account: ownFile(() => import("./year/AccountBook")), ledger: ownFile(() => import("./year/LedgerBook")) };
 

@@ -166,7 +166,7 @@ function useSignOut() {
 }
 
 /** The person who is signed in, and what is set for them: a row in the sidebar, elsewhere the avatar alone. */
-function UserMenu({ row }: { row?: boolean }) {
+function UserMenu({ row, pages = [] }: { row?: boolean; /** Pages that are in no other menu. */ pages?: DashboardNavItem[] }) {
   const user = useCurrentUserStrict();
   const { signOut, content: signOutContent } = useSignOut();
   const [notifications, setNotifications] = useState(false);
@@ -242,6 +242,13 @@ function UserMenu({ row }: { row?: boolean }) {
                 {nameAndEmail}
               </Box>,
               <Divider key="line" sx={{ my: 0.5 }} />,
+              ...pages.map((page) => (
+                <MenuItem key={page.href} component={Link} href={page.href} selected={page.active} onClick={() => setAnchor(null)}>
+                  <ListItemIcon sx={{ "& svg": { fontSize: 20 } }}>{page.icon}</ListItemIcon>
+                  {page.label}
+                </MenuItem>
+              )),
+              ...(pages.length ? [<Divider key="line-2" sx={{ my: 0.5 }} />] : []),
               <MenuItem key="help" component={Link} href="/docs" onClick={() => setAnchor(null)}>
                 <ListItemIcon>
                   <HelpOutline fontSize="small" />
@@ -566,7 +573,7 @@ export function DashboardLayout({
             {primaryToolbar}
           </Box>
           <Box sx={{ display: hasNav ? { xs: "block", md: "none" } : "block", flexShrink: 0 }}>
-            <UserMenu />
+            <UserMenu pages={nav?.filter((item) => item.desktopOnly)} />
           </Box>
         </Box>
         <Box component="main" sx={{ pb: hasNav ? { xs: 12, md: 4 } : 4, overflowX: "clip" }}>

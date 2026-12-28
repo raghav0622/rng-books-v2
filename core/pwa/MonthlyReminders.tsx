@@ -6,7 +6,7 @@ import { useCompanyWatch, useFYWatch } from "../state";
 import { notifyState, setBadge, setReminders, useNotifySettings } from "./notify";
 import { monthlyReminders } from "./reminders";
 
-/** Keeps the open company's monthly entries as reminders. Reads nothing extra. */
+/** Keeps the open company's repeating entries as reminders. Reads nothing extra. */
 export function MonthlyReminders() {
   const fy = useFYWatch();
   const company = useCompanyWatch();

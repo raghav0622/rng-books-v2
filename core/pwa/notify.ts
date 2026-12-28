@@ -75,7 +75,7 @@ function wakeForNext() {
   }, Math.min(at - now + 500, 6 * 60 * 60 * 1000));
 }
 
-/** Replaces the reminders of one kind (a company's monthly entries, the daily one). */
+/** Replaces the reminders of one kind (a company's repeating entries, the daily one). */
 export function setReminders(scope: string, items: Reminder[]) {
   next.set(scope, items.map((item) => item.at));
   wakeForNext();

@@ -1,7 +1,7 @@
 "use client";
 
 import { deleteDoc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useFirestore } from "@/core/firebase";
 import { deleteYearBills, useBillStorage } from "../bills/_api";
 import { deleteYearData } from "../year/io";
@@ -49,6 +49,25 @@ export const useCompanyList = () => {
   if (confirmed) companies.connect(db);
   if (!list) throw companies.ready;
   return list;
+};
+
+/** The same without waiting: none as long as this device does not know them. `fresh` asks the server for news. */
+export const useKnownCompanies = (fresh = false): Company[] => {
+  const db = useFirestore();
+  const companies = companiesOf(useCurrentUserStrict().id);
+  const { confirmed } = useSignIn();
+  const list = useSyncExternalStore(companies.subscribe, companies.get, companies.get);
+  useEffect(() => {
+    if (confirmed && fresh) companies.connect(db);
+  }, [companies, confirmed, db, fresh]);
+  return list ?? NONE;
+};
+const NONE: Company[] = [];
+
+/** The company of each year, by the year's id. */
+export const useYearNames = () => {
+  const companies = useKnownCompanies();
+  return useMemo(() => new Map(companies.flatMap(({ name, fy }) => (fy ?? []).map((year) => [year.id, name] as const))), [companies]);
 };
 
 export const useCreateCompany = () => {

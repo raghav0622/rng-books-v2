@@ -113,6 +113,7 @@ export function AttachmentPicker({
   onRemove,
   disabled,
   buttonSx,
+  hint,
 }: {
   files: PickedFile[];
   /** They are shown elsewhere in the form. */
@@ -121,13 +122,16 @@ export function AttachmentPicker({
   onRemove: (id: string) => void;
   disabled?: boolean;
   buttonSx?: ButtonProps["sx"];
+  /** Stands beside the button. */
+  hint?: ReactNode;
 }) {
   return (
     <Stack gap={1}>
       {hideFiles ? null : <AttachmentThumbs files={files} onRemove={onRemove} />}
       {files.length < MAX_BILLS ? (
-        <Stack direction="row" gap={1}>
+        <Stack direction="row" alignItems="center" gap={1}>
           <AttachmentButtons onPick={onAdd} disabled={disabled} variant="outlined" size="small" sx={buttonSx} />
+          {hint}
         </Stack>
       ) : null}
     </Stack>

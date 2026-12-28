@@ -41,6 +41,19 @@ describe("filling pages", () => {
     }
   });
 
+  it("comes to an end where a heading and its total are higher than the column", () => {
+    const book: Section<string> = { ...table("m", 5), title: row("m", 40), again: row("m-again", 40), foot: row("m-total", 30) };
+    let asked = 0;
+    const regions = fillRegions([book], () => {
+      asked += 1;
+      if (asked > 5000) throw new Error("runs forever");
+      return 60;
+    });
+    const all = regions.flatMap(text);
+    expect(all.filter((t) => /^m\d/.test(t!))).toHaveLength(5);
+    expect(all.filter((t) => t === "m-total")).toHaveLength(1);
+  });
+
   it("makes the last two columns about equal", () => {
     const [page] = fillColumns([table("one", 30)], 700, 700);
     expect(Math.abs(page.columns[0].used - page.columns[1].used)).toBeLessThanOrEqual(30);
@@ -93,6 +106,27 @@ describe("filling gaps", () => {
   });
   it("lets a later group take the room after it", () => {
     expect(names([keep("Balance Sheet", 20), keep("Big", 90), keep("Loans", 5)])).toEqual([["Balance Sheet", "Loans"], ["Big"]]);
+  });
+
+  it("carries on what should stay whole where too much paper would stay empty without it", () => {
+    const pages = (most: number | true) => {
+      const card = { title: { h: 10, node: "Studio" }, again: { h: 10, node: "Studio again" }, rows: Array.from({ length: 24 }, (_, i) => ({ h: 10, node: "book" + i })), keep: most };
+      return fillRegions([keep("Interest", 100), card], () => 300).map((page) => page.rows.map((row) => row.node).filter(Boolean));
+    };
+    // 188 are left under the first, the other is 250 high.
+    [true, 200].forEach((most) => expect(pages(most as true).map((page) => page.slice(0, 2)), String(most)).toEqual([["Interest"], ["Studio", "book0"]]));
+    const [first, second] = pages(150);
+    expect(first.slice(0, 3)).toEqual(["Interest", "Studio", "book0"]);
+    expect(second[0]).toBe("Studio again");
+    expect([...first, ...second].filter((node) => /^book/.test(node!))).toHaveLength(24);
+  });
+
+  it("leaves more than a line or two for the next page when it carries such a one on", () => {
+    // 188 are left and 20 rows of the 22 would go in.
+    const card = { ...table("s", 22), title: row("s", 0), rows: Array.from({ length: 22 }, (_, i) => row("s" + i, 9)), keep: 150 };
+    const [first, second] = fillRegions([table("a", 7, true), card], () => 300);
+    expect(text(first).filter((t) => /^s\d/.test(t!))).toHaveLength(16);
+    expect(text(second)).toEqual(["s-again", ...Array.from({ length: 6 }, (_, i) => "s" + (16 + i)), "s-total"]);
   });
 
   it("does not cut a short table in two only to make the columns equal", () => {

@@ -19,8 +19,8 @@ export type Section<N = unknown> = {
   rows: Row<N>[];
   /** Totals: never left alone, at least two rows stay with it. */
   foot?: Row<N>;
-  /** Never cut, unless it is taller than a whole page. */
-  keep?: boolean;
+  /** Never cut, unless it is taller than a whole page; a number: or unless more than this would stay empty without it. */
+  keep?: boolean | number;
 };
 
 export type Region<N = unknown> = { rows: Row<N>[]; used: number };
@@ -28,6 +28,8 @@ export type Region<N = unknown> = { rows: Row<N>[]; used: number };
 /** Space between two sections. */
 export const GAP = 12;
 const MIN_ROWS = 4;
+/** With the total of what should have stayed whole. */
+const KEPT_ROWS = 6;
 
 export const sum = (rows: Row[]) => rows.reduce((total, row) => total + row.h, 0);
 
@@ -86,14 +88,16 @@ function fill<N>(sections: Section<N>[], heightOf: (region: number) => number, {
     const room = heightOf(index) - used - (used ? gap : 0);
     const section = queue[0];
     const height = sectionHeight(section);
-    if (height <= room) {
+    // Another region of any later size may be taller than this one.
+    const taller = Math.max(heightOf(index + 1), heightOf(index + beside));
+    const fresh = !used && taller <= heightOf(index);
+    // Only its total is left: that goes in, also where no region is high enough for it.
+    if (height <= room || (fresh && !section.rows.length)) {
       put(drawn(section));
       queue.shift();
       continue;
     }
-    // Another region of any later size may be taller than this one.
-    const taller = Math.max(heightOf(index + 1), heightOf(index + beside));
-    if (section.keep && height <= taller) {
+    if (section.keep && height <= taller && (section.keep === true || room < section.keep)) {
       const other = fillGaps && queue.length < sections.length ? queue.findIndex((s, i) => i > 0 && sectionHeight(s) <= room) : -1;
       if (other > 0) put(drawn(queue.splice(other, 1)[0]));
       else next();
@@ -108,8 +112,7 @@ function fill<N>(sections: Section<N>[], heightOf: (region: number) => number, {
       if (taken > room) break;
       count += 1;
     }
-    if (section.foot) count = Math.min(count, Math.max(0, section.rows.length - 2));
-    const fresh = !used && taller <= heightOf(index);
+    if (section.foot) count = Math.min(count, Math.max(0, section.rows.length - (typeof section.keep === "number" ? KEPT_ROWS : 2)));
     if (count < Math.min(MIN_ROWS, section.rows.length) && !fresh) {
       next();
       continue;

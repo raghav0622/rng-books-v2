@@ -40,6 +40,25 @@ function year({ heads = 12, perMonth = 9, months = 12 } = {}) {
   return { ...assembleYear(draft.data), company } as never as Parameters<typeof makeReport>[0];
 }
 
+type Books = { [name: string]: number | Books };
+/** Groups that a statement shows as one line, with what each of their books stands at: minus is a payment. */
+const grouped = (ledgers: Books, accounts: Books = {}) => {
+  const draft = makeDraft(emptyYearData({ name: "2026-27", fyStart: new Date(2026, 3, 1), fyEnd: new Date(2027, 2, 31) }));
+  const cash = draft.createAccount({ name: "Cash", group: BALANCE_SHEET_GROUP_ID } as never).id;
+  const make = (type: "Account" | "Ledger", books: Books, group: string, summarize: boolean) =>
+    Object.entries(books).forEach(([name, own]) => {
+      if (typeof own === "object") return make(type, own, draft.createGroup({ name, type, summarize, group } as never).id, false);
+      const { id } = type === "Account" ? draft.createAccount({ name, group } as never) : draft.createLedger({ name, group } as never);
+      const [from, to, kind] = type === "Account" ? [id, cash, "account-book"] : [cash, id, "ledger-book"];
+      draft.createSimpleVoucher({ date: new Date(2026, 5, 3), amount: Math.abs(own), type: own > 0 ? "CR" : "DR", primaryBook: from, primaryBookType: "account-book", secondaryBook: to, secondaryBookType: kind, particular: "" } as never);
+    });
+  make("Ledger", ledgers, CAPITAL_ACCOUNT_GROUP_ID, true);
+  make("Account", accounts, BALANCE_SHEET_GROUP_ID, true);
+  return { ...assembleYear(draft.data), company } as never as ReturnType<typeof year>;
+};
+/** So many books of one name, all of them payments; or receipts. */
+const wages = (count: number, name = "Wages", amount = -1000) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${name} ${i + 1}`, amount - i]));
+
 const all = (fy: ReturnType<typeof year>) => [...fy.accounts, ...fy.ledgers].map((book) => book.id);
 const none = { statements: false, summaries: false, entries: false, index: false };
 const full = (fy: ReturnType<typeof year>): ReportConfig => ({ title: "Annual report", statements: true, summaries: true, entries: true, index: true, transfers: true, months: true, bookIds: all(fy) });
@@ -66,21 +85,30 @@ describe("the PDF report", () => {
     )
   );
 
-  it("leaves no page half empty, unless the next begins what always has a page of its own", () => {
+  /** No page ends in its upper part, unless the next begins what always has a page of its own. */
+  const expectFull = (paper: ReturnType<typeof makeReport>) => {
     const own = /^(Contents|Balance Sheet|Capital A\/c|Accounts|Ledgers)$/;
+    const { said } = readPaper(paper);
+    const bodies = paper.pages.map((_, at) => said.filter((one) => one.page === at + 1 && one.base > PAGE.top && one.base < PAGE.height - 28).sort((a, b) => a.base - b.base || a.from - b.from));
+    bodies.slice(0, -1).forEach((body, at) => {
+      if (own.test(bodies[at + 1][0].words)) return;
+      const full = (body[body.length - 1].base - PAGE.top) / (PAGE.height - PAGE.top - PAGE.bottom);
+      expect(full, `page ${at + 1} of ${paper.pages.length}, before "${bodies[at + 1][0].words}"`).toBeGreaterThan(0.6);
+    });
+  };
+
+  it("leaves no page half empty, unless the next begins what always has a page of its own", () => {
     const years = [...Object.values(sizes), year({ heads: 25, perMonth: 14 }), year({ heads: 33, perMonth: 21, months: 9 })];
-    years.forEach((fy) =>
-      Object.values(kinds).forEach((config) => {
-        const paper = makeReport(fy, config(fy));
-        const { said } = readPaper(paper);
-        const bodies = paper.pages.map((_, at) => said.filter((one) => one.page === at + 1 && one.base > PAGE.top && one.base < PAGE.height - 28).sort((a, b) => a.base - b.base || a.from - b.from));
-        bodies.slice(0, -1).forEach((body, at) => {
-          if (own.test(bodies[at + 1][0].words)) return;
-          const full = (body[body.length - 1].base - PAGE.top) / (PAGE.height - PAGE.top - PAGE.bottom);
-          expect(full, `page ${at + 1} of ${paper.pages.length}, before "${bodies[at + 1][0].words}"`).toBeGreaterThan(0.6);
-        });
-      })
-    );
+    years.forEach((fy) => Object.values(kinds).forEach((config) => expectFull(makeReport(fy, config(fy)))));
+  });
+
+  it("leaves no page half empty between groups of many books either", () => {
+    const years = [
+      grouped({ Interest: { "Bank interest": 599 }, Site: wages(70, "Site"), Studio: { ...wages(40), Fees: 90000 }, Tax: wages(66, "Tax", 5000) }, { Banks: { ...wages(30, "Bank", 7000), Overdraft: -9000 }, Loans: wages(80, "Loan"), Stock: wages(52, "Stock", 4000) }),
+      grouped({ Gifts: wages(3, "Gift"), Home: wages(58, "Home"), Rent: { ...wages(33, "Rent", 9000), ...wages(31) } }, { Assets: wages(47, "Asset", 8000), Deposits: { FD: 70000 } }),
+      grouped({ Food: wages(9, "Food"), Home: wages(44, "Home"), Office: { ...wages(29, "Office"), Refund: 800 }, Studio: { ...wages(26), ...wages(24, "Fees", 9000) } }, { Banks: wages(21, "Bank", 7000), Friends: { ...wages(28, "Given", 500), ...wages(27, "Taken") } }),
+    ];
+    years.forEach((fy) => [true, false].forEach((statements) => expectFull(makeReport(fy, { ...none, title: "Statements", statements, summaries: true, bookIds: [] }))));
   });
 
   it("prints every entry of every book, once in each of its books", () => {
@@ -112,6 +140,87 @@ describe("the PDF report", () => {
     const pageOf = (fy: ReturnType<typeof year>, id: string) => makeReport(fy, { ...none, title: "Statements", statements: true, summaries: true, bookIds: [] }).marks!.find((mark) => mark.id === id)!.page;
     expect([pageOf(sizes.small, "balance-sheet"), pageOf(sizes.small, "capital-account")]).toEqual([1, 1]);
     expect([pageOf(sizes.large, "balance-sheet"), pageOf(sizes.large, "capital-account")]).toEqual([1, 2]);
+  });
+
+  describe("the groups under a statement, with every book of theirs", () => {
+    const middle = PAGE.width / 2;
+    /** Where the words of one group's card are: from its name to its net balance. */
+    const cardOf = (fy: ReturnType<typeof year>, name: string) => {
+      const { said } = readPaper(makeReport(fy, full(fy)));
+      const begin = said.findIndex((one, at) => one.words === name && /^\d+ books?$/.test(said[at + 1]?.words ?? ""));
+      const end = said.findIndex((one, at) => at > begin && one.words === "Net balance");
+      const card = said.slice(begin, end + 2);
+      return { card, find: (words: string) => card.find((one) => one.words === words)! };
+    };
+
+    it("has Dr on the left and Cr on the right, not one over the other", () => {
+      const fy = grouped({ Interest: { "Bank interest": 599 }, Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(15) } });
+      const { card, find } = cardOf(fy, "Studio");
+      expect(find("Dr").base).toBe(find("Cr").base);
+      expect(find("Dr").to).toBeLessThan(middle);
+      expect(find("Cr").from).toBeGreaterThan(middle);
+      Object.keys(wages(15)).forEach((name) => expect(find(name).to, name).toBeLessThan(middle));
+      ["Fees, Rathi", "Fees, Verma"].forEach((name) => expect(find(name).from, name).toBeGreaterThan(middle));
+      // Both sides begin on one line.
+      expect(find("Fees, Rathi").base).toBe(find("Wages 1").base);
+      // What each side comes to, and the difference.
+      expect(card.map((one) => one.words)).toEqual(expect.arrayContaining(["15,105.00", "1,47,000.00", "1,31,895.00 Cr"]));
+    });
+
+    it("has what is owed on the left and what is there on the right, as the Balance Sheet above it", () => {
+      const fy = grouped({}, { Banks: { "Bank one": 40000, "Bank two": 2500, "Overdraft": -9000 }, Deposits: { "Fixed deposit": 70000 } });
+      const { find } = cardOf(fy, "Banks");
+      expect(find("Overdraft").to).toBeLessThan(middle);
+      ["Bank one", "Bank two"].forEach((name) => expect(find(name).from, name).toBeGreaterThan(middle));
+      expect(find("Overdraft").base).toBe(find("Bank one").base);
+    });
+
+    it("puts the books of a very long side in two lists, the other side still on the right of them", () => {
+      const fy = grouped({ Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(60) } });
+      const { find } = cardOf(fy, "Studio");
+      const [first, second, cr] = ["Wages 1", "Wages 31", "Fees, Rathi"].map(find);
+      expect([second.base, cr.base]).toEqual([first.base, first.base]);
+      expect(second.from).toBeGreaterThan(first.to);
+      expect(cr.from).toBeGreaterThan(second.to);
+      expect(find("Cr").from).toBe(cr.from);
+    });
+
+    it("keeps a long side with groups in it in one list where two would leave no room for the names", () => {
+      const fy = grouped({ Studio: { "Fees, Rathi": 90000, Wages: Object.fromEntries(Object.entries(wages(60)).map(([name, amount]) => [name, amount * 98765])) } });
+      const { card, find } = cardOf(fy, "Studio");
+      expectNeat(makeReport(fy, full(fy)));
+      // No name is broken into bits.
+      Object.keys(wages(60)).forEach((name) => expect(card.some((one) => one.words === name), name).toBe(true));
+      expect(find("Wages 31").base).toBeGreaterThan(find("Wages 1").base);
+    });
+
+    it("shows a group with one book on each side without totals that only say the same again", () => {
+      const fy = grouped({ Rent: { "Shop rent": 96000, "House tax": -4200 } });
+      const { card } = cardOf(fy, "Rent");
+      expect(card.map((one) => one.words)).toEqual(expect.arrayContaining(["House tax", "Shop rent", "91,800.00 Cr"]));
+      expect(card.some((one) => one.words === "Total")).toBe(false);
+    });
+
+    it("has a long name on two lines rather than over the number of its books", () => {
+      const long = "Expenses of the house and of the parents who live in the other one";
+      const fy = grouped({ [long]: { Food: -100, Milk: -200 }, [long + " too"]: { Gas: -300, Water: -400 } });
+      const paper = makeReport(fy, full(fy));
+      expectNeat(paper);
+      const words = readPaper(paper).said.map((one) => one.words).join(" ");
+      expect(words).toContain(long + " 2 books");
+      expect(words).toContain(long + " too 2 books");
+    });
+
+    it("goes on over the page with both sides and their names again when it is longer than a page", () => {
+      const fy = grouped({ Interest: { "Bank interest": 599 }, Studio: { "Fees, Rathi": 90000, ...wages(190) } });
+      const paper = makeReport(fy, full(fy));
+      expectNeat(paper);
+      const { said } = readPaper(paper);
+      const pages = Array.from(new Set(said.filter((one) => /^Wages \d+$/.test(one.words) && one.size > 7 && one.page > 1).map((one) => one.page)));
+      const goesOn = said.find((one, at) => one.words === "Studio" && said[at + 1].words === "continued")!;
+      expect(pages).toContain(goesOn.page);
+      expect(said.some((one) => one.page === goesOn.page && one.words === "Dr" && one.base > goesOn.base && one.base < goesOn.base + 30)).toBe(true);
+    });
   });
 
   it("begins the entries on a new page, and never the index page with anything else", () => {

@@ -65,6 +65,13 @@ describe("breaking lines", () => {
     }
   });
 
+  it("comes to an end where there is no room for even one letter", () => {
+    [3, 0, -20].forEach((width) => {
+      const lines = words([{ text: "To " }, { text: "Shop rent", bold: true }], 8, width);
+      expect(lines.join("").replace(/[- ]/g, ""), `${width} wide`).toBe("ToShoprent");
+    });
+  });
+
   it("counts lines and shortens what has to stay on one", () => {
     expect(lineCount("cng", 7.6, 100)).toBe(1);
     expect(lineCount("By Cash Actual · a long narration that runs on and on", 7.6, 110)).toBe(2);

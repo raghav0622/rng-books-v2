@@ -139,7 +139,7 @@ export function wrapRuns(runs: Run[], size: number, width: number): TextLine[] {
       else if (lines[lines.length - 1].width) lines.push({ pieces: [], width: 0 });
       word.forEach((part) => {
         let rest = part.text;
-        while (textWidth(rest, size, part.bold) > left() + 1e-6) {
+        while (rest && textWidth(rest, size, part.bold) > left() + 1e-6) {
           const { end, dash } = cutWord(rest, size, left(), !!part.bold);
           // Not even one letter fits after what is on the line.
           if (end <= 1 && lines[lines.length - 1].width && left() < size) {

@@ -1,8 +1,9 @@
 import { type Group, BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID, statementWatch } from "../group/_schema";
 import { alphabetical } from "../utils/sortOrder";
 import type { Report } from "./config";
-import { textWidth } from "./letters";
-import { C, COLUMN, FULL, PAD, type R, type S, SIZE, amount, baseIn, ground, partTitle, sideColor, sided, some, strip, titles } from "./look";
+import { textWidth, wrapRuns } from "./letters";
+import { C, COLUMN, FULL, LEADING, PAD, PAGE_HEIGHT, type R, type S, SIZE, amount, baseIn, ground, partTitle, putLines, sideColor, sided, some, strip, titles } from "./look";
+import { GAP, sectionHeight, sum } from "./pageFill";
 import type { Part } from "./pages";
 import { type StatementItem, type Line, flatten, groupedStatementSides } from "./statementLines";
 import { type Cell, figuresRow, gridRows, headRow, totalRow } from "./table";
@@ -63,48 +64,108 @@ function statement(report: Report, { id, title, watch, extra, heads, forward, fi
 function halves(lines: Line[]): Line[][] {
   const cuts = lines.map((_, at) => at).filter((at) => at && lines[at].level !== "item");
   const cut = cuts.length ? cuts.reduce((best, at) => (Math.abs(at - lines.length / 2) <= Math.abs(best - lines.length / 2) ? at : best)) : lines.length;
-  return [lines.slice(0, cut), lines.slice(cut)];
+  return [lines.slice(0, cut), lines.slice(cut)].filter((half) => half.length);
 }
 
-/** One group with every book in it: as wide as a column, or over the whole page with its books in two columns. */
-function groupCard(report: Report, group: Group, scale: number, over = false): S {
-  const width = over ? FULL : COLUMN;
+/** What a group's books come to on both sides: minus on the left and plus on the right, as in the statement above it. */
+const sidesOf = (report: Report, group: Group) => groupedStatementSides(inside(report, group), { crForwardLabel: "", drForwardLabel: "", net: true, force: true });
+
+/** Two groups beside each other are no higher than this: they stay whole. */
+const SHORT = PAGE_HEIGHT / 4;
+/** The names of a group's two sides. */
+const SIDES = { account: ["Liabilities (Cr)", "Assets (Dr)"], ledger: ["Dr", "Cr"] };
+/** From here on a side with far more books than the other has them in two lists: one would leave half the page empty. */
+const LONG = 24;
+/** A group is carried on over the page rather than leave more than this empty. */
+const EMPTY = PAGE_HEIGHT / 3;
+
+/**
+ * One group with every book in it. Its two sides stand beside each other over
+ * the whole page, never one over the other. Books of one side only are as wide
+ * as a column, or `over` the page in two lists.
+ */
+function groupCard(report: Report, group: Group, scale: number, over: boolean): S {
   const size = SIZE * scale;
   const kind = group.type === "Account" ? "account" : "ledger";
-  const { left, right, difference } = groupedStatementSides(inside(report, group), { crForwardLabel: "", drForwardLabel: "", net: true, force: true });
+  const { left, right, leftTotal, rightTotal, difference } = sidesOf(report, group);
+  const both = left.length > 0 && right.length > 0;
+  const width = both || over ? FULL : COLUMN;
   const colour = report.colours.get(group.id);
   const heading = (note: string): R => {
-    const height = size * 2;
-    const base = baseIn(0, height, size * 1.12);
+    const large = size * 1.12;
+    const name = wrapRuns([{ text: group.name, bold: true, color: C.ink }], large, width - PAD * 2 - textWidth(note, size * 0.86) - size);
+    const base = baseIn(0, size * 2, large);
+    const height = size * 2 + (name.length - 1) * large * LEADING;
     return strip(
       height,
       (pen, x, y) => {
         if (colour) ground(pen, colour, x, y, width, height);
-        pen.text(group.name, x + PAD, y + base, size * 1.12, { bold: true, color: C.ink });
+        putLines(pen, name, x + PAD, y + base, large);
         pen.text(note, x + width - PAD, y + base, size * 0.86, { color: C.text, to: "right" });
         pen.line(x, y + height, x + width, y + height, C.edge, 0.6);
       },
       { box: true, mark: note === "continued" ? undefined : { id: "group-" + group.id, name: group.name, under: kind === "account" ? "balance-sheet" : "capital-account" } }
     );
   };
-  // A positive balance is Dr in an account and Cr in a ledger.
-  const sides = [
-    { side: kind === "account" ? "Dr" : "Cr", lines: right },
-    { side: kind === "account" ? "Cr" : "Dr", lines: left },
-  ].filter(({ lines }) => lines.length);
-  const table = (columns: { side?: string; lines: Line[] }[]) => [
-    ...(columns[0].side ? [headRow(columns.map(({ side, lines }) => ({ text: side!, right: amount(lines.reduce((sum, line) => (line.level === "group" ? sum : sum + line.balance), 0)) })), { width, size: size * 0.86, strong: 1 })] : []),
-    ...gridRows(columns.map(({ lines }) => cellsOf(report, lines, size)), { width, size, strong: columns[0].side ? 1 : undefined, has: report.pageOf }),
-  ];
-  const rows = sides.length < 2 ? table((over ? halves(sides[0].lines) : [sides[0].lines]).map((lines) => ({ lines }))) : over ? table(sides) : sides.flatMap((side) => table([side]));
-  const books = right.concat(left).filter((line) => line.book).length;
+  /** Lists of books beside each other, with a strong line between those of the left side and those of the right. */
+  const table = (lefts: Line[][], rights: Line[][]): R[] => {
+    const lists = [...lefts, ...rights];
+    const strong = both ? lefts.length : undefined;
+    const head = both ? headRow(lists.map((_, at) => ({ text: at === 0 ? SIDES[kind][0] : at === strong ? SIDES[kind][1] : "", right: "Amount ₹" })), { width, size: size * 0.86, strong }) : undefined;
+    const rows = gridRows(lists.map((lines) => cellsOf(report, lines, size)), { width, size, strong, head, has: report.pageOf });
+    // One amount on each side is its own total.
+    if (both && left.length + right.length > 2) {
+      const totals = [
+        { label: "Total", value: amount(leftTotal), from: 0, to: lefts.length },
+        { label: "Total", value: amount(rightTotal), from: lefts.length, to: lists.length },
+      ];
+      rows.push(totalRow(totals, { width, count: lists.length, size, strong, head }));
+    }
+    return rows;
+  };
+  let rows = both ? table([left], [right]) : table(over ? halves(left.concat(right)) : [left.concat(right)], []);
+  const [more, fewer] = left.length > right.length ? [left, right] : [right, left];
+  if (both && more.length > Math.max(LONG, fewer.length * 2)) {
+    const lower = more === left ? table(halves(left), [right]) : table([left], halves(right));
+    // Not where the names would then go over many lines.
+    if (sum(lower) < sum(rows) * 0.75) rows = lower;
+  }
+  const books = left.concat(right).filter((line) => line.book).length;
   return {
     title: heading(`${books} ${books === 1 ? "book" : "books"}`),
     again: heading("continued"),
     rows,
     foot: totalRow([{ label: "Net balance", value: sided(difference, kind), color: sideColor(difference), from: 0, to: 1 }], { width, count: 1, size }),
-    keep: true,
+    keep: over ? EMPTY : true,
   };
+}
+
+/**
+ * The groups in their order, each over the whole page. Two that have books on
+ * one side only stand beside each other where that takes less paper, what stays
+ * empty under the shorter one counted in.
+ */
+function groupParts(report: Report, groups: Group[], scale: number): Part[] {
+  const parts: Part[] = [];
+  const oneSided = (group?: Group) => {
+    const { left, right } = group ? sidesOf(report, group) : { left: [], right: [] };
+    return !left.length !== !right.length;
+  };
+  for (let at = 0; at < groups.length; at += 1) {
+    const over = groupCard(report, groups[at], scale, true);
+    if (oneSided(groups[at]) && oneSided(groups[at + 1])) {
+      const two = [groups[at], groups[at + 1]].map((group) => groupCard(report, group, scale, false));
+      const [one, other] = two.map(sectionHeight);
+      const most = Math.max(one, other);
+      if (most <= SHORT && most + Math.abs(one - other) / 2 < sectionHeight(over) + GAP + sectionHeight(groupCard(report, groups[at + 1], scale, true))) {
+        parts.push({ columns: 2, sections: two });
+        at += 1;
+        continue;
+      }
+    }
+    parts.push({ columns: 1, sections: [over] });
+  }
+  return parts;
 }
 
 /** Groups that stand as one line on a statement; one whose books are all nil has nothing to show. */
@@ -149,16 +210,12 @@ export function statementParts(report: Report): Part[] {
       },
     ],
   ];
+  const groupsTitle = (title: string, scale: number) => partTitle({ title: `Groups of the ${title}`, note: config.statements ? "one line above, every book here" : "", size: 11 * Math.min(scale, 1.2) });
   const made = parts.map(([type, props]) => {
     const own = groups.filter((group) => group.type === type);
     return (scale: number): Part[] => [
       ...(config.statements ? [{ sections: statement(report, props, scale) }] : []),
-      {
-        columns: own.length > 1 ? 2 : 1,
-        gap: 9,
-        heading: { title: partTitle({ title: `Groups of the ${props.title}`, note: config.statements ? "one line above, every book here" : "", size: 11 * Math.min(scale, 1.2) }) },
-        sections: own.map((group) => groupCard(report, group, scale, own.length === 1)),
-      },
+      ...groupParts(report, own, scale).map((part, at) => (at ? part : { ...part, heading: { title: groupsTitle(props.title, scale) } })),
     ];
   });
   if (!config.statements && !groups.length) return [];

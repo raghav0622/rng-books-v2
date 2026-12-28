@@ -1,5 +1,7 @@
 "use client";
 
+import { AppLockDialog } from "@/core/lock/AppLockDialog";
+import { lockNow, useAppLock } from "@/core/lock/appLock";
 import { NotificationsDialog } from "@/core/pwa/NotificationsDialog";
 import { forgetReminders } from "@/core/pwa/notify";
 import { OfflineNote } from "./OfflineNote";
@@ -14,7 +16,7 @@ import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { formatShortcut } from "@/components/formatShortcut";
 export { HeaderTitleContext };
 export { BrandMark };
-import { HelpOutline, Logout, NotificationsNoneOutlined } from "@mui/icons-material";
+import { Fingerprint, HelpOutline, LockOutlined, Logout, NotificationsNoneOutlined, UnfoldMore } from "@mui/icons-material";
 import {
   Avatar,
   Box,
@@ -116,50 +118,89 @@ function useSignOut() {
   };
 }
 
-function UserMenu() {
+/** The person who is signed in, and what is set for them: a row in the sidebar, elsewhere the avatar alone. */
+function UserMenu({ row }: { row?: boolean }) {
   const user = useCurrentUserStrict();
   const signOut = useSignOut();
   const [notifications, setNotifications] = useState(false);
+  const [lockSettings, setLockSettings] = useState(false);
+  const lockOn = !!useAppLock();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  const avatar = (
+    <Avatar
+      sx={{
+        width: { xs: 32, sm: 36 },
+        height: { xs: 32, sm: 36 },
+        fontSize: 15,
+        fontWeight: 700,
+        background: tokens.brandGradient,
+      }}
+    >
+      {user.name?.[0]?.toUpperCase() || "?"}
+    </Avatar>
+  );
+  const nameAndEmail = (
+    <>
+      <Typography noWrap sx={{ fontSize: row ? 13.5 : undefined, fontWeight: 700 }}>
+        {user.name}
+      </Typography>
+      <Typography noWrap sx={{ fontSize: row ? 12 : 14, color: "text.secondary" }}>
+        {user.email}
+      </Typography>
+    </>
+  );
 
   return (
     <>
-      <Tooltip title={user.name || "Account"}>
-        <IconButton onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
-          <Avatar
-            sx={{
-              width: { xs: 32, sm: 36 },
-              height: { xs: 32, sm: 36 },
-              fontSize: 15,
-              fontWeight: 700,
-              background: tokens.brandGradient,
-            }}
-          >
-            {user.name?.[0]?.toUpperCase() || "?"}
-          </Avatar>
-        </IconButton>
-      </Tooltip>
+      {row ? (
+        <ButtonBase
+          aria-haspopup="menu"
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{
+            gap: 1,
+            p: 1,
+            flexShrink: 0,
+            borderRadius: 3,
+            bgcolor: "#fff",
+            border: "1px solid #E4E4E7",
+            "&:hover": { borderColor: "#A1A1AA" },
+          }}
+        >
+          {avatar}
+          <Box sx={{ minWidth: 0, flex: 1, textAlign: "left" }}>{nameAndEmail}</Box>
+          <UnfoldMore sx={{ fontSize: 18, color: "text.secondary" }} />
+        </ButtonBase>
+      ) : (
+        <Tooltip title={user.name || "Account"}>
+          <IconButton onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25 }}>
+            {avatar}
+          </IconButton>
+        </Tooltip>
+      )}
       <Menu
         anchorEl={anchor}
         open={!!anchor}
         onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { minWidth: 240 } } }}
+        anchorOrigin={row ? { vertical: "top", horizontal: "left" } : { vertical: "bottom", horizontal: "right" }}
+        transformOrigin={row ? { vertical: "bottom", horizontal: "left" } : { vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { minWidth: row ? SIDEBAR_WIDTH - 24 : 240 } } }}
       >
-        <Box sx={{ px: 2, py: 1.25 }}>
-          <Typography fontWeight={700}>{user.name}</Typography>
-          <Typography variant="body2" color="text.secondary" noWrap>
-            {user.email}
-          </Typography>
-        </Box>
-        <Divider sx={{ my: 0.5 }} />
-        <MenuItem component={Link} href="/docs" onClick={() => setAnchor(null)}>
-          <ListItemIcon>
-            <HelpOutline fontSize="small" />
-          </ListItemIcon>
-          Help & docs
-        </MenuItem>
+        {/* The sidebar shows these beside the menu already. */}
+        {row
+          ? null
+          : [
+              <Box key="who" sx={{ px: 2, py: 1.25 }}>
+                {nameAndEmail}
+              </Box>,
+              <Divider key="line" sx={{ my: 0.5 }} />,
+              <MenuItem key="help" component={Link} href="/docs" onClick={() => setAnchor(null)}>
+                <ListItemIcon>
+                  <HelpOutline fontSize="small" />
+                </ListItemIcon>
+                Help & docs
+              </MenuItem>,
+            ]}
         <MenuItem
           onClick={() => {
             setAnchor(null);
@@ -171,6 +212,30 @@ function UserMenu() {
           </ListItemIcon>
           Notifications
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            setLockSettings(true);
+          }}
+        >
+          <ListItemIcon>
+            <Fingerprint fontSize="small" />
+          </ListItemIcon>
+          App lock
+        </MenuItem>
+        {lockOn ? (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              lockNow();
+            }}
+          >
+            <ListItemIcon>
+              <LockOutlined fontSize="small" />
+            </ListItemIcon>
+            Lock now
+          </MenuItem>
+        ) : null}
         <InstallMenuItem onDone={() => setAnchor(null)} />
         <MenuItem
           onClick={async () => {
@@ -186,6 +251,7 @@ function UserMenu() {
         </MenuItem>
       </Menu>
       {notifications ? <NotificationsDialog onClose={() => setNotifications(false)} /> : null}
+      {lockSettings ? <AppLockDialog onClose={() => setLockSettings(false)} /> : null}
     </>
   );
 }
@@ -259,48 +325,6 @@ function SidebarNavLink({ item }: { item: DashboardNavItem }) {
         </Box></KeyboardOnly>
       ) : null}
     </ButtonBase>
-  );
-}
-
-function SidebarUser() {
-  const user = useCurrentUserStrict();
-  const signOut = useSignOut();
-  const [notifications, setNotifications] = useState(false);
-  return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={0.75}
-      sx={{
-        p: 1,
-        borderRadius: 3,
-        bgcolor: "#fff",
-        border: "1px solid #E4E4E7",
-      }}
-    >
-      <Avatar sx={{ width: 34, height: 34, fontSize: 14, fontWeight: 700, background: tokens.brandGradient }}>
-        {user.name?.[0]?.toUpperCase() || "?"}
-      </Avatar>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography noWrap sx={{ color: "#27272A", fontWeight: 700, fontSize: 13.5 }}>
-          {user.name}
-        </Typography>
-        <Typography noWrap sx={{ color: "#71717A", fontSize: 12 }}>
-          {user.email}
-        </Typography>
-      </Box>
-      {notifications ? <NotificationsDialog onClose={() => setNotifications(false)} /> : null}
-      <Tooltip title="Notifications">
-        <IconButton size="small" aria-label="Notifications" onClick={() => setNotifications(true)} sx={{ color: "#71717A", "&:hover": { color: "#27272A" } }}>
-          <NotificationsNoneOutlined fontSize="small" />
-        </IconButton>
-      </Tooltip>
-      <Tooltip title="Log out">
-        <IconButton size="small" aria-label="Log out" onClick={signOut} sx={{ color: "#71717A", "&:hover": { color: "#27272A" } }}>
-          <Logout fontSize="small" />
-        </IconButton>
-      </Tooltip>
-    </Stack>
   );
 }
 
@@ -466,7 +490,7 @@ export function DashboardLayout({
             <HelpOutline sx={{ fontSize: 19 }} />
             Help & docs
           </ButtonBase>
-          <SidebarUser />
+          <UserMenu row />
         </Box>
       ) : null}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { AttachmentPicker } from "@/core/bills/AttachmentPicker";
+import { AttachmentPicker, AttachmentThumbs } from "@/core/bills/AttachmentPicker";
 import { currency } from "@/schema-utils";
 import { ChevronLeft, ChevronRight } from "@mui/icons-material";
 import {
@@ -130,6 +130,8 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
             </Alert>
           ) : null}
 
+          {form.filesFirst ? <AttachmentThumbs files={form.files} onRemove={form.removeFile} /> : null}
+
           <Box>
             <Stack
               direction="row"
@@ -258,7 +260,7 @@ export function PhoneEntryForm({ form }: { form: EntryForm }) {
           {editing ? (
             <EntryAttachments entry={editing} sx={{ height: 44 }} />
           ) : (
-            <AttachmentPicker files={form.files} onAdd={form.addFiles} onRemove={form.removeFile} buttonSx={{ height: 44, flex: "1 1 auto" }} />
+            <AttachmentPicker files={form.files} hideFiles={form.filesFirst} onAdd={form.addFiles} onRemove={form.removeFile} buttonSx={{ height: 44, flex: "1 1 auto" }} />
           )}
         </Stack>
       </DialogContent>

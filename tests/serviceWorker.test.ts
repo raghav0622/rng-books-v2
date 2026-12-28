@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/share/route";
+import { takeSharedFiles } from "@/core/bills/sharedFiles";
 
 const ORIGIN = "https://books.test";
 const code = readFileSync("public/sw.js", "utf8");
@@ -42,10 +44,8 @@ function start(build: string, stores = new Map<string, Map<string, Response>>())
     clients: { claim: async () => undefined, matchAll: async () => windows, openWindow: async (url: string) => posted.push(url) },
     Notification: { permission: "granted" },
   };
-  runInNewContext(code, {
-    self, URL, Response, fetch: load, setTimeout, Promise, Date, Notification: self.Notification,
-    caches: { open, keys: async () => Array.from(stores.keys()), delete: async (name: string) => stores.delete(name) },
-  });
+  const caches = { open, keys: async () => Array.from(stores.keys()), delete: async (name: string) => stores.delete(name) };
+  runInNewContext(code, { self, URL, Response, fetch: load, setTimeout, Promise, Date, Notification: self.Notification, caches });
   const fire = async (type: string, event: any = {}) => {
     const waits: Promise<unknown>[] = [];
     let answer: Promise<Response> | undefined;
@@ -55,7 +55,7 @@ function start(build: string, stores = new Map<string, Map<string, Response>>())
     return response;
   };
   const visit = (path: string) => fire("fetch", { request: { method: "GET", url: ORIGIN + path, mode: "navigate" } });
-  return { net, stores, shown, posted, windows, fire, visit, say: (data: any) => fire("message", { data }) };
+  return { net, stores, caches, shown, posted, windows, fire, visit, say: (data: any) => fire("message", { data }) };
 }
 
 describe("offline pages", () => {
@@ -127,5 +127,62 @@ describe("reminders", () => {
     sw.windows.push({ focused: false, postMessage: (m: any) => messages.push({ ...m }), focus: async () => undefined });
     await click();
     expect(messages).toEqual([{ type: "open", url: "/x" }]);
+  });
+});
+
+describe("shared from another app", () => {
+  const share = (sw: ReturnType<typeof start>, ...files: File[]) => {
+    const body = new FormData();
+    files.forEach((file) => body.append("files", file));
+    return sw.fire("fetch", { request: new Request(`${ORIGIN}/share`, { method: "POST", body }) });
+  };
+  const photo = (name: string, text = name) => new File([text], name, { type: "image/png" });
+  const seen = async (files: File[]) => Promise.all(files.map(async (file) => [file.name, file.type, await file.text()]));
+  let sw: ReturnType<typeof start>;
+  beforeEach(() => {
+    sw = start("b1");
+    vi.stubGlobal("caches", sw.caches);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("opens the app and hands it the files, once", async () => {
+    const answer = await share(sw, photo("GPay ₹500.png", "one"), new File(["two"], "bill.pdf", { type: "application/pdf" }));
+    expect([answer!.status, answer!.headers.get("location")]).toEqual([303, `${ORIGIN}/?do=shared`]);
+    expect(await seen(await takeSharedFiles())).toEqual([
+      ["GPay ₹500.png", "image/png", "one"],
+      ["bill.pdf", "application/pdf", "two"],
+    ]);
+    expect(await takeSharedFiles()).toEqual([]);
+  });
+
+  it("keeps only the last share, and nothing for more than an hour", async () => {
+    await share(sw, photo("first.png"), photo("second.png"));
+    await share(sw, photo("third.png"));
+    expect((await takeSharedFiles()).map((file) => file.name)).toEqual(["third.png"]);
+    await share(sw, photo("old.png"));
+    vi.useFakeTimers({ now: Date.now() + 61 * 60_000, toFake: ["Date"] });
+    expect(await takeSharedFiles()).toEqual([]);
+    vi.useRealTimers();
+    expect(await takeSharedFiles()).toEqual([]);
+  });
+
+  it("still opens the app when the files cannot be kept", async () => {
+    sw.caches.open = async () => {
+      throw new Error("no space");
+    };
+    expect((await share(sw, photo("a.png")))!.headers.get("location")).toBe(`${ORIGIN}/?do=shared`);
+    expect(await takeSharedFiles()).toEqual([]);
+  });
+
+  it("opens the app from the server too, when the service worker was not there", async () => {
+    const answer = await POST();
+    expect([answer.status, answer.headers.get("location")]).toEqual([303, "/?do=shared"]);
+  });
+
+  it("leaves every other form of the app alone", async () => {
+    expect(await sw.fire("fetch", { request: new Request(`${ORIGIN}/other`, { method: "POST", body: "x" }) })).toBeUndefined();
   });
 });

@@ -134,6 +134,12 @@ export function ImportTransactionsButton({
     );
   };
 
+  const showProblem = (err: unknown, otherwise: string) => {
+    setRows([]);
+    setIssues([{ rowNumber: 0, message: err instanceof Error ? err.message : otherwise }]);
+    setOpen(true);
+  };
+
   const onPick = async (file: File | null) => {
     if (!file) {
       return;
@@ -152,17 +158,7 @@ export function ImportTransactionsButton({
       setIssues(parsed.issues);
       setOpen(true);
     } catch (err) {
-      setRows([]);
-      setIssues([
-        {
-          rowNumber: 0,
-          message:
-            err instanceof Error
-              ? err.message
-              : "The Excel file could not be read.",
-        },
-      ]);
-      setOpen(true);
+      showProblem(err, "The Excel file could not be read.");
     } finally {
       setBusy(false);
     }
@@ -268,7 +264,16 @@ export function ImportTransactionsButton({
     }
   };
 
-  const template = () => downloadTransactionImportTemplate(fireDate(fy.fyStart), existingBooks, fixedBook);
+  const template = async () => {
+    setBusy(true);
+    try {
+      await downloadTransactionImportTemplate(fireDate(fy.fyStart), existingBooks, fixedBook);
+    } catch (err) {
+      showProblem(err, "The template could not be made.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <>

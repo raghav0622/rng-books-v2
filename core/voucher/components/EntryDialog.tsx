@@ -373,7 +373,13 @@ export function EntryDialog(props: EntryFormProps) {
       maxWidth="sm"
     >
       <DialogTitle sx={{ pr: 7 }}>
-        {editing ? "Edit entry" : prefill?.date ? "Copy entry" : "New entry"}
+        {editing ? "Edit entry" : prefill?.date && !prefill.files ? "Copy entry" : "New entry"}
+        {/* From another app: no page behind it said whose books these are. */}
+        {prefill?.files ? (
+          <Typography noWrap sx={{ fontSize: 13, color: "text.secondary" }}>
+            {form.fy.company?.name} · FY {form.fy.name}
+          </Typography>
+        ) : null}
         <Tooltip title={hasKeyboard ? "Close (Esc)" : ""}>
           <IconButton aria-label="Close" onClick={onClose} sx={{ position: "absolute", right: { xs: 8, sm: 16 }, top: 12 }}>
             <Close />

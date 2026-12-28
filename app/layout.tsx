@@ -31,6 +31,7 @@ import {
 } from "@/core";
 import { User } from "@/core/auth/_schema";
 import { INSTALL_SCRIPT } from "@/core/layout/InstallApp";
+import { AppLockGate } from "@/core/lock/AppLockGate";
 import { PwaRunner } from "@/core/pwa/PwaRunner";
 import { useUserResource } from "@/core/resources";
 import { RouteProgress } from "@/core/navigation/RouteProgress";
@@ -145,7 +146,11 @@ const SignedInApp: React.FC<PropsWithChildren & { uid: string }> = ({
     return <LoginPage />;
   }
 
-  return <UserProvider value={user}>{children}</UserProvider>;
+  return (
+    <UserProvider value={user}>
+      <AppLockGate>{children}</AppLockGate>
+    </UserProvider>
+  );
 };
 
 const Authenticate: React.FC<PropsWithChildren> = ({ children }) => {

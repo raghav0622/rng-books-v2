@@ -6,8 +6,8 @@ import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useAccountsList } from "../../account";
-import { MAX_BILLS, deleteBillFiles, useBillStorage, useSendBill } from "../../bills/_api";
-import { attachmentProblem } from "../../bills/shrinkImage";
+import { deleteBillFiles, useBillStorage, useSendBill } from "../../bills/_api";
+import { addPicked } from "../../bills/shrinkImage";
 import { useLedgersList } from "../../ledger";
 import { useFYWatch } from "../../state";
 import { alphabetical } from "../../utils/sortOrder";
@@ -17,7 +17,7 @@ import { Bill, BookType, SimpleVoucher } from "../_schema";
 import { duplicateKey } from "../duplicates";
 import { evaluateAmount, parseSmartDate, pastNarrations, usualBooks } from "../keyboardEntry";
 
-/** Values a new entry starts with (a copy, a quick entry from search). */
+/** Values a new entry starts with (a copy, a quick entry from search, a shared file). */
 export type EntryPrefill = {
   date?: Date;
   secondaryBook?: string | null;
@@ -25,6 +25,8 @@ export type EntryPrefill = {
   type?: "CR" | "DR";
   particular?: string | null;
   reference?: string | null;
+  /** Shared from another app. Empty: it was shared, but did not arrive. */
+  files?: File[];
 };
 
 export type EntryFormProps = {
@@ -39,7 +41,6 @@ export type EntryFormProps = {
 };
 
 export type EntryBook = { id: string; name: string; recordType: string; group?: string; locked?: boolean };
-export type EntryFile = { id: string; file: File };
 export type EntryProblem = "book" | "date" | "linked" | "amount";
 
 export const SHOW_DATE = "DD-MM-YY";
@@ -98,8 +99,11 @@ export function useEntryForm({ defaultBookId, prefill, editing, onClose, onSaved
   const [type, setType] = useState<"CR" | "DR">(editing?.type ?? prefill?.type ?? "CR");
   const [particular, setParticular] = useState(editing?.particular ?? prefill?.particular ?? "");
   const [reference, setReference] = useState(editing?.reference ?? prefill?.reference ?? "");
-  const [files, setFiles] = useState<EntryFile[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [shared] = useState(() => addPicked([], prefill?.files ?? []));
+  const [files, setFiles] = useState(shared.files);
+  const [error, setError] = useState<string | null>(
+    prefill?.files && !prefill.files.length ? "The shared file did not arrive. Add it with “Add attachment”." : shared.problem
+  );
   const [saved, setSaved] = useState<{ count: number; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -155,11 +159,9 @@ export function useEntryForm({ defaultBookId, prefill, editing, onClose, onSaved
   const firstProblem = (Object.keys(problems) as EntryProblem[]).find((key) => problems[key]) ?? null;
 
   const addFiles = (picked: File[]) => {
-    const refused = picked.map(attachmentProblem).filter(Boolean);
-    const good = picked.filter((file) => !attachmentProblem(file)).map((file) => ({ id: uuidv4(), file }));
-    const room = MAX_BILLS - files.length;
-    setError(refused[0] ?? (good.length > room ? `An entry can have ${MAX_BILLS} attachments.` : null));
-    setFiles([...files, ...good.slice(0, Math.max(0, room))]);
+    const next = addPicked(files, picked);
+    setFiles(next.files);
+    setError(next.problem);
   };
   const removeFile = (id: string) => setFiles((prev) => prev.filter((item) => item.id !== id));
 
@@ -278,6 +280,8 @@ export function useEntryForm({ defaultBookId, prefill, editing, onClose, onSaved
     reference,
     setReference,
     files,
+    /** The entry is being made for these files: they are looked at while it is typed. */
+    filesFirst: shared.files.length > 0 && !saved,
     changed,
     addFiles,
     removeFile,

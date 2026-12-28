@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildTransactionImportTemplate,
   findImportBook,
@@ -151,12 +151,12 @@ describe("books named in an import", () => {
 });
 
 describe("import template", () => {
-  it("has a book dropdown over the Books sheet and no create columns", () => {
+  it("has a book dropdown over the Books sheet and no create columns", async () => {
     const books = [
       { id: "a", name: "Cash", recordType: "account-book" as const, groupName: "Cash-in-Hand" },
       { id: "l", name: "Rent", recordType: "ledger-book" as const, groupName: "Expenses" },
     ];
-    const workbook = buildTransactionImportTemplate(new Date(2024, 3, 1), books);
+    const workbook = await buildTransactionImportTemplate(new Date(2024, 3, 1), books);
     const sheet = workbook.getWorksheet("Transactions")!;
     expect(sheet.getRow(1).values).toEqual([undefined, "Date", "Book", "Particular", "CR", "DR", "Link Book"]);
     expect(sheet.getCell("E5").dataValidation).toMatchObject({ type: "decimal" });
@@ -167,15 +167,43 @@ describe("import template", () => {
     expect(list.getRow(2).values).toEqual([undefined, "Cash", "Account", "Cash-in-Hand"]);
   });
 
-  it("leaves the fixed book out of its own dropdown", () => {
+  it("leaves the fixed book out of its own dropdown", async () => {
     const books = [
       { id: "a", name: "Bank", recordType: "account-book" as const },
       { id: "l", name: "Rent", recordType: "ledger-book" as const },
     ];
-    const workbook = buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" });
+    const workbook = await buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" });
     expect(workbook.getWorksheet("Transactions")!.getRow(1).values).toEqual([undefined, "Date", "Particular", "CR", "DR", "Link Book"]);
     expect(workbook.getWorksheet("Transactions")!.getCell("E5").dataValidation).toMatchObject({ type: "list" });
     expect(workbook.getWorksheet("Transactions")!.getCell("C5").dataValidation).toMatchObject({ type: "decimal" });
     expect(workbook.getWorksheet("Books")!.rowCount).toBe(2);
   });
+});
+
+// Every page of the app loads this module: the 900 kB library must not come with it.
+it("loads the Excel library only when a file is read or a template is made", async () => {
+  const loaded = vi.fn();
+  vi.doMock("exceljs", async (load) => {
+    loaded();
+    return load();
+  });
+  vi.resetModules();
+  const fresh = await import("@/core/voucher/importTransactionsExcel");
+  expect(loaded).not.toHaveBeenCalled();
+  const file = await fresh.buildTransactionImportTemplate(new Date(2024, 3, 1), []);
+  expect(loaded).toHaveBeenCalledTimes(1);
+  file.getWorksheet("Transactions")!.getRow(2).values = ["05-04-2024", "Cash", "Tea", null, 40, "Office"];
+  const { rows } = await fresh.parseTransactionImportBuffer((await file.xlsx.writeBuffer()) as ArrayBuffer, new Date(2024, 3, 1), new Date(2025, 2, 31));
+  expect(rows).toMatchObject([{ bookName: "Cash", linkBookName: "Office", type: "DR", amount: 40 }]);
+  vi.doUnmock("exceljs");
+});
+
+it("says what to do when the Excel library cannot be fetched", async () => {
+  vi.doMock("exceljs", () => {
+    throw new Error("Loading chunk 77 failed.");
+  });
+  vi.resetModules();
+  const fresh = await import("@/core/voucher/importTransactionsExcel");
+  await expect(fresh.buildTransactionImportTemplate(new Date(2024, 3, 1), [])).rejects.toThrow("Check the connection");
+  vi.doUnmock("exceljs");
 });

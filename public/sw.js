@@ -1,5 +1,6 @@
 /*
- * RNG Books service worker: works without internet, and shows reminders.
+ * RNG Books service worker: works without internet, shows reminders, and takes
+ * what is shared from other apps.
  *
  * It is registered as /sw.js?v=<build>, so every deployment installs its own.
  * - Files (/_next/static, fonts) never change at an address: saved copy first.
@@ -12,6 +13,7 @@ const BUILD = new URL(self.location.href).searchParams.get("v") || "0";
 const FILES = "rng-files-2";
 const PAGES = "rng-pages-" + BUILD;
 const NOTES = "rng-notes";
+const SHARED = "rng-shared";
 const EXTRA = [
   "/manifest.webmanifest",
   "/icon-192.png",
@@ -147,6 +149,24 @@ async function saveApp(pages) {
   }
 }
 
+/* ---------- shared from another app ---------- */
+
+/** Keeps the shared files on this device until New entry takes them (sharedFiles.ts). */
+async function receiveShare(request) {
+  try {
+    const files = (await request.formData()).getAll("files").filter((file) => file.size);
+    await caches.delete(SHARED);
+    const box = await caches.open(SHARED);
+    for (let i = 0; i < files.length; i += 1) {
+      const headers = { "content-type": files[i].type, "x-name": encodeURIComponent(files[i].name), "x-at": String(Date.now()) };
+      await box.put("/__shared/" + i, new Response(files[i], { headers }));
+    }
+  } catch {
+    // The form opens all the same and says that nothing came.
+  }
+  return Response.redirect(self.location.origin + "/?do=shared", 303);
+}
+
 /* ---------- reminders ---------- */
 
 const HOUR = 60 * 60 * 1000;
@@ -213,8 +233,12 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
+  if (request.method === "POST" && url.origin === self.location.origin && url.pathname === "/share") {
+    event.respondWith(receiveShare(request));
+    return;
+  }
+  if (request.method !== "GET") return;
   // Firebase, Google sign-in and every other site go straight to the network.
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") event.respondWith(openPage(event, url));

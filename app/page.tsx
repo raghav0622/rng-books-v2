@@ -15,11 +15,12 @@ import {
 import { Add, ArrowForward, MenuBookRounded } from "@mui/icons-material";
 import { AutoBackupRunner, RestoreButton } from "@/core/backup/BackupUI";
 import { SearchItem, SearchPalette } from "@/core/search/SearchPalette";
-import { readLastYear } from "@/core/company/lastYear";
+import { readLastYear, yearToOpen, yearsOf } from "@/core/company/lastYear";
 import Link from "@/core/navigation/Link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AddBusinessOutlinedIcon from "@mui/icons-material/AddBusinessOutlined";
-import { Box, Button, ButtonBase, Container, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, ButtonBase, Container, Stack, Typography } from "@mui/material";
 
 function greeting() {
   const hour = new Date().getHours();
@@ -38,16 +39,17 @@ export default function UserDashboardPage() {
   const lastOpen = compaines
     .flatMap((company) => (company.fy ?? []).map((year) => ({ company, year })))
     .find(({ year }) => year.id === lastYear);
-  // From the installed app's icon menu or a notification: go on to the last
-  // year, or on a new device to the only one that is open.
+  // From the installed app's icon menu, a notification or the phone's share list:
+  // go on to the year it is for. On a new device that may have to be asked.
   const router = useRouter();
-  const openYears = compaines.flatMap((company) => (company.fy ?? []).filter((year) => !year.locked));
-  const wantedYear = lastOpen?.year.id ?? (openYears.length === 1 ? openYears[0].id : undefined);
+  const asked = useSearchParams()?.get("do");
+  const askedYear = asked ? yearToOpen(compaines, readLastYear(), asked !== "entries") : undefined;
+  const placeIn = (yearId: string) => `/company/${yearId}` + (asked === "entries" ? "/transactions" : `?do=${asked}`);
+  const askedPlace = askedYear && placeIn(askedYear);
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("do");
-    if (!wanted || !wantedYear) return;
-    router.replace(`/company/${wantedYear}` + (wanted === "entries" ? "/transactions" : `?do=${wanted}`));
-  }, [wantedYear, router]);
+    if (askedPlace) router.replace(askedPlace);
+  }, [askedPlace, router]);
+  const choices = asked && !askedYear ? compaines.flatMap((company) => yearsOf(company).filter((year) => !year.locked).map((year) => ({ company, year }))) : [];
   const hasKeyboard = useHasKeyboard();
   const getItems = useCallback(
     (): SearchItem[] => [
@@ -119,6 +121,20 @@ export default function UserDashboardPage() {
           actions={<RestoreButton />}
         />
         <AutoBackupRunner companies={compaines} />
+        {choices.length ? (
+          <Alert severity="info" icon={false} sx={{ mb: 1.25 }}>
+            <Typography sx={{ mb: 1, fontWeight: 700 }}>
+              {asked === "shared" ? "Which books is the shared file for?" : "Which books do you want to open?"}
+            </Typography>
+            <Stack direction="row" flexWrap="wrap" gap={1}>
+              {choices.map(({ company, year }) => (
+                <Button key={year.id} component={Link} href={placeIn(year.id)} variant="outlined" sx={{ minHeight: 40, bgcolor: "#fff" }}>
+                  {company.name} · {year.name}
+                </Button>
+              ))}
+            </Stack>
+          </Alert>
+        ) : null}
         {compaines.length > 0 ? (
           <>
             <InstallBar />

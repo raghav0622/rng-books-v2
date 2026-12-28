@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "@/core/navigation/useRouter";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { dayInName, takeSharedFiles } from "../bills/sharedFiles";
+import { useAppLock } from "../lock/appLock";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";
 import { EntryDialog } from "../voucher/components/EntryDialog";
@@ -93,16 +95,25 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   );
   const openRecurring = useCallback(() => setRecurring(true), []);
   const openShortcuts = useCallback(() => setHelp(true), []);
-  // "?do=entry" and "?do=monthly" come from notifications and the app icon's menu.
+  /** Shared from another app: mostly the screenshot of a payment made, on the day in its name or else today. */
+  const openShared = useCallback(async () => {
+    const files = await takeSharedFiles();
+    openEntry({ prefill: { files, type: "DR", date: files.map((file) => dayInName(file.name)).find(Boolean) ?? new Date() } });
+  }, [openEntry]);
+  // "?do=entry" and "?do=monthly" come from notifications and the app icon's menu,
+  // "?do=shared" from the phone's share list.
   const wanted = useSearchParams()?.get("do");
+  const locked = !!useAppLock()?.locked;
   useEffect(() => {
-    if (!wanted) return;
+    // Nothing opens behind the lock screen; it waits for the finger.
+    if (!wanted || locked) return;
     window.history.replaceState(null, "", window.location.pathname);
     if (wanted === "entry") openEntry();
+    if (wanted === "shared") void openShared();
     if (wanted === "monthly") openRecurring();
     // Once for each time it is asked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted]);
+  }, [wanted, locked]);
   const openReport = useCallback((format?: "pdf" | "excel") => {
     window.dispatchEvent(new CustomEvent(OPEN_REPORT_EVENT, { detail: format }));
   }, []);

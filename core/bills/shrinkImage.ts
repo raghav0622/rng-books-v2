@@ -1,5 +1,8 @@
 import { APIError } from "@/rng-resource";
+import { v4 as uuidv4 } from "uuid";
 
+/** The most attachments one entry can have. */
+export const MAX_BILLS = 5;
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 1600;
 
@@ -9,6 +12,20 @@ export function attachmentProblem(file: Pick<File, "name" | "size" | "type">): s
     return file.size > MAX_PDF_BYTES ? `${file.name} is over 5 MB.` : null;
   }
   return file.type.startsWith("image/") ? null : `${file.name} is not a photo or a PDF.`;
+}
+
+/** Picked for an entry that is not saved yet. */
+export type PickedFile = { id: string; file: File };
+
+/** Adds what can be attached to those already picked, and says why the rest cannot. */
+export function addPicked(have: PickedFile[], picked: File[]): { files: PickedFile[]; problem: string | null } {
+  const refused = picked.map(attachmentProblem).find(Boolean);
+  const good = picked.filter((file) => !attachmentProblem(file)).map((file) => ({ id: uuidv4(), file }));
+  const room = MAX_BILLS - have.length;
+  return {
+    files: [...have, ...good.slice(0, Math.max(0, room))],
+    problem: refused ?? (good.length > room ? `An entry can have ${MAX_BILLS} attachments.` : null),
+  };
 }
 
 /** Longest side 1600px, never enlarged. */

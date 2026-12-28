@@ -19,7 +19,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Bill, BookEntry, Voucher } from "../voucher/_schema";
 import { AttachmentButtons } from "./AttachmentPicker";
-import { MAX_BILLS, useEntryBills } from "./_api";
+import { useEntryBills } from "./_api";
+import { MAX_BILLS } from "./shrinkImage";
 
 const messageOf = (error: unknown) =>
   error instanceof APIError ? error.message : "That did not work. Try again.";

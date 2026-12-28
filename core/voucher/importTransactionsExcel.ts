@@ -3,7 +3,7 @@
 import { fireDate, isWithinDays } from "@/schema-utils";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { BookType } from "./_schema";
 
 dayjs.extend(customParseFormat);
@@ -244,13 +244,21 @@ function parseOpenDate(raw: string): Date | null {
 
 const TEMPLATE_ROWS = 1000;
 
+/** 900 kB, and every page loads this file: fetched only when a file is read or made. */
+async function newWorkbook() {
+  const library = await import("exceljs").catch(() => {
+    throw new Error("The part of the app that reads Excel did not load. Check the connection, then reload the page.");
+  });
+  return new library.default.Workbook();
+}
+
 /** Builds the template: Transactions with a book dropdown, Books, Instructions. */
-export function buildTransactionImportTemplate(
+export async function buildTransactionImportTemplate(
   fyStart: Date,
   books: ExistingBookOption[],
   fixedBook?: FixedImportBook
 ) {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await newWorkbook();
   workbook.creator = "RNG Books";
 
   const sheet = workbook.addWorksheet("Transactions", { views: [{ state: "frozen", ySplit: 1 }] });
@@ -349,7 +357,7 @@ export async function downloadTransactionImportTemplate(
   books: ExistingBookOption[],
   fixedBook?: FixedImportBook
 ) {
-  const workbook = buildTransactionImportTemplate(fyStart, books, fixedBook);
+  const workbook = await buildTransactionImportTemplate(fyStart, books, fixedBook);
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -586,7 +594,7 @@ export async function parseTransactionImportBuffer(
   fyEnd: Date,
   fixedBook?: FixedImportBook
 ): Promise<{ rows: TransactionImportRow[]; issues: TransactionImportIssue[] }> {
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await newWorkbook();
   await workbook.xlsx.load(buffer);
   return parseTransactionImportWorkbook(workbook, fyStart, fyEnd, fixedBook);
 }

@@ -34,10 +34,7 @@ import {
 } from "..";
 import { ConfirmPasswordModal } from "../auth/_Modal_User_ConfirmPassword";
 import { BackupButton, CloudBackupsButton } from "../backup/BackupUI";
-
-/** Newest first. */
-export const yearsOf = (company: Company) =>
-  [...(company.fy ?? [])].sort((a, b) => fireDate(b.fyEnd).getTime() - fireDate(a.fyEnd).getTime());
+import { yearsOf } from "./lastYear";
 
 function DeleteYearRow({ year }: { year: FYLink }) {
   const deleteYear = useDeleteFYLink(year);

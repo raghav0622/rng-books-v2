@@ -1,9 +1,9 @@
 "use client";
 
 import { AttachFile, Close, PhotoCameraOutlined, PictureAsPdfOutlined } from "@mui/icons-material";
-import { Box, Button, ButtonProps, IconButton, Stack, useMediaQuery } from "@mui/material";
+import { Box, Button, ButtonBase, ButtonProps, Dialog, IconButton, Stack, useMediaQuery } from "@mui/material";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { MAX_BILLS } from "./_api";
+import { MAX_BILLS, PickedFile } from "./shrinkImage";
 
 /** "Add attachment", and on a phone "Take photo" beside it, which opens the camera. */
 export function AttachmentButtons({
@@ -46,8 +46,11 @@ export function AttachmentButtons({
   );
 }
 
+const ON_PHOTO = { bgcolor: "rgba(39,39,42,.72)", color: "#fff", "&:hover": { bgcolor: "#27272A" } };
+
 function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [large, setLarge] = useState(false);
   const photo = file.type.startsWith("image/");
   useEffect(() => {
     if (!photo) return;
@@ -60,32 +63,58 @@ function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
       title={file.name}
       sx={{ position: "relative", width: 64, height: 64, flexShrink: 0, borderRadius: 2.5, border: 1, borderColor: "divider", bgcolor: "#F4F4F5", color: "text.secondary", display: "grid", placeItems: "center", overflow: "hidden" }}
     >
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        url ? <img src={url} alt={file.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null
-      ) : (
+      {photo && url ? (
+        <ButtonBase aria-label={`Show ${file.name}`} onClick={() => setLarge(true)} sx={{ width: "100%", height: "100%" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </ButtonBase>
+      ) : photo ? null : (
         <PictureAsPdfOutlined />
       )}
       <IconButton
         aria-label={`Remove ${file.name}`}
         onClick={onRemove}
-        sx={{ position: "absolute", top: 0, right: 0, width: 28, height: 28, borderRadius: "0 0 0 10px", bgcolor: "rgba(39,39,42,.72)", color: "#fff", "&:hover": { bgcolor: "#27272A" }, "& svg": { fontSize: 17 } }}
+        sx={{ ...ON_PHOTO, position: "absolute", top: 0, right: 0, width: 28, height: 28, borderRadius: "0 0 0 10px", "& svg": { fontSize: 17 } }}
       >
         <Close />
       </IconButton>
+      {large && url ? (
+        <Dialog open onClose={() => setLarge(false)} maxWidth="md" PaperProps={{ "aria-label": file.name }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={file.name} style={{ display: "block", maxWidth: "100%", maxHeight: "calc(100dvh - 64px)", margin: "auto", objectFit: "contain" }} />
+          <IconButton aria-label="Close photo" onClick={() => setLarge(false)} sx={{ ...ON_PHOTO, position: "absolute", top: 8, right: 8, width: 44, height: 44 }}>
+            <Close />
+          </IconButton>
+        </Dialog>
+      ) : null}
     </Box>
+  );
+}
+
+/** What was picked; a tap on a photo shows it large, to read the amount from it. */
+export function AttachmentThumbs({ files, onRemove }: { files: PickedFile[]; onRemove: (id: string) => void }) {
+  if (!files.length) return null;
+  return (
+    <Stack direction="row" flexWrap="wrap" gap={1}>
+      {files.map((item) => (
+        <Thumb key={item.id} file={item.file} onRemove={() => onRemove(item.id)} />
+      ))}
+    </Stack>
   );
 }
 
 /** Photos and PDFs picked for an entry that is not saved yet. */
 export function AttachmentPicker({
   files,
+  hideFiles,
   onAdd,
   onRemove,
   disabled,
   buttonSx,
 }: {
-  files: { id: string; file: File }[];
+  files: PickedFile[];
+  /** They are shown elsewhere in the form. */
+  hideFiles?: boolean;
   onAdd: (files: File[]) => void;
   onRemove: (id: string) => void;
   disabled?: boolean;
@@ -93,13 +122,7 @@ export function AttachmentPicker({
 }) {
   return (
     <Stack gap={1}>
-      {files.length ? (
-        <Stack direction="row" flexWrap="wrap" gap={1}>
-          {files.map((item) => (
-            <Thumb key={item.id} file={item.file} onRemove={() => onRemove(item.id)} />
-          ))}
-        </Stack>
-      ) : null}
+      {hideFiles ? null : <AttachmentThumbs files={files} onRemove={onRemove} />}
       {files.length < MAX_BILLS ? (
         <Stack direction="row" gap={1}>
           <AttachmentButtons onPick={onAdd} disabled={disabled} variant="outlined" size="small" sx={buttonSx} />

@@ -19,8 +19,6 @@ import { bookIdsForVoucher } from "../year/mutate-preload";
 import { Bill, BookEntry, Voucher } from "../voucher/_schema";
 import { attachmentProblem, shrinkImage } from "./shrinkImage";
 
-export const MAX_BILLS = 5;
-
 export function useBillStorage(): FirebaseStorage {
   const storage = getStorage(useFirebaseApp());
   // Fail in seconds, not minutes, when Storage is not switched on.

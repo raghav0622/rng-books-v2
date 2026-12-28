@@ -1,22 +1,10 @@
 "use client";
 
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Switch, TextField, Typography } from "@mui/material";
-import { ReactNode, useEffect, useState } from "react";
+import { SettingChoice } from "@/components/SettingChoice";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, TextField, Typography } from "@mui/material";
+import { useEffect, useState } from "react";
 import { isInstalled, isIos } from "../layout/InstallApp";
 import { NotifyState, allowNotifications, notifyState, saveNotifySettings, serviceWorker, showNow, useNotifySettings } from "./notify";
-
-function Choice({ title, text, checked, disabled, onChange, children }: { title: string; text: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void; children?: ReactNode }) {
-  return (
-    <Stack direction="row" alignItems="center" gap={1.5} sx={{ py: 1.25 }}>
-      <Stack sx={{ flex: 1, minWidth: 0 }} gap={0.25}>
-        <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{title}</Typography>
-        <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>{text}</Typography>
-      </Stack>
-      {children}
-      <Switch checked={checked} disabled={disabled} onChange={(_, on) => onChange(on)} inputProps={{ "aria-label": title }} />
-    </Stack>
-  );
-}
 
 export function NotificationsDialog({ onClose }: { onClose: () => void }) {
   const settings = useNotifySettings();
@@ -57,14 +45,14 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
           <Alert severity="success">{note}</Alert>
         ) : null}
         <Stack divider={<Divider />} sx={{ mt: 0.5, opacity: off ? 0.55 : 1 }}>
-          <Choice
+          <SettingChoice
             title="Monthly entries due"
             text="Rent, salary, EMI: at 9 in the morning on the day, if not added yet."
             checked={settings.monthly}
             disabled={off}
             onChange={(monthly) => saveNotifySettings({ monthly })}
           />
-          <Choice
+          <SettingChoice
             title="Daily reminder"
             text="Only on days nothing was entered."
             checked={settings.daily}
@@ -80,8 +68,8 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
               inputProps={{ "aria-label": "Time of the daily reminder" }}
               sx={{ width: 112 }}
             />
-          </Choice>
-          <Choice
+          </SettingChoice>
+          <SettingChoice
             title="Finished in the background"
             text="A report is ready, or offline changes were sent."
             checked={settings.background}

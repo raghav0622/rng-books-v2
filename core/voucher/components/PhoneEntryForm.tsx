@@ -2,14 +2,16 @@
 
 import { AttachmentThumbs } from "@/core/bills/AttachmentPicker";
 import { PictureNote } from "@/core/bills/PictureNote";
+import { useHasMouse } from "@/core/keyboard/hasKeyboard";
 import { currency } from "@/schema-utils";
 import { Alert, Button, CircularProgress, DialogActions, DialogContent, InputBase } from "@mui/material";
 import { Stack } from "@/components/ui";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { YearProvider } from "@/core/year/context";
 import { BookSheet } from "./BookSheet";
 import { EntryAmount } from "./EntryAmount";
-import { EntryDate, EntryHead, type EntryHeadProps, wordBox } from "./EntryHead";
+import { EntryDate, wordBox } from "./EntryDate";
+import { EntryHead, type EntryHeadProps } from "./EntryHead";
 import { EntryTiles, type Side, useCoin } from "./EntryTiles";
 import { EntryTools } from "./EntryTools";
 import { Keypad } from "./Keypad";
@@ -21,7 +23,8 @@ import type { EntryForm } from "./useEntryForm";
 
 /**
  * An entry on a phone: the amount on large keys, the two books as tiles, and
- * Save. Most entries are an amount, one tap on a usual book, and that.
+ * Save. Most entries are an amount, one tap on a usual book, and that. A small
+ * window on a computer has it too: there Enter goes on from box to box.
  */
 export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHeadProps }) {
   const { book, linked, lines, twin, amount, problem, busy, editing } = form;
@@ -33,7 +36,9 @@ export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHea
   const [withReference, setWithReference] = useState(false);
   const pickingLine = lines?.find((line) => line.key === picking);
   const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  const hasKeys = useHasMouse();
   const calculator = useAmountCalculator(form);
   const { pair, lift } = useCoin(form);
   const sending = busy && form.files.length > 0;
@@ -54,16 +59,24 @@ export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHea
     content.current?.scrollTo({ top: 0 });
     amountRef.current?.focus({ preventScroll: true });
   };
-  const done = (event: React.KeyboardEvent) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  const onKeyDown = (event: KeyboardEvent) => {
+    const box = event.target as HTMLElement;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || !(box instanceof HTMLInputElement)) return;
     event.preventDefault();
-    (event.target as HTMLElement).blur();
+    if (event.ctrlKey || event.metaKey) return void save(false);
+    if (box === amountRef.current && !linked && !lines) return setPicking("linked");
+    // The phone's own keyboard: Enter puts it away.
+    if (!hasKeys) return box.blur();
+    const boxes = Array.from(content.current?.querySelectorAll<HTMLInputElement>("input:not([type=file])") ?? []);
+    const next = boxes[boxes.indexOf(box) + 1];
+    if (next) next.focus();
+    else void save(false);
   };
 
   return (
     <>
       <EntryHead {...head} />
-      <DialogContent ref={content} sx={{ pt: "0 !important", pb: 1, ...(sending ? { opacity: 0.5, pointerEvents: "none" } : null) }}>
+      <DialogContent ref={content} onKeyDown={onKeyDown} sx={{ pt: "0 !important", pb: 1, ...(sending ? { opacity: 0.5, pointerEvents: "none" } : null) }}>
         <Stack gap="8px">
           {form.filesFirst ? <AttachmentThumbs files={form.files} onRemove={form.removeFile} /> : null}
           <PictureNote reading={form.reading} picture={form.picture} onClear={form.clearPicture} />
@@ -73,10 +86,6 @@ export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHea
             data-keypad
             inputMode="none"
             enterKeyHint="next"
-            onKeyDown={(event) => {
-              done(event);
-              if (event.key === "Enter" && !linked && !lines) setPicking("linked");
-            }}
             end={calculator.button({ width: 44, height: 44, mr: -0.75 })}
           />
           <EntryTiles form={form} pairRef={pair} onPick={setPicking} />
@@ -84,11 +93,10 @@ export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHea
           <Suggestions form={form} />
           {twin?.on ? <TwinBooks twin={twin} tried={form.tried} onPick={setPickingThere} /> : twin ? <TwinNote twin={twin} /> : null}
           <Stack direction="row" flexWrap="wrap" gap="6px">
-            <EntryDate form={form} />
+            <EntryDate form={form} inputRef={dateRef} />
             <InputBase
               value={form.particular}
               onChange={(event) => form.setParticular(event.target.value)}
-              onKeyDown={done}
               placeholder="Narration"
               inputProps={{ "aria-label": "Narration", enterKeyHint: "done", autoComplete: "off" }}
               sx={{ ...wordBox, flex: "1 1 150px" }}
@@ -98,7 +106,6 @@ export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHea
                 autoFocus={withReference}
                 value={form.reference}
                 onChange={(event) => form.setReference(event.target.value)}
-                onKeyDown={done}
                 placeholder="Cheque / UPI reference no."
                 inputProps={{ "aria-label": "Cheque / UPI", maxLength: 40, enterKeyHint: "done", autoComplete: "off" }}
                 sx={{ ...wordBox, flex: "1 0 100%" }}
@@ -145,6 +152,8 @@ export function PhoneEntryForm({ form, head }: { form: EntryForm; head: EntryHea
             else if (pickingLine) form.setLine(pickingLine.key, { bookId: row.id });
             else form.setLinked(row);
             setPicking(null);
+            // Once the list has given the cursor back.
+            if (hasKeys && picking === "linked") setTimeout(() => dateRef.current?.focus(), 60);
           }}
           onClose={() => setPicking(null)}
         />

@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** "Wed, " before a date says nothing that the date does not. */
+const WEEKDAY = /^(sun|mon|tue|wed|thu|fri|sat)[a-z]*[\s,.]+(?=\d)/;
 
 const startOfDay = (date: Date) => dayjs(date).startOf("day");
 
@@ -20,7 +22,7 @@ export function parseSmartDate(
   if (raw === "t" || raw === "today") return today.toDate();
   if (raw === "y" || raw === "yesterday") return today.subtract(1, "day").toDate();
 
-  const parts = raw.split(/[\s/.\-,]+/).filter(Boolean);
+  const parts = raw.replace(WEEKDAY, "").split(/[\s/.\-,]+/).filter(Boolean);
   if (parts.length < 1 || parts.length > 3) return null;
   const day = Number(parts[0]);
   if (!/^\d{1,2}$/.test(parts[0]) || day < 1 || day > 31) return null;
@@ -66,6 +68,24 @@ export function parseSmartDate(
     if (inYear(date)) return date!.toDate();
   }
   return build(start.year(), month)?.toDate() ?? null;
+}
+
+/**
+ * How many days a key moves a date. ↑ ↓ and + always do; ← → and − only while the
+ * whole date is marked: in a date that is being typed they have their own work.
+ */
+export function daysFromKey(key: string, marked: boolean): number {
+  if (key === "ArrowUp" || key === "+" || key === "=") return 1;
+  if (key === "ArrowDown") return -1;
+  if (!marked) return 0;
+  return key === "ArrowRight" ? 1 : key === "ArrowLeft" || key === "-" ? -1 : 0;
+}
+
+/** The date so many days on, or the last one of the year on that side: outside it no entry can be saved. */
+export function stepDate(date: Date, days: number, { fyStart, fyEnd }: { fyStart?: Date; fyEnd?: Date }): Date {
+  const next = startOfDay(date).add(days, "day");
+  if (fyStart && next.isBefore(startOfDay(fyStart))) return startOfDay(fyStart).toDate();
+  return (fyEnd && next.isAfter(startOfDay(fyEnd)) ? startOfDay(fyEnd) : next).toDate();
 }
 
 /**
@@ -148,11 +168,27 @@ export const isSum = (text: string) => /[\d%)]\s*[+\-*/x×÷]\s*[\d(]/i.test(tex
 
 /** A typed key for the Type field: D is DR, C is CR. */
 export function typeFromKey(key: string): "CR" | "DR" | null {
-  // + (or =, the same key without Shift) is CR: the book goes up. − is DR.
+  // + (or =, the same key without Shift) and ↑ are CR: the book goes up. − and ↓ are DR.
   const k = key.toLowerCase();
-  if (k === "c" || k === "+" || k === "=") return "CR";
-  if (k === "d" || k === "-") return "DR";
+  if (k === "c" || k === "+" || k === "=" || k === "arrowup") return "CR";
+  if (k === "d" || k === "-" || k === "arrowdown") return "DR";
   return null;
+}
+
+/**
+ * CR or DR from the box of the amount: C and D, which no sum has in it; + and −
+ * in front of everything, behind a figure they add and take away; Shift with
+ * ↑ and ↓. Shift + Space turns it round.
+ */
+export function typeFromAmountKey(
+  { key, shiftKey, ctrlKey, metaKey, altKey }: { key: string; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean },
+  type: "CR" | "DR",
+  atStart: boolean
+): "CR" | "DR" | null {
+  if (ctrlKey || metaKey || altKey) return null;
+  if (shiftKey && key === " ") return type === "CR" ? "DR" : "CR";
+  const says = /^[cd]$/i.test(key) || (shiftKey && key.startsWith("Arrow")) || (atStart && (key === "+" || key === "-"));
+  return says ? typeFromKey(key) : null;
 }
 
 export type QuickEntry = { words: string; amount: number };

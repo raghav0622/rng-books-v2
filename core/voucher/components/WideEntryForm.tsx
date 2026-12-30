@@ -4,13 +4,14 @@ import { AttachmentThumbs } from "@/core/bills/AttachmentPicker";
 import { PictureNote } from "@/core/bills/PictureNote";
 import { KeyboardOnly, useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { currency } from "@/schema-utils";
-import { Alert, Autocomplete, Button, Checkbox, CircularProgress, DialogActions, DialogContent, FormControlLabel, TextField, useMediaQuery } from "@mui/material";
+import { Alert, Autocomplete, Button, Checkbox, CircularProgress, DialogActions, DialogContent, FormControlLabel, TextField } from "@mui/material";
 import { Box, Stack, Typography } from "@/components/ui";
 import React, { useEffect, useRef, useState } from "react";
 import { isSum } from "../keyboardEntry";
 import { BookPicker } from "./BookPicker";
 import { EntryAmount } from "./EntryAmount";
-import { EntryDate, EntryHead, type EntryHeadProps } from "./EntryHead";
+import { DateRow } from "./EntryDate";
+import { EntryHead, type EntryHeadProps } from "./EntryHead";
 import { EntryTiles, type Side, useCoin } from "./EntryTiles";
 import { EntryTools } from "./EntryTools";
 import { LastEntries } from "./LastEntries";
@@ -32,17 +33,17 @@ const readKeepOpen = () => {
 };
 
 /**
- * Made for the keyboard: Enter goes to the next box, Ctrl + Enter saves from
- * anywhere, and with "Next entry" ticked the form stays open.
+ * Made for the keyboard: Enter goes to the next box and Shift + Enter back, F2 to
+ * the date and Enter from there back again. Ctrl + Enter saves from anywhere, and
+ * with "Next entry" ticked the form stays open.
  */
 export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHeadProps }) {
-  const { book, linked, lines, twin, amount, amountText, type, setType, pastNotes, busy, problem, editing } = form;
+  const { book, linked, lines, twin, amount, amountText, pastNotes, busy, problem, editing } = form;
   const [keepOpen, setKeepOpen] = useState(readKeepOpen);
   const hasKeyboard = useHasKeyboard();
-  const touch = useMediaQuery("(pointer: coarse)", { noSsr: true });
 
-  const dateRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const bookRef = useRef<HTMLInputElement>(null);
   const typeRef = useRef<HTMLButtonElement>(null);
   const linkedRef = useRef<HTMLInputElement>(null);
@@ -50,26 +51,34 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
   const twinRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
-  const order: React.RefObject<HTMLElement>[] = [dateRef, amountRef, bookRef, typeRef, lines ? linesRef : linkedRef, noteRef, referenceRef];
+  const order: React.RefObject<HTMLElement>[] = [amountRef, dateRef, bookRef, typeRef, lines ? linesRef : linkedRef, twinRef, noteRef, referenceRef];
+  /** The box in which F2 was pressed. */
+  const dateFrom = useRef<HTMLElement | null>(null);
 
-  const focus = (ref: React.RefObject<HTMLElement> | undefined) => {
-    const element = ref?.current;
-    // The lines of a split: their first box.
-    const target = element instanceof HTMLDivElement ? element.querySelector("input") : element;
-    target?.focus();
-    if (target instanceof HTMLInputElement && target.type !== "date") target.select();
+  /** The lines of a split have several boxes, and so has the other company. */
+  const boxesIn = ({ current }: React.RefObject<HTMLElement>): HTMLElement[] =>
+    current instanceof HTMLDivElement ? Array.from(current.querySelectorAll("input")) : current ? [current] : [];
+  const goTo = (box: HTMLElement | null | undefined) => {
+    box?.focus();
+    if (box instanceof HTMLInputElement && box.type !== "date") box.select();
+  };
+  const focus = (ref: React.RefObject<HTMLElement> | undefined) => goTo(ref && boxesIn(ref)[0]);
+  const step = (from: EventTarget | null, by: 1 | -1) => {
+    const boxes = order.flatMap(boxesIn);
+    const at = boxes.findIndex((box) => box === from || box.contains(from as Node));
+    if (at < 0) return;
+    const ahead = by > 0 ? boxes.slice(at + 1) : boxes.slice(0, at).reverse();
+    // Mostly the book is known already, and those of the other company.
+    const known = (box: HTMLElement) => (box === bookRef.current ? !!book : !!twinRef.current?.contains(box) && !!(box as HTMLInputElement).value);
+    goTo(ahead.find((box) => !known(box)));
   };
   const focusNext = (from: EventTarget | null) => {
-    // Inside the lines it goes from box to box first.
-    const boxes = Array.from(linesRef.current?.querySelectorAll("input") ?? []);
-    const next = boxes[boxes.indexOf(from as HTMLInputElement) + 1];
-    if (next && boxes.includes(from as HTMLInputElement)) {
-      next.focus();
-      return next.select();
-    }
-    const at = order.findIndex((ref) => ref.current === from || (ref.current?.contains(from as Node) ?? false));
-    // Mostly the book is known already.
-    if (at >= 0) focus(order.slice(at + 1).find((ref) => ref !== bookRef || !book));
+    if (from !== dateRef.current) return step(from, 1);
+    // It says itself what is wrong with it.
+    if (!form.date) return;
+    const back = dateFrom.current;
+    if (back?.isConnected) goTo(back);
+    else step(from, 1);
   };
 
   const missing = useNewBook();
@@ -82,6 +91,16 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Split, or one book more: on to the first empty box of the new lines.
+  const count = lines?.length ?? 0;
+  const counted = useRef(count);
+  useEffect(() => {
+    const before = counted.current;
+    counted.current = count;
+    if (count > before) goTo(boxesIn(linesRef).slice(before * 2).find((box) => box instanceof HTMLInputElement && !box.value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count]);
+
   const submit = async () => {
     if (form.firstProblem) focus({ book: bookRef, date: dateRef, linked: lines ? linesRef : linkedRef, amount: amountRef, twin: twinRef }[form.firstProblem]);
     const fly = keepOpen && !form.firstProblem ? lift(currency(amount!).trim()) : null;
@@ -89,16 +108,32 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
     fly?.();
     setTimeout(() => focus(amountRef), 30);
   };
+  const save = useRef(submit);
+  save.current = submit;
 
+  // Before the book lists, which take every Enter for a pick.
+  const onKeyDownCapture = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    step(event.target, -1);
+  };
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "F2" && event.target !== dateRef.current) {
+      event.preventDefault();
+      focus(dateRef);
+      dateFrom.current = event.target as HTMLElement;
+      return;
+    }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
-      void submit();
+      // The same key may just have picked a book from its list.
+      setTimeout(() => save.current());
       return;
     }
     // The book lists use Enter to pick an option; they move on by themselves.
-    if (event.defaultPrevented || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented || event.altKey) return;
     const target = event.target as HTMLElement;
     if (target.closest("button") && !target.closest("[data-entry-type]")) return;
     event.preventDefault();
@@ -129,7 +164,7 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
         inputRef={linkedRef}
         onChange={(next, picked) => {
           form.setLinked(next);
-          if (picked) focus(noteRef);
+          if (picked) focusNext(linkedRef.current);
         }}
         onMake={(kind, name) => missing.ask({ kind, name, onCreated: (made) => (form.setLinked(made), focus(noteRef)) })}
       />
@@ -143,7 +178,10 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
         label={side === "book" ? "Book there" : "Linked book there"}
         options={twin!.books.filter((option) => !option.locked && option.id !== (side === "book" ? twin!.linked : twin!.book)?.id)}
         value={twin![side]}
-        onChange={(next) => next && set(next.id)}
+        onChange={(next, picked) => {
+          if (next) set(next.id);
+          if (picked) focusNext(document.activeElement);
+        }}
         onMake={(kind, name) =>
           missing.ask({
             kind,
@@ -168,6 +206,7 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
         noValidate
         autoComplete="off"
         sx={{ display: "contents" }}
+        onKeyDownCapture={onKeyDownCapture}
         onKeyDown={onKeyDown}
         onPaste={(event: React.ClipboardEvent) => {
           const pasted = Array.from(event.clipboardData.files);
@@ -177,9 +216,7 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
         }}
         onSubmit={(e: React.FormEvent) => (e.preventDefault(), void submit())}
       >
-        <EntryHead {...head}>
-          <EntryDate form={form} inputRef={dateRef} typed={!touch} />
-        </EntryHead>
+        <EntryHead {...head} />
         <DialogContent sx={{ flex: "1 1 auto", display: "flex", flexDirection: "column", gap: "10px", pb: 1, "& > *": { flexShrink: 0 } }}>
           {form.error ? <Alert severity="error">{form.error}</Alert> : null}
           <PictureNote reading={form.reading} picture={form.picture} onClear={form.clearPicture} />
@@ -187,18 +224,11 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
             form={form}
             inputRef={amountRef}
             inputMode="decimal"
-            hint={hasKeyboard ? "Sums work: 1250*12 · Shift + ↑ ↓: CR / DR" : "Sums work: 1250*12"}
-            onKeyDown={(event) => {
-              // + and − belong to sums here, so Shift + ↑ / ↓ sets CR / DR (Shift + Space flips it).
-              if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-              const next = event.key === "ArrowUp" ? "CR" : event.key === "ArrowDown" ? "DR" : event.key === " " ? (type === "CR" ? "DR" : "CR") : null;
-              if (!next) return;
-              event.preventDefault();
-              setType(next);
-            }}
+            hint={hasKeyboard ? "C or D: CR / DR · Sums work: 1250*12" : "Sums work: 1250*12"}
             onBlur={() => amount !== null && isSum(amountText) && form.setAmountText(String(amount))}
             end={calculator.button()}
           />
+          <DateRow form={form} inputRef={dateRef} onLeave={() => (dateFrom.current = null)} />
           <EntryTiles form={form} pairRef={pair} arrowRef={typeRef} picker={picker} />
           {lines ? (
             <Box ref={linesRef}>
@@ -277,7 +307,7 @@ export function WideEntryForm({ form, head }: { form: EntryForm; head: EntryHead
             )}
             <KeyboardOnly>
               <Typography variant="caption" color="text.secondary" component="div">
-                Enter: next box · Ctrl + Enter: save
+                Enter: next · Shift + Enter: back · Ctrl + Enter: save
               </Typography>
             </KeyboardOnly>
           </Box>

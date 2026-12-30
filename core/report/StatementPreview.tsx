@@ -6,6 +6,7 @@ import { ShortcutIconButton } from "@/components/ShortcutIconButton";
 import { ToolbarMenu } from "@/components/ToolbarMenu";
 import { Amount, Box, CloseButton, Dialog, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import Link from "@/core/navigation/Link";
+import { useRouter } from "@/core/navigation/useRouter";
 import { heading } from "@/core/theme/theme";
 import { ArrowBack, ArrowForward, PlaylistAddOutlined } from "@mui/icons-material";
 import { Button, CircularProgress } from "@mui/material";
@@ -31,6 +32,7 @@ import type { BookEntry } from "../voucher/_schema";
 import { EntryActions } from "../voucher/components/EntryActions";
 import { NewEntryButton } from "../voucher/components/NewEntryButton";
 import { useBookEntries } from "../year/hooks";
+import type { StatementItem } from "./statementGroups";
 
 export type PreviewTarget =
   | { type: "book"; id: string; recordType: "account-book" | "ledger-book" }
@@ -40,6 +42,18 @@ const PreviewContext = createContext<((target: PreviewTarget) => void) | null>(n
 
 /** Returns the opener when a preview provider is mounted, else null. */
 export const useStatementPreview = () => useContext(PreviewContext);
+
+/** For a press on a book or a group of a statement. Shift + click opens the book itself instead of the preview. */
+export function useOpenItem() {
+  const fy = useFYWatch();
+  const openPreview = useStatementPreview();
+  const router = useRouter();
+  return ({ id, recordType }: StatementItem, event: { shiftKey: boolean }) => {
+    if (recordType === "group") return openPreview?.({ type: "group", id });
+    if (event.shiftKey || !openPreview) router.push(`/company/${fy.id}/${recordType === "account-book" ? "account" : "ledger"}/${id}`);
+    else openPreview({ type: "book", id, recordType });
+  };
+}
 
 export function StatementPreviewProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<PreviewTarget[]>([]);

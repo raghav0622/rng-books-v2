@@ -3,6 +3,7 @@
 import { Skeleton } from "@mui/material";
 import { Box, Stack } from "@/components/ui";
 import { pageRoom, room } from "@/core/layout/constants";
+import { readStatementsLook } from "@/core/report/statementsLook";
 import { tokens } from "@/core/theme/tokens";
 
 const bone = { bgcolor: tokens.softOver, transform: "none" } as const;
@@ -46,17 +47,29 @@ export function BlocksSkeleton() {
   );
 }
 
+/** Lists of lines in one outline, as statements are shown in the report. */
+function TableSkeleton() {
+  return (
+    <Box aria-hidden sx={{ columnWidth: { xs: "max(144px, 24vw)", md: "230px" }, columnGap: 0, columnRule: `1px solid ${tokens.lineStrong}`, maxHeight: "calc(100dvh - 112px)", overflow: "hidden", border: `1px solid ${tokens.lineStrong}`, borderRadius: "11px", animation: "b-wait 1.6s ease-in-out .4s infinite" }}>
+      {Array.from({ length: 168 }).map((_, index) => (
+        <Box key={index} sx={{ height: 30, breakInside: "avoid", borderBottom: `1px solid ${tokens.line}`, bgcolor: index % 7 && index % 7 !== 4 ? undefined : tokens.soft }} />
+      ))}
+    </Box>
+  );
+}
+
 const Tools = () => <Skeleton variant="rounded" height={40} sx={{ ...bone, bgcolor: tokens.soft, borderRadius: "12px", width: { xs: "100%", sm: 340 }, mb: { xs: 0.75, md: 1 } }} />;
 
 /** The shape of the page at an address, while it is on its way. */
-export const SkeletonFor = ({ path }: { path: string }) => (/\/(account|ledger)\/[^/]+$/.test(path) ? <BookSkeleton /> : <PageSkeleton />);
+export const SkeletonFor = ({ path }: { path: string }) =>
+  /\/(account|ledger)\/[^/]+$/.test(path) ? <BookSkeleton /> : <PageSkeleton table={/^\/company\/[^/]+\/?$/.test(path) && readStatementsLook() === "table"} />;
 
-/** Any other page: a box to filter with, and under it blocks. */
-function PageSkeleton() {
+/** Any other page: a box to filter with, and under it blocks, or the lines of the Statements. */
+function PageSkeleton({ table }: { table: boolean }) {
   return (
     <Box sx={pageRoom}>
       <Tools />
-      <BlocksSkeleton />
+      {table ? <TableSkeleton /> : <BlocksSkeleton />}
     </Box>
   );
 }

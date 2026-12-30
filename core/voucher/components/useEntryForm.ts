@@ -22,7 +22,7 @@ import { useVoucherAPI } from "../_api";
 import { Bill, BookEntry, BookType, SimpleVoucher, Twin } from "../_schema";
 import { duplicateKey } from "../duplicates";
 import { effectOn } from "../effect";
-import { evaluateAmount, parseSmartDate, pastNarrations, usualBooks } from "../keyboardEntry";
+import { evaluateAmount, parseSmartDate, pastNarrations, stepDate, usualBooks } from "../keyboardEntry";
 import { rememberBook } from "../lastBook";
 import { type SplitPayment, readSplit } from "../split";
 import { typedPart, useSplitLines } from "./useSplitLines";
@@ -452,7 +452,7 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
     dateText,
     setDateText,
     setDate: (next: Date) => setDateText(dayjs(next).format(SHOW_DATE)),
-    shiftDate: (days: number) => setDateText(dayjs(date ?? firstDate).add(days, "day").format(SHOW_DATE)),
+    shiftDate: (days: number) => setDateText(dayjs(stepDate(date ?? firstDate, days, { fyStart, fyEnd })).format(SHOW_DATE)),
     amount,
     amountText,
     setAmountText,

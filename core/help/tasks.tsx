@@ -22,7 +22,7 @@ const ENTRIES: Topic = {
         <>Books you often use together come first. For one that is missing, type its name and press <b>New ledger</b> or <b>New account</b>.</>,
         <>The amount can be a sum, like 1250*12 or 1000+18%. A date can be short: 5 is the 5th of this month, 5/4 is 5 April, T is today.</>,
         <>For many in a row, use <b>Save and add next</b> on a phone and the tick <b>Next entry after saving</b> on a computer.</>,
-        <KeyboardOnly key="keys">On a keyboard Enter goes to the next box and saves from the narration, Ctrl + Enter saves from anywhere.</KeyboardOnly>,
+        <KeyboardOnly key="keys">On a keyboard Enter goes to the next box and Shift + Enter back. C and D make it CR or DR, ↑ and ↓ move the date by a day. Enter in the narration saves, Ctrl + Enter saves from anywhere.</KeyboardOnly>,
       ],
     },
     {
@@ -147,6 +147,13 @@ const YEAR: Topic = {
   title: "The year at a glance",
   tone: "duties-taxes",
   tasks: [
+    {
+      title: "Balance Sheet and Capital A/c",
+      points: [
+        <>Statements shows both as they come in the report. Press a book or a group for a quick look at it, and <b>Opening capital</b> to change it.</>,
+        <><b>Cards</b> shows the same in coloured blocks; on a phone it is the button at the right of the title. This device remembers your choice.</>,
+      ],
+    },
     {
       title: "Months, and last year beside it",
       points: [

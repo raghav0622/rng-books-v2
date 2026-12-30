@@ -5,7 +5,7 @@ import { bookColour } from "@/core/group/colours";
 import { type Load, FIXED_SPACE } from "@/core/group/measure";
 import { useGroupColours } from "@/core/group/useColours";
 import { Wall, useRoom } from "@/core/group/Wall";
-import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
+import { useHasMouse } from "@/core/keyboard/hasKeyboard";
 import { rowMatches } from "@/core/keyboard/ListFilter";
 import { useFYWatch } from "@/core/state";
 import { drCr, kindOfRecord } from "@/core/utils/drcr";
@@ -15,16 +15,11 @@ import { Button, DialogTitle, InputBase } from "@mui/material";
 import { Box, ButtonBase, CloseButton, Dialog, IconButton, Stack, Typography } from "@/components/ui";
 import { tokens, typeBox } from "@/core/theme/theme";
 import { useMemo, useRef, useState } from "react";
+import { nameRank } from "../bookSearch";
 import { BookKind, NewBook } from "./NewBook";
 import type { EntryBook } from "./useEntryForm";
 
 type Shelf = { load: Load & { name: string }; books: EntryBook[] };
-
-/** How well a name answers what was typed: it begins with it, a word in it does, or it is only somewhere in it. */
-const rank = (name: string, text: string) => {
-  const at = (" " + name.toLowerCase()).indexOf(" " + text);
-  return at === 0 ? 0 : at > 0 ? 1 : 2;
-};
 
 const words = { px: "4px", pb: "5px", fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: "text.secondary" } as const;
 
@@ -55,7 +50,7 @@ export function BookSheet({
 }) {
   const fy = useFYWatch();
   const colours = useGroupColours();
-  const hasKeyboard = useHasKeyboard();
+  const hasKeys = useHasMouse();
   const { ref, width } = useRoom();
   const paper = useRef<HTMLDivElement>(null);
   /** Its height once a search begins: with fewer books in it the box must not move away under the finger. */
@@ -63,10 +58,13 @@ export function BookSheet({
   const [text, setText] = useState("");
   const [making, setMaking] = useState<{ kind: BookKind; key: number } | null>(null);
   const names = useMemo(() => new Map((fy.groups ?? []).map((group) => [group.id, group.name])), [fy.groups]);
-  const typed = text.trim().toLowerCase();
-  const searching = !!typed;
+  const searching = !!text.trim();
   const found = searching
-    ? books.filter((book) => rowMatches(text, book.name, names.get(book.group ?? ""))).sort((a, b) => rank(a.name, typed) - rank(b.name, typed))
+    ? books
+        .filter((book) => rowMatches(text, book.name, names.get(book.group ?? "")))
+        .map((book) => ({ book, rank: nameRank(book.name, text) }))
+        .sort((a, b) => a.rank - b.rank)
+        .map(({ book }) => book)
     : books;
   const make = (kind: BookKind) => setMaking((prev) => ({ kind, key: (prev?.key ?? 0) + 1 }));
 
@@ -122,7 +120,7 @@ export function BookSheet({
         <Stack direction="row" alignItems="center" gap={1} sx={{ ...typeBox, borderRadius: "14px", px: 1.5, height: 46 }}>
           <Search sx={{ fontSize: 20, color: "text.secondary" }} />
           <InputBase
-            autoFocus={hasKeyboard}
+            autoFocus={hasKeys}
             value={text}
             onChange={(event) => {
               if (window.matchMedia("(max-width: 599.95px)").matches) setHeight((now) => now ?? paper.current?.offsetHeight);
@@ -153,7 +151,7 @@ export function BookSheet({
             </Box>
           ) : null}
           {searching && found.length ? (
-            <Box component="section" aria-label="Found" sx={{ ...chips, gap: "5px" }}>{found.map((book, at) => card(book, true, hasKeyboard && !at))}</Box>
+            <Box component="section" aria-label="Found" sx={{ ...chips, gap: "5px" }}>{found.map((book, at) => card(book, true, hasKeys && !at))}</Box>
           ) : null}
           {searching ? null : (
             <Wall loads={loads} width={width}>

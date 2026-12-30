@@ -3,7 +3,7 @@
 import { AskToClose } from "@/core/theme/AskToClose";
 import { Dialog } from "@/components/ui";
 import { useMediaQuery } from "@mui/material";
-import { useState } from "react";
+import { type SyntheticEvent, useState } from "react";
 import { PhoneEntryForm } from "./PhoneEntryForm";
 import { type EntryFormProps, useEntryForm } from "./useEntryForm";
 import { WideEntryForm } from "./WideEntryForm";
@@ -19,10 +19,10 @@ export function EntryDialog(props: EntryFormProps) {
     <>
       <Dialog
         open
-        onClose={(_, reason) => {
+        onClose={(event, reason) => {
           if (form.busy) return;
-          // A tap beside the form, a swipe down and a phone's Back button come before one thinks: what was typed is not thrown away by them.
-          if (form.changed && (reason === "backdropClick" || window.matchMedia("(pointer: coarse)").matches)) return setLeaving(true);
+          // A tap beside the form, a swipe down and a phone's Back button (an Escape nobody typed) come before one thinks: what was typed is not thrown away by them.
+          if (form.changed && (reason === "backdropClick" || !(event as SyntheticEvent).isTrusted)) return setLeaving(true);
           onClose();
         }}
         fullWidth

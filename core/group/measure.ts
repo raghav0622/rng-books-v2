@@ -52,7 +52,8 @@ export function figureWidth(value: number, size: number, dc?: DrCr, total?: bool
   return size * (digits * digit + commas * comma + 0.84 * (comma + 2 * digit) + (dc ? side : 0));
 }
 
-const longestWord = (text: string, size: number) => Math.max(0, ...text.split(/[ /-]+/).map((word) => textWidth(word, size)));
+/** Of all its words the widest: narrower than this a name is cut. */
+export const longestWord = (text: string, size: number) => Math.max(0, ...text.split(/[ /-]+/).map((word) => textWidth(word, size)));
 
 /** How high a block with this in it is at any width. */
 export function blockHeight(load: Load, phone: boolean, inner = false): HeightAt {

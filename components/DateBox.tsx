@@ -1,11 +1,11 @@
 "use client";
 
-import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
-import { parseSmartDate } from "@/core/voucher/keyboardEntry";
+import { useHasMouse } from "@/core/keyboard/hasKeyboard";
+import { daysFromKey, parseSmartDate, stepDate } from "@/core/voucher/keyboardEntry";
 import { CalendarMonthOutlined } from "@mui/icons-material";
 import { InputAdornment, SxProps, TextField, Theme } from "@mui/material";
 import dayjs from "dayjs";
-import { useState } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 
 const SHOWN = "DD-MM-YY";
 const inYear = (date: Date) => {
@@ -14,8 +14,8 @@ const inYear = (date: Date) => {
 };
 
 /**
- * A date to type the short way ("5", "5/4", "t") or to pick; a tap anywhere on
- * it opens the phone's own calendar.
+ * A date to type the short way ("5", "5/4", "t"), to move with ↑ and ↓ or to
+ * pick; a tap anywhere on it opens the phone's own calendar.
  */
 export function DateBox({
   label,
@@ -34,11 +34,28 @@ export function DateBox({
   error?: string | null;
   sx?: SxProps<Theme>;
 }) {
-  const typing = useHasKeyboard();
+  const typing = useHasMouse();
   const [text, setText] = useState<string | null>(null);
   const read = (words: string) => parseSmartDate(words, { ...inYear(value ?? new Date()), base: value ?? undefined });
   const wrong = text !== null && !read(text) ? "Not a date" : null;
   const day = (date?: Date | null) => (date ? dayjs(date).format("YYYY-MM-DD") : undefined);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const box = event.currentTarget;
+    const marked = box.selectionStart === 0 && box.selectionEnd === box.value.length;
+    const days = !typing || !value || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ? 0 : daysFromKey(event.key, marked);
+    if (!days) return;
+    event.preventDefault();
+    setText(null);
+    onChange(stepDate(value!, days, { fyStart: min, fyEnd: max }));
+    setTurn((now) => now + 1);
+  };
+  /** Goes up with each key that moves the date: then all of it is marked again, for the next one. */
+  const [turn, setTurn] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (turn) input.current?.select();
+  }, [turn]);
 
   const calendar = (
     <input
@@ -68,6 +85,7 @@ export function DateBox({
     <TextField
       size="small"
       label={label}
+      inputRef={input}
       value={text ?? (value ? dayjs(value).format(SHOWN) : "")}
       placeholder={SHOWN}
       error={!!(wrong ?? error)}
@@ -79,7 +97,7 @@ export function DateBox({
       }}
       onFocus={(event) => event.target.select()}
       onBlur={() => setText((typed) => (typed !== null && read(typed) ? null : typed))}
-      inputProps={{ autoComplete: "off", ...(typing ? null : { tabIndex: -1, readOnly: true, "aria-hidden": true }) }}
+      inputProps={{ autoComplete: "off", onKeyDown, ...(typing ? null : { tabIndex: -1, readOnly: true, "aria-hidden": true }) }}
       InputProps={{
         sx: { pr: 1 },
         endAdornment: (

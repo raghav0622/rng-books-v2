@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  daysFromKey,
   evaluateAmount,
   isSum,
   parseQuickEntry,
   parseSmartDate,
+  stepDate,
+  typeFromAmountKey,
   typeFromKey,
   usualBooks,
 } from "@/core/voucher/keyboardEntry";
@@ -34,10 +37,48 @@ describe("short dates", () => {
     expect(read("5/4/2027")).toEqual(d(2027, 4, 5));
   });
 
+  it("reads the way the form writes it, also with another day put in", () => {
+    expect(read("Mon, 21 Dec 2026")).toEqual(d(2026, 12, 21));
+    expect(read("Mon, 24 Dec 2026")).toEqual(d(2026, 12, 24));
+    expect(read("thursday 1 apr 2027")).toEqual(d(2027, 4, 1));
+    expect(read("Mon")).toBeNull();
+  });
+
   it("refuses what is not a date", () => {
     for (const text of ["", "0", "32", "31/6", "5/13", "abc", "5/4/123", "30 feb"]) {
       expect(read(text)).toBeNull();
     }
+  });
+});
+
+describe("the day from the keyboard", () => {
+  it("goes a day up or down with ↑ and ↓, whatever is typed", () => {
+    expect(daysFromKey("ArrowUp", false)).toBe(1);
+    expect(daysFromKey("ArrowDown", false)).toBe(-1);
+    expect(daysFromKey("+", false)).toBe(1);
+  });
+
+  it("goes with ← → and − only while the whole date is marked: they are for typing otherwise", () => {
+    expect(daysFromKey("ArrowRight", true)).toBe(1);
+    expect(daysFromKey("ArrowLeft", true)).toBe(-1);
+    expect(daysFromKey("-", true)).toBe(-1);
+    expect(daysFromKey("ArrowRight", false)).toBe(0);
+    expect(daysFromKey("ArrowLeft", false)).toBe(0);
+    expect(daysFromKey("-", false)).toBe(0);
+  });
+
+  it("does not leave the year, as no entry can be saved outside it", () => {
+    expect(stepDate(d(2026, 12, 31), 1, year)).toEqual(d(2027, 1, 1));
+    expect(stepDate(d(2027, 3, 31), 1, { ...year, fyEnd: new Date(2027, 2, 31, 23, 59) })).toEqual(d(2027, 3, 31));
+    expect(stepDate(d(2026, 4, 1), -1, year)).toEqual(d(2026, 4, 1));
+    expect(stepDate(d(2028, 6, 5), -1, year)).toEqual(d(2027, 3, 31));
+    // A date that belongs to no year, as in a calculator.
+    expect(stepDate(d(2027, 3, 31), 1, {})).toEqual(d(2027, 4, 1));
+    expect(stepDate(d(2027, 3, 31), 1, { fyEnd: d(2027, 3, 31) })).toEqual(d(2027, 3, 31));
+  });
+
+  it("leaves every other key to the box", () => {
+    for (const key of ["5", "/", "t", "Enter", "Tab", "Backspace"]) expect(daysFromKey(key, true)).toBe(0);
   });
 });
 
@@ -73,6 +114,30 @@ describe("keys and quick entry", () => {
     expect(typeFromKey("=")).toBe("CR");
     expect(typeFromKey("-")).toBe("DR");
     expect(typeFromKey("x")).toBeNull();
+  });
+
+  it("goes up with ↑ and down with ↓ on the arrow", () => {
+    expect(typeFromKey("ArrowUp")).toBe("CR");
+    expect(typeFromKey("ArrowDown")).toBe("DR");
+  });
+
+  it("sets CR and DR from the amount, where + and − after a figure are a sum", () => {
+    const press = (key: string, more: { shiftKey?: boolean; ctrlKey?: boolean; atStart?: boolean; type?: "CR" | "DR" } = {}) =>
+      typeFromAmountKey({ key, shiftKey: !!more.shiftKey, ctrlKey: !!more.ctrlKey }, more.type ?? "CR", !!more.atStart);
+    expect(press("d")).toBe("DR");
+    expect(press("C", { shiftKey: true })).toBe("CR");
+    expect(press("+", { atStart: true })).toBe("CR");
+    expect(press("-", { atStart: true })).toBe("DR");
+    expect(press("+")).toBeNull();
+    expect(press("-")).toBeNull();
+    // Copying the amount is no answer to CR or DR, and neither is moving in it.
+    expect(press("c", { ctrlKey: true })).toBeNull();
+    expect(press("ArrowUp")).toBeNull();
+    expect(press("5", { atStart: true })).toBeNull();
+    expect(press("ArrowUp", { shiftKey: true })).toBe("CR");
+    expect(press("ArrowDown", { shiftKey: true })).toBe("DR");
+    expect(press(" ", { shiftKey: true, type: "CR" })).toBe("DR");
+    expect(press(" ", { shiftKey: true, type: "DR" })).toBe("CR");
   });
 
   it("reads 'rent 45000' typed in search", () => {

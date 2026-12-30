@@ -1,3 +1,5 @@
+import { STATEMENTS_LOOK } from "@/core/report/statementsLook";
+
 /**
  * What is seen first: the app's frame with light shapes for what is still coming.
  * It stands in the HTML itself, without React and without MUI, so it is there
@@ -39,11 +41,19 @@ html[data-shown] #boot{display:none}
 .b-wall div{break-inside:avoid;margin-bottom:6px;padding:10px 6px 6px;border-radius:16px;background:#F5F4F1}
 .b-wall i{margin:0 5px 9px}
 .b-wall u{height:40px;margin-top:3px;border-radius:11px;background:#fff}
+html[data-table] .b-wall{column-gap:0;column-rule:1px solid #D9D5CE;border:1px solid #D9D5CE;border-radius:11px}
+html[data-table] .b-wall div{margin:0;padding:0;border-radius:0;background:none}
+html[data-table] .b-wall i{width:100%!important;height:30px!important;margin:0;border-radius:0;background:#F5F4F1}
+html[data-table] .b-wall u{height:29px;margin:0;border-top:1px solid #ECE9E5;border-radius:0}
 .b-bar{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));height:62px;box-sizing:border-box;max-width:560px;margin:auto;padding:5px;border-radius:22px;background:#fff;box-shadow:0 0 0 1px #ECE9E5,0 12px 24px -12px rgba(44,40,36,.5)}
 .b-bar u{width:18%;height:52px;margin-left:auto;border-radius:17px;background:#655D54}
 @media(min-width:900px){.b-side{display:block}.b-page{margin-left:216px}.b-top{height:64px;padding:0 20px}#boot .b-top svg{display:none}.b-body{padding:8px 20px}.b-wall{margin-top:8px;column-width:230px}.b-bar{display:none}}
 @media(prefers-reduced-motion:no-preference){.b-wall,.b-side i,.b-body>i{animation:b-wait 1.6s ease-in-out .4s infinite}@keyframes b-wait{50%{opacity:.5}}}
 `;
 
-/** Runs before anything is drawn: the docs, and a device where nobody has signed in, do not begin with the books' frame. */
-export const BOOT_SCRIPT = `try{if(location.pathname==="/docs"||!localStorage.getItem("rng-books:person"))document.documentElement.dataset.shown=""}catch(e){}`;
+/**
+ * Runs before anything is drawn. The docs, and a device where nobody has signed
+ * in, do not begin with the books' frame; the Statements begin with a table when
+ * they are shown as one.
+ */
+export const BOOT_SCRIPT = `try{const d=document.documentElement.dataset,p=location.pathname;if(p==="/docs"||!localStorage.getItem("rng-books:person"))d.shown="";else if(/^\\/company\\/[^/]+\\/?$/.test(p)&&localStorage.getItem("${STATEMENTS_LOOK}")!=="cards")d.table=""}catch(e){}`;

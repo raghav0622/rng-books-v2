@@ -3,8 +3,11 @@
 import { useCapitalVoucherAPI, useFYWatch } from "@/core";
 import { Block, BlockHead } from "@/core/group/Block";
 import { CAPITAL_ACCOUNT_GROUP_ID } from "@/core/group/_schema";
+import { FIXED_SPACE } from "@/core/group/measure";
 import { useGroupColours } from "@/core/group/useColours";
 import type { OwnBlock } from "@/core/report/Statement";
+import type { TableRow } from "@/core/report/statementTable";
+import { TableLine } from "@/core/report/StatementTables";
 import { fireDate } from "@/schema-utils";
 import { EditOutlined } from "@mui/icons-material";
 import { TextField } from "@mui/material";
@@ -14,10 +17,9 @@ import { useState } from "react";
 const PENCIL = 30;
 export const openingBlock = (value: number): OwnBlock => ({ load: { id: "opening", name: "Opening capital", value, headEnd: PENCIL }, node: <CapitalOpening /> });
 
-/** What the owner had in the books when the year began. It is an entry of its own and is changed right here. */
-function CapitalOpening() {
+/** What the owner had in the books when the year began. It is an entry of its own and is changed right where it stands: `box` is there while it is. */
+function useOpening() {
   const fy = useFYWatch();
-  const colours = useGroupColours();
   const { upsertCapitalOpen } = useCapitalVoucherAPI();
   const current = fy.capitalBackForward ?? 0;
   const [draft, setDraft] = useState<string | null>(null);
@@ -29,42 +31,58 @@ function CapitalOpening() {
     setDraft(null);
   };
 
+  const box =
+    draft === null ? null : (
+      <TextField
+        autoFocus
+        fullWidth
+        size="small"
+        type="number"
+        label="Opening capital"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            (event.target as HTMLInputElement).blur();
+          }
+          if (event.key === "Escape") setDraft(null);
+        }}
+        inputProps={{ step: "0.01" }}
+        sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff" } }}
+      />
+    );
+  return { current, box, change: fy.locked || draft !== null ? undefined : () => setDraft(String(current)) };
+}
+
+function CapitalOpening() {
+  const fy = useFYWatch();
+  const colours = useGroupColours();
+  const { current, box, change } = useOpening();
   return (
     <Block colour={colours.get(CAPITAL_ACCOUNT_GROUP_ID)}>
       <Box sx={{ position: "relative", pr: fy.locked ? 0 : `${PENCIL}px` }}>
         <BlockHead name="Opening capital" value={current} />
-        {fy.locked || draft !== null ? null : (
+        {change ? (
           <IconButton
             aria-label="Change the opening capital"
             title="Change"
-            onClick={() => setDraft(String(current))}
+            onClick={change}
             sx={{ position: "absolute", top: { xs: -8, md: -5 }, right: { xs: -5, md: -3 }, width: { xs: 38, md: 32 }, height: { xs: 38, md: 32 }, p: 0, color: "inherit" }}
           >
             <EditOutlined sx={{ fontSize: 18 }} />
           </IconButton>
-        )}
+        ) : null}
       </Box>
-      {draft === null ? null : (
-        <TextField
-          autoFocus
-          fullWidth
-          size="small"
-          type="number"
-          label="Opening capital"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              (event.target as HTMLInputElement).blur();
-            }
-            if (event.key === "Escape") setDraft(null);
-          }}
-          inputProps={{ step: "0.01" }}
-          sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff" } }}
-        />
-      )}
+      {box}
     </Block>
   );
+}
+
+/** The same as a line of the table: pressed, it can be typed over. */
+export function OpeningLine({ row }: { row: TableRow }) {
+  const { box, change } = useOpening();
+  if (box) return <Box sx={{ p: "9px 6px 6px" }}>{box}</Box>;
+  return <TableLine row={row} onClick={change} mark={change ? <>{FIXED_SPACE}<EditOutlined aria-label="Change" sx={{ fontSize: 15, verticalAlign: "-2.5px", color: "text.secondary" }} /></> : null} />;
 }

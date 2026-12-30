@@ -3,9 +3,9 @@
 import { Box, Typography } from "@/components/ui";
 import { tokens } from "@/core/theme/theme";
 import { currency } from "@/schema-utils";
-import type { InputHTMLAttributes, ReactNode, Ref } from "react";
+import type { InputHTMLAttributes, KeyboardEvent, ReactNode, Ref } from "react";
 import { inWords } from "../../utils/amountInWords";
-import { isSum } from "../keyboardEntry";
+import { isSum, typeFromAmountKey } from "../keyboardEntry";
 import { showSum } from "../sumText";
 import { SumInput } from "./SumInput";
 import type { EntryForm } from "./useEntryForm";
@@ -18,12 +18,14 @@ const spoken = (amount: number) => inWords(amount).replace(/^Rupees | Only$/g, "
 /**
  * The amount, large and in the middle. Below it, in a line that is always
  * there: what a sum comes to, the amount in words, or what was saved last.
+ * CR and DR are set from here too, as the hands are on the keys already.
  */
 export function EntryAmount({
   form,
   inputRef,
   hint,
   end,
+  onKeyDown,
   ...input
 }: {
   form: EntryForm;
@@ -79,6 +81,12 @@ export function EntryAmount({
             aria-describedby="entry-amount-line"
             placeholder={empty}
             {...input}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+              const type = typeFromAmountKey(event, form.type, event.currentTarget.selectionStart === 0);
+              if (!type) return onKeyDown?.(event);
+              event.preventDefault();
+              form.setType(type);
+            }}
             value={amountText}
             onValue={form.setAmountText}
             sx={{ width: "100%", minWidth: 0, p: 0, border: 0, outline: "0 !important", bgcolor: "transparent", color: wrong ? "error.main" : "inherit", font: "inherit", fontSize: "inherit !important", fontStretch: "inherit", letterSpacing: "inherit", caretColor: tokens.amber, "&::placeholder": { color: tokens.faint, opacity: 1 } }}

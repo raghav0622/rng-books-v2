@@ -4,7 +4,7 @@ import { Box, Typography } from "@/components/ui";
 import { usePhoneLayout } from "@/components/LongList";
 import { type ReactNode, useLayoutEffect, useMemo, useState } from "react";
 import { type Load, GAP, blockHeight } from "./measure";
-import { packLines, shareWidth } from "./pack";
+import { type HeightAt, packLines, shareWidth } from "./pack";
 
 let lastWidth = 0;
 
@@ -27,20 +27,25 @@ export function useRoom() {
 type Draw = (index: number, width: number) => ReactNode;
 
 /**
- * Blocks beside each other with no room left empty: each as wide as what is in
- * it asks for, every line full and of one height.
+ * What has these heights, beside each other with no room left empty: each as
+ * wide as what is in it asks for, every line full and of one height.
  */
-export function Wall({ loads, width, inner, children }: { loads: Load[]; width: number; /** Of blocks inside a block. */ inner?: boolean; children: Draw }) {
-  const phone = usePhoneLayout();
-  const gap = inner ? GAP.cards : GAP.blocks;
-  const widths = useMemo(() => (width ? packLines(loads.map((load) => blockHeight(load, phone, inner)), width, gap).flatMap((line) => line.widths) : []), [loads, width, phone, inner, gap]);
+export function InLines({ heights, ids, width, gap, children }: { heights: HeightAt[]; ids: (string | undefined)[]; width: number; gap: number; children: Draw }) {
+  const widths = useMemo(() => (width ? packLines(heights, width, gap).flatMap((line) => line.widths) : []), [heights, width, gap]);
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: `${gap}px`, "& > *": { minWidth: 0, maxWidth: "100%", display: "flex" } }}>
       {widths.map((own, index) => (
-        <Box key={loads[index].id ?? index} style={{ flex: `${own} 0 ${own}px` }}>{children(index, own)}</Box>
+        <Box key={ids[index] ?? index} style={{ flex: `${own} 0 ${own}px` }}>{children(index, own)}</Box>
       ))}
     </Box>
   );
+}
+
+/** Blocks beside each other. */
+export function Wall({ loads, width, inner, children }: { loads: Load[]; width: number; /** Of blocks inside a block. */ inner?: boolean; children: Draw }) {
+  const phone = usePhoneLayout();
+  const heights = useMemo(() => loads.map((load) => blockHeight(load, phone, inner)), [loads, phone, inner]);
+  return <InLines heights={heights} ids={loads.map((load) => load.id)} width={width} gap={inner ? GAP.cards : GAP.blocks}>{children}</InLines>;
 }
 
 export type WallSide = { title: string; dc?: "Dr" | "Cr"; loads: Load[]; draw: Draw };

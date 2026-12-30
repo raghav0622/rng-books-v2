@@ -5,6 +5,7 @@ import type { TransitionProps } from "@mui/material/transitions";
 import getReactElementRef from "@mui/utils/getReactElementRef";
 import * as React from "react";
 import { AskToClose } from "./AskToClose";
+import { backPresses } from "./backPress";
 import { Pull, scrollsFirst } from "./pull";
 
 /**
@@ -17,8 +18,8 @@ export const DRAWER = "(max-width: 599.95px)";
 export const WINDOW_TIME = { enter: 320, exit: 220 };
 
 type Watcher = { onclose: (() => void) | null; destroy: () => void };
-/** When Back was last pressed. */
-let lastBack = 0;
+const back = backPresses();
+let listens = false;
 
 /**
  * Phones: the Back button closes the window on top, instead of leaving the page
@@ -28,6 +29,8 @@ function useBackCloses(open: boolean, node: React.RefObject<HTMLElement>) {
   React.useEffect(() => {
     const Watch = (window as { CloseWatcher?: new () => Watcher }).CloseWatcher;
     if (!open || !Watch || !window.matchMedia("(pointer: coarse)").matches) return;
+    if (!listens) window.addEventListener("keydown", back.keyDown, true);
+    listens = true;
     let watcher: Watcher | null = null;
     const watch = () => {
       watcher = new Watch();
@@ -35,9 +38,7 @@ function useBackCloses(open: boolean, node: React.RefObject<HTMLElement>) {
         // For the next press, if this window stays open now. Before the Escape: a window that opens on it must come on top.
         watch();
         // Where nobody tapped in between, the browser gives one press to all windows, the top one first.
-        const now = performance.now();
-        if (now - lastBack < 100) return;
-        lastBack = now;
+        if (!back.isBack()) return;
         node.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       };
     };

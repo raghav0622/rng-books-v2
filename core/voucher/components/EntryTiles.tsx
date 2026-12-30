@@ -4,6 +4,7 @@ import { Amount, Box, ButtonBase, Typography } from "@/components/ui";
 import { inColour } from "@/core/group/Block";
 import { bookColour } from "@/core/group/colours";
 import { useGroupColours } from "@/core/group/useColours";
+import { useHasKeyboard } from "@/core/keyboard/hasKeyboard";
 import { figure, tokens } from "@/core/theme/theme";
 import { ArrowForward } from "@mui/icons-material";
 import { type ReactNode, type Ref, useRef } from "react";
@@ -116,14 +117,16 @@ export function TileName({ book, problem }: { book: EntryBook | null; problem?: 
 /** Money comes into the side that is debited: in an account that is up, in a ledger down. */
 const comesIn = ({ book, type }: EntryForm) => drCr(type === "CR" ? 1 : -1, kindOfRecord(book?.recordType ?? "account-book")) === "Dr";
 
-/** Which way the money goes. A press turns it round; + or C and − or D say which of the two. */
+/** Which way the money goes. A press turns it round; C, + or ↑ and D, − or ↓ say which of the two. */
 function Arrow({ form, buttonRef }: { form: EntryForm; buttonRef?: Ref<HTMLButtonElement> }) {
   const { type, setType, book } = form;
+  const hasKeyboard = useHasKeyboard();
   const other = type === "CR" ? "DR" : "CR";
   return (
     <ButtonBase
       ref={buttonRef}
       data-entry-type={type}
+      data-tip={hasKeyboard ? "C: CR · D: DR" : undefined}
       aria-label={`${type}: ${book?.name ?? "the book"} goes ${type === "CR" ? "up" : "down"}. Change to ${other}`}
       onClick={() => setType(other)}
       onKeyDown={(event) => {

@@ -8,8 +8,9 @@ import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { figure } from "@/core/theme/theme";
 import { Add } from "@mui/icons-material";
 import { Autocomplete, Button, TextField } from "@mui/material";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { balanceColor, drCr, kindOfRecord } from "../../utils/drcr";
+import { searchBooks } from "../bookSearch";
 import type { BookKind } from "./NewBook";
 import type { EntryBook } from "./useEntryForm";
 
@@ -49,7 +50,7 @@ function Line({ item, book, colour }: { item: React.HTMLAttributes<HTMLLIElement
   );
 }
 
-/** A box to type a book's name in, for a keyboard: accounts first, then ledgers. */
+/** A box to type a book's name in, for a keyboard: accounts first, then ledgers; while one types, the best name first. */
 export function BookPicker({
   label,
   options,
@@ -76,16 +77,23 @@ export function BookPicker({
 }) {
   const colours = useGroupColours();
   const [text, setText] = useState("");
+  const shelfOf = useRef<(book: EntryBook) => string>(() => "");
+  /** The line of the list that Enter takes. */
+  const lit = useRef<EntryBook | null>(null);
   const typed = text.trim();
   const plain = bare || tile;
   return (
     <Autocomplete
       options={options}
       value={value}
-      autoHighlight
+      // With nothing typed Enter goes on to the next box: it must not take the first book there is.
+      autoHighlight={!!typed && typed !== value?.name}
+      onHighlightChange={(_, book) => (lit.current = book)}
       openOnFocus
       onInputChange={(_, next) => setText(next)}
-      onKeyDown={(event) => {
+      onKeyDown={(event: React.KeyboardEvent & { defaultMuiPrevented?: boolean }) => {
+        // So it does when this book is chosen already.
+        if (event.key === "Enter" && value && lit.current?.id === value.id) event.defaultMuiPrevented = true;
         // As in Tally: Alt + C makes a ledger from where it is missing.
         if (!onMake || !event.altKey || event.code !== "KeyC") return;
         event.preventDefault();
@@ -113,9 +121,15 @@ export function BookPicker({
           ) : null}
         </Box>
       }
-      groupBy={(option) => (option.recordType === "account-book" ? "Accounts" : "Ledgers")}
+      // Called before `groupBy`, each time the list is made. While one searches the best name is lit, not the book
+      // chosen now: as a copy it is a line like any other.
+      filterOptions={(books, { inputValue }) => {
+        const search = searchBooks(value && inputValue.trim() ? books.map((book) => (book.id === value.id ? { ...book } : book)) : books, inputValue);
+        shelfOf.current = search.shelfOf;
+        return search.found;
+      }}
+      groupBy={(book) => shelfOf.current(book)}
       getOptionLabel={(option) => option.name}
-      isOptionEqualToValue={(a, b) => a.id === b.id}
       renderOption={({ key: _key, ...item }: React.HTMLAttributes<HTMLLIElement> & { key?: React.Key }, option) => (
         <Line key={option.id} item={item} book={option} colour={bookColour(option, colours)} />
       )}

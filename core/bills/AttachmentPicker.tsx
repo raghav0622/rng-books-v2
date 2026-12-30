@@ -4,12 +4,15 @@ import { AttachFile, Close, PhotoCameraOutlined, PictureAsPdfOutlined } from "@m
 import { Button, ButtonProps, useMediaQuery } from "@mui/material";
 import { Box, ButtonBase, Dialog, IconButton, Stack } from "@/components/ui";
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { useHasMouse } from "../keyboard/hasKeyboard";
 import { tokens } from "../theme/theme";
 import type { PickedFile } from "./shrinkImage";
 
 /** Opens the camera of a phone or the list of files; `inputs` has to stand somewhere in the form. */
 export function useFilePick(onPick: (files: File[]) => void) {
   const touch = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  // A laptop that says it is a tablet would only open its files with it.
+  const mouse = useHasMouse();
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const input = {
@@ -23,7 +26,7 @@ export function useFilePick(onPick: (files: File[]) => void) {
   };
   return {
     /** Null where there is no camera to take a photo with. */
-    photo: touch ? () => camera.current?.click() : null,
+    photo: touch && !mouse ? () => camera.current?.click() : null,
     file: () => file.current?.click(),
     inputs: (
       <>

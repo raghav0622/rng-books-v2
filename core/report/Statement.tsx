@@ -3,36 +3,22 @@
 import { Amount, Box, ButtonBase } from "@/components/ui";
 import { aboveEdge, figure } from "@/core/theme/theme";
 import { tokens } from "@/core/theme/tokens";
-import { useRouter } from "@/core/navigation/useRouter";
 import { type ReactNode, useMemo } from "react";
 import { Block, BlockHead, ChipText, chip, chipWords, chips } from "../group/Block";
 import { CAPITAL_ACCOUNT_GROUP_ID, type Group } from "../group/_schema";
 import { type Load, PAD } from "../group/measure";
 import { useGroupColours } from "../group/useColours";
 import { TwoWalls, Wall, type WallSide, useRoom } from "../group/Wall";
-import { useFYWatch } from "../state";
 import { type BookKind, drCr } from "../utils/drcr";
 import type { StatementItem } from "./statementGroups";
 import { type capitalSteps, groupSides, type StatementHalf } from "./statementSides";
-import { useStatementPreview } from "./StatementPreview";
+import { useOpenItem, useStatementPreview } from "./StatementPreview";
 
 /** A book, or a group that is shown as one line. */
 function ItemChip({ item, alone }: { item: StatementItem; alone?: boolean }) {
-  const fy = useFYWatch();
-  const openPreview = useStatementPreview();
-  const router = useRouter();
-  const { id, recordType } = item;
+  const open = useOpenItem();
   return (
-    <ButtonBase
-      data-book={id}
-      onClick={(event) => {
-        if (recordType === "group") return openPreview?.({ type: "group", id });
-        // Shift + click opens the book itself instead of the preview.
-        if (event.shiftKey || !openPreview) router.push(`/company/${fy.id}/${recordType === "account-book" ? "account" : "ledger"}/${id}`);
-        else openPreview({ type: "book", id, recordType });
-      }}
-      sx={{ ...chip, ...chipWords }}
-    >
+    <ButtonBase data-book={item.id} onClick={(event) => open(item, event)} sx={{ ...chip, ...chipWords }}>
       <ChipText name={item.name} value={alone ? undefined : item.balance} />
     </ButtonBase>
   );

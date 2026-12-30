@@ -183,8 +183,8 @@ function Tasks() {
 
 /* ---------- the rules ---------- */
 
-/** Dr or Cr with what it means there: green where the book gains, red where it loses. */
-function Side({ dc, good, children }: { dc: "Dr" | "Cr"; good: boolean; children: ReactNode }) {
+/** Cr or Dr with what it means there: green where the book gains, red where it loses. */
+function Side({ dc, good, children }: { dc: "Cr" | "Dr"; good: boolean; children: ReactNode }) {
   return (
     <Box sx={{ ...trayLine, flex: "1 1 130px", minWidth: 0, px: 1.25, py: 0.75, bgcolor: "var(--tint)", color: tokens.ink }}>
       <Typography component="span" sx={{ ...figure, display: "block", fontSize: 17, fontWeight: 750, lineHeight: 1.2, color: balanceColor(good ? 1 : -1) }}>{dc}</Typography>
@@ -210,8 +210,8 @@ function Rules() {
           <BlockTitle>{rule.name}</BlockTitle>
           <Typography sx={{ ...words, px: "5px", pb: "7px" }}>{rule.text}{rule.example ? <> {rule.example}</> : null}</Typography>
           <Box sx={{ mt: "auto", display: "flex", flexWrap: "wrap", gap: "3px" }}>
-            <Side dc="Dr" good={rule.drGood}>{rule.dr}</Side>
             <Side dc="Cr" good={rule.crGood}>{rule.cr}</Side>
+            <Side dc="Dr" good={rule.drGood}>{rule.dr}</Side>
           </Box>
         </Block>
       ))}
@@ -222,12 +222,12 @@ function Rules() {
 /* ---------- Dr and Cr on the screen ---------- */
 
 const SEEN: { says: string; good?: boolean; means: string }[] = [
-  { says: "₹41,800.00 Dr", good: true, means: "on a bank account: money in the bank" },
   { says: "₹12,400.00 Cr", good: false, means: "on a bank account: overdrawn" },
+  { says: "₹41,800.00 Dr", good: true, means: "on a bank account: money in the bank" },
   { says: "₹17,500.00 Cr", good: true, means: "on an income ledger: earned" },
   { says: "₹3,200.00 Dr", good: false, means: "on an expense ledger: spent" },
-  { says: "By Salary", means: "the Dr side of an entry: the money came from Salary" },
-  { says: "To Electricity", means: "the Cr side: the money went to Electricity" },
+  { says: "To Electricity", means: "the Cr side of an entry: the money went to Electricity" },
+  { says: "By Salary", means: "the Dr side: the money came from Salary" },
 ];
 
 const SAMPLE = [
@@ -271,8 +271,8 @@ function DrCr() {
             <tr>
               <Box component="th" sx={wide}>Date</Box>
               <th>Particulars</th>
-              <th className="num">Debit (Dr)</th>
               <th className="num">Credit (Cr)</th>
+              <th className="num">Debit (Dr)</th>
               <Box component="th" className="num" sx={wide}>Balance</Box>
             </tr>
           </thead>
@@ -281,8 +281,8 @@ function DrCr() {
               <tr key={row.name}>
                 <Box component="td" sx={{ ...wide, color: "text.secondary" }}>{row.date}</Box>
                 <Box component="td" sx={{ fontWeight: 600 }}>{row.name}</Box>
-                <Box component="td" className="num" sx={{ fontWeight: 600, color: balanceColor(1) }}>{row.dr}</Box>
                 <Box component="td" className="num" sx={{ fontWeight: 600, color: balanceColor(-1) }}>{row.cr}</Box>
+                <Box component="td" className="num" sx={{ fontWeight: 600, color: balanceColor(1) }}>{row.dr}</Box>
                 <Box component="td" className="num" sx={wide}>{row.balance}</Box>
               </tr>
             ))}
@@ -298,13 +298,13 @@ function DrCr() {
 const STATEMENTS: { name: string; text: string; sides: { name: string; dc: "Dr" | "Cr"; of: DefaultGroup["side"][] }[] }[] = [
   {
     name: "Balance Sheet",
-    text: "Liabilities on the left with Capital A/c on top, Assets on the right; on a phone one is below the other. What is over or short is shown, so both sides come to the same.",
+    text: "Liabilities on the left with Capital A/c on top, Assets on the right. What is over or short is shown, so both sides come to the same.",
     sides: [{ name: "Liabilities", dc: "Cr", of: ["Liability"] }, { name: "Assets", dc: "Dr", of: ["Asset"] }],
   },
   {
     name: "Capital A/c",
-    text: "Drawings, expenses and losses on the left. Opening capital and incomes on the right. What is left is your capital, and goes to the Balance Sheet.",
-    sides: [{ name: "Drawings and expenses", dc: "Dr", of: ["Expense", "Capital"] }, { name: "Incomes", dc: "Cr", of: ["Income"] }],
+    text: "Opening capital and incomes on the left. Drawings, expenses and losses on the right. What is left is your capital, and goes to the Balance Sheet.",
+    sides: [{ name: "Incomes", dc: "Cr", of: ["Income"] }, { name: "Drawings and expenses", dc: "Dr", of: ["Expense", "Capital"] }],
   },
 ];
 

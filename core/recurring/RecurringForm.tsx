@@ -121,8 +121,8 @@ export function RecurringForm({
             helperText={problem("amount")}
           />
           <TextField select size="small" label="Type" value={type} onChange={(event) => setType(event.target.value as "CR" | "DR")}>
-            <MenuItem value="DR">DR</MenuItem>
             <MenuItem value="CR">CR</MenuItem>
+            <MenuItem value="DR">DR</MenuItem>
           </TextField>
           {split.lines ? (
             <Box sx={{ gridColumn: "1 / -1" }}>

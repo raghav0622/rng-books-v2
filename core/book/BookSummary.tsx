@@ -33,15 +33,15 @@ function BookCard({ line, color }: { line: Line; color: string }) {
   );
 }
 
-/** What went through a book, by the book on the other side: Dr on the left, Cr on the right, both of one sum. */
-export function BookSummary({ colour, sideColors, ...input }: SummaryInput & { colour: Colour; /** Of the amounts on the Dr side and on the Cr side. */ sideColors: [string, string] }) {
+/** What went through a book, by the book on the other side: Cr on the left, Dr on the right, both of one sum. */
+export function BookSummary({ colour, sideColors, ...input }: SummaryInput & { colour: Colour; /** Of the amounts on the Cr side and on the Dr side. */ sideColors: [cr: string, dr: string] }) {
   const { bookId, kind, entries, opening, closing, names } = input;
   const { ref, width } = useRoom();
   const sides = useMemo(() => summarySides({ bookId, kind, entries, opening, closing, names, asCards: true }), [bookId, kind, entries, opening, closing, names]);
   const both = useMemo(
     () => [
-      { name: "Dr", value: sides.leftTotal, lines: sides.left },
-      { name: "Cr", value: sides.rightTotal, lines: sides.right },
+      { name: "Cr", value: sides.leftTotal, lines: sides.left },
+      { name: "Dr", value: sides.rightTotal, lines: sides.right },
     ],
     [sides]
   );
@@ -65,7 +65,7 @@ export function BookSummary({ colour, sideColors, ...input }: SummaryInput & { c
       </Wall>
       {apart > 0.005 ? (
         <Typography color="error.main" sx={{ px: 0.75, pt: 0.75, fontSize: 13 }}>
-          Dr and Cr totals differ by {currency(apart)}. Open Check books to find the entry.
+          Cr and Dr totals differ by {currency(apart)}. Open Check books to find the entry.
         </Typography>
       ) : null}
     </Box>

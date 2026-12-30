@@ -19,6 +19,15 @@ export function drCr(balance: number, kind: BookKind): "Dr" | "Cr" {
 }
 
 /**
+ * The two sides as they stand on every page, in the PDF and in Excel, as in the
+ * import template: Cr on the left, Dr on the right.
+ */
+export const CR_DR = ["Cr", "Dr"] as const;
+
+/** What is minus and what is plus, in that order: an account owes on its Cr side, a ledger earns on it. */
+export const crThenDr = <T>(minus: T, plus: T, kind: BookKind): [cr: T, dr: T] => (kind === "account" ? [minus, plus] : [plus, minus]);
+
+/**
  * The word before the other book's name in an entry. The owner reads it as
  * "By" on the Dr side and "To" on the Cr side; change it here only.
  */

@@ -99,12 +99,12 @@ function account({ letter, kind, from, asOn, entries }: LetterProps) {
   const lines = entries ? letter.lines : [];
   const most = (values: number[]) => Math.max(38, ...values.map((value) => textWidth(amount(value), ROWS, true))) + 12;
   const wide = {
-    dr: most([letter.dr, ...lines.map((line) => line.dr)]),
     cr: most([letter.cr, ...lines.map((line) => line.cr)]),
+    dr: most([letter.dr, ...lines.map((line) => line.dr)]),
     balance: Math.max(46, ...[letter.opening, letter.closing, ...lines.map((line) => line.balance)].map((value) => moneyWidth(value, ROWS, true))) + 12,
   };
-  const at = { words: PAD + textWidth("30-12-26", ROWS) + 10, dr: WIDE - PAD - wide.balance - wide.cr, cr: WIDE - PAD - wide.balance, balance: WIDE - PAD };
-  const room = at.dr - wide.dr - at.words;
+  const at = { words: PAD + textWidth("30-12-26", ROWS) + 10, cr: WIDE - PAD - wide.balance - wide.dr, dr: WIDE - PAD - wide.balance, balance: WIDE - PAD };
+  const room = at.cr - wide.cr - at.words;
   const balance = (pen: Pen, value: number, x: number, base: number, color: string) => {
     if (value) putMoney(pen, value, drCr(value, kind), x + at.balance, base, ROWS, { bold: true, color });
     else pen.text(amount(0), x + at.balance, base, ROWS, { bold: true, color, to: "right" });
@@ -119,7 +119,7 @@ function account({ letter, kind, from, asOn, entries }: LetterProps) {
       pen.box(x, y, width, headHeight, { fill: C.soft });
       pen.text("Date", x + PAD, base, HEADS, look);
       pen.text("Particulars", x + at.words, base, HEADS, look);
-      ([["Dr ₹", at.dr], ["Cr ₹", at.cr], ["Balance ₹", at.balance]] as const).forEach(([text, right]) => pen.text(text, x + right, base, HEADS, { ...look, to: "right" }));
+      ([["Cr ₹", at.cr], ["Dr ₹", at.dr], ["Balance ₹", at.balance]] as const).forEach(([text, right]) => pen.text(text, x + right, base, HEADS, { ...look, to: "right" }));
       pen.line(x, y + headHeight, x + width, y + headHeight, C.edge, HAIR);
     },
     { box: true }
@@ -133,8 +133,8 @@ function account({ letter, kind, from, asOn, entries }: LetterProps) {
         const base = firstBase(y + 0.5, ROWS);
         pen.text(short(date), x + PAD, base, ROWS, { color: C.text });
         putLines(pen, said, x + at.words, base, ROWS);
-        if (dr) pen.text(amount(dr), x + at.dr, base, ROWS, { color: C.text, to: "right" });
         if (cr) pen.text(amount(cr), x + at.cr, base, ROWS, { color: C.text, to: "right" });
+        if (dr) pen.text(amount(dr), x + at.dr, base, ROWS, { color: C.text, to: "right" });
         balance(pen, value, x, base, C.ink);
         underline(pen, x, y + height, width);
       },
@@ -149,8 +149,8 @@ function account({ letter, kind, from, asOn, entries }: LetterProps) {
       pen.line(x, y, x + width, y, C.edge, 0.6);
       pen.text(short(asOn), x + PAD, base, ROWS, look);
       pen.text("Closing balance", x + at.words, base, ROWS, look);
-      pen.text(amount(letter.dr), x + at.dr, base, ROWS, { ...look, to: "right" });
       pen.text(amount(letter.cr), x + at.cr, base, ROWS, { ...look, to: "right" });
+      pen.text(amount(letter.dr), x + at.dr, base, ROWS, { ...look, to: "right" });
       balance(pen, letter.closing, x, base, C.ink);
       ruleOff(pen, x + at.balance, letter.closing ? moneyWidth(letter.closing, ROWS, true) : textWidth(amount(0), ROWS, true), base + 2.4);
     },
@@ -175,7 +175,7 @@ export function letterPaper(props: LetterProps): Paper {
   return smallPaper({
     title: `Balance confirmation ${party}`,
     author: company,
-    note: "Made with RNG Books. Dr: you owe us. Cr: we owe you.",
+    note: "Made with RNG Books. Cr: we owe you. Dr: you owe us.",
     gap: 8,
     sections: [
       {

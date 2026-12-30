@@ -128,16 +128,19 @@ export function figuresRow(figures: { label: string; value: string; color?: stri
   );
 }
 
-/** Two bars for each month on one ground line: what came in and what went out. */
-export function monthBars(pen: Pen, months: { in: number; out: number }[], x: number, y: number, width: number, height: number) {
+type Way = "in" | "out";
+/** Two bars for each month on one ground line: what came in and what went out, in the order of the lines under them. */
+export function monthBars(pen: Pen, months: Record<Way, number>[], x: number, y: number, width: number, height: number, order: [Way, Way] = ["in", "out"]) {
   const most = Math.max(1, ...months.map((month) => Math.max(month.in, month.out)));
   const wide = width / months.length;
   const bar = Math.min(9, wide * 0.24);
   months.forEach((month, at) => {
     const middle = x + wide * (at + 0.5);
-    ([[month.in, -bar - 0.5, GREEN_BAR], [month.out, 0.5, RED_BAR]] as const).forEach(([value, from, fill]) => {
-      const tall = (value / most) * height;
-      if (tall > 0.2) pen.box(middle + from, y + height - tall, bar, tall, { fill, round: [Math.min(1.6, tall), Math.min(1.6, tall), 0, 0] });
+    order.forEach((way, second) => {
+      const tall = (month[way] / most) * height;
+      if (tall <= 0.2) return;
+      const round = Math.min(1.6, tall);
+      pen.box(middle + (second ? 0.5 : -bar - 0.5), y + height - tall, bar, tall, { fill: way === "in" ? GREEN_BAR : RED_BAR, round: [round, round, 0, 0] });
     });
   });
   pen.line(x, y + height, x + width, y + height, C.edge, HAIR);

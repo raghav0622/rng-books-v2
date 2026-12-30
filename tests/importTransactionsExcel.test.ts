@@ -96,6 +96,14 @@ describe("parseTransactionImportWorkbook", () => {
     expect(rows[0]).toMatchObject({ bookType: "account-book", linkBookType: "ledger-book", linkGroupName: "Debtors" });
   });
 
+  it("goes by the headings: with DR before CR each amount is still on its own side", () => {
+    const rows = [["10-04-24", "Sale", "Cash", "", "500", "Party"], ["11-04-24", "Tea", "Cash", "40", "", "Office"]];
+    const workbook = workbookFromRows(["Date", "Particular", "Book", "DR", "CR", "Link Book"], rows);
+    const read = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
+    expect(read.issues).toHaveLength(0);
+    expect(read.rows.map(({ type, amount, particular }) => [type, amount, particular])).toEqual([["CR", 500, "Sale"], ["DR", 40, "Tea"]]);
+  });
+
   it("reports a bad amount row", () => {
     const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Both", "10", "10", "Party"]]);
     const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);

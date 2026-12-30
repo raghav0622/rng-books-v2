@@ -5,8 +5,8 @@ import { statementSides } from "../core/report/statementSides";
 import type { Group } from "../core/group/_schema";
 
 const book = (id: string, balance: number) => ({ id, name: id, balance, recordType: "account-book" }) as unknown as StatementItem;
-const group = (id: string, watch: StatementItem[], summarize = false) =>
-  ({ id, name: id, type: "Account", summarize, recordType: "group", watch, balance: watch.reduce((sum, item) => sum + item.balance, 0) }) as unknown as StatementItem & Group;
+const group = (id: string, watch: StatementItem[], summarize = false, type = "Account") =>
+  ({ id, name: id, type, summarize, recordType: "group", watch, balance: watch.reduce((sum, item) => sum + item.balance, 0) }) as unknown as StatementItem & Group;
 const names = (rows: { name: string }[]) => rows.map((row) => row.name);
 const books = (count: number, from = 1, sign = 1) => Array.from({ length: count }, (_, at) => book(`Book ${from + at}`, sign * 100 * (at + 1)));
 
@@ -37,6 +37,18 @@ describe("the lines of a statement's table", () => {
   });
 });
 
+describe("the two sides of a table", () => {
+  const sides = sheet([group("Fees", [book("Design", 900)]), group("Home", [book("Food", -250), book("Refund", 40)])]);
+
+  it("are Cr on the left and Dr on the right: what is owed, but also what was earned", () => {
+    const [account, ledger] = (["account", "ledger"] as const).map((kind) => statementTable(sides, kind));
+    const [less, more] = [["Home", "Food", "Surplus"], ["Fees", "Design", "Home", "Refund"]];
+    expect(account.sides.map(names)).toEqual([less, more]);
+    expect(ledger.sides.map(names)).toEqual([more, less]);
+    expect([account.totals, ledger.totals]).toEqual([[-940, 940], [940, -940]]);
+  });
+});
+
 describe("one side in lists beside each other", () => {
   const rows = tableRows(sheet([group("A", books(3)), group("B", books(4, 10)), group("C", books(1, 20)), book("Loose", 5)]).cr);
   const height = (lists: unknown[][]) => Math.max(...lists.map((list) => list.length));
@@ -62,8 +74,8 @@ describe("one side in lists beside each other", () => {
 });
 
 describe("a table at a width", () => {
-  const long = statementTable(sheet([group("Loans", books(4, 1, -1)), group("Banks", books(9, 10)), group("Debtors", books(9, 30)), group("Deposits", books(8, 50))], 900));
-  const short = statementTable(sheet([group("Loans", books(1, 1, -1)), group("Banks", books(3, 10))], 900));
+  const long = statementTable(sheet([group("Loans", books(4, 1, -1)), group("Banks", books(9, 10)), group("Debtors", books(9, 30)), group("Deposits", books(8, 50))], 900), "account");
+  const short = statementTable(sheet([group("Loans", books(1, 1, -1)), group("Banks", books(3, 10))], 900), "account");
   const shape = (table: typeof long, width: number, phone = false) => tableLists(table, width, phone).map((side) => side.length);
 
   it("has both sides beside each other on every screen, one list each on a phone", () => {
@@ -84,7 +96,7 @@ describe("a table at a width", () => {
   it("is lower with more lists, and higher where the names need two lines", () => {
     const at = tableHeight(long, false);
     expect(at(1110)).toBeLessThan(at(560) * 0.6);
-    const worded = statementTable(sheet([group("Office of the Superintending Engineer", [book("Security deposit with the Housing Board", 125000)])], 900));
+    const worded = statementTable(sheet([group("Office of the Superintending Engineer", [book("Security deposit with the Housing Board", 125000)])], 900), "account");
     expect(tableHeight(worded, true)(304)).toBeGreaterThan(tableHeight(worded, true)(700));
   });
 
@@ -101,6 +113,13 @@ describe("the table of a group that is one line above", () => {
     expect(table.totals).toEqual([-200, 600]);
     expect(table.net).toBe(400);
     expect(table.books).toBe(3);
+  });
+
+  it("has what ledgers earned on the left, and what they spent on the right", () => {
+    const table = groupTable(group("Studio", [book("Fees", 900), book("Prints", -30), book("Wages", -200)], true, "Ledger"));
+    expect(table.sides.map(names)).toEqual([["Fees"], ["Prints", "Wages"]]);
+    expect(table.totals).toEqual([900, -230]);
+    expect(table.net).toBe(670);
   });
 
   it("has no totals where each side is one amount", () => {

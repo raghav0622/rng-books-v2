@@ -6,7 +6,7 @@ import { CAPITAL_ACCOUNT_GROUP_ID } from "@/core/group/_schema";
 import { FIXED_SPACE } from "@/core/group/measure";
 import { useGroupColours } from "@/core/group/useColours";
 import type { OwnBlock } from "@/core/report/Statement";
-import type { TableRow } from "@/core/report/statementTable";
+import { NAME_GAP, type TableRow } from "@/core/report/statementTable";
 import { TableLine } from "@/core/report/StatementTables";
 import { fireDate } from "@/schema-utils";
 import { EditOutlined } from "@mui/icons-material";
@@ -84,5 +84,6 @@ function CapitalOpening() {
 export function OpeningLine({ row }: { row: TableRow }) {
   const { box, change } = useOpening();
   if (box) return <Box sx={{ p: "9px 6px 6px" }}>{box}</Box>;
-  return <TableLine row={row} onClick={change} mark={change ? <>{FIXED_SPACE}<EditOutlined aria-label="Change" sx={{ fontSize: 15, verticalAlign: "-2.5px", color: "text.secondary" }} /></> : null} />;
+  // The pencil can stand in the space before the amount: on a phone it would go to a second line for want of one or two pixels.
+  return <TableLine row={row} onClick={change} mark={change ? <>{FIXED_SPACE}<EditOutlined aria-label="Change" sx={{ fontSize: 15, verticalAlign: "-2.5px", mr: `-${NAME_GAP}px`, color: "text.secondary" }} /></> : null} />;
 }

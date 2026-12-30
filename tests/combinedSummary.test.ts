@@ -30,12 +30,12 @@ describe("several books as one", () => {
     const { fy, names } = sample();
     const all = combinedSummary(fy.accounts as never, "account", names);
     expect(all.left).toEqual([
-      { name: "By Opening balance", balance: 1000, bold: true },
-      { name: "By Fees", balance: 5000 },
-    ]);
-    expect(all.right).toEqual([
       { name: "To Food", balance: 500 },
       { name: "To Closing balance", balance: 5500, bold: true },
+    ]);
+    expect(all.right).toEqual([
+      { name: "By Opening balance", balance: 1000, bold: true },
+      { name: "By Fees", balance: 5000 },
     ]);
     expect(all.leftTotal).toBe(all.rightTotal);
     expect(all.transfers).toBe(750.1);
@@ -68,12 +68,12 @@ describe("entries under each head", () => {
     const { fy, names } = sample();
     const all = combinedSummary(fy.accounts as never, "account", names, true);
     // The opening and closing balances are not made of entries.
-    expect(all.left.map(short)).toEqual([undefined, [[4, "By Fees in Bank", 5000]]]);
-    expect(all.right.map(short)).toEqual([[[4, "From Cash to Food", 200], [5, "From Bank to Food", 300]], undefined]);
+    expect(all.left.map(short)).toEqual([[[4, "From Cash to Food", 200], [5, "From Bank to Food", 300]], undefined]);
+    expect(all.right.map(short)).toEqual([undefined, [[4, "By Fees in Bank", 5000]]]);
     const ledgers = combinedSummary(fy.ledgers as never, "ledger", names, true);
-    expect(ledgers.left.map(short)).toEqual([[[4, "By Cash in Food", 200]], undefined]);
     // Bank got the fees and paid for food: one head, its net.
-    expect(ledgers.right.map(short)).toEqual([[[4, "From Fees to Bank", 5000], [5, "By Bank in Food", -300]]]);
+    expect(ledgers.left.map(short)).toEqual([[[4, "From Fees to Bank", 5000], [5, "By Bank in Food", -300]]]);
+    expect(ledgers.right.map(short)).toEqual([[[4, "By Cash in Food", 200]], undefined]);
   });
 
   it("takes away an entry that went the other way", () => {
@@ -84,7 +84,7 @@ describe("entries under each head", () => {
       bookId: "", kind: "account", names, opening: 0, closing: -100, withEntries: true,
       entries: [entry(bank.id, "DR", 200, 9), entry(cash.id, "CR", 100, 3)] as never,
     });
-    expect(sides.right.map((line) => [line.name, line.balance, short(line)])).toEqual([
+    expect(sides.left.map((line) => [line.name, line.balance, short(line)])).toEqual([
       ["To Food", 100, [[1, "By Food in Cash", -100], [1, "From Bank to Food", 200]]],
     ]);
   });
@@ -113,8 +113,8 @@ describe("net amounts", () => {
       entries: [entry("a", food.id, "DR", 68760), entry("b", food.id, "CR", 16500), entry("c", bank.id, "CR", 10), entry("d", bank.id, "DR", 10)] as never,
     });
     expect(fy.accounts).toHaveLength(2);
-    expect(sides.left).toEqual([{ name: "By Closing balance", balance: 52260, bold: true }]);
-    expect(sides.right).toEqual([{ name: "To Food", balance: 52260 }]);
+    expect(sides.left).toEqual([{ name: "To Food", balance: 52260 }]);
+    expect(sides.right).toEqual([{ name: "By Closing balance", balance: 52260, bold: true }]);
   });
 });
 
@@ -164,17 +164,17 @@ describe("Excel, only summary", () => {
     const row = (at: number) => Array.from({ length: 5 }, (_, i) => sheet.getRow(at).getCell(i + 1).value ?? "");
     const day = (month: number) => new Date(Date.UTC(2024, month, 5));
     expect(row(4)).toEqual(["Date", "Entry", "Narration", "Amount", "Total"]);
-    expect(row(5)).toEqual(["Dr side", "", "", "", ""]);
-    expect(row(6)).toEqual(["By Opening balance", "", "", "", 1000]);
-    expect(row(7)).toEqual(["By Fees", "", "", "", 5000]);
-    expect(row(8)).toEqual([day(3), "By Fees in Bank", "", 5000, ""]);
-    expect(row(9)).toEqual(["Total", "", "", "", 6000]);
-    expect(row(11)).toEqual(["Cr side", "", "", "", ""]);
-    expect(row(12)).toEqual(["To Food", "", "", "", 500]);
-    expect(row(13)).toEqual([day(3), "From Cash to Food", "", 200, ""]);
-    expect(row(14)).toEqual([day(4), "From Bank to Food", "", 300, ""]);
-    expect(row(15)).toEqual(["To Closing balance", "", "", "", 5500]);
+    expect(row(5)).toEqual(["Cr side", "", "", "", ""]);
+    expect(row(6)).toEqual(["To Food", "", "", "", 500]);
+    expect(row(7)).toEqual([day(3), "From Cash to Food", "", 200, ""]);
+    expect(row(8)).toEqual([day(4), "From Bank to Food", "", 300, ""]);
+    expect(row(9)).toEqual(["To Closing balance", "", "", "", 5500]);
+    expect(row(10)).toEqual(["Total", "", "", "", 6000]);
+    expect(row(12)).toEqual(["Dr side", "", "", "", ""]);
+    expect(row(13)).toEqual(["By Opening balance", "", "", "", 1000]);
+    expect(row(14)).toEqual(["By Fees", "", "", "", 5000]);
+    expect(row(15)).toEqual([day(3), "By Fees in Bank", "", 5000, ""]);
     expect(row(16)).toEqual(["Total", "", "", "", 6000]);
-    expect([12, 13, 14, 15].map((at) => sheet.getRow(at).outlineLevel || 0)).toEqual([0, 1, 1, 0]);
+    expect([6, 7, 8, 9].map((at) => sheet.getRow(at).outlineLevel || 0)).toEqual([0, 1, 1, 0]);
   });
 });

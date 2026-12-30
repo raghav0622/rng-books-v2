@@ -15,7 +15,7 @@ import { Wall, useRoom } from "../group/Wall";
 import { ListFilter } from "../keyboard/ListFilter";
 import { useStatementPreview } from "../report/StatementPreview";
 import { useFYWatch } from "../state";
-import { balanceColor, drCr } from "../utils/drcr";
+import { CR_DR, balanceColor, drCr } from "../utils/drcr";
 import { usePhoneLayout } from "@/components/LongList";
 import { SortButton } from "@/components/SortButton";
 import { BookCard, DOTS } from "./BookCard";
@@ -81,13 +81,9 @@ export function BooksWall({ kind, roots, actions }: { kind: "account" | "ledger"
     [roots, books, sort]
   );
   const totals = useMemo(() => {
-    let dr = 0;
-    let cr = 0;
-    list.forEach((b) => {
-      if (drCr(b.balance || 0, kind) === "Dr") dr += Math.abs(b.balance || 0);
-      else cr += Math.abs(b.balance || 0);
-    });
-    return { dr, cr };
+    const sums = { Cr: 0, Dr: 0 };
+    list.forEach(({ balance }) => (sums[drCr(balance || 0, kind)] += Math.abs(balance || 0)));
+    return sums;
   }, [list, kind]);
 
   const toggle = (id: string) => {
@@ -103,8 +99,6 @@ export function BooksWall({ kind, roots, actions }: { kind: "account" | "ledger"
         : { key, dir: key === "name" ? "asc" : "desc" }
     );
   const allClosed = closed.size >= groupIds.length && groupIds.length > 0;
-  const gain = kind === "account" ? totals.dr : totals.cr;
-  const loss = kind === "account" ? totals.cr : totals.dr;
 
   const { ref, width } = useRoom();
   const { groups, loose, empty, loads } = useMemo(() => {
@@ -176,8 +170,9 @@ export function BooksWall({ kind, roots, actions }: { kind: "account" | "ledger"
   const totalsLine = (
     <Stack direction="row" columnGap={1.5} flexWrap="wrap" justifyContent={phone && actions ? "flex-end" : "flex-start"} sx={{ ...figure, ml: { md: "auto" }, px: 0.5, fontSize: { xs: 14.5, md: 15 }, lineHeight: 1.3, whiteSpace: "nowrap" }}>
       {phone && actions ? null : <Box component="span" sx={{ color: "text.secondary" }}>{list.length} books</Box>}
-      <Box component="span" sx={{ color: balanceColor(1) }}><Amount value={gain} dc={drCr(1, kind)} /></Box>
-      <Box component="span" sx={{ color: balanceColor(-1) }}><Amount value={loss} dc={drCr(-1, kind)} /></Box>
+      {CR_DR.map((dc) => (
+        <Box key={dc} component="span" sx={{ color: balanceColor(dc === drCr(1, kind) ? 1 : -1) }}><Amount value={totals[dc]} dc={dc} /></Box>
+      ))}
     </Stack>
   );
 

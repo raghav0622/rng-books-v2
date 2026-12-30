@@ -62,8 +62,8 @@ export function LedgerPage() {
         <Typography component="div" sx={{ fontSize: 13.5, color: "text.secondary" }}>April 2026</Typography>
       </Stack>
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-        <Side title="Dr" word="By" lines={CAME_IN} colour="success.main" />
         <Side title="Cr" word="To" lines={WENT_OUT} colour="error.main" />
+        <Side title="Dr" word="By" lines={CAME_IN} colour="success.main" />
       </Box>
     </Box>
   );

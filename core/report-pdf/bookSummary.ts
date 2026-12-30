@@ -1,6 +1,6 @@
 import { fireDate } from "@/schema-utils";
 import { byName } from "../utils/sortOrder";
-import { BookKind, drCr, kindOfRecord, toBy } from "../utils/drcr";
+import { BookKind, CR_DR, drCr, kindOfRecord, toBy } from "../utils/drcr";
 import type { Book, BookEntry } from "../voucher/_schema";
 import type { HeadEntry, Line } from "./statementLines";
 
@@ -28,7 +28,7 @@ export const entryWords = ({ side, book, other }: Pick<HeadEntry, "side" | "book
   side === "Cr" ? `From ${book} to ${other}` : `By ${other} in ${book}`;
 
 /**
- * Entries as a T-account: Dr on the left, Cr on the right, one line per other
+ * Entries as a T-account: Cr on the left, Dr on the right, one line per other
  * book with its net amount, the opening balance first and the closing balance
  * on the short side so both totals agree.
  */
@@ -63,19 +63,13 @@ export function summarySides({ bookId, kind, entries, opening, closing, names, w
   nets.forEach((line) => line.entries.sort((a, b) => a.date.getTime() - b.date.getTime()));
 
   const words = (side: "Dr" | "Cr", name: string) => (asCards ? name : `${toBy(side)} ${name}`);
-  const left: Line[] = [];
-  const right: Line[] = [];
-  if (opening) {
-    const dr = drCr(opening, kind) === "Dr";
-    (dr ? left : right).push({ name: words(dr ? "Dr" : "Cr", "Opening balance"), balance: Math.abs(opening), bold: true });
-  }
-  left.push(...lines("Dr").map((l) => ({ ...l, name: words("Dr", l.name) })));
-  right.push(...lines("Cr").map((l) => ({ ...l, name: words("Cr", l.name) })));
-  if (closing) {
-    // A Dr balance closes on the Cr side, and the other way round.
-    const dr = drCr(closing, kind) === "Dr";
-    (dr ? right : left).push({ name: words(dr ? "Cr" : "Dr", CLOSING), balance: Math.abs(closing), bold: true });
-  }
+  const sides: Record<"Cr" | "Dr", Line[]> = { Cr: [], Dr: [] };
+  const put = (side: "Cr" | "Dr", line: Line) => sides[side].push({ ...line, name: words(side, line.name) });
+  if (opening) put(drCr(opening, kind), { name: "Opening balance", balance: Math.abs(opening), bold: true });
+  CR_DR.forEach((side) => lines(side).forEach((line) => put(side, line)));
+  // A Dr balance closes on the Cr side, and the other way round.
+  if (closing) put(drCr(closing, kind) === "Dr" ? "Cr" : "Dr", { name: CLOSING, balance: Math.abs(closing), bold: true });
+  const [left, right] = CR_DR.map((side) => sides[side]);
   const leftTotal = left.reduce((sum, l) => sum + l.balance, 0);
   const rightTotal = right.reduce((sum, l) => sum + l.balance, 0);
   return { left, right, leftTotal, rightTotal };

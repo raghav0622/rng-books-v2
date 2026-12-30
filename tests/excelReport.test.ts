@@ -39,7 +39,7 @@ describe("Excel report", () => {
     expect(values(trial, trial.rowCount).slice(3)).toEqual([1000, 1000]);
   });
 
-  it("writes the Indian Dr / Cr side, the right day, and narration as text", () => {
+  it("writes the Indian Cr / Dr side, the right day, and narration as text", () => {
     const { fy, bank } = sample();
     const book = fillWorkbook(new ExcelJS.Workbook(), fy, {
       title: "Account statement", statements: false, summaries: false, entries: true, bookIds: [bank.id],
@@ -50,8 +50,8 @@ describe("Excel report", () => {
     expect(row.getCell(4).value).toBe("Sales");
     expect(row.getCell(5).type).toBe(ExcelJS.ValueType.String);
     expect(row.getCell(6).value).toBe("");
-    expect(row.getCell(7).value).toBe(1000);
-    expect(row.getCell(8).value).toBeNull();
+    expect(row.getCell(7).value).toBeNull();
+    expect(row.getCell(8).value).toBe(1000);
     expect(row.getCell(10).value).toBe("Dr");
   });
 

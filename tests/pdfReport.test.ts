@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReportConfig } from "@/core/report-pdf/config";
 import { PAGE } from "@/core/report-pdf/look";
 import { makeReport } from "@/core/report-pdf/report";
+import { transferParts } from "@/core/report-pdf/transfers";
 import { yearForPeriod } from "@/core/report/periodYear";
 import { assembleYear } from "@/core/year/watch";
 import { expectNeat, readPaper } from "./helpers/readPaper";
@@ -153,14 +154,14 @@ describe("the PDF report", () => {
       return { card, find: (words: string) => card.find((one) => one.words === words)! };
     };
 
-    it("has Dr on the left and Cr on the right, not one over the other", () => {
+    it("has Cr on the left and Dr on the right, not one over the other", () => {
       const fy = grouped({ Interest: { "Bank interest": 599 }, Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(15) } });
       const { card, find } = cardOf(fy, "Studio");
-      expect(find("Dr").base).toBe(find("Cr").base);
-      expect(find("Dr").to).toBeLessThan(middle);
-      expect(find("Cr").from).toBeGreaterThan(middle);
-      Object.keys(wages(15)).forEach((name) => expect(find(name).to, name).toBeLessThan(middle));
-      ["Fees, Rathi", "Fees, Verma"].forEach((name) => expect(find(name).from, name).toBeGreaterThan(middle));
+      expect(find("Cr").base).toBe(find("Dr").base);
+      expect(find("Cr").to).toBeLessThan(middle);
+      expect(find("Dr").from).toBeGreaterThan(middle);
+      ["Fees, Rathi", "Fees, Verma"].forEach((name) => expect(find(name).to, name).toBeLessThan(middle));
+      Object.keys(wages(15)).forEach((name) => expect(find(name).from, name).toBeGreaterThan(middle));
       // Both sides begin on one line.
       expect(find("Fees, Rathi").base).toBe(find("Wages 1").base);
       // What each side comes to, and the difference.
@@ -175,14 +176,17 @@ describe("the PDF report", () => {
       expect(find("Overdraft").base).toBe(find("Bank one").base);
     });
 
-    it("puts the books of a very long side in two lists, the other side still on the right of them", () => {
-      const fy = grouped({ Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(60) } });
-      const { find } = cardOf(fy, "Studio");
-      const [first, second, cr] = ["Wages 1", "Wages 31", "Fees, Rathi"].map(find);
-      expect([second.base, cr.base]).toEqual([first.base, first.base]);
-      expect(second.from).toBeGreaterThan(first.to);
-      expect(cr.from).toBeGreaterThan(second.to);
-      expect(find("Cr").from).toBe(cr.from);
+    it("puts the books of a very long side in two lists, the other side still beside them", () => {
+      const fy = grouped({ Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(60) }, Rent: { Repairs: -900, ...wages(60, "Shop", 5000) } });
+      // Whichever is the long one: Dr on the right in one group, Cr on the left in the other.
+      [["Studio", "Fees, Rathi", "Wages 1", "Wages 31"], ["Rent", "Shop 1", "Shop 31", "Repairs"]].forEach(([name, ...books]) => {
+        const { find } = cardOf(fy, name);
+        const [first, second, third] = books.map(find);
+        expect([second.base, third.base]).toEqual([first.base, first.base]);
+        expect(second.from).toBeGreaterThan(first.to);
+        expect(third.from).toBeGreaterThan(second.to);
+        expect([find("Cr").from, find("Dr").from]).toEqual([first.from, (name === "Studio" ? second : third).from]);
+      });
     });
 
     it("keeps a long side with groups in it in one list where two would leave no room for the names", () => {
@@ -219,7 +223,7 @@ describe("the PDF report", () => {
       const pages = Array.from(new Set(said.filter((one) => /^Wages \d+$/.test(one.words) && one.size > 7 && one.page > 1).map((one) => one.page)));
       const goesOn = said.find((one, at) => one.words === "Studio" && said[at + 1].words === "continued")!;
       expect(pages).toContain(goesOn.page);
-      expect(said.some((one) => one.page === goesOn.page && one.words === "Dr" && one.base > goesOn.base && one.base < goesOn.base + 30)).toBe(true);
+      expect(said.some((one) => one.page === goesOn.page && one.words === "Cr" && one.base > goesOn.base && one.base < goesOn.base + 30)).toBe(true);
     });
   });
 
@@ -257,6 +261,16 @@ describe("the PDF report", () => {
     const net = said.slice(at + 1).filter((one) => one.base === said[at].base && one.page === said[at].page);
     expect(net.length).toBeGreaterThan(5);
     expect(net.some((one) => /^−[\d,]+$/.test(one.words))).toBe(true);
+  });
+
+  it("has an account to account entry on two lines: its narration stands before the amount of the first", () => {
+    const names = new Map([["to", "Plotter & Prints"], ["from", "HDFC Current A/c"]]);
+    const couple = (narration: string) => {
+      const [part] = transferParts({ names } as never, [{ id: "1", date: new Date(2026, 7, 10), from: "from", to: "to", amount: 4660, narration }] as never, "transfers");
+      return part.sections![0].rows[0].h;
+    };
+    expect(couple("Plotter bill paid, ref UPI 612309285340")).toBe(couple(""));
+    expect(couple("Plotter bill paid for the drawings of the second floor, ref UPI 612309285340, the rest next month")).toBeGreaterThan(couple(""));
   });
 
   it("reads each account to account entry as a couple whose net is nothing", () => {

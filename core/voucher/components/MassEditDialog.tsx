@@ -266,7 +266,7 @@ export function MassEditDialog({ book, selected, onDone, onClose }: MassEditProp
               helperText={amount.trim() !== "" && !amountReady ? "Enter an amount above zero." : undefined}
             />
           </Field>
-          <Field label="DR or CR" on={changeType} onSwitch={setChangeType}>
+          <Field label="CR or DR" on={changeType} onSwitch={setChangeType}>
             <ToggleButtonGroup
               exclusive
               fullWidth
@@ -274,8 +274,8 @@ export function MassEditDialog({ book, selected, onDone, onClose }: MassEditProp
               value={type}
               onChange={(_, value: "CR" | "DR" | null) => value && setType(value)}
             >
-              <ToggleButton value="DR">DR</ToggleButton>
               <ToggleButton value="CR">CR</ToggleButton>
+              <ToggleButton value="DR">DR</ToggleButton>
             </ToggleButtonGroup>
           </Field>
           <Field label="Linked book" on={changeBook} onSwitch={setChangeBook}>

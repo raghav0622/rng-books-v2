@@ -50,11 +50,11 @@ describe("the summary of a book on its page", () => {
       names: new Map([["food", "Food"]]),
       entries: [entry("food", 50), entry("gone", 10)] as never,
     });
-    expect(sides.left).toEqual([{ name: "Opening balance", balance: 100, bold: true }]);
-    expect(sides.right).toEqual([
+    expect(sides.left).toEqual([
       { name: "Food", balance: 50, book: "food" },
       { name: "Other", balance: 10 },
       { name: "Closing balance", balance: 40, bold: true },
     ]);
+    expect(sides.right).toEqual([{ name: "Opening balance", balance: 100, bold: true }]);
   });
 });

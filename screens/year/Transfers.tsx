@@ -15,7 +15,7 @@ import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
 import { pageRoom } from "@/core/layout/constants";
 import Link from "@/core/navigation/Link";
 import { figure, tokens } from "@/core/theme/theme";
-import { balanceColor, drCr, toBy } from "@/core/utils/drcr";
+import { CR_DR, balanceColor, drCr, toBy } from "@/core/utils/drcr";
 import { SortState, sortRows } from "@/core/utils/sortRows";
 import type { Voucher } from "@/core/voucher/_schema";
 import { EntryBlocks, FEW_IN_A_MONTH } from "@/core/voucher/components/EntryBlocks";
@@ -127,7 +127,7 @@ export default function AccountTransfersPage() {
           <PeriodChips chips={chips} value={period} onChange={(next) => setPeriodId(next.id)} />
           {accounts.length ? (
             <Block aria-label="Each account">
-              <BlockTitle end={<><Amount value={moved} dc="Dr" />, <Amount value={moved} dc="Cr" />, net <Amount value={0} /></>}>Each account</BlockTitle>
+              <BlockTitle end={<><Amount value={moved} dc="Cr" />, <Amount value={moved} dc="Dr" />, net <Amount value={0} /></>}>Each account</BlockTitle>
               <CardFlow
                 of="accounts"
                 cards={accounts.map((row) => {
@@ -141,7 +141,7 @@ export default function AccountTransfersPage() {
                           name={row.name || "Missing book"}
                           value={row.net}
                           dc={row.net ? drCr(row.net, "account") : undefined}
-                          note={both ? <><Amount value={row.dr} dc="Dr" />, <Amount value={row.cr} dc="Cr" /></> : undefined}
+                          note={both ? <><Amount value={row.cr} dc="Cr" />, <Amount value={row.dr} dc="Dr" /></> : undefined}
                         />
                       </ButtonBase>
                     ),
@@ -199,7 +199,7 @@ export default function AccountTransfersPage() {
               </EntryBlocks>
               <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "baseline", columnGap: 2, rowGap: 0.25, px: 1.5, py: 1, borderRadius: "16px", bgcolor: tokens.glow }}>
                 <Typography component="span" sx={{ mr: "auto", fontSize: 14, fontWeight: 600 }}>{rows.length} {rows.length === 1 ? "entry" : "entries"}</Typography>
-                {(["Dr", "Cr"] as const).map((dc) => (
+                {CR_DR.map((dc) => (
                   <Typography key={dc} component="span" noWrap sx={{ ...figure, fontSize: 16, color: balanceColor(dc === "Dr" ? 1 : -1) }}><Amount value={sum(rows)} dc={dc} /></Typography>
                 ))}
                 <Typography component="span" noWrap sx={{ ...figure, fontSize: 16 }}>Net balance <Amount value={0} /></Typography>

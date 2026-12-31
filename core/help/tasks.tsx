@@ -29,6 +29,7 @@ const ENTRIES: Topic = {
     {
       title: "Correct an entry",
       points: [
+        <>On Entries press the name of a month to close or open it. The button beside the order does it for all months.</>,
         <>Press the entry, in its book or on Entries. Both books, amount, date, type and narration can be changed.</>,
         <>It keeps its number, and moves only when the new date belongs somewhere else.</>,
         <><b>Move up</b> and <b>Move down</b> in its ⋮ menu change the order of entries with the same date.</>,
@@ -82,7 +83,7 @@ const ENTRIES: Topic = {
     {
       title: "Bring entries from Excel",
       points: [
-        <>Get the blank template from Entries or from a book. Pick Book and Link Book from its lists and write the amount under CR or DR.</>,
+        <>Get the blank template from Entries or from a book. Pick Book and Link Book from its lists and write the amount under DR or CR.</>,
         <><b>Import Excel</b> reads the file, and says which rows are in the books already.</>,
         <>Names that are not a book yet are listed: say Account or Ledger, then <b>Create</b>. They wait in Imported Accounts or Imported Ledgers until you give them a group.</>,
       ],

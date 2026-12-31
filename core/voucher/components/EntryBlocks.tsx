@@ -21,12 +21,8 @@ export type EntrySection<Row> = {
   onFold?: () => void;
 };
 
-/**
- * A long list of entries as cards, each part of it a block of its own. It is
- * drawn as far as it is scrolled. `reset` (sort, filter) starts again from the
- * top; `deps` must name everything `children` uses besides the entry.
- */
-export function EntryBlocks<Row>({ sections, reset, deps, children }: { sections: EntrySection<Row>[]; reset: string; deps: unknown[]; children: (row: Row, title: string) => ReactNode }) {
+/** The parts with as many of their entries as are drawn yet: as far as the list is scrolled. */
+export function useDrawn<Row>(sections: EntrySection<Row>[], reset: string) {
   const { count, end } = useRowWindow(sections.reduce((sum, section) => sum + (section.folded ? 0 : section.rows.length), 0), reset);
   let left = count;
   const shown = sections.flatMap((section) => {
@@ -35,6 +31,19 @@ export function EntryBlocks<Row>({ sections, reset, deps, children }: { sections
     left -= drawn;
     return drawn > 0 ? [{ ...section, drawn }] : [];
   });
+  return { shown, end };
+}
+
+/** The first `drawn` rows of a part, for RowChunks. */
+export const chunksOf = <Row,>(rows: Row[], drawn: number) => ({ rows: rows.slice(0, drawn), count: Math.ceil(drawn / STEP) * STEP });
+
+/**
+ * A long list of entries as cards, each part of it a block of its own. It is
+ * drawn as far as it is scrolled. `reset` (sort, filter) starts again from the
+ * top; `deps` must name everything `children` uses besides the entry.
+ */
+export function EntryBlocks<Row>({ sections, reset, deps, children }: { sections: EntrySection<Row>[]; reset: string; deps: unknown[]; children: (row: Row, title: string) => ReactNode }) {
+  const { shown, end } = useDrawn(sections, reset);
   return (
     <Box sx={{ display: "grid", gap: `${GAP.blocks}px` }}>
       {shown.map(({ title, rows, sum, folded, onFold, drawn }) => (
@@ -45,7 +54,7 @@ export function EntryBlocks<Row>({ sections, reset, deps, children }: { sections
             </BlockTitle>
           ) : null}
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: `${GAP.cards}px` }}>
-            <RowChunks rows={rows.slice(0, drawn)} count={Math.ceil(drawn / STEP) * STEP} deps={[...deps, title]} render={(row: Row) => children(row, title)} />
+            <RowChunks {...chunksOf(rows, drawn)} deps={[...deps, title]} render={(row: Row) => children(row, title)} />
           </Box>
         </Block>
       ))}

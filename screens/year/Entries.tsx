@@ -6,13 +6,15 @@ import { EmptyState } from "@/components/PageHeader";
 import { BlocksSkeleton } from "@/components/Skeletons";
 import { SortButton } from "@/components/SortButton";
 import { ToolbarMenu } from "@/components/ToolbarMenu";
-import { Box, Stack, Typography } from "@/components/ui";
+import { Box, IconButton, Stack, Tip, Typography } from "@/components/ui";
 import { EntryActions, ImportTransactionsButton, useFYWatch } from "@/core";
 import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
 import { pageRoom } from "@/core/layout/constants";
 import { RecurringButton } from "@/core/recurring/RecurringDialog";
-import { type SortState, sortRows } from "@/core/utils/sortRows";
+import { tokens } from "@/core/theme/theme";
+import { type SortState, nextSort, sortRows } from "@/core/utils/sortRows";
 import type { Voucher } from "@/core/voucher/_schema";
+import { EntriesTable } from "@/core/voucher/components/EntriesTable";
 import { EntryBlocks, FEW_IN_A_MONTH } from "@/core/voucher/components/EntryBlocks";
 import { ManyEntriesButton } from "@/core/voucher/components/ManyEntriesButton";
 import { VoucherCard } from "@/core/voucher/components/VoucherCard";
@@ -20,7 +22,8 @@ import { OPENING, daySections, sidesOf } from "@/core/voucher/dayBook";
 import { useEntryNotes } from "@/core/voucher/useEntryNotes";
 import { useYearVouchers } from "@/core/year/hooks";
 import { fireDate, fireDateString } from "@/schema-utils";
-import { ReceiptLongOutlined } from "@mui/icons-material";
+import { ReceiptLongOutlined, UnfoldLess, UnfoldMore } from "@mui/icons-material";
+import { useMediaQuery } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 
 type SortKey = "date" | "kind" | "dr" | "cr" | "narration" | "amount";
@@ -46,6 +49,7 @@ export default function TransactionsPage() {
   const ready = useYearVouchers();
   const fy = useFYWatch();
   const phone = usePhoneLayout();
+  const cards = useMediaQuery("(max-width:699.95px)", { noSsr: true });
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<Sort>("date:asc");
 
@@ -79,11 +83,21 @@ export default function TransactionsPage() {
       return nameOf(sidesOf(row)[key === "dr" ? "debit" : "credit"]);
     });
   }, [all, filter, sort, bookOf]);
-  const sections = useMemo(() => daySections(rows, sort === "date:asc" ? "asc" : sort === "date:desc" ? "desc" : null, FEW_IN_A_MONTH), [rows, sort]);
+  // Only for cards is a heading for one or two entries wasted room; months are there to be closed.
+  const sections = useMemo(() => daySections(rows, sort === "date:asc" ? "asc" : sort === "date:desc" ? "desc" : null, cards ? FEW_IN_A_MONTH : 0), [rows, sort, cards]);
 
-  // They are known from the books and rarely change: the year's entries come first. Searched for, they are shown.
-  const [openingOpen, setOpeningOpen] = useState(false);
-  const folded = (title: string) => title === OPENING && !openingOpen && !filter && sections.length > 1;
+  /** The parts that were opened or closed. The openings are closed at first: they are known from the books and rarely change. */
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  // Searched for, all that is found is shown.
+  const canFold = !filter && sections.some((section) => section.title);
+  const isClosed = (title: string) => canFold && !!title && (closed[title] ?? (title === OPENING && sections.length > 1));
+  const allClosed = canFold && sections.every((section) => !section.title || isClosed(section.title));
+  const parts = sections.map((section) => ({
+    ...section,
+    folded: isClosed(section.title),
+    onFold: canFold ? () => setClosed({ ...closed, [section.title]: !isClosed(section.title) }) : undefined,
+  }));
+  const foldAll = allClosed ? "Open all months" : "Close all months";
   const tools = (
     <>
       <ManyEntriesButton />
@@ -91,6 +105,7 @@ export default function TransactionsPage() {
       <ImportTransactionsButton />
     </>
   );
+  const [sortKey, sortDir] = sort.split(":") as [SortKey, "asc" | "desc"];
   const word = SORTS.find(([key]) => key === sort)![1];
   return (
     <Box sx={pageRoom}>
@@ -102,6 +117,13 @@ export default function TransactionsPage() {
         <Stack direction="row" gap={0.75} alignItems="center" sx={{ mb: { xs: 0.75, md: 1 } }}>
           <ListFilter value={filter} onChange={setFilter} placeholder={phone ? "Book, narration, amount, date" : "Filter: book, narration, amount, date"} count={rows.length} />
           <SortButton named={!phone} options={SORTS} value={sort} onChange={setSort} />
+          {canFold ? (
+            <Tip title={foldAll}>
+              <IconButton aria-label={foldAll} onClick={() => setClosed(Object.fromEntries(sections.map((section) => [section.title, !allClosed])))} sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: "12px", bgcolor: tokens.soft }}>
+                {allClosed ? <UnfoldMore fontSize="small" /> : <UnfoldLess fontSize="small" />}
+              </IconButton>
+            </Tip>
+          ) : null}
           {phone ? (
             <ToolbarMenu label="More for entries">{tools}</ToolbarMenu>
           ) : (
@@ -129,22 +151,28 @@ export default function TransactionsPage() {
         <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>
           No entry matches “{filter}”.
         </Typography>
-      ) : (
-        <EntryBlocks
-          sections={sections.map((section) => ({
-            ...section,
-            folded: folded(section.title),
-            onFold: section.title === OPENING && !filter && sections.length > 1 ? () => setOpeningOpen(!openingOpen) : undefined,
-          }))}
-          reset={`${sort}:${filter}`}
-          deps={[bookOf, partOf, phone, fy.locked]}
-        >
+      ) : cards ? (
+        <EntryBlocks sections={parts} reset={`${sort}:${filter}`} deps={[bookOf, partOf, fy.locked]}>
           {(row: Voucher, title) => (
-            <VoucherCard key={row.id} row={row} bookOf={bookOf} note={partOf.get(row.id)} narrow={phone || title === OPENING} links={!phone} noKind={title === OPENING}>
+            <VoucherCard key={row.id} row={row} bookOf={bookOf} note={partOf.get(row.id)} noKind={title === OPENING}>
               <EntryActions entry={row} openBooks />
             </VoucherCard>
           )}
         </EntryBlocks>
+      ) : (
+        <EntriesTable
+          sections={parts}
+          reset={`${sort}:${filter}`}
+          deps={[bookOf, partOf, fy.locked]}
+          sort={{ key: sortKey, dir: sortDir }}
+          onSort={(key) => {
+            const next = nextSort({ key: sortKey, dir: sortDir }, key, key === "amount" ? "desc" : "asc");
+            setSort(`${next.key}:${next.dir}`);
+          }}
+          bookOf={bookOf}
+          noteOf={(row) => partOf.get(row.id)}
+          actions={(row) => <EntryActions entry={row} openBooks />}
+        />
       )}
     </Box>
   );

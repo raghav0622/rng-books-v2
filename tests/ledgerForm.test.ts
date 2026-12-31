@@ -15,6 +15,7 @@ import type { Pen } from "@/core/report-pdf/pen";
 import { makeReport } from "@/core/report-pdf/report";
 import { GREEN_BAR, RED_BAR } from "@/core/theme/tokens";
 import { DR_CR, drThenCr, toBy } from "@/core/utils/drcr";
+import { EntriesTable } from "@/core/voucher/components/EntriesTable";
 import { VoucherCard } from "@/core/voucher/components/VoucherCard";
 import { ACCOUNT_TRANSACTION_IMPORT_HEADERS, TRANSACTION_IMPORT_HEADERS } from "@/core/voucher/importTransactionsExcel";
 import { assembleYear } from "@/core/year/watch";
@@ -103,6 +104,18 @@ describe("the books read as an Indian ledger does: Dr on the left with To, Cr on
     expect(of("CR", "bank", "fees", "ledger-book")).toMatch(/^Bank Dr To Fees /);
     expect(of("DR", "bank", "tea", "ledger-book")).toMatch(/^Tea Dr To Bank /);
     expect(of("CR", "cash", "bank", "account-book")).toMatch(/^Cash Dr To Bank /);
+  });
+
+  it("and in the table of all entries: the book debited in the first column, the one credited in the next", () => {
+    vi.stubGlobal("window", { innerHeight: 800 });
+    const names: Record<string, string> = { bank: "Bank", tea: "Tea" };
+    const row = { id: "1", date: new Date(2026, 3, 5), amount: 500, type: "DR", primaryBook: "bank", primaryBookType: "account-book", secondaryBook: "tea", secondaryBookType: "ledger-book", transacionCategory: "simple", particular: "Milk" };
+    const open = { id: "2", date: new Date(2026, 3, 1), amount: 900, type: "CR", primaryBook: "bank", primaryBookType: "account-book", transacionCategory: "open", particular: "Opening balance" };
+    const table = (folded: boolean) =>
+      shown(h(EntriesTable, { sections: [{ title: "April 2026", rows: [row, open] as never, folded }], reset: "", deps: [], sort: { key: "date", dir: "asc" }, onSort: () => undefined, bookOf: (id: string) => ({ name: names[id], href: "" }), noteOf: () => undefined, actions: () => null }));
+    expect(table(false)).toMatch(/Dr book Cr book .*April 2026 2 entries 05-04-26 Tea Bank Milk 500 .*Bank Opening balance 900 \.00 Dr/);
+    expect(table(true)).not.toContain("Tea");
+    vi.unstubAllGlobals();
   });
 });
 
@@ -261,8 +274,8 @@ describe("Debit left and Credit right in Excel", () => {
 });
 
 describe("the template to fill in", () => {
-  it("is as it always was, CR before DR: amounts pasted into it stay on their side", () => {
-    expect(TRANSACTION_IMPORT_HEADERS).toEqual(["Date", "Book", "Particular", "CR", "DR", "Link Book"]);
-    expect(ACCOUNT_TRANSACTION_IMPORT_HEADERS).toEqual(["Date", "Particular", "CR", "DR", "Link Book"]);
+  it("has DR before CR, as a khaata and the statement of a bank", () => {
+    expect(TRANSACTION_IMPORT_HEADERS).toEqual(["Date", "Book", "Particular", "DR", "CR", "Link Book"]);
+    expect(ACCOUNT_TRANSACTION_IMPORT_HEADERS).toEqual(["Date", "Particular", "DR", "CR", "Link Book"]);
   });
 });

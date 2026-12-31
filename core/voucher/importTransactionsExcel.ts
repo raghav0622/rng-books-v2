@@ -13,8 +13,8 @@ export const TRANSACTION_IMPORT_HEADERS = [
   "Date",
   "Book",
   "Particular",
-  "CR",
   "DR",
+  "CR",
   "Link Book",
 ] as const;
 
@@ -22,8 +22,8 @@ export const TRANSACTION_IMPORT_HEADERS = [
 export const ACCOUNT_TRANSACTION_IMPORT_HEADERS = [
   "Date",
   "Particular",
-  "CR",
   "DR",
+  "CR",
   "Link Book",
 ] as const;
 
@@ -305,7 +305,7 @@ export async function buildTransactionImportTemplate(
   const lettersOf = (...names: string[]) =>
     headers.flatMap((header, index) => (names.includes(header) ? [sheet.getColumn(index + 1).letter] : []));
   const bookCols = lettersOf("Book", "Link Book");
-  const amountCols = lettersOf("CR", "DR");
+  const amountCols = lettersOf("DR", "CR");
   const listEnd = Math.max(listed.length + 1, 2);
   for (let row = 2; row <= TEMPLATE_ROWS; row += 1) {
     bookCols.forEach((column) => {
@@ -342,7 +342,7 @@ export async function buildTransactionImportTemplate(
       ? `Every row is posted on "${fixedBook.name}". Link Book is the other side of the entry.`
       : "Every row is one entry between Book and Link Book.",
     "Pick Book and Link Book from the dropdown. The Books sheet lists every book of this year with its group.",
-    `Write the amount in CR or in DR and leave the other blank. CR adds to ${fixedBook ? fixedBook.name : "the Book"}, DR takes away.`,
+    `Write the amount in DR or in CR and leave the other blank. DR takes away from ${fixedBook ? fixedBook.name : "the Book"}, CR adds to it.`,
     "Date: DD-MM-YY, inside the financial year.",
     "Delete the grey sample row before importing.",
     "A name that is not a book yet: the app lists it after you choose the file, you say Account or Ledger, and it is created before the entries. Set its real group later in the app.",

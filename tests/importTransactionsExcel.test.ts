@@ -79,7 +79,7 @@ describe("parseTransactionImportWorkbook", () => {
   }
 
   it("reads the new template: no book kind, the books decide", () => {
-    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Sale", "", "500", "Party"]]);
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "Sale", "500", "", "Party"]]);
     const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
     expect(issues).toHaveLength(0);
     expect(rows[0]).toMatchObject({ bookName: "Cash", linkBookName: "Party", type: "DR", amount: 500 });
@@ -96,7 +96,7 @@ describe("parseTransactionImportWorkbook", () => {
     expect(rows[0]).toMatchObject({ bookType: "account-book", linkBookType: "ledger-book", linkGroupName: "Debtors" });
   });
 
-  it("goes by the headings: with DR before CR each amount is still on its own side", () => {
+  it("goes by the headings: whichever of DR and CR is first, each amount is still on its own side", () => {
     const rows = [["10-04-24", "Sale", "Cash", "", "500", "Party"], ["11-04-24", "Tea", "Cash", "40", "", "Office"]];
     const workbook = workbookFromRows(["Date", "Particular", "Book", "DR", "CR", "Link Book"], rows);
     const read = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
@@ -166,7 +166,7 @@ describe("import template", () => {
     ];
     const workbook = await buildTransactionImportTemplate(new Date(2024, 3, 1), books);
     const sheet = workbook.getWorksheet("Transactions")!;
-    expect(sheet.getRow(1).values).toEqual([undefined, "Date", "Book", "Particular", "CR", "DR", "Link Book"]);
+    expect(sheet.getRow(1).values).toEqual([undefined, "Date", "Book", "Particular", "DR", "CR", "Link Book"]);
     expect(sheet.getCell("E5").dataValidation).toMatchObject({ type: "decimal" });
     expect(sheet.getCell("D5").dataValidation).toMatchObject({ type: "decimal" });
     expect(sheet.getCell("F5").dataValidation).toMatchObject({ type: "list", formulae: ["Books!$A$2:$A$3"] });
@@ -181,7 +181,7 @@ describe("import template", () => {
       { id: "l", name: "Rent", recordType: "ledger-book" as const },
     ];
     const workbook = await buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" });
-    expect(workbook.getWorksheet("Transactions")!.getRow(1).values).toEqual([undefined, "Date", "Particular", "CR", "DR", "Link Book"]);
+    expect(workbook.getWorksheet("Transactions")!.getRow(1).values).toEqual([undefined, "Date", "Particular", "DR", "CR", "Link Book"]);
     expect(workbook.getWorksheet("Transactions")!.getCell("E5").dataValidation).toMatchObject({ type: "list" });
     expect(workbook.getWorksheet("Transactions")!.getCell("C5").dataValidation).toMatchObject({ type: "decimal" });
     expect(workbook.getWorksheet("Books")!.rowCount).toBe(2);
@@ -200,7 +200,7 @@ it("loads the Excel library only when a file is read or a template is made", asy
   expect(loaded).not.toHaveBeenCalled();
   const file = await fresh.buildTransactionImportTemplate(new Date(2024, 3, 1), []);
   expect(loaded).toHaveBeenCalledTimes(1);
-  file.getWorksheet("Transactions")!.getRow(2).values = ["05-04-2024", "Cash", "Tea", null, 40, "Office"];
+  file.getWorksheet("Transactions")!.getRow(2).values = ["05-04-2024", "Cash", "Tea", 40, null, "Office"];
   const { rows } = await fresh.parseTransactionImportBuffer((await file.xlsx.writeBuffer()) as ArrayBuffer, new Date(2024, 3, 1), new Date(2025, 2, 31));
   expect(rows).toMatchObject([{ bookName: "Cash", linkBookName: "Office", type: "DR", amount: 40 }]);
   vi.doUnmock("exceljs");

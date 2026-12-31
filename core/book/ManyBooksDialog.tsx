@@ -1,6 +1,7 @@
 "use client";
 
 import { Amount, Box, ButtonBase, Dialog, IconButton, Stack, Typography } from "@/components/ui";
+import { MoreLines } from "@/components/MoreLines";
 import { APIError } from "@/rng-resource";
 import { fireDate } from "@/schema-utils";
 import { Close } from "@mui/icons-material";
@@ -14,6 +15,7 @@ import { useFYWatch } from "../state";
 import { AskToClose } from "../theme/AskToClose";
 import { figure, tokens } from "../theme/theme";
 import { balanceColor, drCr } from "../utils/drcr";
+import { addLines, withEmptyLines } from "../utils/emptyLines";
 import { alphabetical } from "../utils/sortOrder";
 import { EntryHead } from "../voucher/components/EntryHead";
 import { SumInput } from "../voucher/components/SumInput";
@@ -22,10 +24,7 @@ import { useYearContext } from "../year/context";
 import { type BookLine, type ManyKind, bookProblems, groupsOfLines, isLineUsed, makeBooks, newBookLine, pasteBooks, readBooks } from "./manyBooks";
 
 const LEAST = 8;
-const withRoom = (lines: BookLine[]) => {
-  const missing = Math.max(LEAST - lines.length, isLineUsed(lines[lines.length - 1] ?? newBookLine()) ? 1 : 0);
-  return missing ? [...lines, ...Array.from({ length: missing }, newBookLine)] : lines;
-};
+const withRoom = (lines: BookLine[]) => withEmptyLines(lines, LEAST, isLineUsed, newBookLine);
 
 /** Group and name in one row, also on a phone. */
 const ledgerGrid = { display: "grid", gridTemplateColumns: { xs: "28px minmax(0, 1fr) minmax(0, 1.2fr) 34px", sm: "32px minmax(0, 1fr) minmax(0, 1.4fr) 34px" }, gridTemplateAreas: `"no group name x"` } as const;
@@ -225,7 +224,8 @@ export function ManyBooksDialog({ kind, initialGroup, onClose }: { kind: ManyKin
                 );
               })}
             </Box>
-            <Typography sx={{ px: 0.5, pt: 1, fontSize: 13, color: "text.secondary" }}>
+            <MoreLines onClick={() => setLines((now) => addLines(now, 10, newBookLine))} />
+            <Typography sx={{ px: 0.5, pt: 0.5, fontSize: 13, color: "text.secondary" }}>
               {isAccount ? "CR: money you have. DR: money you owe. Names and balances can be pasted from Excel into a Name box." : "A column of names can be pasted from Excel into a Name box."}
             </Typography>
           </DialogContent>

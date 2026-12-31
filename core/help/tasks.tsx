@@ -22,7 +22,7 @@ const ENTRIES: Topic = {
         <>Books you often use together come first. For one that is missing, type its name and press <b>New ledger</b> or <b>New account</b>.</>,
         <>The amount can be a sum, like 1250*12 or 1000+18%. A date can be short: 5 is the 5th of this month, 5/4 is 5 April, T is today.</>,
         <>For many in a row, use <b>Save and add next</b> on a phone and the tick <b>Next entry after saving</b> on a computer.</>,
-        <><b>Many entries</b> is a sheet with a line for each entry, all saved together. Opened in a book, every entry is of that book; on Entries each line has its own. An empty box takes the date and the book from the line above. What you did not save stays there for the next time.</>,
+        <><b>Many entries</b> is a sheet with a line for each entry, all saved together. There is no limit: new lines come by themselves. Opened in a book, every entry is of that book; on Entries each line has its own. An empty box takes the date and the book from the line above. What you did not save stays there for the next time.</>,
         <KeyboardOnly key="keys">On a keyboard Enter goes to the next box and Shift + Enter back. C and D make it CR or DR, ↑ and ↓ move the date by a day. Enter in the narration saves, Ctrl + Enter saves from anywhere.</KeyboardOnly>,
       ],
     },

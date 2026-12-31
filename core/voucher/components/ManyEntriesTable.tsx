@@ -7,6 +7,7 @@ import { useGroupColours } from "@/core/group/useColours";
 import { KeyboardOnly } from "@/core/keyboard/hasKeyboard";
 import { figure, tokens } from "@/core/theme/theme";
 import { balanceColor, drCr, kindOfRecord } from "@/core/utils/drcr";
+import { MoreLines } from "@/components/MoreLines";
 import { Close } from "@mui/icons-material";
 import { Button, DialogActions, DialogContent } from "@mui/material";
 import { type KeyboardEvent, memo, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -22,13 +23,13 @@ import { type ManyForm, dayText } from "./useManyEntries";
 /** From this width a line is one row; below it two, without the balance. */
 const ONE_ROW = "@media (min-width: 1040px)";
 const TWO = {
-  gridTemplateColumns: "30px 88px minmax(0, 1.4fr) minmax(0, 1fr) 50px 118px 34px",
-  book: `"no date book linked linked linked x" "no note note ref type amount x"`,
-  fixed: `"no date linked linked linked linked x" "no note note ref type amount x"`,
+  gridTemplateColumns: "30px 88px 50px 118px minmax(0, 1fr) 34px",
+  book: `"no date type amount book x" "no linked linked linked note x"`,
+  fixed: `"no date type amount linked x" "no note note note note x"`,
 };
 const ONE = {
-  book: { gridTemplateColumns: "32px 88px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.5fr) 118px 50px 128px 34px", gridTemplateAreas: `"no date book linked note ref type amount x"` },
-  fixed: { gridTemplateColumns: "32px 88px minmax(0, 1.2fr) minmax(0, 1.6fr) 118px 50px 128px 132px 34px", gridTemplateAreas: `"no date linked note ref type amount after x"` },
+  book: { gridTemplateColumns: "32px 88px 50px 128px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 34px", gridTemplateAreas: `"no date type amount book linked note x"` },
+  fixed: { gridTemplateColumns: "32px 88px 50px 128px minmax(0, 1.1fr) minmax(0, 1.6fr) 132px 34px", gridTemplateAreas: `"no date type amount linked note after x"` },
 };
 const gridOf = (fixed: boolean) => ({ display: "grid", gridTemplateColumns: TWO.gridTemplateColumns, gridTemplateAreas: fixed ? TWO.fixed : TWO.book, [ONE_ROW]: fixed ? ONE.fixed : ONE.book }) as const;
 
@@ -57,7 +58,7 @@ const Row = memo(function Row({ line, at, fixed, date, bookId, type, books, byId
   const amount = evaluateAmount(line.amountText);
   const quiet = used ? undefined : tokens.faint;
   const side = type === "CR" ? "success.main" : "error.main";
-  const box = (name: LineBox | "note" | "ref" | "type") => ({ "data-cell": name, title: problems[name as LineBox] });
+  const box = (name: LineBox | "note" | "type") => ({ "data-cell": name, title: problems[name as LineBox] });
   const picker = (label: string, which: "bookId" | "linkedId", value: EntryBook | null, options: EntryBook[]) => (
     <Box sx={{ width: "100%", "& .MuiOutlinedInput-notchedOutline": { border: 0 } }}>
       <BookPicker
@@ -112,21 +113,7 @@ const Row = memo(function Row({ line, at, fixed, date, bookId, type, books, byId
           sx={{ ...input, color: line.wrongDate === undefined && !line.date ? tokens.faint : "inherit" }}
         />
       </Box>
-      {fixed ? null : (
-        <Box {...box("book")} style={inColour(used && book ? bookColour(book, colours) : undefined)} sx={{ gridArea: "book", ...cell, bgcolor: used && book ? "var(--c)" : undefined, "& input": { color: line.bookId === undefined ? tokens.faint : undefined }, ...(problems.book ? red : null) }}>
-          {picker("Book", "bookId", book, open)}
-        </Box>
-      )}
-      <Box {...box("linked")} style={inColour(linked ? bookColour(linked, colours) : undefined)} sx={{ gridArea: "linked", ...cell, bgcolor: linked ? "var(--c)" : undefined, ...(problems.linked ? red : null) }}>
-        {picker("Linked book", "linkedId", linked, others)}
-      </Box>
-      <Box {...box("note")} sx={{ gridArea: "note", ...cell, borderTop: `1px solid ${tokens.line}`, [ONE_ROW]: { borderTop: 0 } }}>
-        <Box component="input" aria-label="Narration" placeholder={at ? "" : "Narration"} list={notes} autoComplete="off" value={line.particular} onFocus={() => api.notesFor(line.linkedId)} onChange={(event: React.ChangeEvent<HTMLInputElement>) => api.change(key, { particular: event.target.value })} sx={input} />
-      </Box>
-      <Box {...box("ref")} sx={{ gridArea: "ref", ...cell, borderTop: `1px solid ${tokens.line}`, [ONE_ROW]: { borderTop: 0 } }}>
-        <Box component="input" aria-label="Cheque / UPI ref" placeholder={at ? "" : "Cheque / UPI"} maxLength={40} autoComplete="off" value={line.reference} onChange={(event: React.ChangeEvent<HTMLInputElement>) => api.change(key, { reference: event.target.value })} sx={input} />
-      </Box>
-      <Box {...box("type")} sx={{ gridArea: "type", ...cell, borderTop: `1px solid ${tokens.line}`, [ONE_ROW]: { borderTop: 0 } }}>
+      <Box {...box("type")} sx={{ gridArea: "type", ...cell }}>
         <ButtonBase
           aria-label={`${type}: change to ${type === "CR" ? "DR" : "CR"}`}
           onClick={() => api.change(key, { type: type === "CR" ? "DR" : "CR" })}
@@ -141,7 +128,7 @@ const Row = memo(function Row({ line, at, fixed, date, bookId, type, books, byId
           {type}
         </ButtonBase>
       </Box>
-      <Box {...box("amount")} sx={{ gridArea: "amount", ...cell, borderTop: `1px solid ${tokens.line}`, [ONE_ROW]: { borderTop: 0 }, ...(problems.amount ? red : null) }}>
+      <Box {...box("amount")} sx={{ gridArea: "amount", ...cell, ...(problems.amount ? red : null) }}>
         <Box
           component={SumInput}
           aria-label="Amount"
@@ -158,6 +145,17 @@ const Row = memo(function Row({ line, at, fixed, date, bookId, type, books, byId
           }}
           sx={{ ...input, ...figure, fontSize: 15.5, textAlign: "right", color: side }}
         />
+      </Box>
+      {fixed ? null : (
+        <Box {...box("book")} style={inColour(used && book ? bookColour(book, colours) : undefined)} sx={{ gridArea: "book", ...cell, bgcolor: used && book ? "var(--c)" : undefined, "& input": { color: line.bookId === undefined ? tokens.faint : undefined }, ...(problems.book ? red : null) }}>
+          {picker("Book", "bookId", book, open)}
+        </Box>
+      )}
+      <Box {...box("linked")} style={inColour(linked ? bookColour(linked, colours) : undefined)} sx={{ gridArea: "linked", ...cell, ...(fixed ? null : { borderTop: `1px solid ${tokens.line}`, [ONE_ROW]: { borderTop: 0 } }), bgcolor: linked ? "var(--c)" : undefined, ...(problems.linked ? red : null) }}>
+        {picker("Linked book", "linkedId", linked, others)}
+      </Box>
+      <Box {...box("note")} sx={{ gridArea: "note", ...cell, borderTop: `1px solid ${tokens.line}`, [ONE_ROW]: { borderTop: 0 } }}>
+        <Box component="input" aria-label="Narration" placeholder={at ? "" : "Narration"} list={notes} autoComplete="off" value={line.particular} onFocus={() => api.notesFor(line.linkedId)} onChange={(event: React.ChangeEvent<HTMLInputElement>) => api.change(key, { particular: event.target.value })} sx={input} />
       </Box>
       {fixed ? (
         <Box sx={{ gridArea: "after", ...cell, display: "none", [ONE_ROW]: { display: "flex" }, justifyContent: "flex-end", px: 1, ...figure, fontSize: 14, whiteSpace: "nowrap", color: balance === undefined ? undefined : balanceColor(balance) }}>
@@ -212,7 +210,7 @@ export function ManyEntriesTable({ form, title }: { form: ManyForm; title: strin
     const at = lines.findIndex((line) => line.key === key);
     const next = lines[at + 1] ?? lines[at - 1];
     form.remove(key);
-    if (next) later(next.key, "linked");
+    if (next) later(next.key, "amount");
   };
   const now = useRef({ submit, removeAt, step, form, ask: missing.ask });
   now.current = { submit, removeAt, step, form, ask: missing.ask };
@@ -241,7 +239,7 @@ export function ManyEntriesTable({ form, title }: { form: ManyForm; title: strin
       return removeAt(key);
     }
     const name = target.closest("[data-cell]")?.getAttribute("data-cell");
-    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && !event.defaultPrevented && !event.shiftKey && !event.altKey && key && (name === "ref" || name === "amount")) {
+    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && !event.defaultPrevented && !event.shiftKey && !event.altKey && key && name === "amount") {
       event.preventDefault();
       const to = lines[lines.findIndex((line) => line.key === key) + (event.key === "ArrowDown" ? 1 : -1)];
       return to && goTo(boxOf(to.key, name));
@@ -258,7 +256,7 @@ export function ManyEntriesTable({ form, title }: { form: ManyForm; title: strin
     step(target, 1);
   };
 
-  const heads: [string, string, boolean?][] = [["no", "#"], ["date", "Date"], ...(fixed ? [] : [["book", "Book"] as [string, string]]), ["linked", "Linked book"], ["note", "Narration"], ["ref", "Cheque / UPI"], ["type", ""], ["amount", "Amount ₹", true], ...(fixed ? [["after", "Balance after", true] as [string, string, boolean]] : [])];
+  const heads: [string, string, boolean?][] = [["no", "#"], ["date", "Date"], ["type", ""], ["amount", "Amount ₹", true], ...(fixed ? [] : [["book", "Book"] as [string, string]]), ["linked", "Linked book"], ["note", "Narration"], ...(fixed ? [["after", "Balance after", true] as [string, string, boolean]] : [])];
   return (
     <>
       <Box
@@ -305,6 +303,7 @@ export function ManyEntriesTable({ form, title }: { form: ManyForm; title: strin
               />
             ))}
           </Box>
+          <MoreLines onClick={form.more} />
           <datalist id={notes}>{form.notesOf(notesFor).map((text) => <option key={text} value={text} />)}</datalist>
         </DialogContent>
         <DialogActions sx={{ gap: 1.5, flexShrink: 0 }}>

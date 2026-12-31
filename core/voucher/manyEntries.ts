@@ -1,3 +1,4 @@
+import { withEmptyLines } from "../utils/emptyLines";
 import { fireDate, isWithinDays } from "@/schema-utils";
 import dayjs from "dayjs";
 import { v4 as uuidv4 } from "uuid";
@@ -23,17 +24,16 @@ export type ManyLine = Partial<Above> & {
   linkedId: string | null;
   amountText: string;
   particular: string;
-  reference: string;
 };
 export type FullLine = ManyLine & Above;
 export type LineBox = "date" | "book" | "linked" | "amount";
 type NamedBook = { id: string; name: string; recordType: string; locked?: boolean };
 type FindBook = (id?: string | null) => NamedBook | null;
 
-export const newLine = (): ManyLine => ({ key: uuidv4(), linkedId: null, amountText: "", particular: "", reference: "" });
+export const newLine = (): ManyLine => ({ key: uuidv4(), linkedId: null, amountText: "", particular: "" });
 
 /** Something was typed that is worth saving; a date alone is not. */
-export const isUsed = ({ linkedId, amountText, particular, reference }: ManyLine) => !!linkedId || [amountText, particular, reference].some((text) => !!text.trim());
+export const isUsed = ({ linkedId, amountText, particular }: ManyLine) => !!linkedId || [amountText, particular].some((text) => !!text.trim());
 
 /** Every line with what it takes over; the first one from `start`. */
 export function fillDown(lines: ManyLine[], start: Above): FullLine[] {
@@ -45,12 +45,8 @@ export function fillDown(lines: ManyLine[], start: Above): FullLine[] {
   });
 }
 
-/** At least so many lines, and always an empty one at the end. */
-export function withRoom(lines: ManyLine[], least: number): ManyLine[] {
-  const last = lines[lines.length - 1];
-  const missing = Math.max(least - lines.length, last && isUsed(last) ? 1 : 0);
-  return missing > 0 ? [...lines, ...Array.from({ length: missing }, newLine)] : lines;
-}
+/** At least so many lines, and always empty ones at the end. */
+export const withRoom = (lines: ManyLine[], least: number): ManyLine[] => withEmptyLines(lines, least, isUsed, newLine);
 
 export function changeLine(lines: ManyLine[], key: string, next: Partial<ManyLine>, start: Above, least: number): ManyLine[] {
   const at = lines.findIndex((line) => line.key === key);
@@ -133,7 +129,6 @@ export function entriesOf(lines: FullLine[], findBook: FindBook): TypedEntry[] {
           type: line.type,
           amount,
           particular: line.particular.trim() || undefined,
-          reference: line.reference.trim() || undefined,
           primaryBook: book.id,
           primaryBookType: book.recordType as BookType,
           secondaryBook: linked.id,

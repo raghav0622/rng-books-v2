@@ -6,6 +6,7 @@ import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flashBooks } from "../../book/flash";
 import { useFYWatch } from "../../state";
+import { addLines } from "../../utils/emptyLines";
 import { alphabetical } from "../../utils/sortOrder";
 import { useYearContext } from "../../year/context";
 import type { BookEntry, Voucher } from "../_schema";
@@ -27,7 +28,7 @@ export type ManyProps = {
   onSaved: (made: Voucher[]) => void;
 };
 export type Wrong = { at: number; key: string; box: LineBox; text: string };
-const BOXES: LineBox[] = ["date", "book", "linked", "amount"];
+const BOXES: LineBox[] = ["date", "amount", "book", "linked"];
 
 /** What the form for many entries knows and does; phones and wide screens only draw it differently. */
 export function useManyEntries({ bookId, onClose, onSaved }: ManyProps, least: number) {
@@ -105,7 +106,7 @@ export function useManyEntries({ bookId, onClose, onSaved }: ManyProps, least: n
     const all = entriesOf(full.filter(isUsed), findBook);
     if (!all.length) {
       setError("Nothing is typed yet.");
-      return { key: full[0].key, box: "linked" };
+      return { key: full[0].key, box: "amount" };
     }
     setBusy(true);
     try {
@@ -163,6 +164,7 @@ export function useManyEntries({ bookId, onClose, onSaved }: ManyProps, least: n
     said: wrong ? `Line ${wrong.at + 1}: ${wrong.text}` : error,
     busy,
     change,
+    more: () => setLines((now) => addLines(now, 10, newLine)),
     remove: (key: string) => setLines((now) => removeLine(now, key, least)),
     cleared,
     clear: () => {

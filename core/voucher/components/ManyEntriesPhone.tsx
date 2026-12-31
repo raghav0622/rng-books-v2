@@ -115,6 +115,7 @@ export function ManyEntriesPhone({ form, title }: { form: ManyForm; title: strin
         {full.map((one, at) =>
           one.key !== key ? short(one, at) : (
             <Stack key={key} ref={card} gap="6px" sx={{ my: 0.5, p: "8px", borderRadius: "18px", bgcolor: tokens.soft, "& .MuiInputBase-root, & > div > div": { bgcolor: "#fff" } }}>
+              <Stack direction="row" sx={{ "& > *": { flex: "1 1 auto !important", maxWidth: "none !important", justifyContent: "space-between" } }}><EntryDate form={date} /></Stack>
               <Stack direction="row" alignItems="center" sx={{ height: 54, pl: 1.25, pr: 0.5, gap: 0.5, borderRadius: "14px", ...(wrong.amount ? { boxShadow: "inset 0 0 0 1.5px #A2453B" } : null) }}>
                 <Typography component="span" sx={{ fontSize: 13.5, fontWeight: 650, color: "text.secondary" }}>{at + 1}</Typography>
                 <Box
@@ -146,10 +147,6 @@ export function ManyEntriesPhone({ form, title }: { form: ManyForm; title: strin
               <Stack direction="row" gap="6px">
                 {fixed ? null : bookButton("book", book, "Book")}
                 {bookButton("linked", linked, "Linked book")}
-              </Stack>
-              <Stack direction="row" gap="6px">
-                <EntryDate form={date} />
-                <InputBase value={line.reference} onChange={(event) => form.change(key, { reference: event.target.value })} placeholder="Cheque / UPI" inputProps={{ "aria-label": "Cheque / UPI", maxLength: 40, enterKeyHint: "done", autoComplete: "off" }} sx={{ ...wordBox, flex: "1 1 0", minWidth: 0 }} />
               </Stack>
               <Stack direction="row" gap="6px" alignItems="center">
                 <InputBase value={line.particular} onChange={(event) => form.change(key, { particular: event.target.value })} placeholder="Narration" inputProps={{ "aria-label": "Narration", enterKeyHint: "done", autoComplete: "off" }} sx={{ ...wordBox, flex: "1 1 0", minWidth: 0 }} />

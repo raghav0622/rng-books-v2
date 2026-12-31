@@ -70,7 +70,7 @@ describe("room for the next one", () => {
     expect(isUsed(line({ amountText: "  ", particular: " " }))).toBe(false);
     // A date alone is nothing to save.
     expect(isUsed(line({ date: day(3), bookId: "cash", type: "DR" }))).toBe(false);
-    expect([line({ amountText: "5" }), line({ linkedId: "rent" }), line({ particular: "Tea" }), line({ reference: "UTR" })].every(isUsed)).toBe(true);
+    expect([line({ amountText: "5" }), line({ linkedId: "rent" }), line({ particular: "Tea" })].every(isUsed)).toBe(true);
   });
 
   it("always has an empty line at the end", () => {
@@ -154,7 +154,7 @@ describe("what the lines come to", () => {
 describe("saving them", () => {
   const typed = fillDown(
     [
-      line({ date: day(8), linkedId: "rent", amountText: "1250*2", type: "DR", particular: "  April  ", reference: " UTR 7 " }),
+      line({ date: day(8), linkedId: "rent", amountText: "1250*2", type: "DR", particular: "  April  " }),
       line(),
       line({ linkedId: "cash", amountText: "300" }),
     ],
@@ -165,11 +165,11 @@ describe("saving them", () => {
     expect(entriesOf(typed, findBook)).toEqual([
       {
         key: typed[0].key,
-        entry: { date: day(8), type: "DR", amount: 2500, particular: "April", reference: "UTR 7", primaryBook: "bank", primaryBookType: "account-book", secondaryBook: "rent", secondaryBookType: "ledger-book" },
+        entry: { date: day(8), type: "DR", amount: 2500, particular: "April", primaryBook: "bank", primaryBookType: "account-book", secondaryBook: "rent", secondaryBookType: "ledger-book" },
       },
       {
         key: typed[2].key,
-        entry: { date: day(8), type: "DR", amount: 300, particular: undefined, reference: undefined, primaryBook: "bank", primaryBookType: "account-book", secondaryBook: "cash", secondaryBookType: "account-book" },
+        entry: { date: day(8), type: "DR", amount: 300, particular: undefined, primaryBook: "bank", primaryBookType: "account-book", secondaryBook: "cash", secondaryBookType: "account-book" },
       },
     ]);
   });

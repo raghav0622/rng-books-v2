@@ -17,7 +17,7 @@ import { monthsOfYear } from "../recurring/schedule";
 import { StatementPreviewProvider } from "../report/StatementPreview";
 import { figure, tokens } from "../theme/theme";
 import { GREEN, RED } from "../theme/tokens";
-import { type BookKind, balanceColor, crThenDr, drCr, kindOfRecord } from "../utils/drcr";
+import { type BookKind, balanceColor, drCr, drThenCr, kindOfRecord } from "../utils/drcr";
 import type { Book } from "../voucher/_book-api";
 import type { BookEntry } from "../voucher/_schema";
 import { BookDetailsBar, bookDetails } from "./BookDetails";
@@ -32,7 +32,7 @@ const Money = ({ value, kind }: { value: number; kind: BookKind }) => <Amount va
 function Sum({ kind, opening, totals }: { kind: BookKind; opening: number; totals: ReturnType<typeof periodDebitCredit> }) {
   const gained = { value: totals.credit, count: totals.credits, sign: "+", colour: GREEN };
   const lost = { value: totals.debit, count: totals.debits, sign: "−", colour: RED };
-  const [cr, dr] = crThenDr(lost, gained, kind);
+  const [dr, cr] = drThenCr(lost, gained, kind);
   const cell = (label: string, value: ReactNode, colour: string, sign = "", count = 0) => (
     <Box key={label} sx={{ minWidth: 0 }}>
       <Typography component="div" noWrap sx={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.3, color: "text.secondary" }}>
@@ -48,8 +48,8 @@ function Sum({ kind, opening, totals }: { kind: BookKind; opening: number; total
   return (
     <Stack direction="row" columnGap={{ xs: 1.5, md: 3 }} justifyContent="space-between" sx={{ flex: { xs: "1 1 290px", md: "none" } }}>
       {cell("Opening", <Money value={opening} kind={kind} />, balanceColor(opening))}
-      {cell("Credit", <Amount value={cr.value} />, cr.value ? cr.colour : tokens.faint, cr.value ? cr.sign : "", cr.count)}
       {cell("Debit", <Amount value={dr.value} />, dr.value ? dr.colour : tokens.faint, dr.value ? dr.sign : "", dr.count)}
+      {cell("Credit", <Amount value={cr.value} />, cr.value ? cr.colour : tokens.faint, cr.value ? cr.sign : "", cr.count)}
     </Stack>
   );
 }

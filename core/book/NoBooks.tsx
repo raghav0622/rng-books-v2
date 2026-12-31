@@ -32,11 +32,9 @@ export function NoBooks({ kind }: { kind: "account" | "ledger" }) {
               <Button variant="contained" startIcon={<Add />} onClick={() => (kind === "account" ? account : ledger).open()}>
                 {add}
               </Button>
-              {kind === "ledger" ? (
-                <Button variant="contained" color="secondary" startIcon={<PlaylistAddOutlined />} onClick={() => many.open()} sx={{ bgcolor: "#fff" }}>
-                  Many ledgers
-                </Button>
-              ) : null}
+              <Button variant="contained" color="secondary" startIcon={<PlaylistAddOutlined />} onClick={() => (kind === "account" ? many.openAccounts : many.open)()} sx={{ bgcolor: "#fff" }}>
+                {kind === "account" ? "Many accounts" : "Many ledgers"}
+              </Button>
             </Stack>
           )
         }

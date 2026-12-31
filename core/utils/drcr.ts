@@ -19,20 +19,18 @@ export function drCr(balance: number, kind: BookKind): "Dr" | "Cr" {
 }
 
 /**
- * The two sides as they stand on every page, in the PDF and in Excel, as in the
- * import template: Cr on the left, Dr on the right.
+ * The two sides of a book as an Indian ledger has them, on every page, in the
+ * PDF and in Excel: Dr on the left, Cr on the right. Only the Balance Sheet
+ * stands the other way round, Liabilities before Assets.
  */
-export const CR_DR = ["Cr", "Dr"] as const;
+export const DR_CR = ["Dr", "Cr"] as const;
 
-/** What is minus and what is plus, in that order: an account owes on its Cr side, a ledger earns on it. */
-export const crThenDr = <T>(minus: T, plus: T, kind: BookKind): [cr: T, dr: T] => (kind === "account" ? [minus, plus] : [plus, minus]);
+/** What went out of a book and what came into it, as those two sides: an account gains on its Dr side, a ledger on its Cr side. */
+export const drThenCr = <T>(minus: T, plus: T, kind: BookKind): [dr: T, cr: T] => (kind === "account" ? [plus, minus] : [minus, plus]);
 
-/**
- * The word before the other book's name in an entry. The owner reads it as
- * "By" on the Dr side and "To" on the Cr side; change it here only.
- */
+/** The word before the other book's name in a book: "To Fees" on its Dr side, "By Tea" on its Cr side. */
 export function toBy(side: "Dr" | "Cr"): "To" | "By" {
-  return side === "Dr" ? "By" : "To";
+  return side === "Dr" ? "To" : "By";
 }
 
 export function kindOfRecord(recordType?: string): BookKind {

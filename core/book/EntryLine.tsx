@@ -30,7 +30,7 @@ export function useOtherOf(bookId: string): OtherOf {
 export const sideOf = (row: BookEntry, kind: BookKind) => drCr(row.type === "CR" ? 1 : -1, kind);
 export const sideColor = (row: BookEntry) => balanceColor(row.type === "CR" ? 1 : -1);
 
-/** "By Fees", "To Cash", or what the entry says of itself. */
+/** "To Fees", "By Tea", or what the entry says of itself. */
 export const EntryName = ({ row, kind, other }: { row: BookEntry; kind: BookKind; other?: OtherBook }) =>
   other ? (
     <>

@@ -19,8 +19,8 @@ type Row = { id?: string; name: string; opening: number; dr: number; cr: number;
 function booksTable(report: Report, kind: BookKind, rows: Row[], total: Omit<Row, "name">, { size, small }: Sizes): R[] {
   const all = [...rows, { ...total, name: "Total" }];
   const money = (pick: (row: Row) => number, bold: boolean, side: boolean) => Math.max(34, ...all.map((row) => (side ? moneyWidth(pick(row), size, bold) : textWidth(amount(pick(row)), size, true)))) + 12;
-  const wide = { closing: money((row) => row.closing, true, true), dr: money((row) => row.dr, true, false), cr: money((row) => row.cr, true, false), opening: money((row) => row.opening, true, true) };
-  const right = { closing: FULL - PAD, dr: FULL - PAD - wide.closing, cr: FULL - PAD - wide.closing - wide.dr, opening: FULL - PAD - wide.closing - wide.dr - wide.cr };
+  const wide = { closing: money((row) => row.closing, true, true), cr: money((row) => row.cr, true, false), dr: money((row) => row.dr, true, false), opening: money((row) => row.opening, true, true) };
+  const right = { closing: FULL - PAD, cr: FULL - PAD - wide.closing, dr: FULL - PAD - wide.closing - wide.cr, opening: FULL - PAD - wide.closing - wide.cr - wide.dr };
   const names = right.opening - wide.opening - PAD;
   const height = small * 1.75;
   const head = strip(
@@ -29,7 +29,7 @@ function booksTable(report: Report, kind: BookKind, rows: Row[], total: Omit<Row
       const base = baseIn(y, height, small);
       pen.box(x, y, FULL, height, { fill: C.soft });
       pen.text("Book", x + PAD, base, small, { bold: true, color: C.text });
-      ([["Opening", right.opening], ["Cr", right.cr], ["Dr", right.dr], ["Closing", right.closing]] as const).forEach(([text, at]) => pen.text(text, x + at, base, small, { bold: true, color: C.text, to: "right" }));
+      ([["Opening", right.opening], ["Dr", right.dr], ["Cr", right.cr], ["Closing", right.closing]] as const).forEach(([text, at]) => pen.text(text, x + at, base, small, { bold: true, color: C.text, to: "right" }));
       pen.line(x, y + height, x + FULL, y + height, C.edge, HAIR);
     },
     { box: true }
@@ -39,8 +39,8 @@ function booksTable(report: Report, kind: BookKind, rows: Row[], total: Omit<Row
     const look = { bold: last, color: last ? C.ink : C.text };
     pen.text(shorten(row.name, size, names, last), x + PAD, base, size, { bold: last, color: C.ink });
     if (some(row.opening)) putMoney(pen, row.opening, drCr(row.opening, kind), x + right.opening, base, size, look);
-    if (some(row.cr)) pen.text(amount(row.cr), x + right.cr, base, size, { ...look, to: "right" });
     if (some(row.dr)) pen.text(amount(row.dr), x + right.dr, base, size, { ...look, to: "right" });
+    if (some(row.cr)) pen.text(amount(row.cr), x + right.cr, base, size, { ...look, to: "right" });
     if (some(row.closing) || last) putMoney(pen, row.closing, drCr(row.closing, kind), x + right.closing, base, size, { bold: true, color: sideColor(row.closing) });
     if (last) {
       pen.line(x, y, x + FULL, y, C.edge, HAIR);
@@ -64,7 +64,7 @@ const NOTE_LINES = 2;
 const signed = (value: number) => (value < 0 ? "−" : "") + amount(value);
 
 /** One side of the summary: every head a card with what its total is made of. */
-function sideCards(report: Report, title: string, label: "Cr" | "Dr", lines: Line[], sum: number, sizes: Sizes): CardSection<Draw | null> {
+function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Line[], sum: number, sizes: Sizes): CardSection<Draw | null> {
   const { size } = sizes;
   const large = size * 1.1;
   const entries = lines.flatMap((line) => line.entries ?? []);
@@ -142,7 +142,7 @@ export function combinedPages(report: Report, { id, title, kind, books }: Combin
   const heading = titles({ id, title, right: `${books.length} books as one` });
   const table = booksTable(report, kind, all.rows, all.total, sizes);
   if (!nested) {
-    const note = cancelOut(all.transfers, " and are not in the table above. Cr and Dr below include them.");
+    const note = cancelOut(all.transfers, " and are not in the table above. Dr and Cr below include them.");
     return [
       {
         newPage,
@@ -155,11 +155,11 @@ export function combinedPages(report: Report, { id, title, kind, books }: Combin
   }
   const filled = (lines: Line[]) => lines.filter((line) => some(line.balance));
   const sides = [
-    { label: "Cr" as const, lines: filled(all.left), sum: all.leftTotal },
-    { label: "Dr" as const, lines: filled(all.right), sum: all.rightTotal },
+    { label: "Dr" as const, lines: filled(all.left), sum: all.leftTotal },
+    { label: "Cr" as const, lines: filled(all.right), sum: all.rightTotal },
   ].filter(({ lines }) => lines.length);
   return [
-    { newPage, sections: [{ ...heading, keep: books.length < 12, rows: [...table, ...cancelOut(all.transfers, ": they are in Cr and Dr above, not under the heads below.")] }] },
+    { newPage, sections: [{ ...heading, keep: books.length < 12, rows: [...table, ...cancelOut(all.transfers, ": they are in Dr and Cr above, not under the heads below.")] }] },
     ...sides.map(({ label, lines, sum }) => ({ cards: sideCards(report, title, label, lines, sum, sizes) })),
   ];
 }

@@ -14,7 +14,7 @@ export function transferParts(report: Report, transfers: AccountTransfer[], id: 
   const total = transfers.reduce((sum, transfer) => sum + transfer.amount, 0);
   const amounts = Math.max(30, textWidth(amount(total), size, true)) + 8;
   const words = PAD + textWidth(String(transfers.length), small) + 6 + dateWidth(size);
-  const at = { date: words - dateWidth(size), words, cr: COLUMN - PAD - amounts, dr: COLUMN - PAD };
+  const at = { date: words - dateWidth(size), words, dr: COLUMN - PAD - amounts, cr: COLUMN - PAD };
   /** "To" and the account the money left are set in under the one that got it. */
   const SET_IN = 9;
 
@@ -28,22 +28,18 @@ export function transferParts(report: Report, transfers: AccountTransfer[], id: 
       pen.text("#", x + PAD, base, small, look);
       pen.text("Date", x + at.date, base, small, look);
       pen.text("Particulars", x + at.words, base, small, look);
-      pen.text("Cr ₹", x + at.cr, base, small, { ...look, to: "right" });
       pen.text("Dr ₹", x + at.dr, base, small, { ...look, to: "right" });
+      pen.text("Cr ₹", x + at.cr, base, small, { ...look, to: "right" });
       pen.line(x, y + headHeight, x + COLUMN, y + headHeight, C.edge, HAIR);
     },
     { box: true }
   );
   const rows = transfers.map((transfer, index): R => {
     // A journal entry: the account that got the money (Dr), then "To" the one it left (Cr).
-    const got = (narration: string) => entryText([{ text: nameOf(transfer.to), bold: true, color: C.ink }], narration, sizes, { room: at.dr - amounts - at.words });
-    // The first line has the most room, so the narration stands there; one too long for it goes under the couple.
-    const whole = got(transfer.narration);
-    const long = whole.note.length > 0;
-    const dr = long ? got("") : whole;
-    const cr = entryText([{ text: "To ", color: C.muted }, { text: nameOf(transfer.from), bold: true, color: C.ink }], long ? transfer.narration : "", sizes, {
+    const dr = entryText([{ text: nameOf(transfer.to), bold: true, color: C.ink }], "", sizes, { room: at.dr - amounts - at.words });
+    const cr = entryText([{ text: "To ", color: C.muted }, { text: nameOf(transfer.from), bold: true, color: C.ink }], transfer.narration, sizes, {
       room: at.cr - amounts - at.words - SET_IN,
-      below: at.dr - at.words - SET_IN,
+      below: at.cr - at.words - SET_IN,
     });
     const second = dr.main.length * size * LEADING;
     const height = second + cr.height;
@@ -70,11 +66,11 @@ export function transferParts(report: Report, transfers: AccountTransfer[], id: 
       const base = y + 2.5 + size * 0.9;
       pen.line(x, y, x + COLUMN, y, C.edge, 0.6);
       pen.text("Total", x + PAD, base, size, look);
-      pen.text(amount(total), x + at.cr, base, size, { ...look, to: "right" });
       pen.text(amount(total), x + at.dr, base, size, { ...look, to: "right" });
+      pen.text(amount(total), x + at.cr, base, size, { ...look, to: "right" });
       pen.text("Net balance (Dr less Cr)", x + PAD, base + line, size, look);
-      pen.text(amount(0), x + at.dr, base + line, size, { ...look, to: "right" });
-      ruleOff(pen, x + at.dr, textWidth(amount(0), size, true), base + line + 2.4);
+      pen.text(amount(0), x + at.cr, base + line, size, { ...look, to: "right" });
+      ruleOff(pen, x + at.cr, textWidth(amount(0), size, true), base + line + 2.4);
     },
     { box: true }
   );

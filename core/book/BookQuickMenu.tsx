@@ -8,6 +8,7 @@ import {
   MoreVert,
   NoteAddOutlined,
   OpenInNew,
+  PlaylistAddOutlined,
   VisibilityOutlined,
 } from "@mui/icons-material";
 import { Divider, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
@@ -35,7 +36,8 @@ type MenuProps = {
 
 function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry, anchor, close }: MenuProps) {
   const fy = useFYWatch();
-  const openEntry = useKeyboard()?.openEntry;
+  const keyboard = useKeyboard();
+  const openEntry = keyboard?.openEntry;
   const stop = (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -68,6 +70,12 @@ function QuickMenu({ href, locked, onEdit, onToggleLock, onPreview, bookForEntry
           <MenuItem onClick={run(() => openEntry?.({ bookId: bookForEntry.id }))}>
             <ListItemIcon><NoteAddOutlined fontSize="small" /></ListItemIcon>
             <ListItemText>New entry</ListItemText>
+          </MenuItem>
+        ) : null}
+        {!editsLocked && !locked ? (
+          <MenuItem onClick={run(() => keyboard?.openMany(bookForEntry.id))}>
+            <ListItemIcon><PlaylistAddOutlined fontSize="small" /></ListItemIcon>
+            <ListItemText>Many entries</ListItemText>
           </MenuItem>
         ) : null}
         {onPreview ? (

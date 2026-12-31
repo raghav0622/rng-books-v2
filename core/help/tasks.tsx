@@ -22,6 +22,7 @@ const ENTRIES: Topic = {
         <>Books you often use together come first. For one that is missing, type its name and press <b>New ledger</b> or <b>New account</b>.</>,
         <>The amount can be a sum, like 1250*12 or 1000+18%. A date can be short: 5 is the 5th of this month, 5/4 is 5 April, T is today.</>,
         <>For many in a row, use <b>Save and add next</b> on a phone and the tick <b>Next entry after saving</b> on a computer.</>,
+        <><b>Many entries</b> is a sheet with a line for each entry, all saved together. Opened in a book, every entry is of that book; on Entries each line has its own. An empty box takes the date and the book from the line above. What you did not save stays there for the next time.</>,
         <KeyboardOnly key="keys">On a keyboard Enter goes to the next box and Shift + Enter back. C and D make it CR or DR, ↑ and ↓ move the date by a day. Enter in the narration saves, Ctrl + Enter saves from anywhere.</KeyboardOnly>,
       ],
     },
@@ -106,6 +107,7 @@ const BOOKS: Topic = {
       points: [
         <>Press <b>New book</b>: Account for what you own or owe, Ledger for incomes, expenses and drawings.</>,
         <>Pick its group and type the opening balance. CR adds to the book, DR takes away.</>,
+        <><b>Many accounts</b> makes several at once: group, name and opening balance on each line. A list can be pasted from Excel; there Dr is what you have, Cr what you owe.</>,
         <><b>Many ledgers</b> makes a whole list: pick the group and paste the names, one on each line.</>,
       ],
     },
@@ -119,8 +121,8 @@ const BOOKS: Topic = {
     {
       title: "Read a book",
       points: [
-        <>On top are the balance, the opening, and the credit and debit. Press a month to see only its entries.</>,
-        <><b>Summary</b> lists every other book once with its net amount, Cr on the left and Dr on the right.</>,
+        <>On top are the balance, the opening, and the debit and credit. Press a month to see only its entries.</>,
+        <><b>Summary</b> lists every other book once with its net amount, Dr on the left and Cr on the right.</>,
         <>Filter by book, narration, amount or date. Sort by date, book, amount or balance.</>,
       ],
     },

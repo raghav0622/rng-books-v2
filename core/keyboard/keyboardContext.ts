@@ -8,6 +8,8 @@ export type KeyboardValue = {
   canAddEntry: boolean;
   /** New entry from anywhere; the book of the open page is chosen first. */
   openEntry: (options?: { bookId?: string | null; prefill?: EntryPrefill }) => void;
+  /** Many entries in one go: all of one book, or (null) each line with its own. The open book when nothing is said. */
+  openMany: (bookId?: string | null) => void;
   openRecurring: () => void;
   /** One calculator over the open page; the one used last when none is named. */
   openCalculator: (id?: string) => void;

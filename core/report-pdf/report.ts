@@ -86,8 +86,9 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
   const transfers = config.transfers ? transfersOf(fy.accounts.filter((book) => chosen.has(book.id)) as Book[]) : [];
   const combined = config.bookSummary?.combined ? combinedParts(accounts, ledgers) : [];
   // One book: its figures and its summary stand over its own entries, under one heading.
-  const separate = config.bookSummary?.separate && !alone ? all : [];
-  const single = alone && (config.entries || config.bookSummary?.separate) ? all[0] : undefined;
+  const both = config.entries && config.bookSummary?.separate;
+  const single = all.length === 1 && (both || (alone && (config.entries || config.bookSummary?.separate))) ? all[0] : undefined;
+  const separate = config.bookSummary?.separate && !single ? all : [];
   const balancesOnly = !config.entries && !config.bookSummary;
   const groups = shownGroups(report);
   const months = config.months ? monthParts(report, false) : [];
@@ -124,7 +125,7 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
     { title: "Between accounts", entries: transfers.length ? [{ id: TRANSFERS_ID, label: "Account to account", note: entryCount(transfers.length) }] : [] },
     ...(listed ? bookBlocks(report, ledgers, "book-", "ledgers") : []),
   ].filter((block) => block.entries.length);
-  const index = !single && config.index !== false && blocks.reduce((sum, block) => sum + block.entries.length, 0) > FEW;
+  const index = config.index !== false && blocks.reduce((sum, block) => sum + block.entries.length, 0) > FEW;
 
   // The index has its page to itself, so what follows begins on the next.
   let begun = !index;
@@ -134,10 +135,17 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
     return [{ ...parts[0], newPage: true }, ...parts.slice(1)];
   };
   /** A long list, a little smaller where that saves a page with only a few lines on it. */
-  const dense = (wanted: unknown, make: (scale: number) => Part[]): Part[] => (wanted ? [{ fit: { least: 0.92, most: 1, make } }] : []);
+  const dense = (wanted: unknown, make: (scale: number) => Part[], newPage?: Part["newPage"]): Part[] => {
+    // Asked for more than once at the same size, while the pages are tried.
+    const made = new Map<number, Part[]>();
+    const once = (scale: number) => {
+      const parts = made.get(scale) ?? make(scale);
+      made.set(scale, parts);
+      return parts;
+    };
+    return wanted ? [{ fit: { least: 0.92, most: 1, make: once }, newPage }] : [];
+  };
   const each = (kind: "account" | "ledger", list: Book[], scale: number) => summaryParts(report, separate.length ? list : [], { id: `summaries-${kind}s`, title: `Summary of each ${kind}`, scale });
-  // Nothing on page one but the name at its top: the entries go right under it.
-  const bare = !index && !config.statements && !groups.length && !months.length && !combined.length && !separate.length;
   const entries = config.entries && !single;
 
   const parts: Part[] = [
@@ -153,13 +161,16 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
       ])
     ),
     ...(balancesOnly && !single ? next(balanceParts(report, accounts, ledgers, false)) : []),
-    ...(single ? [singleBook(report, single), ...dense(config.entries && single.transactions.length, (scale) => entryParts(report, [single], { bare: true, scale }))] : []),
-    // The entries always begin on a page of their own.
-    ...dense((entries && accounts.length) || transfers.length, (scale) => [
-      ...(entries ? entryParts(report, accounts, { id: "accounts", title: "Accounts", newPage: !bare, scale }) : []),
-      ...transferParts(report, transfers, TRANSFERS_ID, scale),
-    ]),
-    ...dense(entries && ledgers.length, (scale) => entryParts(report, ledgers, { id: "ledgers", title: "Ledgers", newPage: !(bare && !accounts.length && !transfers.length), scale })),
+    // The entries begin on a page of their own, but never waste one for that.
+    ...next(dense(single, (scale) => [singleBook(report, single!), ...(config.entries && single!.transactions.length ? entryParts(report, [single!], { bare: true, scale }) : [])], "free")),
+    ...next(
+      dense(
+        (entries && accounts.length) || transfers.length,
+        (scale) => [...(entries ? entryParts(report, accounts, { id: "accounts", title: "Accounts", scale }) : []), ...transferParts(report, transfers, TRANSFERS_ID, scale)],
+        entries && accounts.length ? "free" : undefined
+      )
+    ),
+    ...next(dense(entries && ledgers.length, (scale) => entryParts(report, ledgers, { id: "ledgers", title: "Ledgers", scale }), "free")),
   ];
 
   const { sheets, marks } = layPages(parts);

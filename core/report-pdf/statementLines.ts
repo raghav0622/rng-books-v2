@@ -1,6 +1,5 @@
 import type { Group } from "../group/_schema";
 import { groupedSide } from "../report/statementGroups";
-import { type BookKind, crThenDr } from "../utils/drcr";
 import { groupsThenBooks } from "../utils/sortOrder";
 import type { Book } from "../voucher/_schema";
 
@@ -26,32 +25,24 @@ export function flatten(payload: StatementItem[]): StatementItem[] {
   return out;
 }
 
-type SidesOf = {
-  /** Of the books in it. It says which side is which: Cr is on the left. */
-  kind: BookKind;
-  extra?: Line[];
-  /** For when there is more on the plus side, and for when there is less. */
-  crForwardLabel: string;
-  drForwardLabel: string;
-  net?: boolean;
-};
-
 /**
- * Both sides of a T-statement, same arithmetic as the on-screen one: what is
- * minus on one, what is plus on the other. The side that falls short gets the
- * balancing line (Surplus / Short, or the Capital transfer), unless `net` is
- * set (group summaries show a net balance instead).
+ * Both sides of a T-statement, same arithmetic as the on-screen one:
+ * negative balances on the left, positive on the right. The side that falls
+ * short gets the balancing line (Surplus / Short, or the Capital transfer),
+ * unless `net` is set (group summaries show a net balance instead).
  */
-export function statementSides(watch: StatementItem[], options: SidesOf) {
-  const { kind, extra = [], crForwardLabel, drForwardLabel, net } = options;
+export function statementSides(
+  watch: StatementItem[],
+  options: { extra?: Line[]; crForwardLabel: string; drForwardLabel: string; net?: boolean }
+) {
+  const { extra = [], crForwardLabel, drForwardLabel, net } = options;
   const books = groupsThenBooks(flatten(watch));
   const toLine = (b: StatementItem): Line => ({ name: b.name, balance: b.balance, bold: b.recordType === "group" });
-  const plus: Line[] = [...extra.filter((l) => l.balance > 0), ...books.filter((b) => b.balance >= 0).map(toLine)];
-  const minus: Line[] = [...extra.filter((l) => l.balance < 0), ...books.filter((b) => b.balance < 0).map(toLine)];
-  const difference = plus.reduce((s, l) => s + l.balance, 0) + minus.reduce((s, l) => s + l.balance, 0);
-  if (!net && difference > 0) minus.push({ name: crForwardLabel, balance: -difference, bold: true });
-  if (!net && difference < 0) plus.push({ name: drForwardLabel, balance: -difference, bold: true });
-  const [left, right] = crThenDr(minus, plus, kind);
+  const right: Line[] = [...extra.filter((l) => l.balance > 0), ...books.filter((b) => b.balance >= 0).map(toLine)];
+  const left: Line[] = [...extra.filter((l) => l.balance < 0), ...books.filter((b) => b.balance < 0).map(toLine)];
+  const difference = right.reduce((s, l) => s + l.balance, 0) + left.reduce((s, l) => s + l.balance, 0);
+  if (!net && difference > 0) left.push({ name: crForwardLabel, balance: -difference, bold: true });
+  if (!net && difference < 0) right.push({ name: drForwardLabel, balance: -difference, bold: true });
   const leftTotal = Math.abs(left.reduce((s, l) => s + l.balance, 0));
   const rightTotal = Math.abs(right.reduce((s, l) => s + l.balance, 0));
   return {
@@ -70,8 +61,11 @@ export function statementSides(watch: StatementItem[], options: SidesOf) {
  * heading and subtotal. Books with nothing in them are left out. `force` also
  * opens groups shown as one total line (a group's own statement).
  */
-export function groupedStatementSides(watch: StatementItem[], options: SidesOf & { force?: boolean }) {
-  const { kind, extra = [], crForwardLabel, drForwardLabel, net, force } = options;
+export function groupedStatementSides(
+  watch: StatementItem[],
+  options: { extra?: Line[]; crForwardLabel: string; drForwardLabel: string; net?: boolean; force?: boolean }
+) {
+  const { extra = [], crForwardLabel, drForwardLabel, net, force } = options;
   const some = (line: { balance: number }) => Math.abs(line.balance) > 0.004;
   const which = ({ id, recordType }: StatementItem) => (recordType === "group" ? { group: id } : { book: id });
   const linesOf = (side: "cr" | "dr"): Line[] => [
@@ -90,11 +84,10 @@ export function groupedStatementSides(watch: StatementItem[], options: SidesOf &
     }),
   ];
   const sum = (lines: Line[]) => lines.reduce((total, l) => (l.level === "group" ? total : total + l.balance), 0);
-  const plus = linesOf("cr");
-  const minus = linesOf("dr");
-  const difference = sum(plus) + sum(minus);
-  if (!net && difference > 0.004) minus.push({ name: crForwardLabel, balance: -difference, bold: true });
-  if (!net && difference < -0.004) plus.push({ name: drForwardLabel, balance: -difference, bold: true });
-  const [left, right] = crThenDr(minus, plus, kind);
+  const right = linesOf("cr");
+  const left = linesOf("dr");
+  const difference = sum(right) + sum(left);
+  if (!net && difference > 0.004) left.push({ name: crForwardLabel, balance: -difference, bold: true });
+  if (!net && difference < -0.004) right.push({ name: drForwardLabel, balance: -difference, bold: true });
   return { left, right, difference, leftTotal: Math.abs(sum(left)), rightTotal: Math.abs(sum(right)) };
 }

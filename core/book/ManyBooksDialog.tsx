@@ -18,12 +18,12 @@ import { alphabetical } from "../utils/sortOrder";
 import { useYearContext } from "../year/context";
 import { parseBookNames } from "./manyBooks";
 
-/** Ledgers (or accounts) by the dozen: pick a group, paste the names, one per line. */
+/** Ledgers by the dozen (accounts have a window of their own): pick a group, paste the names, one per line. */
 export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: string | null; onClose: () => void }) {
   const fy = useFYWatch();
   const { mutate } = useYearContext();
   const groups = useMemo(
-    () => alphabetical(fy.groups.filter((g) => g.recordType === "group")) as Group[],
+    () => alphabetical(fy.groups.filter((g) => g.recordType === "group" && g.type === "Ledger")) as Group[],
     [fy.groups]
   );
   const [group, setGroup] = useState<Group | null>(groups.find((g) => g.id === initialGroup) ?? null);
@@ -31,10 +31,9 @@ export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const isAccount = group?.type === "Account";
-  const existing = (isAccount ? fy.accounts : fy.ledgers).map((b) => b.name);
+  const existing = fy.ledgers.map((b) => b.name);
   const { names, skipped } = parseBookNames(text, existing);
-  const word = isAccount ? "account" : "ledger";
+  const word = "ledger";
 
   const create = async () => {
     if (!group || names.length === 0) return;
@@ -42,9 +41,7 @@ export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: strin
     setError("");
     try {
       await mutate((draft) => {
-        names.forEach((name) =>
-          isAccount ? draft.createAccount({ name, group: group.id }) : draft.createLedger({ name, group: group.id })
-        );
+        names.forEach((name) => draft.createLedger({ name, group: group.id }));
       });
       onClose();
     } catch (e) {
@@ -67,7 +64,6 @@ export function ManyBooksDialog({ initialGroup, onClose }: { initialGroup: strin
             autoHighlight
             onChange={(_, value) => setGroup(value)}
             getOptionLabel={(option) => option.name}
-            groupBy={(option) => (option.type === "Account" ? "Accounts (Balance Sheet)" : "Ledgers (Capital A/c)")}
             isOptionEqualToValue={(a, b) => a.id === b.id}
             renderInput={(params) => <TextField {...params} label="Group" autoFocus={!initialGroup} />}
           />

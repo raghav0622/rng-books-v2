@@ -5,7 +5,7 @@ const book = (name: string, balance: number) => ({ id: name, name, recordType: "
 const group = (name: string, watch: unknown[], summarize = false, balance = 0) =>
   ({ id: name, name, recordType: "group", balance, summarize, watch }) as never;
 
-const labels = { kind: "account", crForwardLabel: "Surplus", drForwardLabel: "Short" } as const;
+const labels = { crForwardLabel: "Surplus", drForwardLabel: "Short" };
 
 describe("PDF T-statement lines", () => {
   it("opens normal groups, keeps 'one total line' groups whole", () => {
@@ -47,9 +47,9 @@ describe("PDF T-statement lines", () => {
   });
 
   it("extra lines (opening capital) join their side", () => {
-    const s = statementSides([book("Salary", 100)], { ...labels, kind: "ledger", extra: [{ name: "Opening capital", balance: 400 }] });
-    expect(s.left.map((l) => l.name)).toEqual(["Opening capital", "Salary"]);
-    expect(s.right).toEqual([{ name: "Surplus", balance: -500, bold: true }]);
+    const s = statementSides([book("Salary", 100)], { ...labels, extra: [{ name: "Opening capital", balance: 400 }] });
+    expect(s.right[0].name).toBe("Opening capital");
+    expect(s.left.at(-1)).toMatchObject({ name: "Surplus", balance: -500, bold: true });
   });
 
   it("groups come before books, each alphabetical", () => {
@@ -63,13 +63,13 @@ describe("statement with groups, as on the Statements page", () => {
   const group = (name: string, watch: any[], summarize = false) => ({ id: name, name, watch, summarize, recordType: "group", balance: watch.reduce((s, w) => s + w.balance, 0) });
   const watch = [group("Bank", [book("SBI", 40), book("IOB", 100), book("Old", 0)]), group("Loans", [book("Manoj", -90)]), group("Empty", [book("Nil", 0)]), book("Atal", 5)] as any;
   it("puts books under their group with a subtotal, and never counts the subtotal twice", () => {
-    const { left, right, leftTotal, rightTotal } = groupedStatementSides(watch, { ...labels, extra: [{ name: "Capital A/c", balance: -50, bold: true }] });
+    const { left, right, leftTotal, rightTotal } = groupedStatementSides(watch, { crForwardLabel: "Surplus", drForwardLabel: "Short", extra: [{ name: "Capital A/c", balance: -50, bold: true }] });
     expect(right.map((l) => [l.name, l.balance, l.level])).toEqual([["Bank", 140, "group"], ["IOB", 100, "item"], ["SBI", 40, "item"], ["Atal", 5, undefined]]);
     expect(left.map((l) => l.name)).toEqual(["Capital A/c", "Loans", "Manoj", "Surplus"]);
     // Which book or group each line is, for its colour and the link to its page.
     expect(right.map((l) => l.group ?? l.book)).toEqual(["Bank", "IOB", "SBI", "Atal"]);
     expect(right.map((l) => !!l.group)).toEqual([true, false, false, false]);
     expect([leftTotal, rightTotal]).toEqual([145, 145]);
-    expect(statementSides(watch, { ...labels, extra: [{ name: "Capital A/c", balance: -50 }] }).total).toBe(145);
+    expect(statementSides(watch, { crForwardLabel: "Surplus", drForwardLabel: "Short", extra: [{ name: "Capital A/c", balance: -50 }] }).total).toBe(145);
   });
 });

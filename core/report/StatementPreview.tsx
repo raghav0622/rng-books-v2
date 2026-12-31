@@ -238,7 +238,7 @@ function GroupPreview({ id, onBack, onClose, onOpen }: { id: string; onBack?: ()
           <>
             <GroupToolbar group={group} />
             {fy.locked ? null : (
-              <ShortcutIconButton size="small" title={`Create many ${kind === "account" ? "accounts" : "ledgers"} here`} onClick={() => many.open(group.id)}>
+              <ShortcutIconButton size="small" title={`Create many ${kind === "account" ? "accounts" : "ledgers"} here`} onClick={() => (kind === "account" ? many.openAccounts : many.open)(group.id)}>
                 <PlaylistAddOutlined fontSize="inherit" />
               </ShortcutIconButton>
             )}

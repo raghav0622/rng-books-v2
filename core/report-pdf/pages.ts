@@ -20,7 +20,8 @@ export type Part = {
   heading?: { title: R; again?: R };
   /** Between two sections. */
   gap?: number;
-  newPage?: boolean;
+  /** Begins on a page of its own; "free": only where that costs no paper. */
+  newPage?: boolean | "free";
 };
 
 /** Strips that stand under one another, from here on the page. */
@@ -109,11 +110,17 @@ function lay(parts: Part[], used = PAGE_HEIGHT) {
       });
     });
   };
+  /** A page of its own takes none more than going on here does, and leaves no page before it mostly empty. */
+  const isFree = (part: Part) => {
+    if (used < PAGE_HEIGHT / 2) return false;
+    const pages = (from?: number) => lay([{ ...part, newPage: false }], from).sheets.length;
+    return used >= PAGE_HEIGHT || 1 + pages() <= pages(used);
+  };
   const add = (part: Part) => {
     const { sections = [], fit, cards, choose, newPage } = part;
     if (!sections.length && !cards && !fit && !choose) return;
     const left = PAGE_HEIGHT - used - (used ? GAP : 0);
-    if (newPage || (left < LOW && !short(part, left))) used = PAGE_HEIGHT;
+    if ((newPage === "free" ? isFree(part) : newPage) || (left < LOW && !short(part, left))) used = PAGE_HEIGHT;
     const first = used >= PAGE_HEIGHT ? PAGE_HEIGHT : left;
     if (choose) choose((some) => lay(some, used).sheets.length).forEach(add);
     else if (cards) underOther(fillCards(cards, first, PAGE_HEIGHT, { beside: cardsBeside, wide: cardOver }));

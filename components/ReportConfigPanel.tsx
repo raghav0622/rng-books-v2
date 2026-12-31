@@ -175,7 +175,7 @@ export function ReportConfigPanel({
       {preset === "book" ? (
         <Box role="radiogroup" aria-label="With" sx={grid}>
           <Tile role="radio" label="Every entry" hint="After its summary" on={custom.thisBook === "entries"} onPress={() => set({ thisBook: "entries" })} />
-          <Tile role="radio" label="Only the summary" hint="A Cr and Dr table of its heads" on={custom.thisBook === "summary"} onPress={() => set({ thisBook: "summary" })} />
+          <Tile role="radio" label="Only the summary" hint="A Dr and Cr table of its heads" on={custom.thisBook === "summary"} onPress={() => set({ thisBook: "summary" })} />
         </Box>
       ) : (
         <Box sx={grid}>
@@ -188,7 +188,7 @@ export function ReportConfigPanel({
               <Tile role="switch" label="Ledgers" hint="Income, expense and capital books" on={custom.ledgers && !only} disabled={only} onPress={() => set({ ledgers: !custom.ledgers })} />
               {tile("combined", "Combined summary", combinable ? "All accounts as one, all ledgers as one" : "Needs two accounts or two ledgers", !combinable)}
               {tile("nested", "With its entries", "In the combined summary, under each head", !custom.combined || !combinable)}
-              {tile("separate", "Separate summaries", "A Cr and Dr table for each book")}
+              {tile("separate", "Separate summaries", "A Dr and Cr table for each book")}
               {tile("entries", "Every entry", custom.entries || custom.separate || (custom.combined && combinable) ? "Full statement of each book" : "All three off: only closing balances")}
             </>
           ) : null}

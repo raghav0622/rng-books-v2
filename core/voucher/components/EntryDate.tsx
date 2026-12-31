@@ -24,7 +24,10 @@ const openCalendar = (input: HTMLInputElement | null) => {
   }
 };
 
-type CalendarProps = { form: EntryForm; onPicked?: () => void } & Omit<InputHTMLAttributes<HTMLInputElement>, "form">;
+/** What a date needs of the form it is in. */
+export type DateForm = Pick<EntryForm, "date" | "dateText" | "fyStart" | "fyEnd" | "setDate" | "shiftDate" | "problem">;
+
+type CalendarProps = { form: DateForm; onPicked?: () => void } & Omit<InputHTMLAttributes<HTMLInputElement>, "form">;
 
 /** Lies unseen over what it stands in: a press on that opens the calendar of the phone or the browser. */
 const Calendar = forwardRef<HTMLInputElement, CalendarProps>(function Calendar({ form, onPicked, ...input }, ref) {
@@ -52,7 +55,7 @@ const Calendar = forwardRef<HTMLInputElement, CalendarProps>(function Calendar({
 const wrongBox = { boxShadow: "inset 0 0 0 1.5px", color: "error.main" } as const;
 
 /** A day earlier or later. */
-const Step = ({ days, form, onStep, width = 36 }: { days: 1 | -1; form: EntryForm; onStep?: () => void; width?: number }) => (
+const Step = ({ days, form, onStep, width = 36 }: { days: 1 | -1; form: DateForm; onStep?: () => void; width?: number }) => (
   <ButtonBase
     aria-label={days > 0 ? "Day after" : "Day before"}
     tabIndex={onStep ? -1 : undefined}
@@ -64,7 +67,7 @@ const Step = ({ days, form, onStep, width = 36 }: { days: 1 | -1; form: EntryFor
 );
 
 /** The day of the entry on a phone, "Today" over "27 Dec 2026", with the day before and after it at its sides. */
-export function EntryDate({ form, inputRef }: { form: EntryForm; inputRef?: Ref<HTMLInputElement> }) {
+export function EntryDate({ form, inputRef }: { form: DateForm; inputRef?: Ref<HTMLInputElement> }) {
   const { date, dateText } = form;
   const wrong = form.problem("date");
   const [near, full] = date ? [nearName(date) ?? dayjs(date).format("dddd"), dayjs(date).format("D MMM YYYY")] : [dateText, ""];

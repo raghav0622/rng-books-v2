@@ -9,9 +9,11 @@ import { dayInName, takeSharedFiles } from "../bills/sharedFiles";
 import { useAppLock } from "../lock/appLock";
 import { useFYWatch } from "../state";
 import { alphabetical } from "../utils/sortOrder";
-import { CalculatorDialog, EntryDialog, RecurringDialog, ShortcutsHelp } from "../windows";
+import { CalculatorDialog, EntryDialog, ManyEntriesDialog, RecurringDialog, ShortcutsHelp } from "../windows";
 import type { EntryPrefill } from "../voucher/components/useEntryForm";
+import type { Voucher } from "../voucher/_schema";
 import { lastEntryBookId } from "../voucher/lastBook";
+import { useDeleteEntries } from "../voucher/UndoDelete";
 import { KeyboardContext, KeyboardValue } from "./keyboardContext";
 import { type Arrow, stepTo } from "./rowSteps";
 
@@ -72,6 +74,10 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   const [entry, setEntry] = useState<EntryRequest | null>(null);
   /** What was entered last: the form is closed by then, and the page may not show that book. */
   const [saved, setSaved] = useState<{ text: string; bookId: string } | null>(null);
+  const [many, setMany] = useState<{ key: number; bookId: string | null } | null>(null);
+  /** After many entries: those that were made, or how many still wait to be saved. */
+  const [manyNote, setManyNote] = useState<{ made?: Voucher[]; waiting?: number; bookId: string | null } | null>(null);
+  const deleteEntries = useDeleteEntries();
   const [recurring, setRecurring] = useState(false);
   const [calculator, setCalculator] = useState<{ id?: string } | null>(null);
   const [help, setHelp] = useState(false);
@@ -94,6 +100,15 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
       }));
     },
     [currentBookId, fy.accounts, fy.id, fy.ledgers, fy.locked]
+  );
+  const openMany = useCallback<KeyboardValue["openMany"]>(
+    (bookId = currentBookId) => {
+      if (fy.locked) return;
+      const book = [...fy.accounts, ...fy.ledgers].find((one) => one.id === bookId);
+      setManyNote(null);
+      setMany((prev) => ({ key: (prev?.key ?? 0) + 1, bookId: book && !book.locked ? book.id : null }));
+    },
+    [currentBookId, fy.accounts, fy.ledgers, fy.locked]
   );
   const openRecurring = useCallback(() => setRecurring(true), []);
   const openCalculator = useCallback((id?: string) => setCalculator({ id }), []);
@@ -145,9 +160,10 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
         event.preventDefault();
         setHelp(true);
       } else if (event.key === "n" || event.key === "N") {
-        if (event.shiftKey || fy.locked) return;
+        if (fy.locked) return;
         event.preventDefault();
-        openEntry();
+        if (event.shiftKey) openMany();
+        else openEntry();
       } else if (event.key === "T" && page && !fy.locked) {
         event.preventDefault();
         openEntry();
@@ -167,13 +183,13 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [fy.accounts, fy.id, fy.ledgers, fy.locked, openEntry, page, router]);
+  }, [fy.accounts, fy.id, fy.ledgers, fy.locked, openEntry, openMany, page, router]);
 
   const savedBook = saved ? [...fy.accounts, ...fy.ledgers].find((book) => book.id === saved.bookId) : undefined;
   const canAddEntry = !fy.locked;
   const value = useMemo(
-    () => ({ canAddEntry, openEntry, openRecurring, openCalculator, openReport, openShortcuts, currentBookId }),
-    [canAddEntry, currentBookId, openCalculator, openEntry, openRecurring, openReport, openShortcuts]
+    () => ({ canAddEntry, openEntry, openMany, openRecurring, openCalculator, openReport, openShortcuts, currentBookId }),
+    [canAddEntry, currentBookId, openCalculator, openEntry, openMany, openRecurring, openReport, openShortcuts]
   );
 
   return (
@@ -204,6 +220,39 @@ export function KeyboardProvider({ children }: { children: React.ReactNode }) {
               }}
             >
               Open {savedBook.name}
+            </Button>
+          ) : undefined
+        }
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      />
+      {many ? (
+        <ManyEntriesDialog
+          key={many.key}
+          bookId={many.bookId}
+          onClose={(waiting) => {
+            setMany(null);
+            if (waiting) setManyNote({ waiting, bookId: many.bookId });
+          }}
+          onSaved={(made) => setManyNote({ made, bookId: many.bookId })}
+        />
+      ) : null}
+      <Snackbar
+        open={!!manyNote}
+        autoHideDuration={8000}
+        onClose={(_, reason) => reason !== "clickaway" && setManyNote(null)}
+        message={manyNote?.made ? `${manyNote.made.length} ${manyNote.made.length === 1 ? "entry" : "entries"} saved` : manyNote ? `${manyNote.waiting} ${manyNote.waiting === 1 ? "entry" : "entries"} kept, not saved yet` : ""}
+        action={
+          manyNote ? (
+            <Button
+              size="small"
+              sx={{ color: "inherit", fontWeight: 700 }}
+              onClick={() => {
+                setManyNote(null);
+                if (manyNote.made) void deleteEntries(manyNote.made);
+                else openMany(manyNote.bookId);
+              }}
+            >
+              {manyNote.made ? "Undo" : "Open again"}
             </Button>
           ) : undefined
         }

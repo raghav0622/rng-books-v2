@@ -15,15 +15,15 @@ import { ListFilter, rowMatches } from "@/core/keyboard/ListFilter";
 import { pageRoom } from "@/core/layout/constants";
 import Link from "@/core/navigation/Link";
 import { figure, tokens } from "@/core/theme/theme";
-import { CR_DR, balanceColor, drCr, toBy } from "@/core/utils/drcr";
+import { DR_CR, balanceColor, drCr } from "@/core/utils/drcr";
 import { SortState, sortRows } from "@/core/utils/sortRows";
 import type { Voucher } from "@/core/voucher/_schema";
 import { EntryBlocks, FEW_IN_A_MONTH } from "@/core/voucher/components/EntryBlocks";
+import { JournalBook } from "@/core/voucher/components/VoucherCard";
 import { daySections } from "@/core/voucher/dayBook";
 import { useYearVouchers } from "@/core/year/hooks";
 import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { SwapHorizOutlined } from "@mui/icons-material";
-import { Link as MuiLink } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 
 type SortKey = "date" | "to" | "amount";
@@ -42,11 +42,8 @@ const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + 
 /** One entry as a couple: the account the money came to is debited, the one it left is credited. */
 function Couple({ row, nameOf, base, links }: { row: AccountTransfer<Voucher>; nameOf: (id: string) => string; base: string; /** The names open their books; without a mouse a tap anywhere edits the entry. */ links: boolean }) {
   const line = (dc: "Dr" | "Cr", id: string) => (
-    <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-      <Typography noWrap title={nameOf(id)} sx={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 650, lineHeight: 1.38 }}>
-        <Box component="span" sx={{ fontWeight: 450, color: "text.secondary" }}>{toBy(dc)} </Box>
-        {links ? <MuiLink component={Link} href={`${base}/account/${id}`} underline="hover" color="inherit">{nameOf(id)}</MuiLink> : nameOf(id)}
-      </Typography>
+    <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1 }}>
+      <JournalBook dc={dc} name={nameOf(id)} href={links ? `${base}/account/${id}` : undefined} />
       <Typography component="span" noWrap sx={{ ...figure, flexShrink: 0, fontSize: 15, lineHeight: 1.3, color: balanceColor(dc === "Dr" ? 1 : -1) }}>
         <Amount value={row.amount} dc={dc} />
       </Typography>
@@ -127,7 +124,7 @@ export default function AccountTransfersPage() {
           <PeriodChips chips={chips} value={period} onChange={(next) => setPeriodId(next.id)} />
           {accounts.length ? (
             <Block aria-label="Each account">
-              <BlockTitle end={<><Amount value={moved} dc="Cr" />, <Amount value={moved} dc="Dr" />, net <Amount value={0} /></>}>Each account</BlockTitle>
+              <BlockTitle end={<><Amount value={moved} dc="Dr" />, <Amount value={moved} dc="Cr" />, net <Amount value={0} /></>}>Each account</BlockTitle>
               <CardFlow
                 of="accounts"
                 cards={accounts.map((row) => {
@@ -141,7 +138,7 @@ export default function AccountTransfersPage() {
                           name={row.name || "Missing book"}
                           value={row.net}
                           dc={row.net ? drCr(row.net, "account") : undefined}
-                          note={both ? <><Amount value={row.cr} dc="Cr" />, <Amount value={row.dr} dc="Dr" /></> : undefined}
+                          note={both ? <><Amount value={row.dr} dc="Dr" />, <Amount value={row.cr} dc="Cr" /></> : undefined}
                         />
                       </ButtonBase>
                     ),
@@ -199,7 +196,7 @@ export default function AccountTransfersPage() {
               </EntryBlocks>
               <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "baseline", columnGap: 2, rowGap: 0.25, px: 1.5, py: 1, borderRadius: "16px", bgcolor: tokens.glow }}>
                 <Typography component="span" sx={{ mr: "auto", fontSize: 14, fontWeight: 600 }}>{rows.length} {rows.length === 1 ? "entry" : "entries"}</Typography>
-                {CR_DR.map((dc) => (
+                {DR_CR.map((dc) => (
                   <Typography key={dc} component="span" noWrap sx={{ ...figure, fontSize: 16, color: balanceColor(dc === "Dr" ? 1 : -1) }}><Amount value={sum(rows)} dc={dc} /></Typography>
                 ))}
                 <Typography component="span" noWrap sx={{ ...figure, fontSize: 16 }}>Net balance <Amount value={0} /></Typography>

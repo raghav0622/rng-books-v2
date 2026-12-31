@@ -1,7 +1,7 @@
 import { fireDate } from "@/schema-utils";
 import { bookMonths } from "../book/bookMonths";
 import { monthsOfYear } from "../recurring/schedule";
-import { type BookKind, crThenDr, drCr, kindOfRecord, toBy } from "../utils/drcr";
+import { type BookKind, drCr, drThenCr, kindOfRecord, toBy } from "../utils/drcr";
 import { ifscLabel } from "../utils/ifsc";
 import type { Book, BookEntry } from "../voucher/_schema";
 import { bookSummarySides } from "./bookSummary";
@@ -60,7 +60,7 @@ function bookHead(report: Report, book: Book, id: string, width: number, { size,
       ["", report.groupName(book)],
       ...bankFacts(book),
       ...((entries.length
-        ? [...(some(opening) ? [["Opening", sided(opening, kind)]] : []), ...(some(cr) ? [["Cr", amount(cr)]] : []), ...(some(dr) ? [["Dr", amount(dr)]] : []), ["", entryCount(entries.length)]]
+        ? [...(some(opening) ? [["Opening", sided(opening, kind)]] : []), ...(some(dr) ? [["Dr", amount(dr)]] : []), ...(some(cr) ? [["Cr", amount(cr)]] : []), ["", entryCount(entries.length)]]
         : [["", "no entries"]]) as [string, string][]),
     ],
     small,
@@ -179,7 +179,7 @@ function entriesCard(report: Report, book: Book, bare: boolean, sizes: Sizes): S
   if (byMonth) {
     months.forEach((month, key) => {
       const height = small * 1.65;
-      const facts = factLines([...(some(month.cr) ? [["Cr", amount(month.cr)] as [string, string]] : []), ...(some(month.dr) ? [["Dr", amount(month.dr)] as [string, string]] : [])], small, width);
+      const facts = factLines([...(some(month.dr) ? [["Dr", amount(month.dr)] as [string, string]] : []), ...(some(month.cr) ? [["Cr", amount(month.cr)] as [string, string]] : [])], small, width);
       const last = facts[0][facts[0].length - 1];
       const wide = last ? last.x + last.at + textWidth(last.value, small, true) : 0;
       monthLines.set(
@@ -225,7 +225,7 @@ function entriesCard(report: Report, book: Book, bare: boolean, sizes: Sizes): S
   });
 
   // Each sum under its column, the closing balance beside the last one.
-  const sums = ([["Cr", cr], ["Dr", dr]] as const).filter(([, value]) => some(value));
+  const sums = ([["Dr", dr], ["Cr", cr]] as const).filter(([, value]) => some(value));
   const line = size * 1.32;
   const height = sums.length * line + 6.5;
   const foot = strip(
@@ -254,11 +254,10 @@ function entriesCard(report: Report, book: Book, bare: boolean, sizes: Sizes): S
 }
 
 /** Every entry of these books, two columns to a page. */
-export const entryParts = (report: Report, books: Book[], { title, id, newPage, bare, scale = 1 }: { title?: string; id?: string; newPage?: boolean; bare?: boolean; scale?: number }): Part[] =>
+export const entryParts = (report: Report, books: Book[], { title, id, bare, scale = 1 }: { title?: string; id?: string; bare?: boolean; scale?: number }): Part[] =>
   books.length
     ? [
         {
-          newPage,
           columns: 2,
           gap: 9,
           heading: title ? { title: partTitle({ id, title, note: `every entry of ${books.length} ${books.length === 1 ? "book" : "books"}`, size: 13 }) } : undefined,
@@ -267,13 +266,13 @@ export const entryParts = (report: Report, books: Book[], { title, id, newPage, 
       ]
     : [];
 
-/* ---------- a book as one Cr / Dr table ---------- */
+/* ---------- a book as one Dr / Cr table ---------- */
 
 const some2 = (lines: Line[]) => lines.filter((line) => some(line.balance));
 const cellOf = (line: Line): Cell => ({ name: line.name, value: line.balance, bold: line.bold });
 
 type Sides = { left: Line[]; right: Line[]; leftTotal: number; rightTotal: number };
-/** Cr on the left, Dr on the right. With four columns the longer side takes more of them, so the table is low. */
+/** Dr on the left, Cr on the right. With four columns the longer side takes more of them, so the table is low. */
 export function sumTable({ leftTotal, rightTotal, ...sides }: Sides, { width, columns, size = SIZE, small = SMALL }: { width: number; columns: number } & Partial<Sizes>): R[] {
   const left = some2(sides.left).map(cellOf);
   const right = some2(sides.right).map(cellOf);
@@ -282,7 +281,7 @@ export function sumTable({ leftTotal, rightTotal, ...sides }: Sides, { width, co
   for (let at = 1; at < columns; at += 1) if (rows(at) < rows(cut)) cut = at;
   const each = rows(cut);
   const part = (cells: Cell[], count: number) => Array.from({ length: count }, (_, i) => cells.slice(i * each, (i + 1) * each));
-  const head = headRow([{ text: "Cr", right: "net amounts ₹", from: 0 }, { text: "Dr", right: "net amounts ₹", from: cut }], { width, size: small, count: columns, strong: cut });
+  const head = headRow([{ text: "Dr", right: "net amounts ₹", from: 0 }, { text: "Cr", right: "net amounts ₹", from: cut }], { width, size: small, count: columns, strong: cut });
   return [
     ...gridRows([...part(left, cut), ...part(right, columns - cut)], { width, size, strong: cut, head }),
     // One amount on each side is its own total.
@@ -338,13 +337,13 @@ function monthTable(book: Book, kind: BookKind, fy: { fyStart: unknown; fyEnd: u
   type MonthLine = { name: string; color?: string; of: (month: (typeof months)[number]) => number | null; sum?: number };
   const came: MonthLine = { name: drCr(1, kind), color: C.green, of: (month) => month.in, sum: months.reduce((sum, month) => sum + month.in, 0) };
   const went: MonthLine = { name: drCr(-1, kind), color: C.red, of: (month) => month.out, sum: months.reduce((sum, month) => sum + month.out, 0) };
-  const lines: MonthLine[] = [...crThenDr(went, came, kind), { name: "Balance", of: (month) => month.closing }];
+  const lines: MonthLine[] = [...drThenCr(went, came, kind), { name: "Balance", of: (month) => month.closing }];
   return [
     strip(
       height,
       (pen, x, y) => {
         const from = x + label;
-        monthBars(pen, months, from, y + 6, wide * months.length, bars, crThenDr("out", "in", kind));
+        monthBars(pen, months, from, y + 6, wide * months.length, bars, drThenCr("out", "in", kind));
         const base = (row: number) => baseIn(y + 6 + bars + line * row, line, SMALL);
         months.forEach((month, at) => {
           const right = from + wide * (at + 1) - 4;
@@ -375,7 +374,7 @@ function monthTable(book: Book, kind: BookKind, fy: { fyStart: unknown; fyEnd: u
 }
 const underlineUp = (pen: Pen, x: number, y: number, height: number) => pen.line(x, y, x, y + height, C.line, HAIR);
 
-/** A statement of one book: its figures, its months and its Cr / Dr table, over its entries. */
+/** A statement of one book: its figures, its months and its Dr / Cr table, over its entries. */
 export function singleBook(report: Report, book: Book): Part {
   const { kind, entries, opening, dr, cr } = bookFigures(book);
   const facts = bankFacts(book).map((fact) => fact.join(" "));
@@ -390,8 +389,8 @@ export function singleBook(report: Report, book: Book): Part {
               figuresRow(
                 [
                   { label: "Opening balance", value: sided(opening, kind), color: sideColor(opening) },
-                  { label: "Cr", value: amount(cr) },
                   { label: "Dr", value: amount(dr) },
+                  { label: "Cr", value: amount(cr) },
                   { label: "Closing balance", value: sided(book.balance, kind), color: sideColor(book.balance) },
                 ],
                 FULL,

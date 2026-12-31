@@ -102,23 +102,23 @@ export default function StatementsPage() {
 function AsTable({ sheet, account, groups, tools, choice, capitalAt, toCapital }: Look) {
   const { locked } = useFYWatch();
   const [first, second] = useMemo((): [StatementPage, StatementPage] => {
-    const capital = statementTable(account, "ledger");
+    const capital = statementTable(account);
     // In books without an opening capital there is still a place to write it.
     const opening: TableRow = { id: "extra", name: "Opening capital", value: 0, kind: "own" };
-    if (!locked && !capital.sides.flat().some((row) => row.id === opening.id)) capital.sides[0].unshift(opening);
+    if (!locked && !capital.sides.flat().some((row) => row.id === opening.id)) capital.sides[1].unshift(opening);
     return [
       {
         title: "Balance Sheet",
         kind: "account",
         heads: ["Liabilities", "Assets"],
-        table: statementTable(sheet, "account"),
+        table: statementTable(sheet),
         groups: groups.account,
         own: (row) => (row.id === "extra" ? <TableLine row={row} onClick={toCapital} /> : null),
       },
       {
         title: "Capital A/c",
         kind: "ledger",
-        heads: ["Cr: capital and income", "Dr: drawings and losses"],
+        heads: ["Dr: drawings and losses", "Cr: capital and income"],
         table: capital,
         groups: groups.ledger,
         own: (row) => (row.id === "extra" ? <OpeningLine row={row} /> : null),
@@ -157,8 +157,8 @@ function AsCards({ sheet, account, groups, tools, choice, capitalAt, toCapital }
         <Title>Capital A/c</Title>
       </Box>
       <Statement
-        left={{ title: "Capital and income", dc: "Cr", half: account.cr, first: opening >= 0 ? then : null }}
-        right={{ title: "Drawings and losses", dc: "Dr", half: account.dr, first: opening < 0 ? then : null }}
+        left={{ title: "Drawings and losses", dc: "Dr", half: account.dr, first: opening < 0 ? then : null }}
+        right={{ title: "Capital and income", dc: "Cr", half: account.cr, first: opening >= 0 ? then : null }}
         total={account.total}
       />
       <GroupStatements groups={groups.ledger} kind="ledger" />

@@ -5,6 +5,7 @@ import { BookSkeleton } from "@/components/Skeletons";
 import { LedgerToolbar } from "@/core";
 import { BookPage } from "@/core/book/BookPage";
 import { PartyTools } from "@/core/book/PartyTools";
+import { ManyEntriesButton } from "@/core/voucher/components/ManyEntriesButton";
 import { useLedgerBookEntries } from "@/core/year/hooks";
 
 export default function LedgerBookPage({ bookId }: { bookId: string }) {
@@ -18,6 +19,7 @@ export default function LedgerBookPage({ bookId }: { bookId: string }) {
     <BookPage key={book.id} book={book} fy={fy}>
       <LedgerToolbar pushOnDelete ledger={book} />
       <PartyTools book={book} />
+      <ManyEntriesButton book={book} />
     </BookPage>
   );
 }

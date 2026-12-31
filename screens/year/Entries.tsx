@@ -14,6 +14,7 @@ import { RecurringButton } from "@/core/recurring/RecurringDialog";
 import { type SortState, sortRows } from "@/core/utils/sortRows";
 import type { Voucher } from "@/core/voucher/_schema";
 import { EntryBlocks, FEW_IN_A_MONTH } from "@/core/voucher/components/EntryBlocks";
+import { ManyEntriesButton } from "@/core/voucher/components/ManyEntriesButton";
 import { VoucherCard } from "@/core/voucher/components/VoucherCard";
 import { OPENING, daySections, sidesOf } from "@/core/voucher/dayBook";
 import { useEntryNotes } from "@/core/voucher/useEntryNotes";
@@ -30,10 +31,10 @@ const SORTS: [Sort, string][] = [
   ["date:desc", "Date, newest first"],
   ["amount:desc", "Amount, largest first"],
   ["amount:asc", "Amount, smallest first"],
-  ["cr:asc", "Cr book, A–Z"],
-  ["cr:desc", "Cr book, Z–A"],
   ["dr:asc", "Dr book, A–Z"],
   ["dr:desc", "Dr book, Z–A"],
+  ["cr:asc", "Cr book, A–Z"],
+  ["cr:desc", "Cr book, Z–A"],
   ["narration:asc", "Narration, A–Z"],
   ["narration:desc", "Narration, Z–A"],
   ["kind:asc", "Kind, A–Z"],
@@ -85,6 +86,7 @@ export default function TransactionsPage() {
   const folded = (title: string) => title === OPENING && !openingOpen && !filter && sections.length > 1;
   const tools = (
     <>
+      <ManyEntriesButton />
       <RecurringButton />
       <ImportTransactionsButton />
     </>
@@ -121,7 +123,7 @@ export default function TransactionsPage() {
             </Stack>
           }
         >
-          Press New entry, or bring in a whole list from Excel.
+          Press New entry, type a list with Many entries, or bring in a whole list from Excel.
         </EmptyState>
       ) : rows.length === 0 ? (
         <Typography color="text.secondary" variant="body2" sx={{ px: 0.5 }}>

@@ -1,5 +1,4 @@
 import { type Group, BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID, statementWatch } from "../group/_schema";
-import type { BookKind } from "../utils/drcr";
 import { alphabetical } from "../utils/sortOrder";
 import type { Report } from "./config";
 import { textWidth, wrapRuns } from "./letters";
@@ -35,7 +34,6 @@ function cellsOf(report: Report, lines: Line[], size: number): Cell[] {
 type Statement = {
   id: string;
   title: string;
-  kind: BookKind;
   watch: StatementItem[];
   extra: Line[];
   heads: [string, string];
@@ -44,9 +42,9 @@ type Statement = {
 };
 
 /** Both sides of the Balance Sheet or the Capital A/c. */
-function statement(report: Report, { id, title, kind, watch, extra, heads, forward, figures }: Statement, scale: number): S[] {
+function statement(report: Report, { id, title, watch, extra, heads, forward, figures }: Statement, scale: number): S[] {
   const size = SIZE * scale;
-  const { left, right, leftTotal, rightTotal } = groupedStatementSides(watch, { kind, extra, ...forward });
+  const { left, right, leftTotal, rightTotal } = groupedStatementSides(watch, { extra, ...forward });
   const head = headRow(heads.map((text) => ({ text, right: "Amount ₹" })), { width: FULL, size: size * 0.92, strong: 1 });
   const rows = gridRows([cellsOf(report, left, size), cellsOf(report, right, size)], { width: FULL, size, strong: 1, head, has: report.pageOf });
   rows.push(
@@ -69,14 +67,13 @@ function halves(lines: Line[]): Line[][] {
   return [lines.slice(0, cut), lines.slice(cut)].filter((half) => half.length);
 }
 
-const kindOf = (group: Group): BookKind => (group.type === "Account" ? "account" : "ledger");
-/** What a group's books come to on both sides, Cr on the left and Dr on the right as in the statement above it. */
-const sidesOf = (report: Report, group: Group) => groupedStatementSides(inside(report, group), { kind: kindOf(group), crForwardLabel: "", drForwardLabel: "", net: true, force: true });
+/** What a group's books come to on both sides: minus on the left and plus on the right, as in the statement above it. */
+const sidesOf = (report: Report, group: Group) => groupedStatementSides(inside(report, group), { crForwardLabel: "", drForwardLabel: "", net: true, force: true });
 
 /** Two groups beside each other are no higher than this: they stay whole. */
 const SHORT = PAGE_HEIGHT / 4;
 /** The names of a group's two sides. */
-const SIDES = { account: ["Liabilities (Cr)", "Assets (Dr)"], ledger: ["Cr", "Dr"] };
+const SIDES = { account: ["Liabilities (Cr)", "Assets (Dr)"], ledger: ["Dr", "Cr"] };
 /** From here on a side with far more books than the other has them in two lists: one would leave half the page empty. */
 const LONG = 24;
 /** A group is carried on over the page rather than leave more than this empty. */
@@ -89,7 +86,7 @@ const EMPTY = PAGE_HEIGHT / 3;
  */
 function groupCard(report: Report, group: Group, scale: number, over: boolean): S {
   const size = SIZE * scale;
-  const kind = kindOf(group);
+  const kind = group.type === "Account" ? "account" : "ledger";
   const { left, right, leftTotal, rightTotal, difference } = sidesOf(report, group);
   const both = left.length > 0 && right.length > 0;
   const width = both || over ? FULL : COLUMN;
@@ -189,7 +186,6 @@ export function statementParts(report: Report): Part[] {
       {
         id: "balance-sheet",
         title: "Balance Sheet",
-        kind: "account",
         watch: statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID) as StatementItem[],
         extra: [{ name: "Capital A/c", balance: -fy.capitalCarryFoward, bold: true, group: CAPITAL_ACCOUNT_GROUP_ID }],
         heads: ["Liabilities", "Assets"],
@@ -207,10 +203,9 @@ export function statementParts(report: Report): Part[] {
       {
         id: "capital-account",
         title: "Capital A/c",
-        kind: "ledger",
         watch: statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID) as StatementItem[],
         extra: [{ name: "Opening capital", balance: fy.capitalBackForward, bold: true }],
-        heads: ["Cr: capital and income", "Dr: drawings and losses"],
+        heads: ["Dr: drawings and losses", "Cr: capital and income"],
         forward: { crForwardLabel: "Trf. to Balance Sheet", drForwardLabel: "Trf. to Balance Sheet (deficit)" },
       },
     ],

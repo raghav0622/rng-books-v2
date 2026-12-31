@@ -183,8 +183,8 @@ function Tasks() {
 
 /* ---------- the rules ---------- */
 
-/** Cr or Dr with what it means there: green where the book gains, red where it loses. */
-function Side({ dc, good, children }: { dc: "Cr" | "Dr"; good: boolean; children: ReactNode }) {
+/** Dr or Cr with what it means there: green where the book gains, red where it loses. */
+function Side({ dc, good, children }: { dc: "Dr" | "Cr"; good: boolean; children: ReactNode }) {
   return (
     <Box sx={{ ...trayLine, flex: "1 1 130px", minWidth: 0, px: 1.25, py: 0.75, bgcolor: "var(--tint)", color: tokens.ink }}>
       <Typography component="span" sx={{ ...figure, display: "block", fontSize: 17, fontWeight: 750, lineHeight: 1.2, color: balanceColor(good ? 1 : -1) }}>{dc}</Typography>
@@ -210,8 +210,8 @@ function Rules() {
           <BlockTitle>{rule.name}</BlockTitle>
           <Typography sx={{ ...words, px: "5px", pb: "7px" }}>{rule.text}{rule.example ? <> {rule.example}</> : null}</Typography>
           <Box sx={{ mt: "auto", display: "flex", flexWrap: "wrap", gap: "3px" }}>
-            <Side dc="Cr" good={rule.crGood}>{rule.cr}</Side>
             <Side dc="Dr" good={rule.drGood}>{rule.dr}</Side>
+            <Side dc="Cr" good={rule.crGood}>{rule.cr}</Side>
           </Box>
         </Block>
       ))}
@@ -222,19 +222,21 @@ function Rules() {
 /* ---------- Dr and Cr on the screen ---------- */
 
 const SEEN: { says: string; good?: boolean; means: string }[] = [
-  { says: "₹12,400.00 Cr", good: false, means: "on a bank account: overdrawn" },
   { says: "₹41,800.00 Dr", good: true, means: "on a bank account: money in the bank" },
-  { says: "₹17,500.00 Cr", good: true, means: "on an income ledger: earned" },
+  { says: "₹12,400.00 Cr", good: false, means: "on a bank account: overdrawn" },
   { says: "₹3,200.00 Dr", good: false, means: "on an expense ledger: spent" },
-  { says: "To Electricity", means: "the Cr side of an entry: the money went to Electricity" },
-  { says: "By Salary", means: "the Dr side: the money came from Salary" },
+  { says: "₹17,500.00 Cr", good: true, means: "on an income ledger: earned" },
+  { says: "To Salary", means: "the Dr side of a book: the money came from Salary" },
+  { says: "By Electricity", means: "the Cr side: the money went to Electricity" },
+  { says: "SBI Savings Dr, To Salary", means: "an entry by itself: into SBI Savings, from Salary" },
+  { says: "In your bank passbook", means: "Cr there is Dr here: the bank writes its own side" },
 ];
 
 const SAMPLE = [
   { date: "01-04-26", name: "Opening Balance", dr: "20,000.00", cr: "", balance: "20,000.00 Dr" },
-  { date: "05-04-26", name: "By Salary", dr: "75,000.00", cr: "", balance: "95,000.00 Dr" },
-  { date: "09-04-26", name: "To Electricity", dr: "", cr: "3,200.00", balance: "91,800.00 Dr" },
-  { date: "15-04-26", name: "To HDFC FD", dr: "", cr: "50,000.00", balance: "41,800.00 Dr" },
+  { date: "05-04-26", name: "To Salary", dr: "75,000.00", cr: "", balance: "95,000.00 Dr" },
+  { date: "09-04-26", name: "By Electricity", dr: "", cr: "3,200.00", balance: "91,800.00 Dr" },
+  { date: "15-04-26", name: "By HDFC FD", dr: "", cr: "50,000.00", balance: "41,800.00 Dr" },
 ];
 
 function DrCr() {
@@ -271,8 +273,8 @@ function DrCr() {
             <tr>
               <Box component="th" sx={wide}>Date</Box>
               <th>Particulars</th>
-              <th className="num">Credit (Cr)</th>
               <th className="num">Debit (Dr)</th>
+              <th className="num">Credit (Cr)</th>
               <Box component="th" className="num" sx={wide}>Balance</Box>
             </tr>
           </thead>
@@ -281,8 +283,8 @@ function DrCr() {
               <tr key={row.name}>
                 <Box component="td" sx={{ ...wide, color: "text.secondary" }}>{row.date}</Box>
                 <Box component="td" sx={{ fontWeight: 600 }}>{row.name}</Box>
-                <Box component="td" className="num" sx={{ fontWeight: 600, color: balanceColor(-1) }}>{row.cr}</Box>
                 <Box component="td" className="num" sx={{ fontWeight: 600, color: balanceColor(1) }}>{row.dr}</Box>
+                <Box component="td" className="num" sx={{ fontWeight: 600, color: balanceColor(-1) }}>{row.cr}</Box>
                 <Box component="td" className="num" sx={wide}>{row.balance}</Box>
               </tr>
             ))}
@@ -303,8 +305,8 @@ const STATEMENTS: { name: string; text: string; sides: { name: string; dc: "Dr" 
   },
   {
     name: "Capital A/c",
-    text: "Opening capital and incomes on the left. Drawings, expenses and losses on the right. What is left is your capital, and goes to the Balance Sheet.",
-    sides: [{ name: "Incomes", dc: "Cr", of: ["Income"] }, { name: "Drawings and expenses", dc: "Dr", of: ["Expense", "Capital"] }],
+    text: "Drawings, expenses and losses on the left. Opening capital and incomes on the right. What is left is your capital, and goes to the Balance Sheet.",
+    sides: [{ name: "Drawings and expenses", dc: "Dr", of: ["Expense", "Capital"] }, { name: "Incomes", dc: "Cr", of: ["Income"] }],
   },
 ];
 

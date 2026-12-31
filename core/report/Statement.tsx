@@ -9,7 +9,7 @@ import { CAPITAL_ACCOUNT_GROUP_ID, type Group } from "../group/_schema";
 import { type Load, PAD } from "../group/measure";
 import { useGroupColours } from "../group/useColours";
 import { TwoWalls, Wall, type WallSide, useRoom } from "../group/Wall";
-import { type BookKind, CR_DR, crThenDr, drCr } from "../utils/drcr";
+import { type BookKind, drCr } from "../utils/drcr";
 import type { StatementItem } from "./statementGroups";
 import { type capitalSteps, groupSides, type StatementHalf } from "./statementSides";
 import { useOpenItem, useStatementPreview } from "./StatementPreview";
@@ -151,10 +151,10 @@ export function GroupStatements({ groups, kind }: { groups: Group[]; kind: BookK
     () =>
       groups.map((group) => {
         const { dr, cr, net } = groupSides(group);
-        const sides = crThenDr(dr, cr, kind)
+        const sides = [dr, cr]
           .map((half, side) => {
             const items = half.sections.flatMap((section) => (section.type === "group" ? section.items : [section.item]));
-            return { items, total: half.total, load: { id: CR_DR[side], name: CR_DR[side], value: half.total, cards: cardsOf(items, half.total) } };
+            return { items, total: half.total, load: { id: String(side), name: drCr(side ? 1 : -1, kind), value: half.total, cards: cardsOf(items, half.total) } };
           })
           .filter((side) => side.items.length);
         const load: Load = { id: group.id, name: group.name, value: net, dc: drCr(net, kind), ...(sides.length > 1 ? { parts: sides.map((side) => side.load) } : { cards: sides[0]?.load.cards }) };

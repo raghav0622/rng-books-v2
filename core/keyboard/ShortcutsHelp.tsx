@@ -18,11 +18,13 @@ const SHORTCUT_GROUPS: Group[] = [
     title: "Anywhere in a company",
     rows: [
       [["N"], "New entry (the open book is chosen)"],
+      [["shift+n"], "Many entries in one go (of the open book only)"],
       [["ctrl+k"], "Search, or type “rent 45000” to post it"],
       [["/"], "Filter this list (search where there is no list)"],
       [["?"], "This list of shortcuts"],
       [["shift+1", "…", "shift+8"], "Statements, Accounts, Ledgers, Groups, Entries, Monthly, Check books, Calculators"],
       [["shift+a", "shift+l", "shift+g"], "New account, ledger, group"],
+      [["shift+b"], "Create many accounts with opening balances"],
       [["shift+m"], "Create many ledgers in one group"],
       [["shift+p"], "Report (PDF or Excel)"],
       [["shift+click"], "On a book in a list: open the book, not its preview"],

@@ -26,6 +26,42 @@ describe("laying the parts of a report on pages", () => {
     sheets.forEach((sheet) => expect(bottom(sheet)).toBeLessThanOrEqual(PAGE_HEIGHT + 0.01));
   });
 
+  describe("a part that begins on a page of its own where that costs none", () => {
+    const rows = (id: string, height: number): S => ({ title: row(10, id), rows: Array.from({ length: Math.round((height - 10) / 10) }, () => row(10)) });
+    /** What is on the last page before it, and how long it is, in pages; gives the pages and where it begins. */
+    const lay = (before: number, long: number) => {
+      const { sheets, marks } = layPages([{ sections: [block("statements", PAGE_HEIGHT)] }, { sections: [block("before", PAGE_HEIGHT * before)] }, { sections: [rows("entries", PAGE_HEIGHT * long)], newPage: "free" }]);
+      const { page, y } = marks.get("entries")!;
+      return { pages: sheets.length, page, atTop: y === 0 };
+    };
+
+    it("goes under a small table on the page begun, whole or not", () => {
+      expect(lay(0.2, 0.4)).toEqual({ pages: 2, page: 2, atTop: false });
+      expect(lay(0.2, 2.95)).toEqual({ pages: 5, page: 2, atTop: false });
+    });
+
+    it("begins at the top of the next page when the one begun is more than half full and no paper is saved", () => {
+      expect(lay(0.7, 0.4)).toEqual({ pages: 3, page: 3, atTop: true });
+      expect(lay(0.7, 1.9)).toEqual({ pages: 4, page: 3, atTop: true });
+    });
+
+    it("does not take a page more for that", () => {
+      expect(lay(0.7, 0.2)).toEqual({ pages: 2, page: 2, atTop: false });
+      expect(lay(0.6, 1.2)).toEqual({ pages: 3, page: 2, atTop: false });
+    });
+
+    it("says so of a list too that is made smaller to save a page", () => {
+      const list = (before: number, count: number) => {
+        const make = (scale: number) => [{ sections: [{ title: row(10 * scale, "entries"), rows: Array.from({ length: count }, () => row(10 * scale)) }] }];
+        const { sheets, marks } = layPages([{ sections: [block("before", PAGE_HEIGHT * before)] }, { fit: { least: 0.9, most: 1, make }, newPage: "free" }]);
+        return [sheets.length, marks.get("entries")!.page];
+      };
+      const most = Math.floor(PAGE_HEIGHT / 10);
+      expect(list(0.6, Math.round(most * 0.42))).toEqual([1, 1]);
+      expect(list(0.6, Math.round(most * 0.7))).toEqual([2, 2]);
+    });
+  });
+
   it("makes a statement as large as its page allows, up to a limit", () => {
     const height = (natural: number, most: number) => {
       const { sheets } = layPages([{ fit: { most, make: (scale) => [{ sections: [block("statement", natural * scale)] }] }, newPage: true }]);

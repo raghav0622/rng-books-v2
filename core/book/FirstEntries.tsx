@@ -10,6 +10,7 @@ import { useFYWatch } from "../state";
 import { tokens } from "../theme/theme";
 import type { BookKind } from "../utils/drcr";
 import type { Book } from "../voucher/_book-api";
+import { ManyEntriesButton } from "../voucher/components/ManyEntriesButton";
 import { ImportTransactionsButton } from "../voucher/components/ImportTransactionsDialog";
 
 /** A book with nothing but perhaps its opening balance: how its entries can come in, all at once. Where the buttons for it are in sight above, they are named; else they are here. */
@@ -22,7 +23,7 @@ export function FirstEntries({ book, kind }: { book: Book; kind: BookKind }) {
   if (!inMenu)
     return (
       <EmptyState title="No entries yet">
-        {bank ? <><b>Match bank</b> brings them all from the bank’s statement, <b>Import Excel</b> from a file of your own.</> : <><b>Import Excel</b> brings them all from a file, or post them one by one.</>}
+        {bank ? <><b>Match bank</b> brings them all from the bank’s statement, <b>Import Excel</b> from a file of your own.</> : <><b>Import Excel</b> brings them all from a file, or type them with <b>Many entries</b>.</>}
       </EmptyState>
     );
   return (
@@ -37,6 +38,7 @@ export function FirstEntries({ book, kind }: { book: Book; kind: BookKind }) {
           sx={{ "& > .MuiButton-root": { height: 44, px: 1.75, fontSize: 14.5, color: "text.primary", bgcolor: "#fff", "@media (hover: hover)": { "&:hover": { bgcolor: tokens.glow } } } }}
         >
           {bank ? <BankMatchButton account={book as AccountBook} label="Match bank statement" /> : null}
+          <ManyEntriesButton book={book} />
           <ImportTransactionsButton fixedBook={{ id: book.id, name: book.name, recordType: book.recordType, locked: book.locked }} />
         </Stack>
       }

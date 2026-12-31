@@ -132,7 +132,7 @@ export type StatementPage = {
   at?: Ref<HTMLElement>;
 };
 
-const GROUP_SIDES: Record<BookKind, [string, string]> = { account: ["Liabilities (Cr)", "Assets (Dr)"], ledger: ["Cr", "Dr"] };
+const GROUP_SIDES: Record<BookKind, [string, string]> = { account: ["Liabilities (Cr)", "Assets (Dr)"], ledger: ["Dr", "Cr"] };
 /** Between two statements beside each other, between one and the next below it, and between tables of groups. */
 const GAP = { beside: 18, below: 14, groups: 8 };
 const TITLE = 44;

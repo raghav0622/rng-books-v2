@@ -15,7 +15,7 @@ import { Wall, useRoom } from "../group/Wall";
 import { ListFilter } from "../keyboard/ListFilter";
 import { useStatementPreview } from "../report/StatementPreview";
 import { useFYWatch } from "../state";
-import { CR_DR, balanceColor, drCr } from "../utils/drcr";
+import { DR_CR, balanceColor, drCr } from "../utils/drcr";
 import { usePhoneLayout } from "@/components/LongList";
 import { SortButton } from "@/components/SortButton";
 import { BookCard, DOTS } from "./BookCard";
@@ -81,7 +81,7 @@ export function BooksWall({ kind, roots, actions }: { kind: "account" | "ledger"
     [roots, books, sort]
   );
   const totals = useMemo(() => {
-    const sums = { Cr: 0, Dr: 0 };
+    const sums = { Dr: 0, Cr: 0 };
     list.forEach(({ balance }) => (sums[drCr(balance || 0, kind)] += Math.abs(balance || 0)));
     return sums;
   }, [list, kind]);
@@ -170,7 +170,7 @@ export function BooksWall({ kind, roots, actions }: { kind: "account" | "ledger"
   const totalsLine = (
     <Stack direction="row" columnGap={1.5} flexWrap="wrap" justifyContent={phone && actions ? "flex-end" : "flex-start"} sx={{ ...figure, ml: { md: "auto" }, px: 0.5, fontSize: { xs: 14.5, md: 15 }, lineHeight: 1.3, whiteSpace: "nowrap" }}>
       {phone && actions ? null : <Box component="span" sx={{ color: "text.secondary" }}>{list.length} books</Box>}
-      {CR_DR.map((dc) => (
+      {DR_CR.map((dc) => (
         <Box key={dc} component="span" sx={{ color: balanceColor(dc === drCr(1, kind) ? 1 : -1) }}><Amount value={totals[dc]} dc={dc} /></Box>
       ))}
     </Stack>

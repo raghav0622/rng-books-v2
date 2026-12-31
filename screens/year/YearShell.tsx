@@ -47,23 +47,27 @@ function NewMenu({
   openLedger,
   openGroup,
   openMany,
+  openAccounts,
 }: {
   openAccount: () => void;
   openLedger: () => void;
   openGroup: () => void;
   openMany: () => void;
+  openAccounts: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   useHotkeys("shift+a", (e) => (e.preventDefault(), openAccount()));
   useHotkeys("shift+l", (e) => (e.preventDefault(), openLedger()));
   useHotkeys("shift+g", (e) => (e.preventDefault(), openGroup()));
+  useHotkeys("shift+b", (e) => (e.preventDefault(), openAccounts()));
   useHotkeys("shift+m", (e) => (e.preventDefault(), openMany()));
 
   const items = [
     { label: "Account", hint: "Cash, bank, FD", icon: <AccountBalanceWalletOutlined />, kbd: "Shift + A", run: openAccount },
     { label: "Ledger", hint: "Party, expense, income", icon: <MenuBookOutlined />, kbd: "Shift + L", run: openLedger },
     { label: "Group", hint: "Organise books", icon: <AccountTreeOutlined />, kbd: "Shift + G", run: openGroup },
+    { label: "Many accounts", hint: "With their opening balances", icon: <PlaylistAddOutlined />, kbd: "Shift + B", run: openAccounts },
     { label: "Many ledgers", hint: "A whole list in one group", icon: <PlaylistAddOutlined />, kbd: "Shift + M", run: openMany },
   ];
 
@@ -134,8 +138,9 @@ export const CompanyToolbar: React.FC = () => {
   const { open: openAccount, content: accountModal } = useCreateAccountModal();
   const { open: openLedger, content: ledgerModal } = useCreateLedgerModal();
   const { open: openGroup, content: groupModal } = useCreateGroupModal();
-  const { open: openManyFor, content: manyModal } = useManyBooksDialog();
+  const { open: openManyFor, openAccounts: openAccountsFor, content: manyModal } = useManyBooksDialog();
   const openMany = () => openManyFor();
+  const openAccounts = () => openAccountsFor();
   const { requestVouchers } = useYearContext();
   // On a phone the actions of the open book have this place.
   const onBook = readPlace(usePathname()).page === "book";
@@ -145,6 +150,7 @@ export const CompanyToolbar: React.FC = () => {
     newLedger: openLedger,
     newGroup: openGroup,
     newMany: openMany,
+    newAccounts: openAccounts,
   });
   return (
     <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={{ xs: 0.5, sm: 1 }} sx={{ flex: 1, minWidth: 0 }}>
@@ -156,7 +162,7 @@ export const CompanyToolbar: React.FC = () => {
       <DownloadReport />
       {fy.locked ? null : (
         <Box sx={{ display: { xs: onBook ? "none" : "block", md: "block" } }}>
-          <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} openMany={openMany} />
+          <NewMenu openAccount={openAccount} openLedger={openLedger} openGroup={openGroup} openMany={openMany} openAccounts={openAccounts} />
         </Box>
       )}
     </Stack>

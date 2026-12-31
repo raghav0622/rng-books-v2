@@ -23,7 +23,7 @@ import { Bill, BookEntry, BookType, SimpleVoucher, Twin } from "../_schema";
 import { duplicateKey } from "../duplicates";
 import { effectOn } from "../effect";
 import { evaluateAmount, parseSmartDate, pastNarrations, stepDate, usualBooks } from "../keyboardEntry";
-import { rememberBook } from "../lastBook";
+import { recentDate, rememberBook, rememberDate } from "../lastBook";
 import { type SplitPayment, readSplit } from "../split";
 import { typedPart, useSplitLines } from "./useSplitLines";
 import { useTwin } from "./useTwin";
@@ -63,11 +63,6 @@ export type EntryBook = { id: string; name: string; recordType: string; group?: 
 export type EntryProblem = "amount" | "book" | "date" | "linked" | "twin";
 
 const SHOW_DATE = "DD-MM-YY";
-const today = () => dayjs().format("YYYY-MM-DD");
-
-/** The last date used, for as long as it is the same day: the next entry usually follows it. */
-const lastUsed: { date?: Date; on?: string } = {};
-const recentDate = () => (lastUsed.on === today() ? lastUsed.date : undefined);
 
 /** What an entry form knows and does; phones and wide screens only draw it differently. */
 export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, onSaved }: EntryFormProps) {
@@ -365,8 +360,7 @@ export function useEntryForm({ defaultBookId, prefill, editing, parts, onClose, 
       }
       else await createSimpleVoucher(payload, sent);
       warnedKey.current = null;
-      lastUsed.date = payload.date;
-      lastUsed.on = today();
+      rememberDate(payload.date);
       rememberBook(fy.id, payload.primaryBook);
       const own = [book!, first.book].find((row) => row.recordType === "account-book");
       if (picture?.payment.account && own) rememberOwnAccount(picture.payment.account, own.id);

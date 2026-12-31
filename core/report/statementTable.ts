@@ -1,7 +1,6 @@
 import type { Group } from "../group/_schema";
 import { figureWidth, longestWord, textWidth } from "../group/measure";
 import type { HeightAt } from "../group/pack";
-import { type BookKind, crThenDr } from "../utils/drcr";
 import { sectionLines, type StatementItem } from "./statementGroups";
 import { type statementSides, statementSides as sidesOf } from "./statementSides";
 
@@ -13,7 +12,7 @@ import { type statementSides, statementSides as sidesOf } from "./statementSides
 export type TableRow = { id: string; name: string; value: number; kind: "own" | "head" | "book" | "line"; item?: StatementItem };
 
 export type Table = {
-  /** Cr on the left, Dr on the right. */
+  /** Minus on the left, plus on the right. */
   sides: [left: TableRow[], right: TableRow[]];
   /** What each side comes to, for the line that is ruled off. */
   totals?: [left: number, right: number];
@@ -41,16 +40,15 @@ export function tableRows({ sections, extra, forward }: Sides["dr"]): TableRow[]
   ];
 }
 
-export const statementTable = ({ dr, cr, total }: Sides, kind: BookKind): Table => ({ sides: crThenDr(tableRows(dr), tableRows(cr), kind), totals: crThenDr(-total, total, kind) });
+export const statementTable = ({ dr, cr, total }: Sides): Table => ({ sides: [tableRows(dr), tableRows(cr)], totals: [-total, total] });
 
 /** A group that is one line on the statement, here with every book in it. */
 export function groupTable(group: Group): Table {
   const { dr, cr, net } = sidesOf({ watch: (group.watch ?? []) as unknown as StatementItem[], allBooks: true });
-  const [left, right] = crThenDr(dr, cr, group.type === "Account" ? "account" : "ledger");
-  const books = [left, right].map((half) => sectionLines(half.sections).filter(some).length);
+  const books = [dr, cr].map((half) => sectionLines(half.sections).filter(some).length);
   // One amount on each side is its own total.
   const totals = books[0] && books[1] && books[0] + books[1] > 2;
-  return { sides: [tableRows(left), tableRows(right)], totals: totals ? [left.total, right.total] : undefined, net, books: books[0] + books[1] };
+  return { sides: [tableRows(dr), tableRows(cr)], totals: totals ? [dr.total, cr.total] : undefined, net, books: books[0] + books[1] };
 }
 
 /** The measures of a table on phones and on wide screens. What `StatementTables.tsx` shows and what is reckoned here come from the same numbers. */

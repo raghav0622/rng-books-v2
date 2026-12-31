@@ -1,3 +1,4 @@
+import { forgetLines } from "../voucher/manyStore";
 import type { Firestore } from "firebase/firestore";
 import { useSyncExternalStore } from "react";
 import { APIError } from "@/rng-resource";
@@ -127,6 +128,7 @@ export async function forgetYear(userId: string, yearId: string) {
   years.get(key)?.close();
   years.delete(key);
   told();
+  forgetLines(yearId);
   await deviceDb.write([], Object.values(deviceNames(userId, yearId)));
 }
 
@@ -146,5 +148,6 @@ export async function forgetCopies() {
 /** Logged out here: everything of this person leaves the device. */
 export async function forgetDevice() {
   closeAll();
+  forgetLines();
   await deviceDb.clear();
 }

@@ -74,7 +74,6 @@ function addStatement(
   used: Set<string>,
   options: {
     title: string;
-    kind: BookKind;
     watch: StatementItem[];
     extra?: Line[];
     left: string;
@@ -106,13 +105,13 @@ function addStatement(
   sheet.addRow(["Total", paise(sides.leftTotal), "Total", paise(sides.rightTotal)]).font = { bold: true };
 }
 
-/** Credit and Debit columns for a signed balance, the Indian way. */
-function crDrColumns(value: number, kind: BookKind): [credit: number | null, debit: number | null] {
+/** Debit and Credit columns for a signed balance, the Indian way. */
+function drCrColumns(value: number, kind: BookKind): [number | null, number | null] {
   if (!paise(value)) return [null, null];
-  return drCr(value, kind) === "Cr" ? [paise(Math.abs(value)), null] : [null, paise(Math.abs(value))];
+  return drCr(value, kind) === "Dr" ? [paise(Math.abs(value)), null] : [null, paise(Math.abs(value))];
 }
 
-/** Only summaries: books of one kind as one, then each book, Cr left and Dr right. */
+/** Only summaries: books of one kind as one, then each book, Dr left and Cr right. */
 function addBookSummaries(
   workbook: Workbook,
   fy: FullFY,
@@ -152,7 +151,7 @@ function addBookSummaries(
     sheet.addRow([]);
   };
   /** What each of the books brought to the whole, its name in the given column. */
-  const addBooks = (sheet: Worksheet, from: number, rows: { name: string; opening: number; cr: number; dr: number; closing: number }[], balance: (value: number) => string) => {
+  const addBooks = (sheet: Worksheet, from: number, rows: { name: string; opening: number; dr: number; cr: number; closing: number }[], balance: (value: number) => string) => {
     const add = (values: (string | number | null)[]) => {
       const row = sheet.addRow([...Array<string>(from - 1).fill(""), ...values]);
       // Under the two sides above it a column can be one of names: these are figures, whatever stands above them.
@@ -162,8 +161,8 @@ function addBookSummaries(
       }
       return row;
     };
-    add(["Book", "Opening", "Credit", "Debit", "Closing"]).font = { bold: true };
-    rows.forEach((row) => add([row.name, balance(row.opening), row.cr || null, row.dr || null, balance(row.closing)]));
+    add(["Book", "Opening", "Debit", "Credit", "Closing"]).font = { bold: true };
+    rows.forEach((row) => add([row.name, balance(row.opening), row.dr || null, row.cr || null, balance(row.closing)]));
   };
   const nestedColumns = [
     { head: "Date", width: 13, date: true },
@@ -174,9 +173,9 @@ function addBookSummaries(
   ];
   const columns = [
     { head: "Book", width: 30 },
-    { head: "Cr", width: 36 },
-    { head: "Amount", width: 18, money: true },
     { head: "Dr", width: 36 },
+    { head: "Amount", width: 18, money: true },
+    { head: "Cr", width: 36 },
     { head: "Amount", width: 18, money: true },
   ];
 
@@ -191,8 +190,8 @@ function addBookSummaries(
         // The head stands above its entries, not below.
         sheet.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
         sheet.getColumn(6).width = 20;
-        addHeads(sheet, "Cr side", all.left, all.leftTotal);
-        addHeads(sheet, "Dr side", all.right, all.rightTotal);
+        addHeads(sheet, "Dr side", all.left, all.leftTotal);
+        addHeads(sheet, "Cr side", all.right, all.rightTotal);
         if (all.transfers) sheet.addRow(["", "Between these books (left out above)", "", all.transfers]);
         addBooks(sheet, 2, rows, balance);
       } else {
@@ -230,7 +229,6 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
   if (config.statements) {
     addStatement(workbook, fy, used, {
       title: "Balance Sheet",
-      kind: "account",
       watch: statementWatch(fy.groups, BALANCE_SHEET_GROUP_ID) as StatementItem[],
       extra: [{ name: "Capital A/c", balance: -fy.capitalCarryFoward, bold: true }],
       left: "Liabilities",
@@ -240,11 +238,10 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
     });
     addStatement(workbook, fy, used, {
       title: "Capital Account",
-      kind: "ledger",
       watch: statementWatch(fy.groups, CAPITAL_ACCOUNT_GROUP_ID) as StatementItem[],
       extra: [{ name: "Opening capital", balance: fy.capitalBackForward, bold: true }],
-      left: "Cr · Capital & income",
-      right: "Dr · Drawings & losses",
+      left: "Dr · Drawings & losses",
+      right: "Cr · Capital & income",
       crForwardLabel: "Trf. to Balance Sheet",
       drForwardLabel: "Trf. to Balance Sheet (deficit)",
     });
@@ -255,16 +252,16 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
     startSheet(sheet, fy, "Group totals", [
       { head: "Group", width: 32 },
       { head: "Book", width: 36 },
-      { head: "Credit", width: 18, money: true },
       { head: "Debit", width: 18, money: true },
+      { head: "Credit", width: 18, money: true },
     ]);
     alphabetical(fy.groups.filter((group) => group.summarize)).forEach((group) => {
       const kind: BookKind = group.type === "Account" ? "account" : "ledger";
-      sheet.addRow([group.name, "Total", ...crDrColumns(group.balance, kind)]).font = { bold: true };
+      sheet.addRow([group.name, "Total", ...drCrColumns(group.balance, kind)]).font = { bold: true };
       const inside = (group.watch ?? [])
         .map((item) => (item.recordType === "group" ? groupById.get(item.id) : bookById.get(item.id)))
         .filter((item): item is NonNullable<typeof item> => !!item);
-      inside.forEach((item) => sheet.addRow([group.name, item.name, ...crDrColumns(item.balance, kind)]));
+      inside.forEach((item) => sheet.addRow([group.name, item.name, ...drCrColumns(item.balance, kind)]));
     });
   }
 
@@ -276,16 +273,16 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       { head: "Book", width: 38 },
       { head: "Group", width: 28 },
       { head: "Type", width: 12 },
-      { head: "Credit", width: 18, money: true },
       { head: "Debit", width: 18, money: true },
+      { head: "Credit", width: 18, money: true },
     ]);
-    let cr = 0;
     let dr = 0;
+    let cr = 0;
     const add = (name: string, group: string, type: string, balance: number, kind: BookKind) => {
-      const [credit, debit] = crDrColumns(balance, kind);
-      cr += credit ?? 0;
+      const [debit, credit] = drCrColumns(balance, kind);
       dr += debit ?? 0;
-      sheet.addRow([name, group, type, credit, debit]);
+      cr += credit ?? 0;
+      sheet.addRow([name, group, type, debit, credit]);
     };
     // Every book in the list: the opening capital is what makes both sides agree.
     if (printed.length === books.length) {
@@ -297,7 +294,7 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
     });
     const last = sheet.rowCount;
     sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: last, column: 5 } };
-    sheet.addRow(["Total", "", "", paise(cr), paise(dr)]).font = { bold: true };
+    sheet.addRow(["Total", "", "", paise(dr), paise(cr)]).font = { bold: true };
   }
 
   if (config.entries && printed.length) {
@@ -311,8 +308,8 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       { head: "Linked book", width: 30 },
       { head: "Narration", width: 40 },
       { head: "Cheque / UPI ref", width: 16 },
-      { head: "Credit", width: 16, money: true },
       { head: "Debit", width: 16, money: true },
+      { head: "Credit", width: 16, money: true },
       { head: "Balance", width: 17, money: true },
       { head: "Dr/Cr", width: 8 },
     ]);
@@ -320,7 +317,7 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       const kind = kindOfRecord(book.recordType);
       (book.transactions as BookEntry[]).forEach((entry) => {
         const other = entry.primaryBook === book.id ? entry.secondaryBook : entry.primaryBook;
-        const [credit, debit] = crDrColumns(entry.type === "CR" ? entry.amount : -entry.amount, kind);
+        const [debit, credit] = drCrColumns(entry.type === "CR" ? entry.amount : -entry.amount, kind);
         sheet.addRow([
           book.name,
           excelDate(entry.date),
@@ -329,8 +326,8 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
             (entry.transacionCategory === "simple" ? "" : "Capital A/c"),
           entry.particular ?? "",
           entry.reference ?? "",
-          credit,
           debit,
+          credit,
           paise(Math.abs(entry.nextBalance)),
           drCr(entry.nextBalance, kind),
         ]);
@@ -347,13 +344,13 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       { head: "No.", width: 7 },
       { head: "Particulars", width: 36 },
       { head: "Narration", width: 40 },
-      { head: "Cr", width: 18, money: true },
       { head: "Dr", width: 18, money: true },
+      { head: "Cr", width: 18, money: true },
     ]);
     // Two rows each, like a journal: the account debited, then "To" the one credited.
     transfers.forEach((t, index) => {
-      sheet.addRow([excelDate(t.date), index + 1, (bookById.get(t.to)?.name ?? "") + " Dr", t.narration, null, paise(t.amount)]);
-      sheet.addRow([excelDate(t.date), index + 1, "   To " + (bookById.get(t.from)?.name ?? ""), t.narration, paise(t.amount)]);
+      sheet.addRow([excelDate(t.date), index + 1, (bookById.get(t.to)?.name ?? "") + " Dr", t.narration, paise(t.amount)]);
+      sheet.addRow([excelDate(t.date), index + 1, "   To " + (bookById.get(t.from)?.name ?? ""), t.narration, null, paise(t.amount)]);
     });
     sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: sheet.rowCount, column: 6 } };
     const moved = paise(transfers.reduce((sum, t) => sum + t.amount, 0));
@@ -366,11 +363,11 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
     const sheet = workbook.addWorksheet(sheetName(book?.name ?? "Report", used));
     startSheet(sheet, fy, config.title, [
       { head: "Book", width: 38 },
-      { head: "Credit", width: 18, money: true },
       { head: "Debit", width: 18, money: true },
+      { head: "Credit", width: 18, money: true },
     ]);
     if (book) {
-      sheet.addRow([book.name, ...crDrColumns(book.balance, kindOfRecord(book.recordType))]);
+      sheet.addRow([book.name, ...drCrColumns(book.balance, kindOfRecord(book.recordType))]);
     }
   }
   return workbook;

@@ -86,15 +86,16 @@ describe("the PDF report", () => {
     )
   );
 
-  /** No page ends in its upper part, unless the next begins what always has a page of its own. */
-  const expectFull = (paper: ReturnType<typeof makeReport>) => {
-    const own = /^(Contents|Balance Sheet|Capital A\/c|Accounts|Ledgers)$/;
+  /** No page ends in its upper part, unless the next begins what always has a page of its own. The entries do only when at least half of it is full. */
+  const expectFull = (paper: ReturnType<typeof makeReport>, mostly = /^(Accounts|Ledgers)$/) => {
+    const own = /^(Contents|Balance Sheet|Capital A\/c)$/;
     const { said } = readPaper(paper);
     const bodies = paper.pages.map((_, at) => said.filter((one) => one.page === at + 1 && one.base > PAGE.top && one.base < PAGE.height - 28).sort((a, b) => a.base - b.base || a.from - b.from));
     bodies.slice(0, -1).forEach((body, at) => {
       if (own.test(bodies[at + 1][0].words)) return;
       const full = (body[body.length - 1].base - PAGE.top) / (PAGE.height - PAGE.top - PAGE.bottom);
-      expect(full, `page ${at + 1} of ${paper.pages.length}, before "${bodies[at + 1][0].words}"`).toBeGreaterThan(0.6);
+      const next = bodies[at + 1][0].words;
+      expect(full, `page ${at + 1} of ${paper.pages.length}, before "${next}"`).toBeGreaterThan(mostly.test(next) ? 0.48 : 0.6);
     });
   };
 
@@ -154,14 +155,14 @@ describe("the PDF report", () => {
       return { card, find: (words: string) => card.find((one) => one.words === words)! };
     };
 
-    it("has Cr on the left and Dr on the right, not one over the other", () => {
+    it("has Dr on the left and Cr on the right, not one over the other", () => {
       const fy = grouped({ Interest: { "Bank interest": 599 }, Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(15) } });
       const { card, find } = cardOf(fy, "Studio");
-      expect(find("Cr").base).toBe(find("Dr").base);
-      expect(find("Cr").to).toBeLessThan(middle);
-      expect(find("Dr").from).toBeGreaterThan(middle);
-      ["Fees, Rathi", "Fees, Verma"].forEach((name) => expect(find(name).to, name).toBeLessThan(middle));
-      Object.keys(wages(15)).forEach((name) => expect(find(name).from, name).toBeGreaterThan(middle));
+      expect(find("Dr").base).toBe(find("Cr").base);
+      expect(find("Dr").to).toBeLessThan(middle);
+      expect(find("Cr").from).toBeGreaterThan(middle);
+      Object.keys(wages(15)).forEach((name) => expect(find(name).to, name).toBeLessThan(middle));
+      ["Fees, Rathi", "Fees, Verma"].forEach((name) => expect(find(name).from, name).toBeGreaterThan(middle));
       // Both sides begin on one line.
       expect(find("Fees, Rathi").base).toBe(find("Wages 1").base);
       // What each side comes to, and the difference.
@@ -178,14 +179,14 @@ describe("the PDF report", () => {
 
     it("puts the books of a very long side in two lists, the other side still beside them", () => {
       const fy = grouped({ Studio: { "Fees, Rathi": 90000, "Fees, Verma": 57000, ...wages(60) }, Rent: { Repairs: -900, ...wages(60, "Shop", 5000) } });
-      // Whichever is the long one: Dr on the right in one group, Cr on the left in the other.
-      [["Studio", "Fees, Rathi", "Wages 1", "Wages 31"], ["Rent", "Shop 1", "Shop 31", "Repairs"]].forEach(([name, ...books]) => {
+      // Whichever is the long one: Dr on the left in one group, Cr on the right in the other.
+      [["Studio", "Wages 1", "Wages 31", "Fees, Rathi"], ["Rent", "Repairs", "Shop 1", "Shop 31"]].forEach(([name, ...books]) => {
         const { find } = cardOf(fy, name);
         const [first, second, third] = books.map(find);
         expect([second.base, third.base]).toEqual([first.base, first.base]);
         expect(second.from).toBeGreaterThan(first.to);
         expect(third.from).toBeGreaterThan(second.to);
-        expect([find("Cr").from, find("Dr").from]).toEqual([first.from, (name === "Studio" ? second : third).from]);
+        expect([find("Dr").from, find("Cr").from]).toEqual([first.from, (name === "Studio" ? third : second).from]);
       });
     });
 
@@ -223,16 +224,51 @@ describe("the PDF report", () => {
       const pages = Array.from(new Set(said.filter((one) => /^Wages \d+$/.test(one.words) && one.size > 7 && one.page > 1).map((one) => one.page)));
       const goesOn = said.find((one, at) => one.words === "Studio" && said[at + 1].words === "continued")!;
       expect(pages).toContain(goesOn.page);
-      expect(said.some((one) => one.page === goesOn.page && one.words === "Cr" && one.base > goesOn.base && one.base < goesOn.base + 30)).toBe(true);
+      expect(said.some((one) => one.page === goesOn.page && one.words === "Dr" && one.base > goesOn.base && one.base < goesOn.base + 30)).toBe(true);
     });
   });
 
-  it("begins the entries on a new page, and never the index page with anything else", () => {
+  describe("a report with only a few books after the statements", () => {
+    // The statements fill the first page.
+    const fy = year({ heads: 20, perMonth: 9, months: 9 });
+    const [, savings, cash] = fy.accounts;
+    const report = (own: Partial<ReportConfig>, ...books: { id: string }[]) => {
+      const paper = makeReport(fy, { ...none, title: "Custom report", statements: true, entries: true, bookIds: books.map((book) => book.id), bookSummary: { separate: true, combined: false }, ...own });
+      expectNeat(paper);
+      expectFull(paper, /^(Accounts|Ledgers|Cash)$/);
+      const { said } = readPaper(paper);
+      return { pages: paper.pages.length, page: (id: string) => paper.marks!.find((mark) => mark.id === id)?.page, count: (words: string) => said.filter((one) => one.page > 1 && one.words === words).length };
+    };
+
+    it("has the entries under their summaries, not on a page more", () => {
+      const { pages, page } = report({}, savings, cash);
+      expect([page("summaries-accounts"), page("accounts")]).toEqual([2, 2]);
+      expect(pages).toBe(3);
+    });
+
+    it("has the figures, the summary and the entries of one book under one heading", () => {
+      const { pages, page, count } = report({}, cash);
+      expect(pages).toBe(2);
+      expect(page("book-" + cash.id)).toBe(2);
+      expect([page("summaries-accounts"), page("accounts")]).toEqual([undefined, undefined]);
+      expect([count("Cash") - count("continued"), count("Opening balance"), count("Particulars")]).toEqual([1, 1, 2]);
+    });
+
+    it("has nothing that was not asked for with one book", () => {
+      expect(report({ entries: false }, cash).page("summaries-accounts")).toBe(2);
+      expect(report({ bookSummary: undefined }, cash).page("accounts")).toBe(2);
+    });
+  });
+
+  it("never has the index page with anything else, and the ledgers after the accounts", () => {
     const fy = sizes.usual;
     const paper = makeReport(fy, full(fy));
     const page = (id: string) => paper.marks!.find((mark) => mark.id === id)!;
     expect(paper.marks!.filter((mark) => mark.page === 1).map((mark) => mark.id)).toEqual(["contents"]);
-    ["accounts", "ledgers"].forEach((id) => expect(page(id).y).toBe(0));
+    // Nor when the entries are all there is.
+    const entries = makeReport(fy, { ...none, title: "Entries", entries: true, index: true, bookIds: all(fy) });
+    expect(entries.marks!.filter((mark) => mark.page === 1).map((mark) => mark.id)).toEqual(["contents"]);
+    expect(entries.marks!.find((mark) => mark.id === "accounts")).toMatchObject({ page: 2, y: 0 });
     // The contents take no second page while one is enough.
     Object.values(sizes).forEach((some) => {
       const marks = makeReport(some, full(some)).marks!;
@@ -263,13 +299,13 @@ describe("the PDF report", () => {
     expect(net.some((one) => /^−[\d,]+$/.test(one.words))).toBe(true);
   });
 
-  it("has an account to account entry on two lines: its narration stands before the amount of the first", () => {
+  it("has an account to account entry on two lines: its narration stands before the amount of the second", () => {
     const names = new Map([["to", "Plotter & Prints"], ["from", "HDFC Current A/c"]]);
     const couple = (narration: string) => {
       const [part] = transferParts({ names } as never, [{ id: "1", date: new Date(2026, 7, 10), from: "from", to: "to", amount: 4660, narration }] as never, "transfers");
       return part.sections![0].rows[0].h;
     };
-    expect(couple("Plotter bill paid, ref UPI 612309285340")).toBe(couple(""));
+    expect(couple("Plotter bill paid, UPI 612309285340")).toBe(couple(""));
     expect(couple("Plotter bill paid for the drawings of the second floor, ref UPI 612309285340, the rest next month")).toBeGreaterThan(couple(""));
   });
 

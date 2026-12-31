@@ -9,11 +9,9 @@ const paisa = (value: number) => Math.round(value * 100) / 100 || 0;
 const sumOf = (lines: { balance: number }[]) => paisa(lines.reduce((sum, line) => sum + (line.balance || 0), 0));
 
 /**
- * A statement's two sides, as a ledger names them: `dr` is all that is minus,
- * `cr` all that is plus. In a statement of accounts it is the other way round,
- * see `crThenDr`. What one has more is carried to the other under the name
- * `forward` gives it, so both come to the same `total`; a statement without
- * such a line says the difference alone, as `net`.
+ * A statement's two sides. What one has more is carried to the other under the
+ * name `forward` gives it, so both come to the same `total`; a statement
+ * without such a line says the difference alone, as `net`.
  */
 export function statementSides({ watch, extra = [], forward, allBooks }: {
   watch: StatementItem[];

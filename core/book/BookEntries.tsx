@@ -34,10 +34,10 @@ const SORTS: [`${EntrySortKey}:${"asc" | "desc"}`, string][] = [
   ["date:desc", "Date, newest first"],
   ["book:asc", "Book, A–Z"],
   ["book:desc", "Book, Z–A"],
-  ["cr:desc", "Credit, largest first"],
-  ["cr:asc", "Credit, smallest first"],
   ["dr:desc", "Debit, largest first"],
   ["dr:asc", "Debit, smallest first"],
+  ["cr:desc", "Credit, largest first"],
+  ["cr:asc", "Credit, smallest first"],
   ["balance:desc", "Balance, highest first"],
   ["balance:asc", "Balance, lowest first"],
 ];
@@ -80,8 +80,8 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
   }, [filter, filtering, sort, rows, otherOf, kind]);
   const sums = useMemo(() => {
     const { debit, credit } = periodDebitCredit(listed);
-    // The Indian sides: what came into an account is Dr, what went out of a ledger too.
-    return kind === "account" ? { Cr: debit, Dr: credit } : { Cr: credit, Dr: debit };
+    // Indian columns, Dr first: for an account what came in, for a ledger what went out.
+    return kind === "account" ? { Dr: credit, Cr: debit } : { Dr: debit, Cr: credit };
   }, [listed, kind]);
   const summaryRows = useMemo(() => rows.filter((row) => row.transacionCategory !== "open"), [rows]);
 
@@ -173,7 +173,7 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
       ) : null}
 
       {open && !filtering && summaryRows.length > 0 ? (
-        <BookSummary colour={colour} sideColors={[crColor, drColor]} bookId={book.id} kind={kind} entries={summaryRows} opening={opening} closing={closing} names={names} />
+        <BookSummary colour={colour} sideColors={[drColor, crColor]} bookId={book.id} kind={kind} entries={summaryRows} opening={opening} closing={closing} names={names} />
       ) : null}
 
       {unused ? null : listed.length === 0 ? (
@@ -183,9 +183,9 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
       ) : filtering ? (
         <Typography sx={{ px: 0.5, fontSize: 14, fontWeight: 600 }}>
           Together{" "}
-          {sums.Cr || !sums.Dr ? <Box component="span" sx={{ color: crColor }}><Amount value={sums.Cr} dc="Cr" /></Box> : null}
-          {sums.Cr && sums.Dr ? ", " : ""}
-          {sums.Dr ? <Box component="span" sx={{ color: drColor }}><Amount value={sums.Dr} dc="Dr" /></Box> : null}
+          {sums.Dr || !sums.Cr ? <Box component="span" sx={{ color: drColor }}><Amount value={sums.Dr} dc="Dr" /></Box> : null}
+          {sums.Dr && sums.Cr ? ", " : ""}
+          {sums.Cr ? <Box component="span" sx={{ color: crColor }}><Amount value={sums.Cr} dc="Cr" /></Box> : null}
         </Typography>
       ) : null}
 
@@ -292,8 +292,8 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
                 {head("serial", "#")}
                 {head("date", "Date")}
                 {head("book", "Particular")}
-                {head("cr", "Credit (Cr)", "right")}
                 {head("dr", "Debit (Dr)", "right")}
+                {head("cr", "Credit (Cr)", "right")}
                 {head("balance", "Balance", "right")}
                 <TableCell align="right" sx={{ minWidth: tight || editsLocked ? undefined : 136 }}>{tight || editsLocked ? null : "Actions"}</TableCell>
               </TableRow>
@@ -320,8 +320,8 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
                         <Box component="span" sx={{ mr: 1, "& b": { fontWeight: 650 } }}><EntryName row={row} kind={kind} other={other} /></Box>
                         {notes ? <Box component="span" sx={{ color: "text.secondary", fontSize: 13 }}>{notes}</Box> : null}
                       </TableCell>
-                      {money(side === "Cr" ? <Amount value={row.amount} /> : "", crColor)}
                       {money(side === "Dr" ? <Amount value={row.amount} /> : "", drColor)}
+                      {money(side === "Cr" ? <Amount value={row.amount} /> : "", crColor)}
                       {money(<Amount value={row.nextBalance} dc={drCr(row.nextBalance, kind)} />, balanceColor(row.nextBalance), 700)}
                       <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                         <EntryActions entry={row} variant={tight ? "menu" : "row"} move={movesOf(row)} />
@@ -332,8 +332,8 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
               />
               <TableRow sx={{ "& > .MuiTableCell-root": { borderBottom: 0, pt: 0.9, pb: 1 } }}>
                 <TableCell colSpan={editsLocked ? 3 : 4} sx={{ fontWeight: 700 }}>{filtering ? "Total of these entries" : "Period total"}</TableCell>
-                {money(sums.Cr ? <Box component="span" sx={ruledOff}><Amount value={sums.Cr} /></Box> : "", crColor, 700)}
                 {money(sums.Dr ? <Box component="span" sx={ruledOff}><Amount value={sums.Dr} /></Box> : "", drColor, 700)}
+                {money(sums.Cr ? <Box component="span" sx={ruledOff}><Amount value={sums.Cr} /></Box> : "", crColor, 700)}
                 {money(filtering ? "" : <Box component="span" sx={ruledOff}><Amount value={closing} dc={drCr(closing, kind)} /></Box>, undefined, 700)}
                 <TableCell />
               </TableRow>

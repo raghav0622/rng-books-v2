@@ -7,13 +7,46 @@ import { currency, fireDateString } from "@/schema-utils";
 import { Link as MuiLink } from "@mui/material";
 import type { ReactNode } from "react";
 import { chip } from "../../group/Block";
-import { balanceColor, toBy } from "../../utils/drcr";
+import { balanceColor } from "../../utils/drcr";
 import type { Voucher } from "../_schema";
 import { entryTone, sidesOf } from "../dayBook";
 
 const KIND = { simple: "", open: "Opening balance", close: "Closing balance", carry: "Carried forward" } as const;
 
 export type BookLink = { name: string; href: string };
+
+const Word = ({ children }: { children: string }) => (
+  <Box component="span" sx={{ flexShrink: 0, fontWeight: 450, color: "text.secondary" }}>{children}</Box>
+);
+
+/**
+ * A book of an entry that stands by itself, as a journal writes it: first the
+ * one debited, under it and a little further in "To" and the one credited.
+ */
+export function JournalBook({
+  dc,
+  name,
+  href,
+  named,
+}: {
+  /** None when it is the only one. */
+  dc?: "Dr" | "Cr";
+  name: string;
+  /** The name opens its book. */
+  href?: string;
+  /** Says Dr behind the name, where no amount beside it does. */
+  named?: boolean;
+}) {
+  return (
+    <Typography noWrap title={name} sx={{ display: "flex", columnGap: "4px", minWidth: 0, pl: dc === "Cr" ? "9px" : 0, fontSize: 14.5, fontWeight: 650, lineHeight: 1.32 }}>
+      {dc === "Cr" ? <Word>To </Word> : null}
+      <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+        {href ? <MuiLink component={Link} href={href} underline="hover" color="inherit">{name}</MuiLink> : name}
+      </Box>
+      {named && dc === "Dr" ? <Word> Dr</Word> : null}
+    </Typography>
+  );
+}
 
 /**
  * An entry by itself, outside of a book: both its books, the amount and when
@@ -54,12 +87,7 @@ export function VoucherCard({
       <Amount value={row.amount} dc={only?.dc} />
     </Typography>
   );
-  const words = sides.map(({ dc, name, href }) => (
-    <Typography key={dc} noWrap title={name} sx={{ fontSize: 14.5, fontWeight: 650, lineHeight: 1.32 }}>
-      {only ? null : <Box component="span" sx={{ fontWeight: 450, color: "text.secondary" }}>{toBy(dc)} </Box>}
-      {links ? <MuiLink component={Link} href={href} underline="hover" color="inherit">{name}</MuiLink> : name}
-    </Typography>
-  ));
+  const words = sides.map(({ dc, name, href }) => <JournalBook key={dc} dc={only ? undefined : dc} name={name} href={links ? href : undefined} named />);
   const last = foot ? (
     <Typography title={foot} sx={{ fontSize: 12.5, lineHeight: 1.32, color: "text.secondary", overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere" }}>
       {foot}

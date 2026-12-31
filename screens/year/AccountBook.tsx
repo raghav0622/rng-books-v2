@@ -6,6 +6,7 @@ import { AccountToolbar, ImportTransactionsButton } from "@/core";
 import { BankMatchButton } from "@/core/bank/BankMatchButton";
 import { BookPage } from "@/core/book/BookPage";
 import { PartyTools } from "@/core/book/PartyTools";
+import { ManyEntriesButton } from "@/core/voucher/components/ManyEntriesButton";
 import { useAccountBookEntries } from "@/core/year/hooks";
 
 export default function AccountBookPage({ bookId }: { bookId: string }) {
@@ -19,6 +20,7 @@ export default function AccountBookPage({ bookId }: { bookId: string }) {
     <BookPage key={book.id} book={book} fy={fy}>
       <AccountToolbar pushOnDelete account={book} />
       <PartyTools book={book} />
+      <ManyEntriesButton book={book} />
       <BankMatchButton account={book} />
       <ImportTransactionsButton fixedBook={{ id: book.id, name: book.name, recordType: book.recordType, locked: book.locked }} />
     </BookPage>

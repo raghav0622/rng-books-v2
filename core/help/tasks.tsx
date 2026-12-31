@@ -108,7 +108,7 @@ const BOOKS: Topic = {
         <>Press <b>New book</b>: Account for what you own or owe, Ledger for incomes, expenses and drawings.</>,
         <>Pick its group and type the opening balance. CR adds to the book, DR takes away.</>,
         <><b>Many accounts</b> makes several at once: group, name and opening balance on each line. A list can be pasted from Excel; there Dr is what you have, Cr what you owe.</>,
-        <><b>Many ledgers</b> makes a whole list: pick the group and paste the names, one on each line.</>,
+        <><b>Many ledgers</b> works the same way with group and name: ledgers have no opening balance.</>,
       ],
     },
     {

@@ -25,7 +25,7 @@ const SHORTCUT_GROUPS: Group[] = [
       [["shift+1", "…", "shift+8"], "Statements, Accounts, Ledgers, Groups, Entries, Monthly, Check books, Calculators"],
       [["shift+a", "shift+l", "shift+g"], "New account, ledger, group"],
       [["shift+b"], "Create many accounts with opening balances"],
-      [["shift+m"], "Create many ledgers in one group"],
+      [["shift+m"], "Create many ledgers"],
       [["shift+p"], "Report (PDF or Excel)"],
       [["shift+click"], "On a book in a list: open the book, not its preview"],
       [["ctrl+q"], "Back to companies"],

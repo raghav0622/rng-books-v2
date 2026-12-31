@@ -68,7 +68,7 @@ function NewMenu({
     { label: "Ledger", hint: "Party, expense, income", icon: <MenuBookOutlined />, kbd: "Shift + L", run: openLedger },
     { label: "Group", hint: "Organise books", icon: <AccountTreeOutlined />, kbd: "Shift + G", run: openGroup },
     { label: "Many accounts", hint: "With their opening balances", icon: <PlaylistAddOutlined />, kbd: "Shift + B", run: openAccounts },
-    { label: "Many ledgers", hint: "A whole list in one group", icon: <PlaylistAddOutlined />, kbd: "Shift + M", run: openMany },
+    { label: "Many ledgers", hint: "Group and name on each line", icon: <PlaylistAddOutlined />, kbd: "Shift + M", run: openMany },
   ];
 
   return (

@@ -12,7 +12,6 @@ export const RecurringDialog = windowFile(() => import("./recurring/RecurringDia
 export const InterestDialog = windowFile(() => import("./interest/InterestDialog").then((file) => file.InterestDialog));
 export const CalculatorDialog = windowFile(() => import("./calculators/CalculatorDialog").then((file) => file.CalculatorDialog));
 export const ConfirmationDialog = windowFile(() => import("./letters/ConfirmationDialog").then((file) => file.ConfirmationDialog));
-export const ManyAccountsDialog = windowFile(() => import("./book/ManyAccountsDialog").then((file) => file.ManyAccountsDialog));
 export const ManyBooksDialog = windowFile(() => import("./book/ManyBooksDialog").then((file) => file.ManyBooksDialog));
 export const ShortcutsHelp = windowFile(() => import("./keyboard/ShortcutsHelp").then((file) => file.ShortcutsHelp));
 export const AppLockDialog = windowFile(() => import("./lock/AppLockDialog").then((file) => file.AppLockDialog));

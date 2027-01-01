@@ -91,10 +91,13 @@ describe("amounts as sums", () => {
     expect(evaluateAmount("2 x 300")).toBe(600);
     expect(evaluateAmount("₹ 1,00,000")).toBe(100000);
     expect(evaluateAmount("-50+100")).toBe(50);
+    // A point with nothing behind it yet.
+    expect(evaluateAmount("1250.")).toBe(1250);
+    expect(evaluateAmount("1250.+.5")).toBe(1250.5);
   });
 
   it("refuses what is not a sum", () => {
-    for (const text of ["", "abc", "1+", "5/0", "(1+2", "2**3", "1e5", "alert(1)"]) {
+    for (const text of ["", "abc", "1+", "5/0", "(1+2", "2**3", "1e5", "1.2.3", ".", "alert(1)"]) {
       expect(evaluateAmount(text)).toBeNull();
     }
   });

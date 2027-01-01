@@ -99,7 +99,7 @@ export function evaluateAmount(text: string): number | null {
   let at = 0;
 
   const number = (): number | null => {
-    const match = /^\d*\.?\d+|^\d+\./.exec(source.slice(at));
+    const match = /^(\d+\.?\d*|\.\d+)/.exec(source.slice(at));
     if (!match) return null;
     at += match[0].length;
     return Number(match[0]);

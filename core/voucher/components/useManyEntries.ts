@@ -15,7 +15,7 @@ import { pastNarrations } from "../keyboardEntry";
 import { lastEntryBookId, recentDate, rememberBook, rememberDate } from "../lastBook";
 import {
   type Above, type FullLine, IN_BOOKS, type LineBox, type ManyLine,
-  balancesAfter, changeLine, entriesOf, fillDown, isUsed, newLine, problemsOf, removeLine, repeatsIn, sumUp, withRoom,
+  balancesAfter, changeLine, entriesOf, fillDown, isUsed, newLine, problemsOf, removeLine, repeatsIn, sumUp, warningOf, withRoom,
 } from "../manyEntries";
 import { keepLines, keptLines } from "../manyStore";
 import type { EntryBook } from "./useEntryForm";
@@ -113,7 +113,7 @@ export function useManyEntries({ bookId, onClose, onSaved }: ManyProps, least: n
       await Promise.all(Array.from(new Set(all.map(({ entry }) => entry.primaryBook))).map(ensureBookEntries));
       const now = snapshotFy();
       const found = repeatsIn(all, (id) => ([...(now?.accounts ?? []), ...(now?.ledgers ?? [])].find((book) => book.id === id)?.transactions ?? []) as never);
-      const told = Array.from(found.keys()).join();
+      const told = warningOf(all, found);
       setRepeats(found);
       if (told && told !== warned.current) {
         warned.current = told;

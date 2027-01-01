@@ -15,6 +15,7 @@ import {
   repeatsIn,
   sumUp,
   unpackLines,
+  warningOf,
   withRoom,
 } from "@/core/voucher/manyEntries";
 import { BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID, makeDraft } from "./helpers/yearFixture";
@@ -206,6 +207,24 @@ describe("saving them", () => {
     const found = repeatsIn(entriesOf(lines, findBook), (id) => (id === "bank" ? saved : []));
     // The other one of 300 is of another day; its twin in the list is not.
     expect(Array.from(found)).toEqual([[typed[0].key, "books"], [lines[3].key, typed[2].key]]);
+  });
+});
+
+describe("the day and the warning of a line", () => {
+  it("saves the day without the time it was typed at, so entries of one day stay in the order of the lines", () => {
+    const lines = [line({ linkedId: "rent", amountText: "10" }), line({ date: day(3), linkedId: "rent", amountText: "20" })];
+    const made = entriesOf(fillDown(lines, { ...start, date: new Date(2024, 3, 3, 15, 42) }), findBook);
+    expect(made.map(({ entry }) => entry.date)).toEqual([day(3), day(3)]);
+  });
+
+  it("warns again when a repeated line was changed into another repeated one", () => {
+    const warned = (amountText: string) => {
+      const all = entriesOf(fillDown([{ ...line({ linkedId: "rent", amountText }), key: "a" }], start), findBook);
+      return warningOf(all, repeatsIn(all, () => all.map(({ entry }) => entry)));
+    };
+    expect(warned("10")).toBe(warned("10"));
+    expect(warned("10")).not.toBe(warned("20"));
+    expect(warningOf([], new Map())).toBe("");
   });
 });
 

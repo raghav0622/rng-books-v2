@@ -125,7 +125,8 @@ export function entriesOf(lines: FullLine[], findBook: FindBook): TypedEntry[] {
       {
         key: line.key,
         entry: {
-          date: line.date,
+          // Today comes with the time: later entries of the day would go before it.
+          date: dayjs(line.date).startOf("day").toDate(),
           type: line.type,
           amount,
           particular: line.particular.trim() || undefined,
@@ -157,6 +158,10 @@ export function repeatsIn(entries: TypedEntry[], rowsOf: (bookId: string) => Par
   });
   return found;
 }
+
+/** Which lines were told of and as what: once a line is another entry it is told of again. Empty without repeats. */
+export const warningOf = (entries: TypedEntry[], repeats: Map<string, string>) =>
+  entries.flatMap(({ key, entry }) => (repeats.has(key) ? [`${key}:${duplicateKey(entry)}`] : [])).join();
 
 /** The lines as text, to have them again when the page was loaded anew; null when there is nothing in them. */
 export function packLines(lines: ManyLine[]): string | null {

@@ -89,21 +89,21 @@ describe("the books read as an Indian ledger does: Dr on the left with To, Cr on
     expect(of("ledger", 130)).toEqual([["To Tea", "To Closing balance"], ["By Opening balance", "By Fees"]]);
   });
 
-  it("in the entries of a book", () => {
+  it("but on the screen the entries of a book say where the money went: From on its Dr side, To on its Cr side", () => {
     const of = (kind: "account" | "ledger", type: "CR" | "DR") => shown(h(EntryName, { row: { type } as never, kind, other: { name: "Fees" } as never }));
-    expect([of("account", "CR"), of("account", "DR")]).toEqual(["To Fees", "By Fees"]);
-    expect([of("ledger", "CR"), of("ledger", "DR")]).toEqual(["By Fees", "To Fees"]);
+    expect([of("account", "CR"), of("account", "DR")]).toEqual(["From Fees", "To Fees"]);
+    expect([of("ledger", "CR"), of("ledger", "DR")]).toEqual(["To Fees", "From Fees"]);
   });
 
-  it("but in an entry by itself as in a journal: the book debited, and under it To and the one credited", () => {
+  it("and an entry by itself has the book debited, and under it From and the one credited", () => {
     const names: Record<string, string> = { bank: "Bank", fees: "Fees", tea: "Tea", cash: "Cash" };
     const of = (type: "CR" | "DR", primaryBook: string, secondaryBook: string, secondaryBookType: string) => {
       const row = { date: new Date(2026, 3, 5), amount: 500, type, primaryBook, primaryBookType: "account-book", secondaryBook, secondaryBookType, transacionCategory: "simple" };
       return shown(h(VoucherCard, { row: row as never, bookOf: (id: string) => ({ name: names[id], href: "" }) }));
     };
-    expect(of("CR", "bank", "fees", "ledger-book")).toMatch(/^Bank Dr To Fees /);
-    expect(of("DR", "bank", "tea", "ledger-book")).toMatch(/^Tea Dr To Bank /);
-    expect(of("CR", "cash", "bank", "account-book")).toMatch(/^Cash Dr To Bank /);
+    expect(of("CR", "bank", "fees", "ledger-book")).toMatch(/^Bank Dr From Fees /);
+    expect(of("DR", "bank", "tea", "ledger-book")).toMatch(/^Tea Dr From Bank /);
+    expect(of("CR", "cash", "bank", "account-book")).toMatch(/^Cash Dr From Bank /);
   });
 
   it("and in the table of all entries: the book debited in the first column, the one credited in the next", () => {

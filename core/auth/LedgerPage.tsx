@@ -23,7 +23,7 @@ function Side({ title, word, lines, colour }: { title: string; word: string; lin
         {lines.map(([name, amount]) => (
           <Box key={name} sx={{ px: 1.25, py: 0.75, borderRadius: "12px", bgcolor: "#fff" }}>
             <Typography noWrap sx={{ fontSize: 13, lineHeight: 1.3, color: tokens.inkSoft }}>
-              {word} {name}
+              {/balance$/.test(name) ? name : `${word} ${name}`}
             </Typography>
             <Typography sx={{ ...figure, fontSize: 16, lineHeight: 1.25 }}>{amount}</Typography>
           </Box>
@@ -62,8 +62,8 @@ export function LedgerPage() {
         <Typography component="div" sx={{ fontSize: 13.5, color: "text.secondary" }}>April 2026</Typography>
       </Stack>
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-        <Side title="Dr" word="To" lines={CAME_IN} colour="success.main" />
-        <Side title="Cr" word="By" lines={WENT_OUT} colour="error.main" />
+        <Side title="Dr" word="From" lines={CAME_IN} colour="success.main" />
+        <Side title="Cr" word="To" lines={WENT_OUT} colour="error.main" />
       </Box>
     </Box>
   );

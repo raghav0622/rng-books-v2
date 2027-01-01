@@ -9,7 +9,7 @@ import { inColour } from "../group/Block";
 import { type Colour, bookColour, initials } from "../group/colours";
 import { useGroupColours } from "../group/useColours";
 import { useFYWatch } from "../state";
-import { type BookKind, balanceColor, drCr, toBy } from "../utils/drcr";
+import { type BookKind, balanceColor, drCr, fromTo } from "../utils/drcr";
 import type { BookEntry } from "../voucher/_schema";
 
 export type OtherBook = { name: string; colour: Colour };
@@ -30,11 +30,11 @@ export function useOtherOf(bookId: string): OtherOf {
 export const sideOf = (row: BookEntry, kind: BookKind) => drCr(row.type === "CR" ? 1 : -1, kind);
 export const sideColor = (row: BookEntry) => balanceColor(row.type === "CR" ? 1 : -1);
 
-/** "To Fees", "By Tea", or what the entry says of itself. */
+/** "From Fees", "To Tea", or what the entry says of itself. */
 export const EntryName = ({ row, kind, other }: { row: BookEntry; kind: BookKind; other?: OtherBook }) =>
   other ? (
     <>
-      {toBy(sideOf(row, kind))} <b>{other.name}</b>
+      {fromTo(sideOf(row, kind))} <b>{other.name}</b>
     </>
   ) : (
     <>{row.particular || `Entry #${row.serial}`}</>

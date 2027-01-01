@@ -372,7 +372,7 @@ describe("YearDraft", () => {
       secondaryBook: ledger.id,
       secondaryBookType: "ledger-book",
     });
-    const second = draft.createSimpleVoucher({
+    draft.createSimpleVoucher({
       amount: 20,
       date: new Date(2024, 4, 2),
       type: "CR",
@@ -388,7 +388,7 @@ describe("YearDraft", () => {
       "one",
       "two",
     ]);
-    draft.moveEntry(account.id, "account-book", second, 1);
+    draft.moveEntry(account.id, "account-book", draft.accountView(account.id)!.transactions[1], 1);
     expect(draft.accountView(account.id)!.transactions.map((r) => r.particular)).toEqual([
       "one",
       "two",

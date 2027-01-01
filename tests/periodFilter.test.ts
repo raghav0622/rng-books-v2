@@ -163,7 +163,7 @@ describe("periodFilter", () => {
       { ...entry("open", new Date(2024, 3, 1), "CR", 1246), transacionCategory: "open" as const, prevBalance: 0, nextBalance: 1246, serial: 1 },
       { ...entry("bread", new Date(2024, 3, 1), "DR", 110), prevBalance: 1246, nextBalance: 1136, serial: 2 },
       { ...entry("fees", new Date(2024, 3, 17), "CR", 500), prevBalance: 1136, nextBalance: 1636, serial: 3 },
-    ];
+    ] as BookEntry[];
     expect(openingBeforePeriod(rows, { kind: "fy", id: "fy" }, fyStart, fyEnd)).toBe(1246);
     expect(openingBeforePeriod(rows, { kind: "quarter", id: "q1" }, fyStart, fyEnd)).toBe(1246);
     expect(openingBeforePeriod(rows, { kind: "month", id: "2024-05" }, fyStart, fyEnd)).toBe(1636);

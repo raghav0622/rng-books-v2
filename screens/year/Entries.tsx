@@ -50,7 +50,9 @@ export default function TransactionsPage() {
   const fy = useFYWatch();
   const phone = usePhoneLayout();
   const cards = useMediaQuery("(max-width:699.95px)", { noSsr: true });
-  const [filter, setFilter] = useState("");
+  const [typed, setFilter] = useState("");
+  // Spaces alone look for nothing.
+  const filter = typed.trim();
   const [sort, setSort] = useState<Sort>("date:asc");
 
   const books = useMemo(
@@ -115,7 +117,7 @@ export default function TransactionsPage() {
       />
       {all.length ? (
         <Stack direction="row" gap={0.75} alignItems="center" sx={{ mb: { xs: 0.75, md: 1 } }}>
-          <ListFilter value={filter} onChange={setFilter} placeholder={phone ? "Book, narration, amount, date" : "Filter: book, narration, amount, date"} count={rows.length} />
+          <ListFilter value={typed} onChange={setFilter} placeholder={phone ? "Book, narration, amount, date" : "Filter: book, narration, amount, date"} count={rows.length} />
           <SortButton named={!phone} options={SORTS} value={sort} onChange={setSort} />
           {canFold ? (
             <Tip title={foldAll}>

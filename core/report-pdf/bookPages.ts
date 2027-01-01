@@ -1,7 +1,7 @@
 import { fireDate } from "@/schema-utils";
 import { bookMonths } from "../book/bookMonths";
 import { monthsOfYear } from "../recurring/schedule";
-import { type BookKind, drCr, drThenCr, kindOfRecord, fromTo } from "../utils/drcr";
+import { type BookKind, drCr, drThenCr, fromTo, kindOfRecord } from "../utils/drcr";
 import { ifscLabel } from "../utils/ifsc";
 import type { Book, BookEntry } from "../voucher/_schema";
 import { bookSummarySides } from "./bookSummary";

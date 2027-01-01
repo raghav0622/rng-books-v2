@@ -1,6 +1,6 @@
 import { fireDate } from "@/schema-utils";
 import { byName } from "../utils/sortOrder";
-import { BookKind, DR_CR, drCr, kindOfRecord, fromTo } from "../utils/drcr";
+import { BookKind, DR_CR, drCr, fromTo, kindOfRecord } from "../utils/drcr";
 import type { Book, BookEntry } from "../voucher/_schema";
 import type { HeadEntry, Line } from "./statementLines";
 

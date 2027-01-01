@@ -229,7 +229,6 @@ const SEEN: { says: string; good?: boolean; means: string }[] = [
   { says: "From Salary", means: "the Dr side of a book: the money came from Salary" },
   { says: "To Electricity", means: "the Cr side: the money went to Electricity" },
   { says: "SBI Savings Dr, From Salary", means: "an entry by itself: into SBI Savings, from Salary" },
-  { says: "To and By in the PDF and Excel", means: "the words of a ledger: To on the Dr side, By on the Cr side" },
   { says: "In your bank passbook", means: "Cr there is Dr here: the bank writes its own side" },
 ];
 

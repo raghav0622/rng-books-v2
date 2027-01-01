@@ -15,7 +15,7 @@ export function transferParts(report: Report, transfers: AccountTransfer[], id: 
   const amounts = Math.max(30, textWidth(amount(total), size, true)) + 8;
   const words = PAD + textWidth(String(transfers.length), small) + 6 + dateWidth(size);
   const at = { date: words - dateWidth(size), words, dr: COLUMN - PAD - amounts, cr: COLUMN - PAD };
-  /** "To" and the account the money left are set in under the one that got it. */
+  /** "From" and the account the money left are set in under the one that got it. */
   const SET_IN = 9;
 
   const headHeight = small * 1.65;
@@ -35,9 +35,9 @@ export function transferParts(report: Report, transfers: AccountTransfer[], id: 
     { box: true }
   );
   const rows = transfers.map((transfer, index): R => {
-    // A journal entry: the account that got the money (Dr), then "To" the one it left (Cr).
+    // A journal entry: the account that got the money (Dr), then "From" the one it left (Cr).
     const dr = entryText([{ text: nameOf(transfer.to), bold: true, color: C.ink }], "", sizes, { room: at.dr - amounts - at.words });
-    const cr = entryText([{ text: "To ", color: C.muted }, { text: nameOf(transfer.from), bold: true, color: C.ink }], transfer.narration, sizes, {
+    const cr = entryText([{ text: "From ", color: C.muted }, { text: nameOf(transfer.from), bold: true, color: C.ink }], transfer.narration, sizes, {
       room: at.cr - amounts - at.words - SET_IN,
       below: at.cr - at.words - SET_IN,
     });

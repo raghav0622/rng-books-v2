@@ -1,6 +1,6 @@
 import { fireDate } from "@/schema-utils";
 import { byName } from "../utils/sortOrder";
-import { BookKind, DR_CR, drCr, kindOfRecord, toBy } from "../utils/drcr";
+import { BookKind, DR_CR, drCr, kindOfRecord, fromTo } from "../utils/drcr";
 import type { Book, BookEntry } from "../voucher/_schema";
 import type { HeadEntry, Line } from "./statementLines";
 
@@ -19,7 +19,7 @@ export type SummaryInput = {
   names: Map<string, string>;
   /** Also gives the entries behind each amount (`Line.entries`), and which book each line is (`Line.book`). */
   withEntries?: boolean;
-  /** For the cards on a page: the names without By and To, and which book each is. */
+  /** For the cards on a page: the names without From and To, and which book each is. */
   asCards?: boolean;
 };
 
@@ -66,11 +66,11 @@ export function summarySides({ bookId, kind, entries, opening, closing, names, w
       .sort(byName);
   nets.forEach((line) => line.entries.sort((a, b) => a.date.getTime() - b.date.getTime()));
 
-  const words = (side: "Dr" | "Cr", name: string) => (asCards ? name : `${toBy(side)} ${name}`);
+  const words = (side: "Dr" | "Cr", name: string) => (asCards ? name : `${fromTo(side)} ${name}`);
   const sides: Record<"Dr" | "Cr", Line[]> = { Dr: [], Cr: [] };
-  const put = (side: "Dr" | "Cr", line: Line) => sides[side].push({ ...line, name: words(side, line.name) });
+  const put = (side: "Dr" | "Cr", line: Line) => sides[side].push(line);
   if (opening) put(drCr(opening, kind), { name: "Opening balance", balance: Math.abs(opening), bold: true });
-  DR_CR.forEach((side) => lines(side).forEach((line) => put(side, line)));
+  DR_CR.forEach((side) => lines(side).forEach((line) => put(side, { ...line, name: words(side, line.name) })));
   // A Dr balance closes on the Cr side, and the other way round.
   if (closing) put(drCr(closing, kind) === "Dr" ? "Cr" : "Dr", { name: CLOSING, balance: Math.abs(closing), bold: true });
   const [left, right] = DR_CR.map((side) => sides[side]);

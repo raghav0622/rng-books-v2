@@ -305,7 +305,7 @@ describe("the PDF report", () => {
       const [part] = transferParts({ names } as never, [{ id: "1", date: new Date(2026, 7, 10), from: "from", to: "to", amount: 4660, narration }] as never, "transfers");
       return part.sections![0].rows[0].h;
     };
-    expect(couple("Plotter bill paid, UPI 612309285340")).toBe(couple(""));
+    expect(couple("Plotter bill, UPI 612309285340")).toBe(couple(""));
     expect(couple("Plotter bill paid for the drawings of the second floor, ref UPI 612309285340, the rest next month")).toBeGreaterThan(couple(""));
   });
 

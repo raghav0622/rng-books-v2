@@ -14,7 +14,7 @@ import type { Paper } from "@/core/report-pdf/pdfFile";
 import type { Pen } from "@/core/report-pdf/pen";
 import { makeReport } from "@/core/report-pdf/report";
 import { GREEN_BAR, RED_BAR } from "@/core/theme/tokens";
-import { DR_CR, drThenCr, toBy } from "@/core/utils/drcr";
+import { DR_CR, drThenCr, fromTo } from "@/core/utils/drcr";
 import { EntriesTable } from "@/core/voucher/components/EntriesTable";
 import { VoucherCard } from "@/core/voucher/components/VoucherCard";
 import { ACCOUNT_TRANSACTION_IMPORT_HEADERS, TRANSACTION_IMPORT_HEADERS } from "@/core/voucher/importTransactionsExcel";
@@ -69,12 +69,12 @@ const inOrder = (paper: Paper, ...words: string[]) =>
 /** The words of a part of a page. */
 const shown = (element: ReactElement) => renderToStaticMarkup(element).replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-describe("the books read as an Indian ledger does: Dr on the left with To, Cr on the right with By", () => {
+describe("the books read as an Indian ledger does: Dr on the left with From, Cr on the right with To", () => {
   it("has the plus of an account on its Dr side, and that of a ledger on its Cr side", () => {
     expect(DR_CR).toEqual(["Dr", "Cr"]);
     expect(drThenCr("minus", "plus", "account")).toEqual(["plus", "minus"]);
     expect(drThenCr("minus", "plus", "ledger")).toEqual(["minus", "plus"]);
-    expect(DR_CR.map(toBy)).toEqual(["To", "By"]);
+    expect(DR_CR.map(fromTo)).toEqual(["From", "To"]);
   });
 
   it("in the summary of a book", () => {
@@ -85,11 +85,11 @@ describe("the books read as an Indian ledger does: Dr on the left with To, Cr on
       return [left, right].map((lines) => lines.map((line) => line.name));
     };
     // An account opens and gains on the Dr side, a ledger on the Cr side. Each closes on the other one.
-    expect(of("account", 130)).toEqual([["To Opening balance", "To Fees"], ["By Tea", "By Closing balance"]]);
-    expect(of("ledger", 130)).toEqual([["To Tea", "To Closing balance"], ["By Opening balance", "By Fees"]]);
+    expect(of("account", 130)).toEqual([["Opening balance", "From Fees"], ["To Tea", "Closing balance"]]);
+    expect(of("ledger", 130)).toEqual([["From Tea", "Closing balance"], ["Opening balance", "To Fees"]]);
   });
 
-  it("but on the screen the entries of a book say where the money went: From on its Dr side, To on its Cr side", () => {
+  it("in the entries of a book, which say where the money went: From on its Dr side, To on its Cr side", () => {
     const of = (kind: "account" | "ledger", type: "CR" | "DR") => shown(h(EntryName, { row: { type } as never, kind, other: { name: "Fees" } as never }));
     expect([of("account", "CR"), of("account", "DR")]).toEqual(["From Fees", "To Fees"]);
     expect([of("ledger", "CR"), of("ledger", "DR")]).toEqual(["To Fees", "From Fees"]);
@@ -131,8 +131,8 @@ describe("Dr left and Cr right in the PDF", () => {
 
   it("in the statement of one book, an account or a ledger: its figures, its months, its table and its totals", () => {
     const of = (year: typeof fy, book: string) => makeReport(year, { ...nothing, bookIds: [book], entries: true, bookSummary: { separate: true, combined: false } });
-    inOrder(of(fy, bank), "To Fees", "By Tea");
-    inOrder(of(fy, fees), "To Closing balance", "By Bank");
+    inOrder(of(fy, bank), "From Fees", "To Tea");
+    inOrder(of(fy, fees), "Closing balance", "To Bank");
     [busy.bank, busy.fees].forEach((book) => {
       const paper = of(busy.fy, book);
       inOrder(paper, "Opening balance", "Dr", "Cr", "Closing balance");
@@ -181,8 +181,8 @@ describe("Dr left and Cr right in the PDF", () => {
     expect(words.indexOf("Dr side")).toBeGreaterThan(-1);
     expect(words.indexOf("Dr side")).toBeLessThan(words.indexOf("Cr side"));
     const all = words.join(" ").replace(/\s+/g, " ");
-    expect(all).toContain("To Fees 9,000.00 05 Apr From Fees to Bank 9,000.00");
-    expect(all).toContain("By Tea 210.00 05 May From Bank to Tea 210.00");
+    expect(all).toContain("From Fees 9,000.00 05 Apr From Fees to Bank 9,000.00");
+    expect(all).toContain("To Tea 210.00 05 May From Bank to Tea 210.00");
   });
 
   it("in account to account, each amount under its own word", () => {
@@ -190,7 +190,7 @@ describe("Dr left and Cr right in the PDF", () => {
     inOrder(paper, "Dr ₹", "Cr ₹");
     const [[dr, cr]] = linesWith(paper, ["Dr ₹", "Cr ₹"]);
     const amounts = readPaper(paper).said.filter((one) => one.words === "2,400.00");
-    // Cash got the money: Dr on its line. Then "To" the bank: Cr on the line below. Then both totals.
+    // Cash got the money: Dr on its line. Then "From" the bank: Cr on the line below. Then both totals.
     expect(amounts.slice(0, 2).map((one) => Math.round(one.to))).toEqual([Math.round(dr.to), Math.round(cr.to)]);
     expect(amounts[0].base).toBeLessThan(amounts[1].base);
   });
@@ -249,7 +249,7 @@ describe("Debit left and Credit right in Excel", () => {
     const moved = book.getWorksheet("Account to account")!;
     drFirst(moved, "Dr", "Cr");
     expect([under(moved, "Dr", "Cash Dr"), under(moved, "Cr", "Cash Dr")]).toEqual([2400, null]);
-    expect([under(moved, "Dr", "   To Bank"), under(moved, "Cr", "   To Bank")]).toEqual([null, 2400]);
+    expect([under(moved, "Dr", "   From Bank"), under(moved, "Cr", "   From Bank")]).toEqual([null, 2400]);
     expect(rows(moved).pop()!.slice(0, 6)).toEqual(["Net balance", "", "", "", null, 0]);
   });
 
@@ -259,7 +259,7 @@ describe("Debit left and Credit right in Excel", () => {
     const one = plain.getWorksheet("Accounts combined")!;
     drFirst(one, "Dr", "Cr");
     drFirst(one);
-    expect(rows(one).some((row) => row[1] === "To Fees" && row[3] === "By Tea")).toBe(true);
+    expect(rows(one).some((row) => row[1] === "From Fees" && row[3] === "To Tea")).toBe(true);
     // Dr and Cr stand beside each other, between what was there and what is left.
     expect(rows(one).find((row) => row.includes("Credit"))!.slice(0, 5)).toEqual(["Book", "Opening", "Debit", "Credit", "Closing"]);
     expect([under(one, "Debit", "Bank"), under(one, "Credit", "Bank")]).toEqual([9000, 2610]);

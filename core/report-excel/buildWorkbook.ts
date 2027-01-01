@@ -347,10 +347,10 @@ export function fillWorkbook(workbook: Workbook, fy: FullFY, config: ReportConfi
       { head: "Dr", width: 18, money: true },
       { head: "Cr", width: 18, money: true },
     ]);
-    // Two rows each, like a journal: the account debited, then "To" the one credited.
+    // Two rows each, like a journal: the account debited, then "From" the one credited.
     transfers.forEach((t, index) => {
       sheet.addRow([excelDate(t.date), index + 1, (bookById.get(t.to)?.name ?? "") + " Dr", t.narration, paise(t.amount)]);
-      sheet.addRow([excelDate(t.date), index + 1, "   To " + (bookById.get(t.from)?.name ?? ""), t.narration, null, paise(t.amount)]);
+      sheet.addRow([excelDate(t.date), index + 1, "   From " + (bookById.get(t.from)?.name ?? ""), t.narration, null, paise(t.amount)]);
     });
     sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: sheet.rowCount, column: 6 } };
     const moved = paise(transfers.reduce((sum, t) => sum + t.amount, 0));

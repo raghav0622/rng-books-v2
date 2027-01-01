@@ -1,7 +1,7 @@
 import { fireDate } from "@/schema-utils";
 import { bookMonths } from "../book/bookMonths";
 import { monthsOfYear } from "../recurring/schedule";
-import { type BookKind, drCr, drThenCr, kindOfRecord, toBy } from "../utils/drcr";
+import { type BookKind, drCr, drThenCr, kindOfRecord, fromTo } from "../utils/drcr";
 import { ifscLabel } from "../utils/ifsc";
 import type { Book, BookEntry } from "../voucher/_schema";
 import { bookSummarySides } from "./bookSummary";
@@ -205,7 +205,7 @@ function entriesCard(report: Report, book: Book, bare: boolean, sizes: Sizes): S
     const other = (otherId && report.names.get(otherId)) || (t.primaryBookType === "capital" ? "Capital A/c" : "—");
     // A cheque's or payment's number only in the statement of one book: a report of all of them would be half as long again.
     const note = [t.particular, bare && t.reference ? "Ref " + t.reference : ""].filter(Boolean).join(" · ");
-    const words = entryText([{ text: toBy(side) + " ", color: C.muted }, { text: other, bold: true, color: C.ink }], note, sizes, { room, below: width - PAD - at.words });
+    const words = entryText([{ text: fromTo(side) + " ", color: C.muted }, { text: other, bold: true, color: C.ink }], note, sizes, { room, below: width - PAD - at.words });
     const { height } = words;
     rows.push(
       strip(

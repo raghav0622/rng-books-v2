@@ -28,14 +28,10 @@ export const DR_CR = ["Dr", "Cr"] as const;
 /** What went out of a book and what came into it, as those two sides: an account gains on its Dr side, a ledger on its Cr side. */
 export const drThenCr = <T>(minus: T, plus: T, kind: BookKind): [dr: T, cr: T] => (kind === "account" ? [plus, minus] : [minus, plus]);
 
-/** In the PDF and in Excel, the word of an Indian ledger before the other book's name: "To Fees" on the Dr side, "By Tea" on the Cr side. */
-export function toBy(side: "Dr" | "Cr"): "To" | "By" {
-  return side === "Dr" ? "To" : "By";
-}
-
 /**
- * On the screen, where the money went in plain words: into a book on its Dr
- * side "From Fees", out of it on its Cr side "To Tea".
+ * Where the money went in plain words, on the screen, in the PDF and in Excel:
+ * into a book on its Dr side "From Fees", out of it on its Cr side "To Tea".
+ * Not the To and By of a ledger, which read the other way round.
  */
 export function fromTo(side: "Dr" | "Cr"): "From" | "To" {
   return side === "Dr" ? "From" : "To";

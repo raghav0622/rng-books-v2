@@ -226,17 +226,18 @@ const SEEN: { says: string; good?: boolean; means: string }[] = [
   { says: "₹12,400.00 Cr", good: false, means: "on a bank account: overdrawn" },
   { says: "₹3,200.00 Dr", good: false, means: "on an expense ledger: spent" },
   { says: "₹17,500.00 Cr", good: true, means: "on an income ledger: earned" },
-  { says: "To Salary", means: "the Dr side of a book: the money came from Salary" },
-  { says: "By Electricity", means: "the Cr side: the money went to Electricity" },
-  { says: "SBI Savings Dr, To Salary", means: "an entry by itself: into SBI Savings, from Salary" },
+  { says: "From Salary", means: "the Dr side of a book: the money came from Salary" },
+  { says: "To Electricity", means: "the Cr side: the money went to Electricity" },
+  { says: "SBI Savings Dr, From Salary", means: "an entry by itself: into SBI Savings, from Salary" },
+  { says: "To and By in the PDF and Excel", means: "the words of a ledger: To on the Dr side, By on the Cr side" },
   { says: "In your bank passbook", means: "Cr there is Dr here: the bank writes its own side" },
 ];
 
 const SAMPLE = [
   { date: "01-04-26", name: "Opening Balance", dr: "20,000.00", cr: "", balance: "20,000.00 Dr" },
-  { date: "05-04-26", name: "To Salary", dr: "75,000.00", cr: "", balance: "95,000.00 Dr" },
-  { date: "09-04-26", name: "By Electricity", dr: "", cr: "3,200.00", balance: "91,800.00 Dr" },
-  { date: "15-04-26", name: "By HDFC FD", dr: "", cr: "50,000.00", balance: "41,800.00 Dr" },
+  { date: "05-04-26", name: "From Salary", dr: "75,000.00", cr: "", balance: "95,000.00 Dr" },
+  { date: "09-04-26", name: "To Electricity", dr: "", cr: "3,200.00", balance: "91,800.00 Dr" },
+  { date: "15-04-26", name: "To HDFC FD", dr: "", cr: "50,000.00", balance: "41,800.00 Dr" },
 ];
 
 function DrCr() {

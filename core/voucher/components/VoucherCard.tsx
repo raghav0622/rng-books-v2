@@ -20,8 +20,8 @@ const Word = ({ children }: { children: string }) => (
 );
 
 /**
- * A book of an entry that stands by itself, as a journal writes it: first the
- * one debited, under it and a little further in "To" and the one credited.
+ * A book of an entry that stands by itself: first the one debited, which got
+ * the money, under it and a little further in "From" and the one credited.
  */
 export function JournalBook({
   dc,
@@ -39,7 +39,7 @@ export function JournalBook({
 }) {
   return (
     <Typography noWrap title={name} sx={{ display: "flex", columnGap: "4px", minWidth: 0, pl: dc === "Cr" ? "9px" : 0, fontSize: 14.5, fontWeight: 650, lineHeight: 1.32 }}>
-      {dc === "Cr" ? <Word>To </Word> : null}
+      {dc === "Cr" ? <Word>From </Word> : null}
       <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
         {href ? <MuiLink component={Link} href={href} underline="hover" color="inherit">{name}</MuiLink> : name}
       </Box>

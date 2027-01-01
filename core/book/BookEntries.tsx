@@ -101,7 +101,7 @@ export function BookEntries({ fy, book, kind, rows, opening, closing, colour, to
     if (editsLocked || !inOrder || row.transacionCategory !== "simple") return undefined;
     const sameDate = (serial: number) => {
       const other = book.transactions[serial - 1];
-      return !!other && dayjs(fireDate(other.date)).isSame(fireDate(row.date));
+      return !!other && dayjs(fireDate(other.date)).isSame(fireDate(row.date), "day");
     };
     const afterOpening = book.transactions[row.serial - 2]?.transacionCategory === "open";
     return {

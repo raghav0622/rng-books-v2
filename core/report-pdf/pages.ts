@@ -49,9 +49,11 @@ const cardOver = (title: R, left: R[], right: R[]): Draw => (pen, x, y) => {
   const height = Math.max(...[left, right].map((rows) => rows.reduce((total, row) => total + row.h, 0)));
   outlined(pen, x, y, FULL, title.h + height, () => {
     title.node?.(pen, x, y, FULL);
+    // All in one column: no half of the card stays empty, and the amounts stand at its edge.
+    if (!right.length) return drawRows(pen, bare(left), x, y + title.h, FULL);
     drawRows(pen, bare(left), x, y + title.h, FULL / 2);
     drawRows(pen, bare(right), x + FULL / 2, y + title.h, FULL / 2);
-    if (right.length) pen.line(x + FULL / 2, y + title.h, x + FULL / 2, y + title.h + height, C.edge, EDGE);
+    pen.line(x + FULL / 2, y + title.h, x + FULL / 2, y + title.h + height, C.edge, EDGE);
   });
 };
 

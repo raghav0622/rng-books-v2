@@ -7,7 +7,7 @@ import type { Book, BookEntry } from "../voucher/_schema";
 import { balanceParts } from "./balances";
 import { entryParts, singleBook, summaryParts } from "./bookPages";
 import { combinedParts, groupFinder } from "./bookSummary";
-import { combinedPages } from "./combined";
+import { combinedEntries, combinedPages, entriesId } from "./combined";
 import type { FullFY, Report, ReportConfig } from "./config";
 import { type ContentsBlock, CONTENTS_ID, firstPage } from "./firstPage";
 import { cleanWords, textWidth } from "./letters";
@@ -112,6 +112,7 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
       title: "Summaries",
       entries: [
         ...combined.map((part) => ({ id: part.id, label: part.title, note: count(part.books) })),
+        ...(config.bookSummary?.nested ? combined.map((part) => ({ id: entriesId(part.id), label: `${part.title}: entries by group` })) : []),
         // With entries as well, one line covers the summaries: each book is listed once, at its entries.
         ...(separate.length && config.entries
           ? [
@@ -155,10 +156,12 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
     ...next(months),
     ...next(
       dense(combined.length || separate.length, (scale) => [
-        ...combined.flatMap((part) => combinedPages(report, part, { nested: !!config.bookSummary?.nested, scale })),
+        ...combined.flatMap((part) => combinedPages(report, part, { scale })),
         // Accounts first, then ledgers: one never fills a gap among the other.
         ...each("account", accounts, scale),
         ...each("ledger", ledgers, scale),
+        // First what it all came to, then how.
+        ...(config.bookSummary?.nested ? combined.flatMap((part) => combinedEntries(report, part, { scale })) : []),
       ])
     ),
     ...(balancesOnly && !single ? next(balanceParts(report, accounts, ledgers, false)) : []),

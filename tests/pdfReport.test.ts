@@ -86,8 +86,8 @@ describe("the PDF report", () => {
     )
   );
 
-  /** No page ends in its upper part, unless the next begins what always has a page of its own. The entries do only when at least half of it is full. */
-  const expectFull = (paper: ReturnType<typeof makeReport>, mostly = /^(Accounts|Ledgers)$/) => {
+  /** No page ends in its upper part, unless the next begins what always has a page of its own. The entries do only when at least half of it is full, and so does the summary of a long account, which is never cut. */
+  const expectFull = (paper: ReturnType<typeof makeReport>, mostly = /^(Accounts|Ledgers|Cash)$/) => {
     const own = /^(Contents|Balance Sheet|Capital A\/c)$/;
     const { said } = readPaper(paper);
     const bodies = paper.pages.map((_, at) => said.filter((one) => one.page === at + 1 && one.base > PAGE.top && one.base < PAGE.height - 28).sort((a, b) => a.base - b.base || a.from - b.from));
@@ -136,6 +136,15 @@ describe("the PDF report", () => {
     });
     // Every link leads somewhere.
     links.forEach((link) => expect(paper.marks!.some((mark) => mark.id === link.to), link.to).toBe(true));
+  });
+
+  it("leads from the contents to every part of the summaries, also where one begins on a new page", () => {
+    Object.values(sizes).forEach((fy) => {
+      const paper = makeReport(fy, kinds["all summaries"](fy));
+      const { said, links } = readPaper(paper);
+      links.forEach((link) => expect(paper.marks!.some((mark) => mark.id === link.to), link.to).toBe(true));
+      paper.marks!.filter((mark) => mark.id.endsWith("-entries")).forEach((mark) => expect(said.some((one) => one.page === mark.page && one.words === mark.name), mark.name).toBe(true));
+    });
   });
 
   it("puts both statements on one page when they fit there, else each on its own", () => {

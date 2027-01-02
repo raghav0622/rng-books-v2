@@ -83,7 +83,7 @@ const ENTRIES: Topic = {
     {
       title: "Bring entries from Excel",
       points: [
-        <>Get the blank template from Entries or from a book. Pick Book and Link Book from its lists and write the amount under DR or CR.</>,
+        <>Get the blank template from Entries or from a book. Type the first letters of Book and Link Book, or pick them from the list, and write the amount under DR or CR.</>,
         <><b>Import Excel</b> reads the file, and says which rows are in the books already.</>,
         <>Names that are not a book yet are listed: say Account or Ledger, then <b>Create</b>. They wait in Imported Accounts or Imported Ledgers until you give them a group.</>,
       ],

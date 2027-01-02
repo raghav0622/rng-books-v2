@@ -38,6 +38,17 @@ describe("heads with their entries in two columns", () => {
     expect([iob.left.length, iob.right.length]).toEqual([21, 20]);
   });
 
+  it("keeps the name of a group on one page with the head after it", () => {
+    for (let seed = 1; seed < 60; seed += 1) {
+      const cards = Array.from({ length: 12 }, (_, i) => (i % 3 ? card(`h${i}`, ((seed * 11 + i * i * 5) % 23) + 1) : { ...card(`G${i}`, 0), leads: true }));
+      const pages = fill(cards, 60 + ((seed * 17) % 240), 300).map((page) => flat([page]));
+      pages.forEach((page) => page.forEach((name, i) => name.startsWith("G") && expect(page[i + 1], `${seed} ${name}`).toBe(`h${+name.slice(1) + 1}`)));
+      const order = pages.flat().filter((name) => /^(G\d+|h\d+)$/.test(name));
+      // No head goes to another group.
+      expect(order.map((name) => Math.floor(+name.slice(1) / 3))).toEqual(cards.map((_, i) => Math.floor(i / 3)));
+    }
+  });
+
   it("loses no entry, never fills past the end, and cuts a head only in its middle", () => {
     for (let seed = 1; seed < 40; seed += 1) {
       const sizes = Array.from({ length: (seed * 7) % 30 + 1 }, (_, i) => ((seed * 13 + i * i * 7 + i * seed) % (i % 5 ? 9 : 40)) + 1);

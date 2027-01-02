@@ -8,7 +8,7 @@ import {
   statementWatch,
 } from "../group/_schema";
 import { transfersOf } from "../book/accountTransfers";
-import { bookSummarySides, combinedParts, combinedSummary, entryWords } from "../report-pdf/bookSummary";
+import { bookSummarySides, combinedParts, combinedSummary, entryWords, groupFinder } from "../report-pdf/bookSummary";
 import type { ReportConfig } from "../report-pdf/config";
 import { Line, StatementItem, statementSides } from "../report-pdf/statementLines";
 import { BookKind, drCr, kindOfRecord } from "../utils/drcr";
@@ -121,22 +121,38 @@ function addBookSummaries(
   ledgers: Book[]
 ) {
   const names = new Map([...fy.accounts, ...fy.ledgers].map((book) => [book.id, book.name]));
+  const groupOf = groupFinder([...fy.accounts, ...fy.ledgers], fy.groups);
   type Sides = { left: Line[]; right: Line[]; leftTotal: number; rightTotal: number };
   const addSides = (sheet: Worksheet, book: string, sides: Sides) => {
     for (let i = 0; i < Math.max(sides.left.length, sides.right.length); i += 1) {
       const left = sides.left[i];
       const right = sides.right[i];
-      sheet.addRow([book, left?.name ?? "", left ? paise(left.balance) : null, right?.name ?? "", right ? paise(right.balance) : null]);
+      // A group's total has a column of its own, so a sum of the amounts does not count it twice.
+      const cells = (line?: Line) => [line?.name ?? "", line && line.level !== "group" ? paise(line.balance) : null, line?.level === "group" ? paise(line.balance) : null];
+      const row = sheet.addRow([book, ...cells(left), ...cells(right)]);
+      [left, right].forEach((line, side) => {
+        const at = 2 + side * 3;
+        if (line?.level === "item") row.getCell(at).alignment = { indent: 1 };
+        if (line?.level !== "group") return;
+        [at, at + 1, at + 2].forEach((cell) => {
+          row.getCell(cell).font = { bold: true };
+          row.getCell(cell).fill = GREY;
+        });
+      });
     }
-    sheet.addRow([book, "Total", paise(sides.leftTotal), "Total", paise(sides.rightTotal)]).font = { bold: true };
+    sheet.addRow([book, "Total", paise(sides.leftTotal), null, "Total", paise(sides.rightTotal), null]).font = { bold: true };
   };
   /** One list, as in the PDF: each head with its total, under it its entries, their amounts one column in. */
   const addHeads = (sheet: Worksheet, label: string, lines: Line[], sum: number) => {
     if (!lines.length) return;
     sheet.addRow([label]).font = { bold: true, size: 12 };
     lines.forEach((line) => {
+      if (line.level === "group") {
+        sheet.addRow([line.name, null, null, null, null, paise(line.balance)]).font = { bold: true, size: 12 };
+        return;
+      }
       const head = sheet.addRow([line.name, null, null, null, paise(line.balance)]);
-      for (let at = 1; at <= nestedColumns.length; at += 1) {
+      for (let at = 1; at <= 5; at += 1) {
         head.getCell(at).font = { bold: true };
         head.getCell(at).fill = GREY;
       }
@@ -170,26 +186,28 @@ function addBookSummaries(
     { head: "Narration", width: 36 },
     { head: "Amount", width: 16, money: true },
     { head: "Total", width: 18, money: true },
+    { head: "Group total", width: 20, money: true },
   ];
   const columns = [
     { head: "Book", width: 30 },
     { head: "Dr", width: 36 },
     { head: "Amount", width: 18, money: true },
+    { head: "Group total", width: 18, money: true },
     { head: "Cr", width: 36 },
     { head: "Amount", width: 18, money: true },
+    { head: "Group total", width: 18, money: true },
   ];
 
   if (want.combined) {
     combinedParts(accounts, ledgers).forEach((part) => {
       const sheet = workbook.addWorksheet(sheetName(part.title, used));
-      const all = combinedSummary(part.books, part.kind, names, want.nested);
+      const all = combinedSummary(part.books, part.kind, names, want.nested, groupOf);
       const balance = (value: number) => (value ? `${paise(Math.abs(value)).toLocaleString("en-IN", { minimumFractionDigits: 2 })} ${drCr(value, part.kind)}` : "");
       const rows = [...all.rows, { name: "Total", ...all.total }];
       if (want.nested) {
         startSheet(sheet, fy, part.title, nestedColumns);
         // The head stands above its entries, not below.
         sheet.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
-        sheet.getColumn(6).width = 20;
         addHeads(sheet, "Dr side", all.left, all.leftTotal);
         addHeads(sheet, "Cr side", all.right, all.rightTotal);
         if (all.transfers) sheet.addRow(["", "Between these books (left out above)", "", all.transfers]);
@@ -209,8 +227,8 @@ function addBookSummaries(
     startSheet(sheet, fy, "Book summaries", columns);
     [...accounts, ...ledgers]
       .filter((book) => book.transactions?.length || paise(book.balance || 0))
-      .forEach((book) => addSides(sheet, book.name, bookSummarySides(book, names)));
-    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 5 } };
+      .forEach((book) => addSides(sheet, book.name, bookSummarySides(book, names, groupOf)));
+    sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, sheet.rowCount), column: 7 } };
   }
 }
 

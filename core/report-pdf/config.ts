@@ -2,6 +2,7 @@ import type { Company } from "../company/_schema";
 import type { FY } from "../fy/_schema";
 import type { Colour } from "../group/colours";
 import type { Book } from "../voucher/_schema";
+import type { GroupOf } from "./bookSummary";
 
 /** What goes into one PDF or Excel file. Built by the Report drawer. */
 export type ReportConfig = {
@@ -34,6 +35,8 @@ export type Report = {
   config: ReportConfig;
   books: Map<string, Book>;
   names: Map<string, string>;
+  /** For the heads of a summary: none for a book in no group of its own. */
+  groupOf: GroupOf;
   groupName: (book: Pick<Book, "group">) => string;
   colourOf: (book: Pick<Book, "group">) => Colour;
   colours: Map<string, Colour>;

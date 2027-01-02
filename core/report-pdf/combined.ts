@@ -3,6 +3,7 @@ import type { Book } from "../voucher/_schema";
 import { combinedSummary, entryWords } from "./bookSummary";
 import { sumTable } from "./bookPages";
 import type { CardSection } from "./cardFill";
+import { NO_GROUP } from "../group/colours";
 import type { Report } from "./config";
 import { type Sizes, dateWidth, entryText, putEntryText, shortDate, sizesOf } from "./entryText";
 import { shorten, textWidth, wrapRuns } from "./letters";
@@ -37,7 +38,12 @@ function booksTable(report: Report, kind: BookKind, rows: Row[], total: Omit<Row
   const put = (row: Row, last: boolean): Draw => (pen, x, y) => {
     const base = last ? y + size * 1.32 : firstBase(y, size);
     const look = { bold: last, color: last ? C.ink : C.text };
-    pen.text(shorten(row.name, size, names, last), x + PAD, base, size, { bold: last, color: C.ink });
+    const name = shorten(row.name, size, names, last);
+    pen.text(name, x + PAD, base, size, { bold: last, color: C.ink });
+    const group = !last && row.id ? report.groupOf(row.id)?.name : undefined;
+    const from = textWidth(name, size, last) + size;
+    // Whose group it is, where its name leaves room for it.
+    if (group && from + 40 < names) pen.text(shorten(group, small, names - from), x + PAD + from, base, small, { color: C.muted });
     if (some(row.opening)) putMoney(pen, row.opening, drCr(row.opening, kind), x + right.opening, base, size, look);
     if (some(row.dr)) pen.text(amount(row.dr), x + right.dr, base, size, { ...look, to: "right" });
     if (some(row.cr)) pen.text(amount(row.cr), x + right.cr, base, size, { ...look, to: "right" });
@@ -92,6 +98,24 @@ function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Lin
     );
   };
 
+  /** A group over the whole width, with what the heads under it come to. */
+  const groupRow = (line: Line): R => {
+    const value = amount(line.balance);
+    const size = large * 1.1;
+    const name = wrapRuns([{ text: line.name, bold: true, color: C.ink }], size, FULL - PAD * 2 - textWidth(value, size, true) - 8);
+    const height = name.length * size * LEADING + size * 0.62;
+    return strip(
+      height,
+      (pen, x, y, width) => {
+        ground(pen, (line.group && report.colours.get(line.group)) || NO_GROUP, x, y, width, height);
+        const base = y + size * 1.24;
+        putLines(pen, name, x + PAD, base, size);
+        pen.text(value, x + width - PAD, base, size, { bold: true, color: C.ink, to: "right" });
+      },
+      { box: true }
+    );
+  };
+
   const entryRow = (entry: HeadEntry): R => {
     const text = entryWords(entry);
     // The book it was made in stands out: that is what the reader looks for.
@@ -118,13 +142,18 @@ function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Lin
     );
   };
 
+  // Under the last group they would seem to be of it.
+  const first = lines.findIndex((line) => !line.level && !line.bold);
+  const loose = lines.filter((line) => !line.level && !line.bold);
+  const parted = first > 0 && lines[first - 1].level ? [...lines.slice(0, first), { name: "In no group", level: "group" as const, balance: loose.reduce((all, line) => all + line.balance, 0) }, ...lines.slice(first)] : lines;
+
   const caption = (text: string, note?: string) => partTitle({ title: text, note, size: 11 });
   const height = large * 2;
   return {
     title: caption(`${label} side`),
     onTop: caption(`${title}: ${label} side`),
     again: caption(`${title}: ${label} side`, "continued"),
-    cards: lines.map((line) => ({ title: headRow(line, false), again: headRow(line, true), rows: (line.entries ?? []).map(entryRow) })),
+    cards: parted.map((line: Line) => line.level === "group" ? { title: groupRow(line), again: groupRow(line), rows: [], leads: true } : ({ title: headRow(line, false), again: headRow(line, true), rows: (line.entries ?? []).map(entryRow) })),
     foot: strip(height, (pen, x, y) => {
       const base = y + large * 1.3;
       const value = amount(sum);
@@ -138,7 +167,7 @@ function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Lin
 /** Several books read as one. `nested`: every entry under its head, so it can be seen how the total came. */
 export function combinedPages(report: Report, { id, title, kind, books }: Combined, { nested, newPage, scale = 1 }: { nested: boolean; newPage?: boolean; scale?: number }): Part[] {
   const sizes = sizesOf(scale);
-  const all = combinedSummary(books, kind, report.names, nested);
+  const all = combinedSummary(books, kind, report.names, nested, report.groupOf);
   const heading = titles({ id, title, right: `${books.length} books as one` });
   const table = booksTable(report, kind, all.rows, all.total, sizes);
   if (!nested) {
@@ -147,7 +176,7 @@ export function combinedPages(report: Report, { id, title, kind, books }: Combin
       {
         newPage,
         sections: [
-          { ...heading, keep: true, rows: [...sumTable(all, { width: FULL, columns: 4, ...sizes }), ...note] },
+          { ...heading, keep: true, rows: [...sumTable(all, { width: FULL, columns: 4, colours: report.colours, ...sizes }), ...note] },
           { again: heading.again, keep: books.length < 12, rows: table },
         ],
       },

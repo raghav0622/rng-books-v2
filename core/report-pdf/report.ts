@@ -6,7 +6,7 @@ import { alphabetical, byName } from "../utils/sortOrder";
 import type { Book, BookEntry } from "../voucher/_schema";
 import { balanceParts } from "./balances";
 import { entryParts, singleBook, summaryParts } from "./bookPages";
-import { combinedParts } from "./bookSummary";
+import { combinedParts, groupFinder } from "./bookSummary";
 import { combinedPages } from "./combined";
 import type { FullFY, Report, ReportConfig } from "./config";
 import { type ContentsBlock, CONTENTS_ID, firstPage } from "./firstPage";
@@ -68,6 +68,7 @@ export function makeReport(year: FullFY, config: ReportConfig): Paper {
     books,
     names,
     colours,
+    groupOf: groupFinder([...fy.accounts, ...fy.ledgers], fy.groups),
     groupName: (book) => groupNames.get(book.group) || "Ungrouped",
     colourOf: (book) => bookColour(book, colours) ?? NO_GROUP,
     pageOf: (id) => places.get(id)?.page,

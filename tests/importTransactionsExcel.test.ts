@@ -216,6 +216,37 @@ describe("import template", () => {
   });
 });
 
+// Excel 2021 completes a typed name only from the cells right above it.
+describe("names Excel can complete", () => {
+  const books = [
+    { id: "a", name: "Bank", recordType: "account-book" as const },
+    { id: "c", name: "Cash", recordType: "account-book" as const },
+    { id: "l", name: "Rent", recordType: "ledger-book" as const },
+  ];
+
+  it("keeps every name in hidden rows right above the first entry", async () => {
+    const sheet = (await buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" })).getWorksheet("Transactions")!;
+    expect([2, 3].map((n) => [sheet.getCell(`E${n}`).value, sheet.getRow(n).hidden])).toEqual([["Cash", true], ["Rent", true]]);
+    expect(sheet.getRow(4).hidden).toBeFalsy();
+    expect(sheet.getCell("B4").value).toMatch(/^Sample row/);
+  });
+
+  it("does not import the hidden rows", async () => {
+    const workbook = await buildTransactionImportTemplate(new Date(2024, 3, 1), books);
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, new Date(2024, 3, 1), new Date(2025, 2, 31));
+    expect(issues).toEqual([]);
+    expect(rows.map((row) => row.rowNumber)).toEqual([5]);
+  });
+
+  it("still reports an entry without its book", async () => {
+    const workbook = await buildTransactionImportTemplate(new Date(2024, 3, 1), books, { name: "Bank", recordType: "account-book" });
+    workbook.getWorksheet("Transactions")!.getRow(4).values = ["10-04-24", "Oil", 50];
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, new Date(2024, 3, 1), new Date(2025, 2, 31), { name: "Bank", recordType: "account-book" });
+    expect(rows).toEqual([]);
+    expect(issues).toEqual([{ rowNumber: 4, message: "Link Book is required." }]);
+  });
+});
+
 // Every page of the app loads this module: the 900 kB library must not come with it.
 it("loads the Excel library only when a file is read or a template is made", async () => {
   const loaded = vi.fn();

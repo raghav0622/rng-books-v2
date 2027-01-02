@@ -313,8 +313,14 @@ export async function buildTransactionImportTemplate(
   const sample = fixedBook
     ? { Date: sampleDate, "Link Book": firstLedger || firstAccount, CR: 1000, DR: "", Particular: "Sample row: delete before import" }
     : { Date: sampleDate, Book: firstAccount, "Link Book": firstLedger, CR: 1000, DR: "", Particular: "Sample row: delete before import" };
+  // Excel 2021 and older complete a typed name only from the cells right above it, not from the
+  // dropdown. So every name also sits in a hidden row between the headings and the first entry.
+  listed.forEach((book) => {
+    sheet.addRow(fixedBook ? { "Link Book": book.name } : { Book: book.name, "Link Book": book.name }).hidden = true;
+  });
+  const firstRow = listed.length + 2;
   sheet.addRow(sample);
-  sheet.getRow(2).font = { italic: true, color: { argb: "FF71717A" } };
+  sheet.getRow(firstRow).font = { italic: true, color: { argb: "FF71717A" } };
 
   // Found by heading, so the rules follow a column wherever it sits.
   const lettersOf = (...names: string[]) =>
@@ -322,7 +328,7 @@ export async function buildTransactionImportTemplate(
   const bookCols = lettersOf("Book", "Link Book");
   const amountCols = lettersOf("DR", "CR");
   const listEnd = Math.max(listed.length + 1, 2);
-  for (let row = 2; row <= TEMPLATE_ROWS; row += 1) {
+  for (let row = firstRow; row < firstRow + TEMPLATE_ROWS; row += 1) {
     bookCols.forEach((column) => {
       sheet.getCell(`${column}${row}`).dataValidation = {
         type: "list",
@@ -356,7 +362,8 @@ export async function buildTransactionImportTemplate(
     fixedBook
       ? `Every row is posted on "${fixedBook.name}". Link Book is the other side of the entry.`
       : "Every row is one entry between Book and Link Book.",
-    "Pick Book and Link Book from the dropdown. The Books sheet lists every book of this year with its group.",
+    `${fixedBook ? "Link Book" : "Book and Link Book"}: type the first letters and Excel completes the name, or pick it from the dropdown. Fill from the top without leaving a gap: below an empty cell Excel stops completing names.`,
+    "The rows hidden under the headings hold the names for this. Leave them there: they are not imported. The Books sheet lists every book of this year with its group.",
     `Write the amount in DR or in CR and leave the other blank. DR takes away from ${fixedBook ? fixedBook.name : "the Book"}, CR adds to it.`,
     "Date: DD-MM-YY, inside the financial year.",
     "Delete the grey sample row before importing.",
@@ -518,7 +525,8 @@ export function parseTransactionImportWorkbook(
     const amountRaw = read("Amount");
     const particular = read("Particular") || undefined;
 
-    if (!dateRaw && !bookName && !linkBookName && !crRaw && !drRaw && !typeRaw && !amountRaw && !particular) {
+    // A row with only names is one of the template's hidden rows.
+    if (!dateRaw && !crRaw && !drRaw && !typeRaw && !amountRaw && !particular) {
       return;
     }
 

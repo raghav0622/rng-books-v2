@@ -123,7 +123,7 @@ const BOOKS: Topic = {
       title: "Read a book",
       points: [
         <>On top are the balance, the opening, and the debit and credit. Press a month to see only its entries.</>,
-        <><b>Summary</b> lists every other book once with its net amount, Dr on the left and Cr on the right.</>,
+        <><b>Summary</b> lists every other book once with its net amount under its group and the group's total, Dr on the left and Cr on the right.</>,
         <>Filter by book, narration, amount or date. Sort by date, book, amount or balance.</>,
       ],
     },

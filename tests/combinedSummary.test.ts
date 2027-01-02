@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { accountTransfers, transferAccounts, transferPairs, transfersOf } from "@/core/book/accountTransfers";
 import { fillWorkbook } from "@/core/report-excel/buildWorkbook";
-import { bookSummarySides, combinedParts, combinedSummary, entryWords, summarySides } from "@/core/report-pdf/bookSummary";
+import { bookSummarySides, combinedParts, combinedSummary, entryWords, groupFinder, summarySides } from "@/core/report-pdf/bookSummary";
 import { yearForPeriod } from "@/core/report/periodYear";
 import { assembleYear } from "@/core/year/watch";
 import { BALANCE_SHEET_GROUP_ID, CAPITAL_ACCOUNT_GROUP_ID, makeDraft } from "./helpers/yearFixture";
@@ -115,6 +115,47 @@ describe("net amounts", () => {
     expect(fy.accounts).toHaveLength(2);
     expect(sides.left).toEqual([{ name: "Closing balance", balance: 52260, bold: true }]);
     expect(sides.right).toEqual([{ name: "To Food", balance: 52260 }]);
+  });
+});
+
+describe("books under their groups", () => {
+  function withGroups() {
+    const draft = makeDraft();
+    const group = (name: string, type: "Account" | "Ledger") => draft.createGroup({ name, type, group: type === "Account" ? BALANCE_SHEET_GROUP_ID : CAPITAL_ACCOUNT_GROUP_ID } as never).id;
+    const [banks, home, car] = [group("Banks", "Account"), group("Home", "Ledger"), group("Car", "Ledger")];
+    const iob = draft.createAccount({ name: "IOB", group: banks });
+    const cash = draft.createAccount({ name: "Cash", group: BALANCE_SHEET_GROUP_ID });
+    const ledger = (name: string, own: string) => draft.createLedger({ name, group: own }).id;
+    const [food, milk, petrol, fees] = [ledger("Food", home), ledger("Milk", home), ledger("Petrol", car), ledger("Fees", CAPITAL_ACCOUNT_GROUP_ID)];
+    const post = (from: string, to: string, type: "CR" | "DR", amount: number) =>
+      draft.createSimpleVoucher({ date: new Date(2024, 3, 5), amount, type, primaryBook: from, primaryBookType: "account-book", secondaryBook: to, secondaryBookType: "ledger-book" } as never);
+    post(iob.id, fees, "CR", 5000);
+    post(iob.id, food, "DR", 300.1);
+    post(iob.id, petrol, "DR", 900);
+    post(cash.id, food, "DR", 100.2);
+    post(iob.id, milk, "CR", 40); // given back: on the other side
+    const fy = assembleYear(draft.data);
+    return { fy, names: new Map([...fy.accounts, ...fy.ledgers].map((b) => [b.id, b.name])), of: groupFinder([...fy.accounts, ...fy.ledgers], fy.groups) };
+  }
+  const short = (lines: { level?: string; name: string; balance: number }[]) => lines.map(({ level, name, balance }) => [level ?? "", name, balance]);
+
+  it("gives every group with its total on each side, and the books in no group after them", () => {
+    const { fy, names, of } = withGroups();
+    const sides = bookSummarySides(fy.accounts.find((b) => b.name === "IOB") as never, names, of);
+    expect(short(sides.left)).toEqual([["group", "Home", 40], ["item", "From Milk", 40], ["", "From Fees", 5000]]);
+    expect(short(sides.right)).toEqual([["group", "Car", 900], ["item", "To Petrol", 900], ["group", "Home", 300.1], ["item", "To Food", 300.1], ["", "Closing balance", 3839.9]]);
+    // A group's total is not added to its books again.
+    expect([sides.leftTotal, sides.rightTotal]).toEqual([5040, 5040]);
+  });
+
+  it("adds up several books too, with the same totals as without groups", () => {
+    const { fy, names, of } = withGroups();
+    for (const part of combinedParts(fy.accounts as never, fy.ledgers as never)) {
+      const [plain, grouped] = [combinedSummary(part.books, part.kind, names, true), combinedSummary(part.books, part.kind, names, true, of)];
+      expect([grouped.leftTotal, grouped.rightTotal]).toEqual([plain.leftTotal, plain.rightTotal]);
+    }
+    const all = combinedSummary(fy.accounts as never, "account", names, false, of);
+    expect(short(all.right).slice(2, 4)).toEqual([["group", "Home", 400.3], ["item", "To Food", 400.3]]);
   });
 });
 

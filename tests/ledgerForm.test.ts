@@ -131,7 +131,7 @@ describe("Dr left and Cr right in the PDF", () => {
 
   it("in the statement of one book, an account or a ledger: its figures, its months, its table and its totals", () => {
     const of = (year: typeof fy, book: string) => makeReport(year, { ...nothing, bookIds: [book], entries: true, bookSummary: { separate: true, combined: false } });
-    inOrder(of(fy, bank), "From Fees", "To Tea");
+    inOrder(of(fy, bank), "From Fees", "Office");
     inOrder(of(fy, fees), "Closing balance", "To Bank");
     [busy.bank, busy.fees].forEach((book) => {
       const paper = of(busy.fy, book);
@@ -259,7 +259,7 @@ describe("Debit left and Credit right in Excel", () => {
     const one = plain.getWorksheet("Accounts combined")!;
     drFirst(one, "Dr", "Cr");
     drFirst(one);
-    expect(rows(one).some((row) => row[1] === "From Fees" && row[3] === "To Tea")).toBe(true);
+    expect(rows(one).some((row) => row[1] === "Office" && row[3] === 130 && row[4] === "Office" && row[6] === 210)).toBe(true);
     // Dr and Cr stand beside each other, between what was there and what is left.
     expect(rows(one).find((row) => row.includes("Credit"))!.slice(0, 5)).toEqual(["Book", "Opening", "Debit", "Credit", "Closing"]);
     expect([under(one, "Debit", "Bank"), under(one, "Credit", "Bank")]).toEqual([9000, 2610]);

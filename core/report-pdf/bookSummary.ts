@@ -1,12 +1,42 @@
 import { fireDate } from "@/schema-utils";
 import { byName } from "../utils/sortOrder";
 import { BookKind, DR_CR, drCr, fromTo, kindOfRecord } from "../utils/drcr";
+import { type Group, isBuiltinGroupId } from "../group/_schema";
 import type { Book, BookEntry } from "../voucher/_schema";
 import type { HeadEntry, Line } from "./statementLines";
 
 const paise = (value: number) => Math.round(value * 100) / 100;
 
 export const CLOSING = "Closing balance";
+
+/** The group a book is in, by the book's id. None for a book right under the Balance Sheet or the Capital A/c. */
+export type GroupOf = (bookId: string) => { id: string; name: string } | undefined;
+
+export function groupFinder(books: { id: string; group: string }[], groups: Pick<Group, "id" | "name">[]): GroupOf {
+  const byId = new Map(groups.filter((group) => !isBuiltinGroupId(group.id)).map((group) => [group.id, { id: group.id, name: group.name }]));
+  const of = new Map(books.map((book) => [book.id, byId.get(book.group)]));
+  return (bookId) => of.get(bookId);
+}
+
+/** Lines of one side under their groups: each group with what its books here come to, then the books in no group. */
+function underGroups(lines: Line[], groupOf: GroupOf): Line[] {
+  const groups = new Map<string, { id: string; name: string; lines: Line[] }>();
+  const loose: Line[] = [];
+  lines.forEach((line) => {
+    const group = line.book ? groupOf(line.book) : undefined;
+    if (!group) return void loose.push(line);
+    const own = groups.get(group.id) ?? { ...group, lines: [] };
+    own.lines.push({ ...line, level: "item" });
+    groups.set(group.id, own);
+  });
+  return [
+    ...Array.from(groups.values()).sort(byName).flatMap(({ id, name, lines: own }): Line[] => [
+      { name, balance: paise(own.reduce((sum, line) => sum + line.balance, 0)), level: "group", group: id },
+      ...own,
+    ]),
+    ...loose,
+  ];
+}
 
 export type SummaryInput = {
   /** "" when every entry is already seen from its primary book. */
@@ -21,6 +51,8 @@ export type SummaryInput = {
   withEntries?: boolean;
   /** For the cards on a page: the names without From and To, and which book each is. */
   asCards?: boolean;
+  /** Puts the books under their groups, each group with its total (`Line.level`). */
+  groupOf?: GroupOf;
 };
 
 /**
@@ -36,7 +68,7 @@ export const entryWords = ({ side, book, other }: Pick<HeadEntry, "side" | "book
  * book with its net amount, the opening balance first and the closing balance
  * on the short side so both totals agree.
  */
-export function summarySides({ bookId, kind, entries, opening, closing, names, withEntries, asCards }: SummaryInput) {
+export function summarySides({ bookId, kind, entries, opening, closing, names, withEntries, asCards, groupOf }: SummaryInput) {
   // Dr adds, Cr takes away: a book with entries both ways shows once, with its net.
   const nets = new Map<string, { name: string; net: number; entries: HeadEntry[]; book?: string }>();
   entries.forEach((t) => {
@@ -46,7 +78,7 @@ export function summarySides({ bookId, kind, entries, opening, closing, names, w
     const name = known || (t.primaryBookType === "capital" ? "Capital A/c" : t.particular || "Other");
     // By id, so two books with the same name are not set off against each other.
     const key = known ? "id:" + otherId : "name:" + name;
-    const line = nets.get(key) ?? { name, net: 0, entries: [], book: known && (asCards || withEntries) ? otherId! : undefined };
+    const line = nets.get(key) ?? { name, net: 0, entries: [], book: known && (asCards || withEntries || groupOf) ? otherId! : undefined };
     const value = side === "Dr" ? t.amount : -t.amount;
     line.net += value;
     if (withEntries) {
@@ -70,12 +102,13 @@ export function summarySides({ bookId, kind, entries, opening, closing, names, w
   const sides: Record<"Dr" | "Cr", Line[]> = { Dr: [], Cr: [] };
   const put = (side: "Dr" | "Cr", line: Line) => sides[side].push(line);
   if (opening) put(drCr(opening, kind), { name: "Opening balance", balance: Math.abs(opening), bold: true });
-  DR_CR.forEach((side) => lines(side).forEach((line) => put(side, { ...line, name: words(side, line.name) })));
+  DR_CR.forEach((side) => (groupOf ? underGroups(lines(side), groupOf) : lines(side)).forEach((line) => put(side, line.level === "group" ? line : { ...line, name: words(side, line.name) })));
   // A Dr balance closes on the Cr side, and the other way round.
   if (closing) put(drCr(closing, kind) === "Dr" ? "Cr" : "Dr", { name: CLOSING, balance: Math.abs(closing), bold: true });
   const [left, right] = DR_CR.map((side) => sides[side]);
-  const leftTotal = left.reduce((sum, l) => sum + l.balance, 0);
-  const rightTotal = right.reduce((sum, l) => sum + l.balance, 0);
+  // A group's total is that of the books under it: not added again.
+  const total = (all: Line[]) => all.reduce((sum, l) => (l.level === "group" ? sum : sum + l.balance), 0);
+  const [leftTotal, rightTotal] = [total(left), total(right)];
   return { left, right, leftTotal, rightTotal };
 }
 
@@ -94,13 +127,14 @@ function bookParts(book: Book) {
 }
 
 /** A whole book's year (as the PDF prints it) as a T-account. */
-export function bookSummarySides(book: Book, names: Map<string, string>) {
+export function bookSummarySides(book: Book, names: Map<string, string>, groupOf?: GroupOf) {
   return summarySides({
     bookId: book.id,
     kind: kindOfRecord(book.recordType),
     ...bookParts(book),
     closing: book.balance,
     names,
+    groupOf,
   });
 }
 
@@ -109,7 +143,7 @@ export function bookSummarySides(book: Book, names: Map<string, string>) {
  * them (cash put in the bank) moves nothing in or out of the whole, so it is
  * left out of the T-account and given as `transfers`.
  */
-export function combinedSummary(books: Book[], kind: BookKind, names: Map<string, string>, withEntries = false) {
+export function combinedSummary(books: Book[], kind: BookKind, names: Map<string, string>, withEntries = false, groupOf?: GroupOf) {
   const ids = new Set(books.map((book) => book.id));
   const outside: BookEntry[] = [];
   let transfers = 0;
@@ -134,7 +168,7 @@ export function combinedSummary(books: Book[], kind: BookKind, names: Map<string
   });
   const sum = (key: "opening" | "dr" | "cr" | "closing") => paise(rows.reduce((total, row) => total + row[key], 0));
   const total = { opening: sum("opening"), dr: sum("dr"), cr: sum("cr"), closing: sum("closing") };
-  const sides = summarySides({ bookId: "", kind, entries: outside, opening: total.opening, closing: total.closing, names, withEntries });
+  const sides = summarySides({ bookId: "", kind, entries: outside, opening: total.opening, closing: total.closing, names, withEntries, groupOf });
   return { ...sides, rows, total, transfers: paise(transfers) };
 }
 

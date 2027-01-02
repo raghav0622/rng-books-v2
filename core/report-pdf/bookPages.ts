@@ -269,18 +269,47 @@ export const entryParts = (report: Report, books: Book[], { title, id, bare, sca
 /* ---------- a book as one Dr / Cr table ---------- */
 
 const some2 = (lines: Line[]) => lines.filter((line) => some(line.balance));
-const cellOf = (line: Line): Cell => ({ name: line.name, value: line.balance, bold: line.bold });
+/** A group stands on its colour with its total, its books are set in under it. */
+const cellOf = (line: Line, colours?: Report["colours"]): Cell => ({
+  name: line.name,
+  value: line.balance,
+  ...(line.level === "item" ? { indent: 6, quiet: true } : { bold: line.level === "group" || line.bold }),
+  ground: line.level === "group" ? colours?.get(line.group!)?.c ?? C.soft : undefined,
+});
+
+/** The cells in columns of at most so many. No column ends with a group's name, and one that begins inside a group says which. */
+function inColumns(lines: Line[], each: number, colours?: Report["colours"]): Cell[][] {
+  const columns: Cell[][] = [[]];
+  let group: Line | undefined;
+  lines.forEach((line, i) => {
+    if (line.level !== "item") group = line.level === "group" ? line : undefined;
+    const last = columns[columns.length - 1];
+    if (last.length && last.length + (line.level === "group" && lines[i + 1] ? 2 : 1) > each) {
+      columns.push(line.level === "item" && group ? [{ ...cellOf(group, colours), name: `${group.name} continued`, value: undefined }] : []);
+    }
+    columns[columns.length - 1].push(cellOf(line, colours));
+  });
+  return columns;
+}
 
 type Sides = { left: Line[]; right: Line[]; leftTotal: number; rightTotal: number };
 /** Dr on the left, Cr on the right. With four columns the longer side takes more of them, so the table is low. */
-export function sumTable({ leftTotal, rightTotal, ...sides }: Sides, { width, columns, size = SIZE, small = SMALL }: { width: number; columns: number } & Partial<Sizes>): R[] {
-  const left = some2(sides.left).map(cellOf);
-  const right = some2(sides.right).map(cellOf);
+export function sumTable({ leftTotal, rightTotal, ...sides }: Sides, { width, columns, colours, size = SIZE, small = SMALL }: { width: number; columns: number; colours?: Report["colours"] } & Partial<Sizes>): R[] {
+  const left = some2(sides.left);
+  const right = some2(sides.right);
   let cut = columns / 2;
-  const rows = (at: number) => Math.max(Math.ceil(left.length / at), Math.ceil(right.length / (columns - at)), 1);
+  const least = (lines: Line[], count: number) => {
+    let each = Math.max(2, Math.ceil(lines.length / count));
+    while (inColumns(lines, each).length > count) each += 1;
+    return each;
+  };
+  const rows = (at: number) => Math.max(least(left, at), least(right, columns - at));
   for (let at = 1; at < columns; at += 1) if (rows(at) < rows(cut)) cut = at;
   const each = rows(cut);
-  const part = (cells: Cell[], count: number) => Array.from({ length: count }, (_, i) => cells.slice(i * each, (i + 1) * each));
+  const part = (lines: Line[], count: number) => {
+    const made = inColumns(lines, each, colours);
+    return Array.from({ length: count }, (_, i) => made[i] ?? []);
+  };
   const head = headRow([{ text: "Dr", right: "net amounts ₹", from: 0 }, { text: "Cr", right: "net amounts ₹", from: cut }], { width, size: small, count: columns, strong: cut });
   return [
     ...gridRows([...part(left, cut), ...part(right, columns - cut)], { width, size, strong: cut, head }),
@@ -301,7 +330,7 @@ function summaryCard(report: Report, book: Book, sizes: Sizes): { wide: boolean;
     keep: true,
     title: bookHead(report, book, "summary-" + book.id, width, sizes),
     again: headAgain(report, book, width, sizes),
-    rows: book.transactions?.length ? sumTable(bookSummarySides(book, report.names), { width, columns, ...sizes }) : [],
+    rows: book.transactions?.length ? sumTable(bookSummarySides(book, report.names, report.groupOf), { width, columns, colours: report.colours, ...sizes }) : [],
   });
   const [half, full] = [card(COLUMN, 2), card(FULL, 4)];
   const wide = sectionHeight(half) > 420 || sectionHeight(full) < sectionHeight(half) * 0.47;
@@ -398,7 +427,7 @@ export function singleBook(report: Report, book: Book): Part {
               ),
               strip(8, null),
               ...monthTable(book, kind, report.fy),
-              ...sumTable(bookSummarySides(book, report.names), { width: FULL, columns: 4 }),
+              ...sumTable(bookSummarySides(book, report.names, report.groupOf), { width: FULL, columns: 4, colours: report.colours }),
             ],
         keep: true,
       },

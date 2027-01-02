@@ -77,7 +77,9 @@ export default function AccountTransfersPage() {
   const fy = useFYWatch();
   const base = `/company/${fy.id}`;
   const [periodId, setPeriodId] = useState("fy");
-  const [filter, setFilter] = useState("");
+  const [typed, setFilter] = useState("");
+  // Spaces alone look for nothing.
+  const filter = typed.trim();
   const [pairKey, setPairKey] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("date:asc");
 
@@ -181,7 +183,7 @@ export default function AccountTransfersPage() {
           ) : null}
 
           <Stack direction="row" gap={0.75} alignItems="center" sx={{ pt: 0.5 }}>
-            <ListFilter value={filter} onChange={setFilter} placeholder={phone ? "Account, narration, amount" : "Filter: account, narration, amount, date"} count={rows.length} />
+            <ListFilter value={typed} onChange={setFilter} placeholder={phone ? "Account, narration, amount" : "Filter: account, narration, amount, date"} count={rows.length} />
             <SortButton named={!phone} options={SORTS} value={sort} onChange={setSort} />
           </Stack>
 

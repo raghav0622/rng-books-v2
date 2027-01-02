@@ -190,6 +190,11 @@ export function balanceBreaks(lines: BankLine[]): BankLine[] {
   return up.length < down.length ? up : down;
 }
 
+/** Some banks print the newest line first: turned round, entries made from the lines stand in the order they happened. */
+export function oldestFirst(lines: BankLine[]): BankLine[] {
+  return lines.length && lines[0].date > lines[lines.length - 1].date ? [...lines].reverse() : lines;
+}
+
 /** CSV or tab-separated text, with quoted cells. */
 export function splitDelimited(text: string): string[][] {
   const clean = text.replace(/^\uFEFF/, "");

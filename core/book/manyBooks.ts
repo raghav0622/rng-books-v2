@@ -65,7 +65,7 @@ export function pasteBooks(kind: ManyKind, text: string): BookLine[] {
     const amount = cells.find((cell) => /\d/.test(cell)) ?? "";
     const owed = /\bcr\b/i.test(cells.join(" ").replace(/(\d)(cr|dr)/gi, "$1 $2"));
     const minus = /^[₹\s]*[-−(]/.test(amount);
-    return { ...newBookLine(), name, amountText: (/[\d,]+(\.\d+)?/.exec(amount)?.[0] ?? "").replace(/,/g, ""), type: owed !== minus ? "DR" : "CR" };
+    return { ...newBookLine(), name, amountText: (/\d[\d,]*(\.\d+)?|(?<![a-z])\.\d+/i.exec(amount)?.[0] ?? "").replace(/,/g, ""), type: owed !== minus ? "DR" : "CR" };
   });
 }
 

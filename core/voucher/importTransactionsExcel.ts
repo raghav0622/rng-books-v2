@@ -4,6 +4,7 @@ import { fireDate, isWithinDays } from "@/schema-utils";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import type ExcelJS from "exceljs";
+import { parseBankDate } from "../bank/parseStatement";
 import { BookType } from "./_schema";
 
 dayjs.extend(customParseFormat);
@@ -115,6 +116,13 @@ export function missingImportBooks(
   return Array.from(out.values());
 }
 
+/** What an import comes to, to compare with the file before it is saved. */
+export function importSummary(rows: Pick<TransactionImportRow, "date" | "type" | "amount">[]) {
+  const sum = (type: "CR" | "DR") => Math.round(rows.reduce((all, row) => (row.type === type ? all + row.amount * 100 : all), 0)) / 100;
+  const days = rows.map((row) => row.date.getTime()).sort((a, b) => a - b);
+  return { from: new Date(days[0]), to: new Date(days[days.length - 1]), dr: sum("DR"), cr: sum("CR") };
+}
+
 function cellText(value: ExcelJS.CellValue | undefined): string {
   if (value == null) {
     return "";
@@ -195,8 +203,10 @@ export function resolveImportAmount(input: {
   hasCrDr: boolean;
   hasLegacy: boolean;
 }): { type: "CR" | "DR"; amount: number } | { message: string } {
-  const crFilled = input.crRaw !== "";
-  const drFilled = input.drRaw !== "";
+  // Files from other programs have 0 in the column that is not used.
+  const isZero = (raw: string) => raw !== "" && Number(raw.replace(/,/g, "")) === 0;
+  const crFilled = input.crRaw !== "" && !(isZero(input.crRaw) && input.drRaw !== "" && !isZero(input.drRaw));
+  const drFilled = input.drRaw !== "" && !(isZero(input.drRaw) && input.crRaw !== "" && !isZero(input.crRaw));
   const useCrDr = input.hasCrDr && (crFilled || drFilled || !input.hasLegacy);
 
   if (useCrDr) {
@@ -225,20 +235,25 @@ export function resolveImportAmount(input: {
   return { type, amount };
 }
 
+/** The day, in Indian order. A browser alone reads 05/04/2026 as 4 May. */
 function parseOpenDate(raw: string): Date | null {
   if (!raw) {
     return null;
   }
   if (/^\d+(\.\d+)?$/.test(raw)) {
     const serial = Number(raw);
-    const parsed = dayjs("1899-12-30").add(serial, "day");
+    const parsed = dayjs("1899-12-30").add(Math.floor(serial), "day");
     return parsed.isValid() ? parsed.toDate() : null;
   }
-  if (/^\d{1,2}-\d{1,2}-\d{2}$/.test(raw)) {
-    const parsed = dayjs(raw, ["DD-MM-YY", "D-M-YY"], true);
-    return parsed.isValid() ? parsed.toDate() : null;
+  const known = parseBankDate(raw);
+  if (known) {
+    return known;
   }
-  const parsed = dayjs(raw);
+  // Only figures and no year in front: which is the month would be a guess.
+  if (!/[a-z]/i.test(raw) && !/^\d{4}/.test(raw)) {
+    return null;
+  }
+  const parsed = dayjs(raw).startOf("day");
   return parsed.isValid() ? parsed.toDate() : null;
 }
 

@@ -2,7 +2,7 @@
 
 import { ToolbarRow, useInToolbarMenu } from "@/components/ToolbarMenu";
 import { APIError } from "@/rng-resource";
-import { fireDate } from "@/schema-utils";
+import { currency, fireDate, fireDateString } from "@/schema-utils";
 import { DescriptionOutlined, UploadFileOutlined } from "@mui/icons-material";
 import {
   ToggleButton,
@@ -30,6 +30,7 @@ import {
   TransactionImportRow,
   downloadTransactionImportTemplate,
   findImportBook,
+  importSummary,
   missingImportBooks,
   parseTransactionImportFile,
 } from "../importTransactionsExcel";
@@ -223,6 +224,7 @@ export function ImportTransactionsButton({
   };
 
   const toImport = skipRepeats ? rows.filter((row) => !repeats.has(row.rowNumber)) : rows;
+  const summary = toImport.length ? importSummary(toImport) : null;
 
   const importRows = async () => {
     setBusy(true);
@@ -386,6 +388,11 @@ export function ImportTransactionsButton({
               <Alert severity="info">
                 Ready to import {toImport.length} transaction
                 {toImport.length === 1 ? "" : "s"}.
+                {summary ? (
+                  <Typography variant="body2">
+                    {fireDateString(summary.from)} to {fireDateString(summary.to)} · DR {currency(summary.dr).trim()} · CR {currency(summary.cr).trim()}
+                  </Typography>
+                ) : null}
               </Alert>
             ) : null}
             {rows.length && repeats.size ? (

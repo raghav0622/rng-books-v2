@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildTransactionImportTemplate,
   findImportBook,
+  importSummary,
   matchBookType,
   missingImportBooks,
   parseTransactionImportWorkbook,
@@ -102,6 +103,33 @@ describe("parseTransactionImportWorkbook", () => {
     const read = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
     expect(read.issues).toHaveLength(0);
     expect(read.rows.map(({ type, amount, particular }) => [type, amount, particular])).toEqual([["CR", 500, "Sale"], ["DR", 40, "Tea"]]);
+  });
+
+  it("reads dates day first however they are written, and only the day of them", () => {
+    const dates = ["05-06-24", "05-06-2024", "05/06/2024", "05/06/24", "5.6.2024", "25/04/2024", "05-Jun-24", "5 June 2024", "2024-06-05", "45448", "45448.6"];
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, dates.map((date) => [date, "Cash", date, "10", "", "Party"]));
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
+    expect(issues).toEqual([]);
+    const read = new Map(rows.map((row) => [row.particular, row.date]));
+    dates.forEach((date) => expect([date, read.get(date)]).toEqual([date, date.startsWith("25") ? new Date(2024, 3, 25) : new Date(2024, 5, 5)]));
+  });
+
+  it("says what the file comes to", () => {
+    const rows = [["12-05-24", "Cash", "a", "10.10", "", "Party"], ["10-04-24", "Cash", "b", "20.20", "", "Party"], ["11-04-24", "Cash", "c", "", "5", "Party"]];
+    const read = parseTransactionImportWorkbook(workbookFromRows(TRANSACTION_IMPORT_HEADERS, rows), fyStart, fyEnd);
+    expect(importSummary(read.rows)).toEqual({ from: new Date(2024, 3, 10), to: new Date(2024, 4, 12), dr: 30.3, cr: 5 });
+  });
+
+  it("asks again for a date with the month first", () => {
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["04/25/2024", "Cash", "x", "10", "", "Party"]]);
+    expect(parseTransactionImportWorkbook(workbook, fyStart, fyEnd)).toMatchObject({ rows: [], issues: [{ rowNumber: 2 }] });
+  });
+
+  it("takes a zero in the other column as empty", () => {
+    const workbook = workbookFromRows(TRANSACTION_IMPORT_HEADERS, [["10-04-24", "Cash", "a", "10", "0.00", "Party"], ["11-04-24", "Cash", "b", "0", "1,500", "Party"], ["12-04-24", "Cash", "c", "0", "0", "Party"]]);
+    const { rows, issues } = parseTransactionImportWorkbook(workbook, fyStart, fyEnd);
+    expect(rows.map(({ type, amount }) => [type, amount])).toEqual([["DR", 10], ["CR", 1500]]);
+    expect(issues.map((issue) => issue.rowNumber)).toEqual([4]);
   });
 
   it("reports a bad amount row", () => {

@@ -4,6 +4,7 @@ import {
   BankLine,
   balanceBreaks,
   headingOf,
+  oldestFirst,
   parseBankAmount,
   parseBankDate,
   parseStatementRows,
@@ -11,6 +12,17 @@ import {
 } from "@/core/bank/parseStatement";
 
 const d = (day: number, month = 4) => new Date(2026, month - 1, day);
+
+describe("the order of the lines", () => {
+  const line = (id: string, day: number): BankLine => ({ id, date: d(day), description: "", type: "DR", amount: 1 });
+  const ids = (lines: BankLine[]) => oldestFirst(lines).map((one) => one.id);
+
+  it("turns a statement with the newest line first round, lines of one day too", () => {
+    expect(ids([line("c", 3), line("b", 2), line("a", 2)])).toEqual(["a", "b", "c"]);
+    expect(ids([line("a", 2), line("b", 2), line("c", 3)])).toEqual(["a", "b", "c"]);
+    expect(ids([])).toEqual([]);
+  });
+});
 
 describe("the bank's running balance", () => {
   const line = (id: string, type: "CR" | "DR", amount: number, balance?: number): BankLine => ({ id, date: d(1), description: "", type, amount, balance });

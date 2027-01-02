@@ -6,6 +6,16 @@ import {
   makeDraft,
 } from "./helpers/yearFixture";
 
+/** A year with one account, and a way to put entries in it. */
+function withCash() {
+  const draft = makeDraft();
+  const account = draft.createAccount({ name: "Cash", group: BALANCE_SHEET_GROUP_ID });
+  const ledger = draft.createLedger({ name: "Party", group: CAPITAL_ACCOUNT_GROUP_ID });
+  const add = (particular: string, date: Date, type: "CR" | "DR" = "CR", amount = 10) =>
+    draft.createSimpleVoucher({ amount, date, type, particular, primaryBook: account.id, primaryBookType: "account-book", secondaryBook: ledger.id, secondaryBookType: "ledger-book" });
+  return { draft, account, add };
+}
+
 describe("YearDraft", () => {
   it("rejects simple vouchers between the same book", () => {
     const draft = makeDraft();
@@ -356,6 +366,27 @@ describe("YearDraft", () => {
     expect(names()).toEqual(["Opening balance", "one"]);
     draft.moveEntry(account.id, "account-book", draft.accountView(account.id)!.transactions[0], 1);
     expect(names()).toEqual(["Opening balance", "one"]);
+  });
+
+  it("keeps no crumbs of a paisa: what comes to nothing is zero", () => {
+    const { draft, account, add } = withCash();
+    [0.1, 0.2].forEach((amount) => add("in", new Date(2024, 4, 1), "CR", amount));
+    add("out", new Date(2024, 4, 2), "DR", 0.3);
+    expect(draft.accountView(account.id)!.balance).toBe(0);
+    expect(draft.accountView(account.id)!.transactions.map((row) => row.nextBalance)).toEqual([0.1, 0.3, 0]);
+  });
+
+  it("goes by the day alone: an entry saved with a time stands where it was typed", () => {
+    const { draft, account, add } = withCash();
+    const names = () => draft.accountView(account.id)!.transactions.map((row) => row.particular);
+    const first = add("first", new Date(2024, 4, 1, 15, 42));
+    add("second", new Date(2024, 4, 1));
+    add("later", new Date(2024, 4, 2));
+    add("third", new Date(2024, 4, 1));
+    expect(names()).toEqual(["first", "second", "third", "later"]);
+    // Deleted and brought back, it has its place again.
+    draft.restoreVoucher(draft.takeVoucher(first));
+    expect(names()).toEqual(["first", "second", "third", "later"]);
   });
 
   it("moveEntry ignores out-of-bounds swaps", () => {

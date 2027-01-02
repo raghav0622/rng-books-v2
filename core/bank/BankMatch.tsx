@@ -28,7 +28,7 @@ import { buildBrs } from "./brs";
 import { BrsView } from "./BrsView";
 import { MissingLines, sideColor, signed } from "./MissingLines";
 import { useCompanyWatch } from "../state";
-import { balanceBreaks, type ParsedStatement } from "./parseStatement";
+import { balanceBreaks, oldestFirst, type ParsedStatement } from "./parseStatement";
 import { PasswordNeeded } from "./pdfText";
 import { readStatementFile } from "./readStatementFile";
 import { Example, examplesFrom, suggestBooks } from "./suggestBooks";
@@ -223,7 +223,8 @@ export function BankMatchDialog({ account, onClose }: { account: AccountBook; on
   const addMissing = async () => {
     setBusy(true);
     setNote(null);
-    const rows = ready.map((line) => ({ line, link: bookOf(line.id)! }));
+    const adding = new Set(ready.map((line) => line.id));
+    const rows = oldestFirst(statement?.lines ?? []).filter((line) => adding.has(line.id)).map((line) => ({ line, link: bookOf(line.id)! }));
     try {
       await mutate(
         (draft) => {

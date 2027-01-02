@@ -31,6 +31,8 @@ describe("Indian Dr / Cr labels", () => {
     expect(drCr(10, "ledger")).toBe("Cr");
     expect(drCr(-10, "ledger")).toBe("Dr");
     expect(drCr(0, "account")).toBe("Dr");
+    expect(drCr(-6e-16, "account")).toBe("Dr");
+    expect(drCr(-0.01, "account")).toBe("Cr");
   });
 
   it("money adds the side after the amount", () => {

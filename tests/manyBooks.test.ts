@@ -27,6 +27,10 @@ describe("many books in one go", () => {
     expect(got.map(({ name, amountText, type }) => [name, amountText, type])).toEqual([["Cash", "5000", "CR"], ["Car loan", "200000.50", "DR"], ["HDFC", "700", "CR"], ["OD", "900", "DR"], ["FD", "", "CR"]]);
   });
 
+  it("reads an amount without rupees in front of the paise", () => {
+    expect(pasteBooks("account", "A\t.50\nB\t1,200.5 Dr\nC\t75\nD\tRs.500\nE\t₹.25").map(({ amountText }) => amountText)).toEqual([".50", "1200.5", "75", "500", ".25"]);
+  });
+
   it("makes them with their opening balances on the first day of the year", () => {
     const draft = makeDraft(emptyYearData());
     const day = new Date(2026, 3, 1);

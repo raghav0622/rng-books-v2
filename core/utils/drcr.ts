@@ -11,11 +11,14 @@ import { currency } from "@/schema-utils";
  */
 export type BookKind = "account" | "ledger";
 
+/** Less than half a paisa below zero is zero: sums leave such crumbs. */
+const isPlus = (balance: number) => balance > -0.005;
+
 export function drCr(balance: number, kind: BookKind): "Dr" | "Cr" {
   if (kind === "account") {
-    return balance >= 0 ? "Dr" : "Cr";
+    return isPlus(balance) ? "Dr" : "Cr";
   }
-  return balance >= 0 ? "Cr" : "Dr";
+  return isPlus(balance) ? "Cr" : "Dr";
 }
 
 /**
@@ -48,5 +51,5 @@ export function money(balance: number, kind: BookKind) {
 
 /** Colour for a balance: green when the book has gained, red when it has lost. */
 export function balanceColor(balance: number) {
-  return balance >= 0 ? "success.main" : "error.main";
+  return isPlus(balance) ? "success.main" : "error.main";
 }

@@ -136,6 +136,12 @@ export function withChange(previous: Voucher): EntryChange[] {
   return lastChanges([...(previous.history ?? []), change]);
 }
 
+/** The day alone, as a number: some entries were saved with the time they were typed at. */
+const dayOf = (date: Date) => new Date(fireDate(date)).setHours(0, 0, 0, 0);
+
+/** 0.1 + 0.2 - 0.3 is not quite zero for a computer, and would show as a balance. */
+const exact = (amount: number) => Math.round(amount * 10000) / 10000 + 0;
+
 /** The form gives back a day, maybe at another time of it: the same day is no change. */
 function keepSameDay<T extends Date>(before: T, after: T): T {
   return dayjs(fireDate(before)).isSame(fireDate(after), "day") ? before : after;
@@ -929,12 +935,12 @@ export class YearDraft {
       return;
     }
     const [row] = rows.splice(at, 1);
-    const time = fireDate(row.date).getTime();
+    const day = dayOf(row.date);
     const before = rows[index - 1];
     const after = rows[index];
     if (
-      (before && fireDate(before.date).getTime() > time) ||
-      (after && fireDate(after.date).getTime() < time)
+      (before && dayOf(before.date) > day) ||
+      (after && dayOf(after.date) < day)
     ) {
       return;
     }
@@ -1280,7 +1286,7 @@ export class YearDraft {
       });
 
     const sorted = Array.from(merged.values()).sort((left, right) => {
-      const byDate = fireDate(left.date).getTime() - fireDate(right.date).getTime();
+      const byDate = dayOf(left.date) - dayOf(right.date);
       if (byDate !== 0) {
         return byDate;
       }
@@ -1574,8 +1580,7 @@ export class YearDraft {
     const next: BookEntry[] = [];
     transactions.forEach((val, index) => {
       const prevBalance = index === 0 ? 0 : next[index - 1].nextBalance;
-      const nextBalance =
-        val.type === "CR" ? prevBalance + val.amount : prevBalance - val.amount;
+      const nextBalance = exact(val.type === "CR" ? prevBalance + val.amount : prevBalance - val.amount);
       next.push({
         ...val,
         serial: index + 1,
@@ -1598,13 +1603,8 @@ export class YearDraft {
     const balance = fresh.balance;
     const transactionCount = fresh.transactionCount;
     const lastTransaction = transactions[transactions.length - 1];
-    const lastTransDate = lastTransaction ? fireDate(lastTransaction.date) : undefined;
-    const currentTransDate = fireDate(transaction.date);
-    const appendEntry =
-      transactionCount === 0 ||
-      !lastTransDate ||
-      dayjs(lastTransDate).isBefore(currentTransDate) ||
-      dayjs(lastTransDate).isSame(currentTransDate);
+    const day = dayOf(transaction.date);
+    const appendEntry = transactionCount === 0 || !lastTransaction || dayOf(lastTransaction.date) <= day;
 
     if (appendEntry) {
       const nextBalance =
@@ -1621,11 +1621,7 @@ export class YearDraft {
       return;
     }
 
-    const prevTransactionCount = transactions.filter(
-      (row) =>
-        dayjs(fireDate(row.date)).isBefore(currentTransDate) ||
-        dayjs(fireDate(row.date)).isSame(currentTransDate)
-    ).length;
+    const prevTransactionCount = transactions.filter((row) => dayOf(row.date) <= day).length;
     const row = cleanEmpty({
       ...transaction,
       nextBalance: 0,
@@ -1661,24 +1657,20 @@ export class YearDraft {
       return;
     }
     const current = rows[index];
-    const voucherDate = fireDate(voucher.date);
+    const day = dayOf(voucher.date);
     const blank = {
       ...voucher,
       serial: 1,
       nextBalance: 0,
       prevBalance: 0,
     } as BookEntry;
-    if (dayjs(fireDate(current.date)).isSame(voucherDate)) {
+    if (dayOf(current.date) === day) {
       rows[index] = blank;
       this.recalc(book, rows);
       return;
     }
     rows.splice(index, 1);
-    const insertAt = rows.filter(
-      (row) =>
-        dayjs(fireDate(row.date)).isBefore(voucherDate) ||
-        dayjs(fireDate(row.date)).isSame(voucherDate)
-    ).length;
+    const insertAt = rows.filter((row) => dayOf(row.date) <= day).length;
     rows.splice(insertAt, 0, blank);
     this.recalc(book, rows);
   }

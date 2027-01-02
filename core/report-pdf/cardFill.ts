@@ -1,7 +1,7 @@
 import { Region, Row, sum } from "./pageFill";
 
 /** A heading with its rows, all as wide as one of two columns. Without rows it is a line over the whole width. */
-export type Card<N = unknown> = { title: Row<N>; again: Row<N>; rows: Row<N>[]; /** The name of a group: it stays on one page with the card after it. */ leads?: boolean };
+export type Card<N = unknown> = { title: Row<N>; again: Row<N>; rows: Row<N>[]; /** The name of a group: it stays on one page with the card after it. */ leads?: boolean; /** A group of one head: it has the whole width, so it never seems to be of the group beside it. */ alone?: boolean };
 
 /** Its three headings are of one height. */
 export type CardSection<N = unknown> = {
@@ -11,6 +11,8 @@ export type CardSection<N = unknown> = {
   /** Heading of the pages after that. */
   again: Row<N>;
   cards: Card<N>[];
+  /** In place of `again`, and as high, on a page that begins with this card: it can say which group goes on. */
+  againWith?: (card: number) => Row<N>;
   foot: Row<N>;
 };
 
@@ -152,7 +154,7 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
           const { bands, ...end } = cut(spot, card, last);
           if (!where || bands.length > 1) offer(i + 1, spot, end, bands, false, (where ? CUT_COST : 0) + alone(bands[0].page));
         }
-        for (let to = i + 2; card.rows.length && to <= cards.length && cards[to - 1].rows.length; to += 1) {
+        for (let to = i + 2; card.rows.length && !card.alone && to <= cards.length && cards[to - 1].rows.length && !cards[to - 1].alone; to += 1) {
           let at = i + 1;
           const height = (split: number) => Math.max(stack(i, split), stack(split, to));
           for (let split = i + 2; split < to; split += 1) if (height(split) <= height(at)) at = split;
@@ -187,7 +189,7 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
         const { done } = onPage;
         for (let from = done + 1; from < Math.min(cards.length, done + 13); from += 1) {
           // A line without rows (the closing balance) keeps its place.
-          if (!cards[from].rows.length) break;
+          if (!cards[from].rows.length || cards[from].alone) break;
           const order = [...cards.slice(0, done), cards[from], ...cards.slice(done, from), ...cards.slice(from + 1)];
           const tried = arrange(order, carry);
           if (tried.cost < (better?.end.cost ?? end.cost - LOOSE / 2)) better = { cards: order, end: tried };
@@ -212,9 +214,9 @@ export function fillCards<N>(section: CardSection<N>, first: number, page: numbe
     region.rows.push(...rows);
     region.used += sum(rows);
   };
-  steps(end).flatMap((spot) => spot.bands).forEach((band, i) => {
+  steps(end).flatMap((spot) => spot.bands.map((band) => ({ band, from: spot.before?.done ?? 0 }))).forEach(({ band, from }, i) => {
     const region = regions[band.page];
-    const heading = i ? again : band.page || first >= page ? section.onTop : title;
+    const heading = i ? section.againWith?.(from) ?? again : band.page || first >= page ? section.onTop : title;
     put(region, region.rows.length ? gap() : heading, { h: band.h, node: band.node() });
   });
   put(regions[regions.length - 1], gap(), foot);

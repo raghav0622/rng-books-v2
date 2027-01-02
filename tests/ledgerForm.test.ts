@@ -175,14 +175,18 @@ describe("Dr left and Cr right in the PDF", () => {
     expect(row[2].to).toBeCloseTo(heads[2].to, 1);
   });
 
-  it("where the entries stand under their heads: the Dr side comes first, and every entry goes from one book to the other", () => {
+  it("where the entries stand under their heads: the Dr side comes first, and every entry says the book it was made in", () => {
     const { said } = readPaper(paperOf({ bookSummary: { separate: false, combined: true, nested: true } }));
     const words = said.map((one) => one.words);
     expect(words.indexOf("Dr side")).toBeGreaterThan(-1);
     expect(words.indexOf("Dr side")).toBeLessThan(words.indexOf("Cr side"));
     const all = words.join(" ").replace(/\s+/g, " ");
-    expect(all).toContain("From Fees 9,000.00 05 Apr From Fees to Bank 9,000.00");
-    expect(all).toContain("To Tea 210.00 05 May From Bank to Tea 210.00");
+    expect(all).toContain("From Fees 9,000.00 05 Apr To Bank 9,000.00");
+    // The heading of the part is never left alone at the end of a page, and the totals come before the entries.
+    const heading = said.find((one) => one.words.endsWith("entries by group"))!;
+    expect(heading.page).toBe(said.find((one) => one.words === "Dr side")!.page);
+    expect(all.indexOf("net amounts")).toBeLessThan(all.indexOf("entries by group"));
+    expect(all).toContain("To Tea 210.00 05 May From Bank 210.00");
   });
 
   it("in account to account, each amount under its own word", () => {

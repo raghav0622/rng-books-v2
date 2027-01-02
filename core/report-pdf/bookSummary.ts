@@ -9,6 +9,9 @@ const paise = (value: number) => Math.round(value * 100) / 100;
 
 export const CLOSING = "Closing balance";
 
+/** The same under the name of the other book: only the one it came from or went to. */
+export const entryBook = ({ side, book }: Pick<HeadEntry, "side" | "book">) => [side === "Cr" ? "From " : "To ", book] as const;
+
 /** The group a book is in, by the book's id. None for a book right under the Balance Sheet or the Capital A/c. */
 export type GroupOf = (bookId: string) => { id: string; name: string } | undefined;
 

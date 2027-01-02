@@ -1,9 +1,8 @@
 import { type BookKind, drCr } from "../utils/drcr";
 import type { Book } from "../voucher/_schema";
-import { combinedSummary, entryWords } from "./bookSummary";
+import { combinedSummary, entryBook } from "./bookSummary";
 import { sumTable } from "./bookPages";
-import type { CardSection } from "./cardFill";
-import { NO_GROUP } from "../group/colours";
+import type { Card, CardSection } from "./cardFill";
 import type { Report } from "./config";
 import { type Sizes, dateWidth, entryText, putEntryText, shortDate, sizesOf } from "./entryText";
 import { shorten, textWidth, wrapRuns } from "./letters";
@@ -69,8 +68,22 @@ const NOTE_LINES = 2;
 
 const signed = (value: number) => (value < 0 ? "−" : "") + amount(value);
 
-/** One side of the summary: every head a card with what its total is made of. */
-function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Line[], sum: number, sizes: Sizes): CardSection<Draw | null> {
+/** Two strips as one, so the first is never left alone at the end of a page. */
+const stacked = (over: R, under: R): R =>
+  strip(
+    over.h + under.h,
+    (pen, x, y, width) => {
+      over.node?.(pen, x, y, width);
+      under.node?.(pen, x, y + over.h, width);
+    },
+    { mark: over.mark }
+  );
+
+/** What a group's name stands on, unlike the heads under it. */
+const BAND = { fill: C.ink, text: "#FFFFFF", quiet: "#D9D5CC" };
+
+/** One side with its entries: every group on a dark band, under it its heads, each a card with what its total is made of. */
+function sideCards(report: Report, title: string, kind: BookKind, label: "Dr" | "Cr", lines: Line[], sum: number, sizes: Sizes, over?: R): CardSection<Draw | null> {
   const { size } = sizes;
   const large = size * 1.1;
   const entries = lines.flatMap((line) => line.entries ?? []);
@@ -98,33 +111,28 @@ function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Lin
     );
   };
 
-  /** A group over the whole width, with what the heads under it come to. */
-  const groupRow = (line: Line): R => {
-    const value = amount(line.balance);
+  /** A group over the whole width with what it comes to, and its head when it has only one. */
+  const groupRow = (group: Line, about: string, goesOn = false): R => {
+    const value = amount(group.balance);
     const size = large * 1.1;
-    const name = wrapRuns([{ text: line.name, bold: true, color: C.ink }], size, FULL - PAD * 2 - textWidth(value, size, true) - 8);
+    const name = wrapRuns([{ text: group.name, bold: true, color: BAND.text }, { text: `${about ? ` · ${about}` : ""}${goesOn ? " continued" : ""}`, color: BAND.quiet }], size, FULL - PAD * 2 - textWidth(value, size, true) - 8);
     const height = name.length * size * LEADING + size * 0.62;
     return strip(
       height,
       (pen, x, y, width) => {
-        ground(pen, (line.group && report.colours.get(line.group)) || NO_GROUP, x, y, width, height);
+        pen.box(x, y, width, height, { fill: BAND.fill });
         const base = y + size * 1.24;
         putLines(pen, name, x + PAD, base, size);
-        pen.text(value, x + width - PAD, base, size, { bold: true, color: C.ink, to: "right" });
+        if (!goesOn) pen.text(value, x + width - PAD, base, size, { bold: true, color: BAND.text, to: "right" });
       },
       { box: true }
     );
   };
 
   const entryRow = (entry: HeadEntry): R => {
-    const text = entryWords(entry);
-    // The book it was made in stands out: that is what the reader looks for.
-    const at = entry.side === "Cr" ? 5 : text.length - entry.book.length;
-    const said = [
-      { text: text.slice(0, at), color: C.text },
-      { text: text.slice(at, at + entry.book.length), bold: true, color: C.ink },
-      { text: text.slice(at + entry.book.length), color: C.text },
-    ].filter((run) => run.text);
+    // The head above says the other book already.
+    const [way, book] = entryBook(entry);
+    const said = [{ text: way, color: C.text }, { text: book, bold: true, color: C.ink }];
     const about = entryText(said, entry.narration, sizes, { room: words, below: words + amounts, most: NOTE_LINES });
     const { height } = about;
     return strip(
@@ -147,13 +155,32 @@ function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Lin
   const loose = lines.filter((line) => !line.level && !line.bold);
   const parted = first > 0 && lines[first - 1].level ? [...lines.slice(0, first), { name: "In no group", level: "group" as const, balance: loose.reduce((all, line) => all + line.balance, 0) }, ...lines.slice(first)] : lines;
 
+  const cards: Card<Draw | null>[] = [];
+  /** The group each card is in, where it stands under the group's band. */
+  const groupOfCard: (string | undefined)[] = [];
+  parted.forEach((line: Line, at) => {
+    const group = line.level === "group" ? line : undefined;
+    const end = group ? parted.findIndex((other, i) => i > at && (other.level === "group" || other.bold)) : 0;
+    const own = group ? parted.slice(at + 1, end < 0 ? undefined : end) : [];
+    const last = cards[cards.length - 1];
+    // A group of one head is one card: its amount is not said twice.
+    if (last?.alone && parted[at - 1]?.level === "group") return;
+    if (group && own.length === 1) cards.push({ title: groupRow(group, own[0].name), again: groupRow(group, own[0].name, true), rows: (own[0].entries ?? []).map(entryRow), alone: true });
+    else if (group) cards.push({ title: groupRow(group, `${own.length} books`), again: groupRow(group, ""), rows: [], leads: true });
+    else cards.push({ title: headRow(line, false), again: headRow(line, true), rows: (line.entries ?? []).map(entryRow) });
+    groupOfCard.push(group ? undefined : line.bold ? undefined : parted.slice(0, at).reverse().find((other) => other.level === "group")?.name);
+  });
+
   const caption = (text: string, note?: string) => partTitle({ title: text, note, size: 11 });
+  // What the sides of an account mean.
+  const meaning = kind === "account" ? (label === "Dr" ? "what came in" : "what went out") : undefined;
   const height = large * 2;
   return {
-    title: caption(`${label} side`),
-    onTop: caption(`${title}: ${label} side`),
+    title: over ? stacked(over, caption(`${label} side`, meaning)) : caption(`${label} side`, meaning),
+    onTop: over ? stacked(over, caption(`${label} side`, meaning)) : caption(`${title}: ${label} side`, meaning),
     again: caption(`${title}: ${label} side`, "continued"),
-    cards: parted.map((line: Line) => line.level === "group" ? { title: groupRow(line), again: groupRow(line), rows: [], leads: true } : ({ title: headRow(line, false), again: headRow(line, true), rows: (line.entries ?? []).map(entryRow) })),
+    againWith: (card) => caption(`${title}: ${label} side`, groupOfCard[card] ? `${groupOfCard[card]} continued` : "continued"),
+    cards,
     foot: strip(height, (pen, x, y) => {
       const base = y + large * 1.3;
       const value = amount(sum);
@@ -164,31 +191,32 @@ function sideCards(report: Report, title: string, label: "Dr" | "Cr", lines: Lin
   };
 }
 
-/** Several books read as one. `nested`: every entry under its head, so it can be seen how the total came. */
-export function combinedPages(report: Report, { id, title, kind, books }: Combined, { nested, newPage, scale = 1 }: { nested: boolean; newPage?: boolean; scale?: number }): Part[] {
+/** Several books read as one: both sides by group and book, and what each of the books brought. */
+export function combinedPages(report: Report, { id, title, kind, books }: Combined, { scale = 1 }: { scale?: number }): Part[] {
   const sizes = sizesOf(scale);
-  const all = combinedSummary(books, kind, report.names, nested, report.groupOf);
+  const all = combinedSummary(books, kind, report.names, false, report.groupOf);
   const heading = titles({ id, title, right: `${books.length} books as one` });
-  const table = booksTable(report, kind, all.rows, all.total, sizes);
-  if (!nested) {
-    const note = cancelOut(all.transfers, " and are not in the table above. Dr and Cr below include them.");
-    return [
-      {
-        newPage,
-        sections: [
-          { ...heading, keep: true, rows: [...sumTable(all, { width: FULL, columns: 4, colours: report.colours, ...sizes }), ...note] },
-          { again: heading.again, keep: books.length < 12, rows: table },
-        ],
-      },
-    ];
-  }
+  const note = cancelOut(all.transfers, " and are not in the table above. Dr and Cr below include them.");
+  return [
+    {
+      sections: [
+        { ...heading, keep: true, rows: [...sumTable(all, { width: FULL, columns: 4, colours: report.colours, ...sizes }), ...note] },
+        { again: heading.again, keep: books.length < 12, rows: booksTable(report, kind, all.rows, all.total, sizes) },
+      ],
+    },
+  ];
+}
+
+export const entriesId = (id: string) => id + "-entries";
+/** The same books with every entry under its head, so it can be seen how each total came. */
+export function combinedEntries(report: Report, { id, title, kind, books }: Combined, { scale = 1 }: { scale?: number }): Part[] {
+  const all = combinedSummary(books, kind, report.names, true, report.groupOf);
   const filled = (lines: Line[]) => lines.filter((line) => some(line.balance));
   const sides = [
     { label: "Dr" as const, lines: filled(all.left), sum: all.leftTotal },
     { label: "Cr" as const, lines: filled(all.right), sum: all.rightTotal },
   ].filter(({ lines }) => lines.length);
-  return [
-    { newPage, sections: [{ ...heading, keep: books.length < 12, rows: [...table, ...cancelOut(all.transfers, ": they are in Dr and Cr above, not under the heads below.")] }] },
-    ...sides.map(({ label, lines, sum }) => ({ cards: sideCards(report, title, label, lines, sum, sizes) })),
-  ];
+  if (!sides.length) return [];
+  const heading = partTitle({ id: entriesId(id), title: `${title}: entries by group`, note: "how each total above came", size: 13 });
+  return sides.map(({ label, lines, sum }, at) => ({ cards: sideCards(report, title, kind, label, lines, sum, sizesOf(scale), at ? undefined : heading) }));
 }
